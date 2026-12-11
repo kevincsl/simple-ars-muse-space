@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="zh-TW"><head><meta charset="utf-8"><style>
+body{font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;margin:0;background:#0f172a;color:#f1f5f9;display:flex;justify-content:center}
+.wrap{width:min(480px,92vw);padding:24px 0 40px} h1{font-size:20px;color:#94a3b8}
+.q{font-size:26px;font-weight:700;margin:16px 0 24px;line-height:1.4}
+button.opt{display:block;width:100%;padding:18px;margin:12px 0;font-size:20px;border-radius:14px;border:2px solid #334155;background:#1e293b;color:#f1f5f9;text-align:left}
+button.opt.sel{border-color:#38bdf8;background:#0c2a3f}
+button.opt.correct{border-color:#22c55e;background:#052e16}
+button.opt.wrong{border-color:#ef4444;background:#450a0a}
+input[type=text]{width:100%;padding:16px;font-size:18px;border-radius:14px;border:2px solid #334155;background:#1e293b;color:#f1f5f9;box-sizing:border-box;margin:8px 0}
+.send{width:100%;padding:18px;margin-top:16px;font-size:20px;font-weight:700;border:0;border-radius:14px;background:#0284c7;color:#fff}
+.msg{font-size:20px;text-align:center;margin-top:32px;color:#7dd3fc;line-height:1.6}
+.code{color:#facc15;font-weight:700}
+.score{background:#1e293b;border-radius:14px;padding:16px;margin-top:24px;text-align:center;font-size:18px;line-height:1.8}
+.big{font-size:34px;font-weight:800;color:#facc15}
+</style></head><body><div class="wrap"><h1>ARS 即時投票 <span class="code" id="code"></span></h1><div id="main"><div class="msg">載入中…</div></div><div id="score"></div></div>
+<script>
+var state=null, sel=null, nameShown=false;
+var myName=localStorage.getItem('ars_name')||'';
+function store(){ try{return JSON.parse(localStorage.getItem('ars_prog')||'{}')}catch(e){return{}} }
+function saveStore(s){ localStorage.setItem('ars_prog',JSON.stringify(s)); }
+function prog(){ var s=store(); if(!state||s.sessionId!==state.sessionId){ s={sessionId:state?state.sessionId:'',answers:{},score:0,answered:0,correct:0}; saveStore(s);} return s; }
+function renderScore(){ var el=document.getElementById('score'); if(!state||state.status==='idle'){el.innerHTML='';return;}
+ var s=prog(); var rate=s.answered?Math.round(s.correct/s.answered*100):0;
+ el.innerHTML='<div class="score">'+(myName?myName+'<br>':'')+'目前分數 <span class="big">'+s.score+'</span> 分<br>已答 '+s.answered+' 題 · 答對 '+s.correct+' 題 · 答對率 '+rate+'%</div>'; }
+function render(){ var m=document.getElementById('main');
+ // 輸入文字時不要重建畫面，否則打字會被輪詢清掉
+ var txt=document.getElementById('txt');
+ if(txt&&document.activeElement&&document.activeElement.id==='txt'){ renderScore(); return; }
+ document.getElementById('code').textContent=state&&state.code?('代碼 '+state.code):'';
+ if(!myName){ if(!nameShown){ nameShown=true; m.innerHTML='<div class="q">請輸入你的名字</div><input type="text" id="nm" placeholder="姓名（排行榜會顯示）"><button class="send" onclick="setName()">開始作答</button>'; } renderScore(); return; }
+ if(!state||state.status==='idle'||!state.question){m.innerHTML='<div class="msg">等待講者開始…</div>';renderScore();return;}
+ var s=prog(), q=state.question, my=s.answers[state.qIndex];
+ if(state.status==='closed'){
+   var h='<div class="q">'+q.title+'</div>';
+   if(q.type!=='text'&&q.options){ q.options.forEach(function(o,i){ var cls='opt'; if(q.answer!=null&&i===q.answer)cls+=' correct'; else if(my&&my.choice===i)cls+=' wrong'; h+='<button class="'+cls+'" disabled>'+o+(q.answer!=null&&i===q.answer?' ✓ 正確答案':'')+'</button>'; }); }
+   if(q.answer!=null&&my){ h+='<div class="msg">'+(my.choice===q.answer?'🎉 答對了！':'答錯了，正確答案是「'+q.options[q.answer]+'」')+'</div>'; }
+   else if(!my){ h+='<div class="msg">本題你沒有作答</div>'; }
+   h+='<div class="msg">等待下一題…</div>'; m.innerHTML=h; renderScore(); return; }
+ if(my){ m.innerHTML='<div class="msg">已收到你的回答，謝謝！<br>等待講者公布答案…</div>'; renderScore(); return; }
+ var h='<div class="q">第 '+(state.qIndex+1)+' / '+state.total+' 題<br>'+q.title+'</div>';
+ if(q.type==='text'){ h+='<input type="text" id="txt" maxlength="140" placeholder="輸入你的回答（140字內）">'; }
+ else{ q.options.forEach(function(o,i){h+='<button class="opt'+(sel===i?' sel':'')+'" onclick="pick('+i+')">'+o+'</button>';}); }
+ h+='<button class="send" onclick="send()">送出</button>'; m.innerHTML=h; renderScore(); }
+function setName(){ var v=document.getElementById('nm').value.trim(); if(!v)return; myName=v; nameShown=false; localStorage.setItem('ars_name',v); render(); }
+function pick(i){sel=i;render();}
+function send(){ var q=state.question, body={name:myName};
+ if(q.type==='text'){body.text=document.getElementById('txt').value.trim();if(!body.text)return;}
+ else{if(sel===null)return;body.choice=sel;}
+ google.script.run.withSuccessHandler(function(){
+   var s=prog(); s.answers[state.qIndex]={choice:body.choice==null?null:body.choice,text:body.text||''};
+   s.answered++; saveStore(s); sel=null; render();
+ }).voteJson(JSON.stringify(body)); }
+function checkScore(){ if(!state||state.status!=='closed'||!state.question||state.question.answer==null)return;
+ var s=prog(), my=s.answers[state.qIndex]; if(my&&!my.scored){ my.scored=true; if(my.choice===state.question.answer){s.correct++;s.score++;} saveStore(s);} }
+function poll(){google.script.run.withSuccessHandler(function(x){state=JSON.parse(x);checkScore();render();}).getStateJson();}
+poll();setInterval(poll,3000);
+</script></body></html>

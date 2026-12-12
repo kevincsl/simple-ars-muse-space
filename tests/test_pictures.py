@@ -1,5 +1,6 @@
 import io
 import os
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -207,3 +208,56 @@ def test_store_warns_over_300_kb_and_over_10_mb(tmp_path, monkeypatch):
     store, warnings = PictureStore.load([_q(_pic(path), [_pic(big)])])
     assert len(warnings) >= 1 and "still" in warnings[0]
     assert store.summary()[1]
+
+
+def test_summary_small_total_in_kb(tmp_path):
+    path = tmp_path / "tiny.png"
+    path.write_bytes(_save(Image.new("RGB", (10, 10), "red"), "PNG"))
+    store, _ = PictureStore.load([_q(_pic(path))])
+    text, _ = store.summary(tmp_path)
+    assert text == "pictures: 1 file, 1 KB as sent; every phone downloads these during the quiz"
+
+
+def test_summary_kb_total_and_shrunk_from_mb(tmp_path):
+    big = tmp_path / "big.png"
+    big.write_bytes(line_drawing_png(6000, 4000))
+    store, _ = PictureStore.load([_q(_pic(big))])
+    first = store.summary(tmp_path)[0].splitlines()[0]
+    assert re.fullmatch(r"pictures: 1 file, \d+ KB as sent \(1 shrunk from (\d+ KB|\d+\.\d MB)\); "
+                        r"every phone downloads these during the quiz", first)
+
+
+def test_store_messages_name_question_and_relative_path(tmp_path):
+    good = tmp_path / "ok.png"
+    good.write_bytes(_save(Image.new("RGB", (10, 10), "red"), "PNG"))
+    (tmp_path / "figures" / "x").mkdir(parents=True)
+    bad = tmp_path / "figures" / "x" / "bad.png"
+    bad.write_bytes(png_bytes(10, 10)[:30])
+    qs = [_q(), _q(), _q(_pic(good), [None, Picture(bad, "png", 10, 10, 30)]),
+          _q(Picture(bad, "png", 10, 10, 30))]
+    store, _ = PictureStore.load(qs, tmp_path)
+    assert len(store.errors) == 1
+    assert store.errors[0].startswith("question 3, option 2: picture figures/x/bad.png: cannot open the picture: ")
+
+
+def test_store_warning_names_question_and_relative_path(tmp_path, monkeypatch):
+    import simple_ars.pictures as pictures
+    monkeypatch.setattr(pictures, "PICTURE_WARN_BYTES", 10)
+    path = tmp_path / "p.jpg"
+    path.write_bytes(small_jpeg())
+    _, warnings = PictureStore.load([_q(), _q(_pic(path))], tmp_path)
+    assert warnings[0].startswith("question 2: picture p.jpg is still ")
+
+
+@pytest.mark.parametrize("exc", [SyntaxError("bad exif"), Exception("odd")])
+def test_strange_exif_is_a_clean_error(tmp_path, monkeypatch, exc):
+    import simple_ars.pictures as pictures
+
+    def boom(img):
+        raise exc
+    monkeypatch.setattr(pictures, "_upright_size", boom)
+    path = tmp_path / "p.png"
+    path.write_bytes(_save(Image.new("RGB", (10, 10), "red"), "PNG"))
+    store, _ = PictureStore.load([_q(_pic(path))], tmp_path)
+    assert len(store.errors) == 1 and store.errors[0].startswith("question 1: picture p.png: cannot read the picture")
+    assert pictures.data_url(_pic(path)) is None

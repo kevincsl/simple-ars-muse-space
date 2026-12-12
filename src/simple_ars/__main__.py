@@ -117,7 +117,7 @@ def main(argv: list[str] | None = None) -> None:
             print(f"  - {err}", file=sys.stderr)
         sys.exit(2)
     base_dir = Path(args.questions).resolve().parent
-    pictures, picture_warnings = PictureStore.load(qfile.questions)
+    pictures, picture_warnings = PictureStore.load(qfile.questions, base_dir)
     if pictures.errors:
         print(f"Question file {args.questions} has errors:", file=sys.stderr)
         for err in pictures.errors:

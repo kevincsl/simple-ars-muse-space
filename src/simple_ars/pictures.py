@@ -201,7 +201,10 @@ def shrink(data: bytes) -> Sent:
     img = _open(data)
     original_kind = "png" if img.format == "PNG" else "jpg"
     original_width, original_height = img.size
-    width, height = _upright_size(img)
+    try:
+        width, height = _upright_size(img)
+    except Exception as e:  # a strange EXIF block
+        raise ValueError(f"cannot read the picture: {e}") from e
     as_is = Sent(data, original_kind, width, height, len(data), original_kind,
                  original_width, original_height)
     if len(data) <= SEND_TARGET_BYTES:
@@ -230,6 +233,11 @@ def _size_text(n: int) -> str:
     return f"{n / 1024 / 1024:.1f} MB" if n >= 1024 * 1024 else f"{max(1, round(n / 1024))} KB"
 
 
+def _shown(p: Path, base_dir: Path | None) -> Path:
+    """The path relative to the question file's folder when it is inside it."""
+    return p.relative_to(base_dir) if base_dir and p.is_relative_to(base_dir) else p
+
+
 class PictureStore:
     """The pictures of a run, shrunk once at start and kept in memory under their hash."""
 
@@ -239,23 +247,33 @@ class PictureStore:
         self.errors: list[str] = []  # files that cannot be read or shrunk; the question file can't be used
 
     @classmethod
-    def load(cls, questions: Iterable[Question]) -> tuple[PictureStore, list[str]]:
+    def load(cls, questions: Iterable[Question],
+             base_dir: Path | None = None) -> tuple[PictureStore, list[str]]:
+        """Messages name the first question (and option) that uses each file, with the path as
+        written relative to base_dir (the question file's folder)."""
         store, warnings = cls(), []
-        for q in questions:
-            for pic in (q.image, *q.option_images):
+        for i, q in enumerate(questions):
+            labelled = [(f"question {i + 1}", q.image),
+                        *((f"question {i + 1}, option {j + 1}", p) for j, p in enumerate(q.option_images))]
+            for where, pic in labelled:
                 if pic is None or not pic.kind or pic.path in store._by_path:
                     continue
+                shown = _shown(pic.path, base_dir)
                 try:
                     sent = shrink(pic.path.read_bytes())
-                except (OSError, ValueError) as e:
-                    store.errors.append(f"picture {pic.path}: cannot read it: {getattr(e, 'strerror', None) or e}")
+                except OSError as e:
+                    store.errors.append(f"{where}: picture {shown}: cannot read it: {e.strerror or e}")
+                    store._by_path[pic.path] = ("", None)  # type: ignore[assignment]
+                    continue
+                except ValueError as e:
+                    store.errors.append(f"{where}: picture {shown}: {e}")
                     store._by_path[pic.path] = ("", None)  # type: ignore[assignment]
                     continue
                 name = f"{hashlib.sha256(sent.data).hexdigest()[:10]}.{sent.kind}"
                 store._by_path[pic.path] = (name, sent)
                 store._by_name[name] = sent
                 if len(sent.data) > PICTURE_WARN_BYTES:
-                    warnings.append(f"picture {pic.path} is still {_size_text(len(sent.data))} after "
+                    warnings.append(f"{where}: picture {shown} is still {_size_text(len(sent.data))} after "
                                     f"shrinking; phones will be slow to load it")
         store._by_path = {p: v for p, v in store._by_path.items() if v[1] is not None}
         return store, warnings
@@ -292,20 +310,16 @@ class PictureStore:
             return None, []
         total = sum(len(s.data) for _, s in files)
         shrunk = [s for _, s in files if s.shrunk]
-        line = f"pictures: {len(files)} file{'s' if len(files) != 1 else ''}, {total / 1024 / 1024:.1f} MB as sent"
+        line = f"pictures: {len(files)} file{'s' if len(files) != 1 else ''}, {_size_text(total)} as sent"
         if shrunk:
-            line += (f" ({len(shrunk)} shrunk from "
-                     f"{sum(s.original_size for s in shrunk) / 1024 / 1024:.1f} MB)")
+            line += f" ({len(shrunk)} shrunk from {_size_text(sum(s.original_size for s in shrunk))})"
         line += "; every phone downloads these during the quiz"
-        def shown(p: Path) -> Path:
-            return p.relative_to(base_dir) if base_dir and p.is_relative_to(base_dir) else p
-
-        details = [f"  {shown(p)}: {_size_text(s.original_size)} {s.original_kind.upper()} "
+        details = [f"  {_shown(p, base_dir)}: {_size_text(s.original_size)} {s.original_kind.upper()} "
                    f"{s.original_width}×{s.original_height} -> {_size_text(len(s.data))} "
                    f"{s.kind.upper()} {s.width}×{s.height}"
                    for p, (_, s) in self._by_path.items() if s.shrunk]
         warnings = []
         if total > PICTURES_TOTAL_WARN_BYTES:
-            warnings.append(f"the pictures add up to {total / 1024 / 1024:.1f} MB as sent; "
+            warnings.append(f"the pictures add up to {_size_text(total)} as sent; "
                             f"every phone downloads all of them, so over 10 MB can be slow on a weak network")
         return "\n".join([line, *details]), warnings

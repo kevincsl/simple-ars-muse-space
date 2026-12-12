@@ -151,7 +151,7 @@ questions:
         <li>Otherwise it is sent as a JPEG (on white where the PNG was transparent), at lower quality and then smaller sizes until it fits. Phone photos are turned the right way up.</li>
       </ul>
       <p>Your own picture files are never changed. <code>uv run simple-ars --check questions/my-quiz.yaml</code> shows the total and every picture it shrank:</p>
-<pre><code>pictures: 9 files, 0.8 MB as sent (3 shrunk from 6.4 MB); every phone downloads these during the quiz
+<pre><code>pictures: 9 files, 819 KB as sent (3 shrunk from 6.4 MB); every phone downloads these during the quiz
   figures/my-quiz/q2.png: 2.1 MB PNG 3000×2000 -> 96 KB PNG 1600×1067</code></pre>
     </div>
     <p><b>Pictures cost bandwidth.</b> Every phone downloads every picture. simple_ars keeps each one small, but with many pictures and many phones the total still adds up: use fewer pictures, or a fast network. <code>--check</code> warns when the pictures add up to more than 10 MB.</p>

@@ -124,7 +124,7 @@ def test_check_prints_picture_total(tmp_path, capsys):
     f = _pictures_file(tmp_path, {"a.png": None, "b.png": None})
     assert _run_check(["--check", str(f)]) == 0
     out = capsys.readouterr().out
-    assert "pictures: 2 files, " in out and "MB as sent; every phone downloads these during the quiz" in out
+    assert "pictures: 2 files, 1 KB as sent; every phone downloads these during the quiz\n" in out
     assert "shrunk" not in out
 
 
@@ -146,4 +146,4 @@ def test_check_broken_picture_is_an_error(tmp_path, capsys):
     f = _pictures_file(tmp_path, {"a.png": png_bytes(100, 50)[:40], "b.png": None})
     assert _run_check(["--check", str(f)]) == 2
     err = capsys.readouterr().err
-    assert "has errors" in err and "a.png" in err
+    assert "has errors" in err and ": picture a.png: cannot open the picture" in err

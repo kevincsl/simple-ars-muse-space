@@ -23,10 +23,13 @@ Students read the pictures **on their phones** (Samson, 2026-12-12), so phones m
 - On phones, a tap on any picture opens it full screen inside the page, with pinch zoom. It never opens a new tab.
 - Phones load the **next** question's pictures ahead of time, so the pictures are already there when the presenter
   presses Next, without showing anything further ahead (Samson, 2026-12-12, see Early loading).
-- `simple-ars --check` catches missing, wrong-type and oversized pictures, and reports the total picture weight.
-- The `/make-ars-questions` skill shrinks pictures when it writes a question file.
-- README and the website (both languages) say plainly that pictures cost bandwidth: make them small or use a fast
-  network. That is the teacher's responsibility (Samson).
+- **simple_ars shrinks large pictures itself** (Samson, 2026-12-12), in memory, so no teacher has to resize
+  anything. The teacher's files are never changed. Rules under "Shrinking".
+- `simple-ars --check` catches missing, wrong-type and oversized pictures, and reports what is shrunk and the total
+  size phones will download.
+- README and the website (both languages) say plainly that pictures cost bandwidth: simple_ars keeps each picture
+  small, but every phone downloads every picture, so use fewer pictures or a fast network. That is the teacher's
+  responsibility (Samson).
 
 ## Non-goals
 
@@ -35,7 +38,8 @@ Students read the pictures **on their phones** (Samson, 2026-12-12), so phones m
 - SVG, GIF, WebP or other formats.
 - Pictures on scoreboard items, or in typed answers.
 - Cropping figures out of a PDF. That is the teacher's work for now (possibly a later skill feature).
-- Resizing pictures on the server. The server only checks and serves what it is given.
+- Changing, replacing or writing next to the teacher's picture files.
+- A picture cache on disk. Shrinking runs at every start; add a cache only if start-up turns out slow.
 
 ## Anti-goals
 
@@ -49,6 +53,9 @@ Students read the pictures **on their phones** (Samson, 2026-12-12), so phones m
 - **A. Read every picture once at start, serve it from memory under a content-hash URL with an immutable cache
   header, like the theme logo (chosen).** `--check` and start-up catch problems before class; a phone never downloads
   the same file twice, even when a 題組 reuses one figure or the phone page reloads on the next question.
+- Shrinking: done by simple_ars at start with **Pillow** (new dependency; Python's standard library cannot decode
+  or encode JPEG/PNG). Chosen over relying on the skill or the teacher (Samson, 2026-12-12). Pillow is a required
+  dependency, not optional, so a question file behaves the same on every computer.
 - B. Serve the files from disk on each request. No start-up memory, but no free caching, no early check, and a file
   edited during the talk would change under the audience. Rejected.
 - Zoom in a new tab or the browser's own image viewer: ruled out by the phone-page rules and by Samson (a new tab
@@ -83,17 +90,36 @@ Students read the pictures **on their phones** (Samson, 2026-12-12), so phones m
 ### Checks (load and `--check`)
 
 Errors (with the question number and the path): file not found, not a file, extension not `.png/.jpg/.jpeg`, the
-file's first bytes are not a PNG or JPEG signature, larger than 2 MB, `image:` on a scoreboard item, an option
-mapping without `image`, more than one picture (e.g. a list) where one is allowed.
+file's first bytes are not a PNG or JPEG signature, an original file larger than 20 MB, a picture Pillow cannot
+open (broken file, or over Pillow's pixel limit), `image:` on a scoreboard item, an option mapping without `image`,
+more than one picture (e.g. a list) where one is allowed.
 
-Warnings: a picture over 300 KB; a picture whose long side is over 2000 px (width and height are read from the
-PNG/JPEG header with the standard library, no new dependency). `--check` always prints one line with the total, e.g.
-`pictures: 38 files, 3.1 MB; every phone downloads these during the quiz`, and warns when the total is over 10 MB.
+Warnings: a picture still over 300 KB after shrinking (rare). `--check` always prints one line with the total as
+sent, e.g. `pictures: 38 files, 2.4 MB as sent (12 shrunk from 19.6 MB); every phone downloads these during the
+quiz`, lists each shrunk picture (`figures/q49.png: 1.2 MB PNG 3000×2000 -> 96 KB PNG 1600×1067`), and warns when
+the total as sent is over 10 MB.
+
+### Shrinking
+
+Done once per distinct file at start (and by `--check`), in memory; the original file is never touched.
+
+1. A picture of **150 KB or less** is sent exactly as it is, PNG or JPEG, whatever its pixel size.
+2. A **PNG over 150 KB** is scaled so its long side is at most 1600 px (never enlarged) and saved again as PNG,
+   optimized, with a palette when it has few colors. If that is 150 KB or less, it stays PNG (crisp line
+   drawings, the usual case for figures from review sheets).
+3. Otherwise it becomes **JPEG**: transparent areas placed on white, quality 80, then 70 and 60 while still over
+   150 KB, then the long side cut by 20% steps down to 800 px.
+4. A **JPEG over 150 KB** goes through step 3 directly (scaled to at most 1600 px first). The EXIF orientation is
+   applied first, so phone photos are not sideways.
+5. The smaller of the original and the result is sent. If even the last step is over 300 KB, it is sent with a
+   warning.
+
+Width and height sent to the pages are those of the picture as sent.
 
 ### Server
 
-- At start, each distinct picture file is read once, hashed (sha256, first 10 hex) and kept in memory with its type,
-  width and height. Served at `/pic/<hash>.<png|jpg>` with `Cache-Control: public, max-age=31536000, immutable`,
+- At start, each distinct picture file is read and shrunk once (see Shrinking); the bytes as sent are hashed
+  (sha256, first 10 hex) and kept in memory with their type, width and height. Served at `/pic/<hash>.<png|jpg>` with `Cache-Control: public, max-age=31536000, immutable`,
   `X-Content-Type-Options: nosniff` and the right content type. Unknown names: 404.
 - The question state sent to phones and the presenter gets, only when there are pictures:
   `image: {url, w, h}` on the question and `option_images: [ {url, w, h} | null, … ]`. Width and height let the
@@ -143,14 +169,12 @@ shown alone.
 ### Skill: `/make-ars-questions`
 
 - Learns `image:` and the three option forms, and the letter and `answer:`-by-number rules.
-- When pictures are given, it shrinks them before writing the file: long side at most 1600 px; PNG for line drawings
-  (reduce colours where possible), JPEG about quality 80 for photos; aim under 150 KB each (Samson). It uses what the platform
-  has (Python with Pillow, or `sips` on macOS); if nothing can resize, it says so and leaves the files as they are.
+- It copies the pictures as given; simple_ars shrinks them itself, so the skill needs no resizing tools.
 - It puts pictures in a subfolder next to the question file (e.g. `figures/`) and runs `--check` when it can.
 - **Where it can't write into the teacher's folders** (Claude Desktop chat, claude.ai, the downloaded skill zip), it
-  returns **one zip** with the question file and its `figures/` folder of shrunk pictures, to be unzipped into
+  returns **one zip** with the question file and its `figures/` folder, to be unzipped into
   `questions/`, so every path matches (Samson, 2026-12-12). In Claude Code it writes the files directly.
-- Tells the teacher the total size and the bandwidth note.
+- Tells the teacher the `--check` picture line (when it can run it) and the bandwidth note.
 
 ### Docs, samples, website
 
@@ -161,7 +185,10 @@ shown alone.
   Added to the `.gitignore` allow-list and CLAUDE.md's sample list.
 - README: a short "Pictures" section, with the bandwidth note.
 - Website: the question-file reference pages (`site/question-file.html`, `site/zh-tw/question-file.html`) explain
-  `image:` and option forms with the bandwidth note; the home pages get one line too. New screenshots of a picture
+  `image:` and option forms with the bandwidth note, and **say clearly that simple_ars shrinks large pictures by
+  itself**: the rules in plain words (150 KB or less sent as is; bigger ones scaled to 1600 px, PNG kept when it
+  stays small, else JPEG), that the teacher's files are never changed, and that `--check` shows what was shrunk
+  (Samson, 2026-12-12: people won't know otherwise); the home pages get one line too. New screenshots of a picture
   question on the projector and a phone, and of the zoom view (`tools/site/screens.py`).
 - `CHANGELOG.md` under Unreleased; CLAUDE.md status line.
 

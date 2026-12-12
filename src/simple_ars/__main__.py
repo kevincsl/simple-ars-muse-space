@@ -23,6 +23,7 @@ from .antigravity import DEFAULT_MODEL as AGY_DEFAULT_MODEL, SORT_MODEL as AGY_S
 from .antigravity import AgyRunner, tools_locked
 from .apirunners import ENV_MODEL, ApiSettings, load_env_file, make_api_runner
 from .grouping import ClaudeRunner, Grouper, check_available, console
+from .pictures import PictureStore
 from .questions import QuestionFileError, load_questions
 from .report import offer_report
 from .state import Engine
@@ -115,15 +116,28 @@ def main(argv: list[str] | None = None) -> None:
         for err in e.errors:
             print(f"  - {err}", file=sys.stderr)
         sys.exit(2)
+    base_dir = Path(args.questions).resolve().parent
+    pictures, picture_warnings = PictureStore.load(qfile.questions)
+    if pictures.errors:
+        print(f"Question file {args.questions} has errors:", file=sys.stderr)
+        for err in pictures.errors:
+            print(f"  - {err}", file=sys.stderr)
+        sys.exit(2)
+    picture_line, total_warnings = pictures.summary(base_dir)
+    warnings = [*warnings, *picture_warnings, *total_warnings]
     if args.check:
         kinds = [k for k, on in (("party", qfile.named), ("quiz", qfile.has_quiz)) if on] or ["talk"]
         print(f"OK: {args.questions}: {len(qfile.questions)} questions ({', '.join(kinds)}), "
               f"language {qfile.language}")
+        if picture_line:
+            print(picture_line)
         for w in warnings:
             print(f"  warning: {w}")
         sys.exit(0)
     for w in warnings:
         print(f"warning: {w}", file=sys.stderr)
+    if picture_line:
+        print(picture_line.split("\n")[0], flush=True)  # Task 5 passes `pictures` to create_app
 
     question_file = str(Path(args.questions).resolve())
     snap = None

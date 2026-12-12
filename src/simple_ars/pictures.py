@@ -224,6 +224,7 @@ class PictureStore:
     def __init__(self) -> None:
         self._by_path: dict[Path, tuple[str, Sent]] = {}  # resolved path -> (url name, sent)
         self._by_name: dict[str, Sent] = {}
+        self.errors: list[str] = []  # files that cannot be read or shrunk; the question file can't be used
 
     @classmethod
     def load(cls, questions: Iterable[Question]) -> tuple[PictureStore, list[str]]:
@@ -235,7 +236,7 @@ class PictureStore:
                 try:
                     sent = shrink(pic.path.read_bytes())
                 except (OSError, ValueError) as e:
-                    warnings.append(f"picture {pic.path}: cannot read it: {getattr(e, 'strerror', None) or e}")
+                    store.errors.append(f"picture {pic.path}: cannot read it: {getattr(e, 'strerror', None) or e}")
                     store._by_path[pic.path] = ("", None)  # type: ignore[assignment]
                     continue
                 name = f"{hashlib.sha256(sent.data).hexdigest()[:10]}.{sent.kind}"
@@ -272,18 +273,22 @@ class PictureStore:
             out.extend(u for u in self.urls(q) if u not in out)
         return out
 
-    def summary(self) -> tuple[str | None, list[str]]:
+    def summary(self, base_dir: Path | None = None) -> tuple[str | None, list[str]]:
+        """First line, then one detail line per shrunk file (paths relative to base_dir when inside it)."""
         files = list(self._by_path.values())
         if not files:
             return None, []
         total = sum(len(s.data) for _, s in files)
         shrunk = [s for _, s in files if s.shrunk]
-        line = f"pictures: {len(files)} files, {total / 1024 / 1024:.1f} MB as sent"
+        line = f"pictures: {len(files)} file{'s' if len(files) != 1 else ''}, {total / 1024 / 1024:.1f} MB as sent"
         if shrunk:
             line += (f" ({len(shrunk)} shrunk from "
                      f"{sum(s.original_size for s in shrunk) / 1024 / 1024:.1f} MB)")
         line += "; every phone downloads these during the quiz"
-        details = [f"  {p}: {_size_text(s.original_size)} {s.original_kind.upper()} "
+        def shown(p: Path) -> Path:
+            return p.relative_to(base_dir) if base_dir and p.is_relative_to(base_dir) else p
+
+        details = [f"  {shown(p)}: {_size_text(s.original_size)} {s.original_kind.upper()} "
                    f"{s.original_width}×{s.original_height} -> {_size_text(len(s.data))} "
                    f"{s.kind.upper()} {s.width}×{s.height}"
                    for p, (_, s) in self._by_path.items() if s.shrunk]

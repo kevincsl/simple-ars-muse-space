@@ -141,7 +141,7 @@ def test_small_jpeg_with_exif_rotation_reports_upright_size(tmp_path):
     path.write_bytes(data)
     store, _ = PictureStore.load([_q(_pic(path))])
     text, _ = store.summary()
-    assert text.startswith("pictures: 1 files, ") and "shrunk" not in text and len(text.splitlines()) == 1
+    assert text.startswith("pictures: 1 file, ") and "shrunk" not in text and len(text.splitlines()) == 1
 
 
 def _exif(orientation):
@@ -207,7 +207,8 @@ def test_store_without_pictures_and_unreadable(tmp_path):
     broken = tmp_path / "b.png"
     broken.write_bytes(png_bytes(10, 10)[:30])
     store, warnings = PictureStore.load([_q(Picture(broken, "png", 10, 10, 30))])
-    assert len(warnings) == 1 and "b.png" in warnings[0] and store.summary()[0] is None
+    assert warnings == [] and len(store.errors) == 1 and "b.png" in store.errors[0]
+    assert store.summary()[0] is None
 
 
 def test_store_warns_over_300_kb_and_over_10_mb(tmp_path, monkeypatch):

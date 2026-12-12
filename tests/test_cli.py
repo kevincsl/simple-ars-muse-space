@@ -102,3 +102,48 @@ def test_ai_api_options(monkeypatch, capsys):
     assert parse_args(["q.yaml", "--ai", "anthropic", "--ai-model", "claude-haiku-5-5"]).ai == "anthropic"
     with pytest.raises(SystemExit):
         parse_args(["q.yaml", "--ai-model", "x"])  # --ai claude takes no model
+
+
+def _pictures_file(tmp_path, pics):
+    import io
+
+    from PIL import Image
+    out = io.BytesIO()
+    Image.new("RGB", (100, 50), "navy").save(out, "PNG")
+    for name, data in pics.items():
+        (tmp_path / name).write_bytes(out.getvalue() if data is None else data)
+    f = tmp_path / "q.yaml"
+    f.write_text("title: T\nquestions:\n"
+                 "  - id: a\n    type: choice\n    title: Q\n    image: a.png\n    options: [x, y]\n"
+                 "  - id: b\n    type: choice\n    title: Q2\n    image: a.png\n"
+                 "    options: [{image: b.png}, {image: b.png}]\n", encoding="utf-8")
+    return f
+
+
+def test_check_prints_picture_total(tmp_path, capsys):
+    f = _pictures_file(tmp_path, {"a.png": None, "b.png": None})
+    assert _run_check(["--check", str(f)]) == 0
+    out = capsys.readouterr().out
+    assert "pictures: 2 files, " in out and "MB as sent; every phone downloads these during the quiz" in out
+    assert "shrunk" not in out
+
+
+def test_check_shows_shrunk_picture_with_relative_path(tmp_path, capsys):
+    from test_pictures import line_drawing_png
+    f = _pictures_file(tmp_path, {"a.png": line_drawing_png(6000, 4000), "b.png": None})
+    assert _run_check(["--check", str(f)]) == 0
+    out = capsys.readouterr().out
+    assert "(1 shrunk from" in out and "\n  a.png: " in out
+
+
+def test_check_without_pictures_has_no_pictures_line(capsys):
+    assert _run_check(["--check", "questions/sample.yaml"]) == 0
+    assert "pictures:" not in capsys.readouterr().out
+
+
+def test_check_broken_picture_is_an_error(tmp_path, capsys):
+    from conftest import png_bytes
+    f = _pictures_file(tmp_path, {"a.png": png_bytes(100, 50)[:40], "b.png": None})
+    assert _run_check(["--check", str(f)]) == 2
+    err = capsys.readouterr().err
+    assert "has errors" in err and "a.png" in err

@@ -1,3 +1,7 @@
+import struct
+import zlib
+from pathlib import Path
+
 import pytest
 
 from simple_ars.questions import parse_questions
@@ -179,3 +183,25 @@ def _no_developer_env_file(monkeypatch):
     for name in ("SIMPLE_ARS_AI_BASE_URL", "SIMPLE_ARS_AI_API_KEY", "SIMPLE_ARS_AI_MODEL",
                  "SIMPLE_ARS_AI_SORT_MODEL", "SIMPLE_ARS_AI_TIMEOUT", "SIMPLE_ARS_AI_REASONING_EFFORT"):
         monkeypatch.delenv(name, raising=False)
+
+
+def png_bytes(w: int, h: int) -> bytes:
+    """A minimal PNG: signature plus an IHDR chunk (enough for header checks, not for decoding)."""
+    ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + struct.pack(">I", len(ihdr)) + b"IHDR" + ihdr
+            + struct.pack(">I", zlib.crc32(b"IHDR" + ihdr)))
+
+
+def jpeg_bytes(w: int, h: int) -> bytes:
+    """A minimal JPEG: SOI, an APP0 segment, a SOF0 segment with the size, EOI."""
+    app0 = b"JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
+    sof = struct.pack(">BHHB", 8, h, w, 1) + b"\x01\x11\x00"
+    return (b"\xff\xd8" + b"\xff\xe0" + struct.pack(">H", len(app0) + 2) + app0
+            + b"\xff\xc0" + struct.pack(">H", len(sof) + 2) + sof + b"\xff\xd9")
+
+
+def write_png(path: Path, w: int = 100, h: int = 50) -> Path:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(png_bytes(w, h))
+    return path

@@ -2,8 +2,9 @@
 
 Builds its own question file and pictures in a temporary folder, runs the app on 127.0.0.1:8798 (no tunnel,
 no AI), and checks with a 390x844 phone: picture size and shape, lettered option tiles in 2 columns, tap a
-picture to zoom (never a vote), closing the zoom view, voting by the letter area, loading one question ahead
-only when allowed, page size, and that a file without pictures looks as before. A 1280x720 presenter page
+picture to zoom (never a vote), closing the zoom view, choosing by the white area beside a tall picture or by
+the letter area, loading one question ahead only when allowed, page size, and that a file without pictures
+looks as before. A 1280x720 presenter page
 checks the projector: nothing outside the stage, QR code visible, question picture right of the title,
 letters on tiles and bars, a small picture in each picture option's bar, every picture loaded at start.
 Screenshots of the projector go to $TMPDIR/pictures_check_*.png.
@@ -257,6 +258,27 @@ async def main():
         await phone.wait_for_timeout(200)
         check("zoom: tap outside the picture closes it", await phone.locator(".zoom").count() == 0)
         check("zoom: still no vote", len(engine.session.votes) == 0 and await send.is_disabled())
+
+        # ---- the white area beside a tall picture selects; only the picture itself zooms ----
+        area, pic = phone.locator(".tile .area").nth(1), phone.locator(".tile .pic").nth(1)
+        ab, pb = await area.bounding_box(), await pic.bounding_box()
+        check("tile B: its tall picture is narrower than its tile", pb["width"] < ab["width"] - 16 - 8,
+              (round(pb["width"]), round(ab["width"])))
+        await phone.touchscreen.tap(ab["x"] + 4, pb["y"] + pb["height"] / 2)
+        await phone.wait_for_timeout(200)
+        check("tile B: tapping beside the picture opens no zoom", await phone.locator(".zoom").count() == 0)
+        check("tile B: tapping beside the picture selects it",
+              await phone.locator(".tile .opt").nth(1).get_attribute("aria-pressed") == "true")
+        await phone.locator(".tile .opt").nth(0).tap()
+        await pic.tap()
+        await phone.wait_for_timeout(200)
+        check("tile B: tapping the picture opens the zoom", await phone.locator(".zoom img").is_visible())
+        pressed = [await b.get_attribute("aria-pressed") for b in await phone.locator(".opt").all()]
+        check("tile B: tapping the picture does not change the choice", pressed == ["true", "false", "false", "false"],
+              pressed)
+        await phone.locator(".zoom .close").tap()
+        await phone.wait_for_timeout(200)
+        check("tile B: still no vote", len(engine.session.votes) == 0)
 
         # ---- the letter area selects; Send works ----
         await phone.locator(".tile .opt").nth(1).tap()

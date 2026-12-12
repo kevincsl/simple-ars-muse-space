@@ -106,13 +106,15 @@ function picture(p, vh) {
   img.style.width = vh ? `min(100%, ${p.w}px, ${(vh * p.w / p.h).toFixed(2)}vh)` : `min(100vw, ${(100 * p.w / p.h).toFixed(2)}vh)`;
   return img;
 }
-// A picture is its own button: tapping it opens the zoom view and never selects or sends a vote.
+// A picture is its own button, just as big as the picture: tapping it opens the zoom view and never selects or
+// sends a vote.
 function picButton(p, cls, vh) {
-  const b = el("button", cls);
+  const b = el("button", cls), img = picture(p, vh);
   b.type = "button";
   b.setAttribute("aria-label", (UI.enlarge || ["Show larger"]).join(" "));
-  b.append(picture(p, vh));
-  b.onclick = () => zoom(p);
+  b.style.width = img.style.width; img.style.width = "100%";
+  b.append(img);
+  b.onclick = (e) => { e.stopPropagation(); zoom(p); };
   return b;
 }
 // Zoom view: the picture fitted to the screen, pinch to zoom (1-6x), drag to pan; Close or a tap outside closes it.
@@ -144,7 +146,8 @@ function zoom(p) {
 }
 const letterOf = (i) => String.fromCharCode(65 + i);
 // Option buttons. With option pictures (decisions.md Q42): lettered tiles in 2 columns, each a picture button
-// (zoom) above a select button with the letter and the text (none for picture-only options).
+// (zoom) above a select button with the letter and the text (none for picture-only options). The white area
+// around the picture selects, like the letter.
 function optionButtons(q) {
   const pics = q.option_images, only = q.picture_only || [];
   const list = el("div", pics ? "opts tiles" : "opts");
@@ -156,7 +159,12 @@ function optionButtons(q) {
     b.append(el("span", "letter", letterOf(i)));
     if (!only.includes(i)) b.append(richInto(el("span"), o, rich));
     const tile = el("div", "tile");
-    if (pics[i]) tile.append(picButton(pics[i], "pic", 25));
+    if (pics[i]) {
+      const area = el("div", "area");
+      area.append(picButton(pics[i], "pic", 25));
+      area.onclick = () => b.click(); // does nothing while the option is disabled
+      tile.append(area);
+    }
     tile.append(b);
     list.append(tile);
     return b;

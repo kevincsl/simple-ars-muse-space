@@ -372,3 +372,57 @@ def test_report_draws_math(math_run_dir):
 def test_report_without_math_has_no_math(run_dir):
     doc = report.render_html(report.load_run(run_dir))
     assert "<math" not in doc
+
+
+PICTURE_QUESTIONS = """
+title: Pictures
+language: en
+questions:
+  - id: fig
+    type: choice
+    title: Which circuit?
+    image: figs/circuit.png
+    options:
+      - image: figs/a.png
+      - Plain
+  - id: words
+    type: text
+    title: Describe it
+    image: figs/circuit.png
+"""
+
+
+@pytest.fixture
+def picture_run_dir(tmp_path):
+    from conftest import write_png
+    for name in ("circuit", "a"):
+        write_png(tmp_path / "figs" / f"{name}.png", 40, 30)
+    qpath = tmp_path / "talk.yaml"
+    qpath.write_text(PICTURE_QUESTIONS, encoding="utf-8")
+    qfile, _ = load_questions(qpath)
+    d = tmp_path / "runs" / "20261212-110000"
+    storage = RunStorage(d)
+    e = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=storage, question_file=str(qpath))
+    e.public_url = "http://test.local"
+    e.start()
+    e.action("next", None)
+    sid = e.session.id
+    e.action("start", sid)
+    e.vote(qfile.questions[0], device_id="d1", session_id=sid, option=0, ip="10.0.0.1")
+    e.action("stop", sid)
+    e.shutdown()
+    storage.close()
+    return d
+
+
+def test_report_shows_question_and_option_pictures(picture_run_dir):
+    doc = report.render_html(report.load_run(picture_run_dir))
+    assert doc.count("data:image/png;base64,") == 2  # question picture + option thumbnail
+    assert '<td class="lab"><img class="thumb"' in doc and "> A</td>" in doc
+
+
+def test_report_still_builds_when_the_picture_files_are_gone(picture_run_dir, tmp_path):
+    import shutil
+    shutil.rmtree(tmp_path / "figs")
+    doc = report.render_html(report.load_run(picture_run_dir))
+    assert "<img" not in doc and ">A</td>" in doc

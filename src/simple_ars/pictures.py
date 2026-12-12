@@ -1,6 +1,7 @@
 """Pictures in questions: checking PNG and JPEG files (type from the file itself, size)."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import io
 import struct
@@ -102,6 +103,17 @@ def check_picture(value: object, base_dir: Path | None,
         return None, [f"{where}: not a PNG or JPEG file: {path}"], []
     kind, width, height = found
     return Picture(path, kind, width, height, size), [], []
+
+
+def data_url(pic: Picture | None) -> str | None:
+    """The picture as a data: URL (shrunk, read from disk now), or None if it is gone or no longer PNG/JPEG."""
+    if pic is None or not pic.kind:
+        return None
+    try:
+        sent = shrink(pic.path.read_bytes())
+    except (OSError, ValueError):
+        return None
+    return f"data:{MEDIA_TYPES[sent.kind]};base64,{base64.b64encode(sent.data).decode('ascii')}"
 
 
 # ---------------------------------------------------------------- shrinking and the store

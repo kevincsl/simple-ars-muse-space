@@ -30,7 +30,8 @@ from typing import Any, Awaitable, Callable
 
 from .grouping import GroupingError, clean_label, parse_output
 from .mathtext import to_mathml
-from .questions import QuestionFileError, load_questions
+from .pictures import data_url
+from .questions import QuestionFileError, load_questions, parse_questions
 from .storage import now_iso
 
 SUMMARY_TIMEOUT = 240.0  # one call over every answer of the talk, with a better model than grouping's
@@ -178,6 +179,8 @@ class Round:
     picked: int = 0
     brief: str = ""
     by_name: list[dict] = field(default_factory=list)  # named runs: {"name", "answer", "correct", "seconds", "hidden"}
+    image: str = ""  # data: URL of the question picture
+    option_images: list[str] = field(default_factory=list)  # one data: URL ("" if none) per option
 
 
 @dataclass
@@ -261,7 +264,13 @@ def load_run(run_dir: str | Path) -> Run:
     qfile = None
     try:
         qfile, _ = load_questions(state.get("question_file") or "")
-    except (QuestionFileError, OSError):
+    except QuestionFileError:
+        # e.g. a picture file was moved away: still read the text, without checking the pictures
+        try:
+            qfile, _ = parse_questions(Path(state.get("question_file") or "").read_text(encoding="utf-8"))
+        except (QuestionFileError, OSError):
+            pass
+    except OSError:
         pass
     qs = {q.id: (i, q) for i, q in enumerate(qfile.questions)} if qfile else {}
 
@@ -303,11 +312,15 @@ def load_run(run_dir: str | Path) -> Run:
                   title=row["title"] or (q.title if q else qid), subtitle=q.subtitle if q else "",
                   started_at=row["started_at"], stopped_at=row["stopped_at"], total=int(row["total"] or 0))
         nth[sid] = asked[qid]
+        if q is not None:
+            r.image = data_url(q.image) or ""
         results = (ended.get(sid) or {}).get("results") or {}
         if r.type == "choice":
             r.counts = list(results.get("counts") or [])
             if q is not None and len(q.options) == len(r.counts):
                 r.options = list(q.options)
+                if q.option_images:
+                    r.option_images = [data_url(p) or "" for p in q.option_images]
             else:
                 r.options = [tr("option", language, n=i + 1) for i in range(len(r.counts))]
         else:
@@ -476,6 +489,8 @@ table.bars { width: 100%; border-collapse: collapse; }
 table.bars td { padding: 1.2mm 0; vertical-align: middle; }
 td.lab { width: 44%; padding-right: 3mm !important; font-size: 9pt; }
 td.bar { white-space: nowrap; }
+img.qpic { max-height: 60mm; max-width: 100%; }
+img.thumb { height: 12mm; vertical-align: middle; margin-right: 2mm; }
 .fill { display: inline-block; height: 4.2mm; background: #257de0; border-radius: 0 4px 4px 0;
   vertical-align: middle; min-width: 1px; }
 .val { margin-left: 2mm; font-size: 9pt; font-variant-numeric: tabular-nums; vertical-align: middle; }
@@ -526,14 +541,17 @@ def R(run: Run, text: str) -> str:
     return "".join(to_mathml(x["m"]) if "m" in x else E(x["t"]) for x in segs)
 
 
-def _bars(rows: list[tuple[str, int]], total: int, pct: bool = True, esc: Callable[[str], str] | None = None) -> str:
+def _bars(rows: list[tuple[str, int]], total: int, pct: bool = True, esc: Callable[[str], str] | None = None,
+          thumbs: list[str] | None = None) -> str:
     if not rows:
         return ""
     top = max([v for _, v in rows] + [1])
     out = ['<table class="bars">']
     for label, v in rows:
         p = f' <span class="pct">{100 * v / total:.0f}%</span>' if pct and total else ""
-        out.append(f'<tr><td class="lab">{(esc or E)(label)}</td><td class="bar"><div class="fill" '
+        thumb = thumbs[len(out) - 1] if thumbs and len(out) - 1 < len(thumbs) else ""
+        img = f'<img class="thumb" src="{thumb}" alt=""> ' if thumb else ""
+        out.append(f'<tr><td class="lab">{img}{(esc or E)(label)}</td><td class="bar"><div class="fill" '
                    f'style="width:{84 * v / top:.1f}%"></div><span class="val">{v}{p}</span></td></tr>')
     out.append("</table>")
     return "".join(out)
@@ -612,6 +630,8 @@ def render_html(run: Run, summary: dict | None = None, ai_label: str = "") -> st
              f"<h2>{R(run, r.title)}</h2>"]
         if r.subtitle:
             h.append(f'<p class="zh">{R(run, r.subtitle)}</p>')
+        if r.image:
+            h.append(f'<p><img class="qpic" src="{r.image}" alt=""></p>')
         start, stop = _t(r.started_at), _t(r.stopped_at)
         dur = ""
         if start and stop:
@@ -623,7 +643,7 @@ def render_html(run: Run, summary: dict | None = None, ai_label: str = "") -> st
         if r.total == 0:
             h.append(f'<p class="rest">{E(tr("no_answers", lang))}</p>')
         elif r.type == "choice":
-            h.append(_bars(list(zip(r.options, r.counts)), r.total, esc=lambda t: R(run, t)))
+            h.append(_bars(list(zip(r.options, r.counts)), r.total, esc=lambda t: R(run, t), thumbs=r.option_images))
         else:
             rows = [(t["label"], t["count"]) for t in r.terms if not t["hidden"]]
             if rows:

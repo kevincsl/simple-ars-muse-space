@@ -125,8 +125,8 @@ Width and height sent to the pages are those of the picture as sent.
   `image: {url, w, h}` on the question and `option_images: [ {url, w, h} | null, … ]`. Width and height let the
   pages reserve the right space before the picture arrives, so nothing jumps.
 - `next_pictures`: the URLs of the next question's pictures (question picture and option pictures). The server sends
-  it only when phones may load ahead (see Early loading); otherwise the key is absent. It is in `/api/current` and
-  `/api/meta` for the landing page and in the question state. Phones never get URLs of any question further ahead.
+  it only when phones may load ahead (see Early loading); otherwise the key is absent. It is in `/api/current` (which the
+  landing page polls) and in the question state. Phones never get URLs of any question further ahead.
   Files without pictures get no new keys.
 - `--resume` re-reads the pictures from the question file as it is now.
 

@@ -30,6 +30,8 @@ It runs on your laptop. Phones reach it through a free Cloudflare Quick Tunnel: 
 
 With Claude Code or Antigravity, simple-ars uses the login the CLI already has. Only `--ai openai` and `--ai anthropic` use an API key, and only from the `SIMPLE_ARS_AI_API_KEY` environment variable.
 
+Running simple-ars in Muse? You don't need any of these: Muse Spark, Muse's own AI, is set up for you automatically. See [No computer? Run it in Muse](#no-computer-run-it-in-muse).
+
 Runs on macOS, Windows 10/11 and Linux. Step-by-step install for each: [docs/user-manual.md §1](docs/user-manual.md#1-install-once).
 
 ### Without an AI CLI

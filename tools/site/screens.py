@@ -9,8 +9,10 @@ simulated phones vote over HTTP.
     uv run --with playwright python tools/site/screens.py --party    # only the party screenshots
     uv run --with playwright python tools/site/screens.py --theme    # only the theme screenshots
     uv run --with playwright python tools/site/screens.py --math     # only the math screenshots
+    uv run --with playwright python tools/site/screens.py --pictures # only the picture screenshots
 
-Needs network for `claude -p` (run outside the Claude Code sandbox; `--theme` and `--math` alone need no AI)
+Needs network for `claude -p` (run outside the Claude Code sandbox; `--theme`, `--math` and `--pictures` alone
+need no AI)
 and a Playwright Chromium (`uv run --with playwright playwright install chromium`).
 """
 
@@ -357,13 +359,63 @@ async def run_math(lang: str) -> None:
     await stop()
 
 
+PICTURES_FILE = {"en": "../../questions/sample-pictures.yaml", "zh-TW": "../../questions/sample-pictures.zh-TW.yaml"}
+
+
+async def run_pictures(lang: str) -> None:
+    """The picture sample: picture options on a phone, the zoom view, and the projector after Stop."""
+    out = ROOT / "site" / "img" / lang
+    out.mkdir(parents=True, exist_ok=True)
+    engine, _, client, act, stop = await start_app(PICTURES_FILE[lang], ai=False)
+    key = engine.presenter_key
+
+    async with async_playwright() as pw:
+        browser = await launch(pw)
+        pres = await browser.new_page(viewport={"width": 1280, "height": 720}, device_scale_factor=1.5)
+        phone_ctx = await browser.new_context(viewport={"width": 390, "height": 680}, device_scale_factor=2,
+                                              is_mobile=True, has_touch=True)
+        phone = await phone_ctx.new_page()
+
+        async def shot(page, name: str) -> None:
+            await page.wait_for_timeout(600)
+            await page.screenshot(path=str(out / f"{name}.png"))
+            print(f"  {lang}/{name}.png")
+
+        await pres.goto(f"{BASE}/present?key={key}")
+        await pres.wait_for_timeout(1500)
+        while engine.current is None or engine.current.id != "circuit":
+            await act("next")
+        await act("start")
+        token = engine.token_for(engine.current.id)
+        await phone.goto(f"{BASE}/q/{token}")
+        await phone.wait_for_timeout(1500)
+        await phone.locator(".tile .opt").nth(1).tap()  # choose B by its letter area, not the picture
+        await shot(phone, "pictures-phone")
+        await phone.locator(".tile .pic").nth(1).tap()  # a tap on the picture opens the zoom view
+        await shot(phone, "pictures-zoom")
+        await phone.locator(".zoom .close").tap()
+        for i in CHOICE_VOTES:
+            await vote(client, token, engine.session.id, option=(1, 0, 2, 3)[i])
+        await act("stop")  # a quiz question shows its bars and the correct answer after Stop
+        await pres.wait_for_timeout(2000)
+        await shot(pres, "pictures-present")
+
+        await browser.close()
+
+    await stop()
+
+
 async def main() -> None:
     args = sys.argv[1:]
     party_only = "--party" in args
     theme_only = "--theme" in args
     math_only = "--math" in args
-    for lang in [a for a in args if a not in ("--party", "--theme", "--math")] or ["en", "zh-TW"]:
+    pictures_only = "--pictures" in args
+    for lang in [a for a in args if a not in ("--party", "--theme", "--math", "--pictures")] or ["en", "zh-TW"]:
         print(lang)
+        if pictures_only:
+            await run_pictures(lang)
+            continue
         if math_only:
             await run_math(lang)
             continue
@@ -376,6 +428,7 @@ async def main() -> None:
         if not party_only:
             await run_theme(lang)
             await run_math(lang)
+            await run_pictures(lang)
 
 
 if __name__ == "__main__":

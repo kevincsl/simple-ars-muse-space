@@ -29,7 +29,8 @@ Any other top-level key is ignored with a warning. Do not add one.
 | `type` | yes | `choice`, `text` or `scoreboard`. |
 | `title` | yes | The question, 1–200 characters. |
 | `subtitle` | no | At most 200 characters. A hint ("Pick one.", "One sentence.") or a translation. |
-| `options` | `choice` only | A list of 2–8 options, each 1–80 characters. Not allowed on `text` or `scoreboard`. |
+| `options` | `choice` only | A list of 2–8 options. Each is a string of 1–80 characters, `{image: path}` (a picture only) or `{text: "...", image: path}` (text and a picture). Not allowed on `text` or `scoreboard`. See "Pictures". |
+| `image` | no | `choice` or `text` only, never on `scoreboard`. One picture shown with the question: a path to a `.png`, `.jpg` or `.jpeg` file, relative to the question file's folder. See "Pictures". |
 | `hide_results` | no | `true` or `false`. `true` hides the results (the count and bar for each option) until the presenter stops the vote; the options themselves and the total response count stay on the screen. Quiz questions (with `answer`) do the same by themselves. Not allowed on `scoreboard`. |
 | `sort_answers` | no | `text` only, 1–200 characters. An instruction for the AI to order the answers after the vote stops. Two kinds: a pick, `"pick the 3 most innovative answers"` (the picks first, highlighted), or a ranking, `"most practical first"` (all answers numbered). |
 | `time_limit` | no | `choice` or `text` only. Three kinds. **Timed**, one number, `time_limit: 20`: whole seconds to answer, 5–600; the presenter presses Start Vote, a countdown shows on the screen and on phones, and at zero the vote stops by itself. **Quick-fire**, two numbers, `time_limit: [5, 20]`: seconds to read (1–60), then seconds to answer (5–600); the Next button before it says "Next: Quick-fire", pressing it shows the question with a reading countdown, then voting opens and stops by itself. **Speed round**, reading time 0, `time_limit: [0, 20]`: the Next button says "Next: Speed round", so the host can announce it before anyone sees the question, and pressing it opens voting at once. For a speed round use at least 10 seconds to answer: phones need 1–3 seconds to reach a new question, and `--check` warns below 10. Clear Vote on a quick-fire question or speed round runs it again from the start. |
@@ -57,6 +58,57 @@ A named file without any `answer` is also fine (points for answering), and a tal
 ## Scoreboards
 
 An item with `type: scoreboard` has only `id`, `type`, `title` and an optional `subtitle`. It shows the top 10 guests when the presenter arrives on it. Scoreboards are allowed only with `audience: named` at the top of the file.
+
+## Pictures
+
+A `choice` or `text` question can have one `image:`, and each option of a `choice` question can have a picture. Never put `image` on a `scoreboard`.
+
+Option forms (mix them freely in one list):
+
+- A string: `"Paris"`.
+- A picture only: `{image: figures/<name>/q3-a.png}`. It is shown, and recorded in results, as its letter (A, B, ...).
+- Text and a picture: `{text: "Paris", image: figures/<name>/q3-b.png}`.
+
+Rules:
+
+- Only `.png`, `.jpg` and `.jpeg`. Paths are relative to the question file's folder. A missing or unreadable file, or another extension, is an error.
+- When any option of a question has a picture, all options of that question show letters (A, B, ...).
+- `answer` can point to a picture-only option only by its number (`3`). A text `answer` matches only options that have text.
+- Do not resize or convert pictures. simple_ars shrinks large ones itself at start: a picture of 150 KB or less is sent as it is; a bigger one is scaled to at most 1600 pixels, kept as PNG if that fits 150 KB, otherwise made a JPEG. The original files are never changed. An original over 20 MB is an error.
+- Phones download every picture of the quiz during the talk, one question ahead. Many pictures need a fast network; suggest fewer pictures when there are many.
+- Where you can write files, put the pictures in `questions/figures/<question-file-name-without-.yaml>/` and write paths like `figures/<name>/q3.png`. Never overwrite an existing picture file; pick another name.
+- `uv run simple-ars --check FILE` prints a line such as `pictures: 38 files, 2.4 MB as sent (12 shrunk from 19.6 MB); every phone downloads these during the quiz`, then one line per shrunk picture. Pass that line on to the presenter, with the note about fast networks if the total is large.
+
+A quiz with pictures:
+
+```yaml
+title: "Flag Quiz"
+code: "0714"
+language: en
+
+questions:
+  - id: which-flag
+    type: choice
+    title: "Which flag is this?"
+    image: figures/flag-quiz/q1.png
+    options: ["Japan", "Taiwan", "Korea"]
+    answer: 1
+
+  - id: pick-flag
+    type: choice
+    title: "Which one is the flag of France?"
+    options:
+      - image: figures/flag-quiz/q2-a.png
+      - image: figures/flag-quiz/q2-b.png
+      - text: "Italy"
+        image: figures/flag-quiz/q2-c.png
+    answer: 1
+
+  - id: favorite
+    type: text
+    title: "What does this picture remind you of?"
+    image: figures/flag-quiz/q3.jpg
+```
 
 ## Theme
 
@@ -129,7 +181,7 @@ Four samples, each in English and in Traditional Chinese (Taiwan), so eight file
 | `sample-math.yaml` | An anonymous calculus quiz with `math: true`: formulas inside sentences, in a subtitle and as options, `answer` given as a number and as an option's exact text. |
 | `sample-math.zh-TW.yaml` | The same math quiz in Traditional Chinese. |
 
-Never write over a sample; save a new file.
+Never write over a sample; save a new file. None of the samples uses pictures; use the "Pictures" section above.
 
 ## Complete examples
 
@@ -275,5 +327,5 @@ The fixes: `code: "0520"`; add `audience: named` or remove the scoreboard; remov
 
 `uv run simple-ars --check questions/<name>.yaml` loads the file the same way the app does and exits without starting anything.
 
-- Valid: `OK: questions/<name>.yaml: 6 questions (party, quiz), language en` (the kinds are `talk`, or `party` and/or `quiz`), then any `  warning: ...` lines. Exit 0. Fix warnings too: most mean a key is ignored; a `time_limit [0, N]` warning means the speed round's answer time is under 10 seconds.
+- Valid: `OK: questions/<name>.yaml: 6 questions (party, quiz), language en` (the kinds are `talk`, or `party` and/or `quiz`), then any `  warning: ...` lines. Exit 0. A `pictures:` line follows when the file has pictures. Fix warnings too: most mean a key is ignored; a `time_limit [0, N]` warning means the speed round's answer time is under 10 seconds.
 - Invalid: `Question file ... has errors:` and one `  - ...` line per problem. Exit 2.

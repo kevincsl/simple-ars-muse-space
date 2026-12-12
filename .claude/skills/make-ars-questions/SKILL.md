@@ -88,6 +88,16 @@ This is setting 3 of "Four settings first", asked before the questions are draft
 - Logo: where you can write files, copy their logo into `questions/logos/` (never over an existing file; pick another name) and write `logo: logos/<name>`. In a chat app, tell them to put the file in `questions/logos/` of simple-ars under the name you wrote.
 - "Use the theme from my last talk": copy the `theme:` block from that file as it is.
 
+## Pictures (optional)
+
+Offer pictures only when the presenter mentions them or has image files (a picture question, options as pictures). Never add them unasked. The rules are in the "Pictures" section of rules.md.
+
+- `image:` on a `choice` or `text` question gives it one picture; an option can be a string, `{image: path}` (picture only, shown as its letter) or `{text: "...", image: path}`. Only `.png`, `.jpg`, `.jpeg`.
+- Where you can write files, copy their pictures as given into `questions/figures/<name>/` (`<name>` is the question file's name without `.yaml`) and write paths like `figures/<name>/q3.png`. Never overwrite an existing file; pick another name. Do not resize them: simple_ars shrinks large pictures itself at start.
+- A picture-only option can be the `answer` only by its number.
+- Tell them that every phone downloads all the pictures during the talk, so many pictures need a fast network. After `--check`, pass on its `pictures:` line.
+- In a chat app (Claude Desktop chat, claude.ai), give one zip with `<name>.yaml` and `figures/<name>/...`, and tell them to unzip it into the `questions/` folder of simple-ars.
+
 ## Before saving: a plain-text summary
 
 Show the presenter the file as plain text, not YAML, and ask if it is right:
@@ -104,7 +114,7 @@ Save only after they agree.
 
 - Where you can write files (Claude Code, the Desktop Code tab, Cowork with the simple-ars folder): save `questions/<name>.yaml` in the simple-ars folder. Make the name from the title: lowercase English words with hyphens (`amy-ben-wedding.yaml`). If the presenter names the file, use their name.
 - Never overwrite an existing file without asking. Never write over a sample (`questions/sample*.yaml`); pick another name.
-- Where you cannot write files (Claude Desktop or claude.ai chat): give the file for download, and tell them to put it in the `questions/` folder of simple-ars.
+- Where you cannot write files (Claude Desktop or claude.ai chat): give the file for download, and tell them to put it in the `questions/` folder of simple-ars. If the file has pictures or a logo, give one zip instead, with `<name>.yaml` and `figures/<name>/...` (and `logos/...`), to unzip into the `questions/` folder.
 - Write double-quoted text values, and a short comment only where it helps a later hand edit.
 
 ## Checking

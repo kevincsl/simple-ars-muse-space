@@ -100,3 +100,13 @@ def test_skill_asks_four_settings_first():
                    "(recommended)", "`time_limit`", "`hide_results`", "`sort_answers`"):
         assert phrase in text, phrase
     assert text.index("Four settings first") < text.index("## Describe-it path")
+
+
+def test_picture_examples_present():
+    blocks = [b for _, _, b in _yaml_blocks() if not b.startswith("# wrong:")]
+    assert any("\n    image: " in b for b in blocks), "need a question with image:"
+    assert any("- image: " in b for b in blocks), "need a picture-only option"
+    assert any('- text: "' in b and "image: " in b for b in blocks), "need a text-and-picture option"
+    text = _read("rules.md") + _read("SKILL.md")
+    assert "zip" in text and "figures/" in text
+    assert "shrinks" in text

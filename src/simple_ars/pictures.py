@@ -120,8 +120,8 @@ class Sent:
 
     @property
     def shrunk(self) -> bool:
-        return self.original_size != len(self.data) or self.kind != self.original_kind \
-            or (self.width, self.height) != (self.original_width, self.original_height)
+        # A result is only used when it is smaller, so a different length means different bytes.
+        return self.original_size != len(self.data)
 
 
 def _open(data: bytes) -> Image.Image:
@@ -199,9 +199,10 @@ def shrink(data: bytes) -> Sent:
         img = ImageOps.exif_transpose(img)
         result = None
         if original_kind == "png":
-            png = _png(_scaled(img, MAX_SIDE))
+            scaled = _scaled(img, MAX_SIDE)
+            png = _png(scaled)
             if len(png) <= SEND_TARGET_BYTES:
-                result = (png, "png", _scaled(img, MAX_SIDE).size)
+                result = (png, "png", scaled.size)
         if result is None:
             jpg = _jpeg_steps(img)
             result = (jpg, "jpg", Image.open(io.BytesIO(jpg)).size)

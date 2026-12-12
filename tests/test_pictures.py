@@ -132,10 +132,16 @@ def test_big_jpeg_shrunk_and_upright():
     assert sent.kind == "jpg" and (sent.width, sent.height) == (1200, 1600)
 
 
-def test_small_jpeg_with_exif_rotation_reports_upright_size():
+def test_small_jpeg_with_exif_rotation_reports_upright_size(tmp_path):
     data = _save(Image.new("RGB", (300, 200), "red"), "JPEG", exif=_exif(6))
     sent = shrink(data)
     assert sent.data == data and (sent.width, sent.height) == (200, 300)
+    assert not sent.shrunk
+    path = tmp_path / "r.jpg"
+    path.write_bytes(data)
+    store, _ = PictureStore.load([_q(_pic(path))])
+    text, _ = store.summary()
+    assert text.startswith("pictures: 1 files, ") and "shrunk" not in text and len(text.splitlines()) == 1
 
 
 def _exif(orientation):

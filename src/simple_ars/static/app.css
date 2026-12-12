@@ -90,6 +90,39 @@ h1.title { margin: 12px 0 0; font-size: 40px; line-height: 1.18; font-weight: 80
 .hidden-opts .opt { font-size: 26px; min-width: 0; }
 .hidden-opts.two-col { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; row-gap: 12px; align-content: start; }
 .hidden-opts .opt-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Pictures (decisions.md Q42). A question picture sits right of the title, fitted into a fixed box; the
+   QR codes get smaller so the body still fits. Option pictures fill lettered tiles; result bars show the
+   letter and a small copy of the picture. Files without pictures use none of these rules. */
+.qhead { display: flex; align-items: flex-start; gap: 32px; }
+.qhead .qtext { flex: 1; min-width: 0; }
+.qimg { flex: none; margin-top: 12px; }  /* width and height set from the picture's shape, at most 460x200 */
+.qimg img, .tpic img, .bar .thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.body.with-qimg { margin-top: 20px; }
+.body.with-qimg .idle-left { width: 210px; }
+.body.with-qimg .idle-left .qrbox { width: 190px; height: 190px; padding: 12px; }
+.body.with-qimg .idle-left .joinline { font-size: 14px; margin-top: 8px; }
+.body.with-qimg .qrcol .qrbox { width: 180px; height: 180px; padding: 12px; }
+.body.with-qimg .qrcol { width: 240px; }
+.preview.tiles { justify-content: flex-start; min-height: 0; }
+.hidden-opts.tiles { margin-top: 16px; }
+.ptiles { flex: 1; min-height: 0; display: grid; gap: 14px; }
+.ptile { min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--surface-card);
+  border: 1px solid var(--border-hairline); border-radius: var(--radius-md); padding: 8px; }
+.tpic { flex: 1; min-height: 0; }
+.tpic.text { display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden;
+  font-size: 24px; font-weight: 700; color: var(--text-primary); }
+.tlab { flex: none; display: flex; align-items: baseline; gap: 10px; margin-top: 6px; font-size: 20px; font-weight: 700;
+  color: var(--text-primary); min-width: 0; }
+.tlab .opt-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.letter { font-family: var(--font-mono); font-weight: 700; color: var(--blue-400); }
+.tlab .letter { font-size: 22px; }
+.bars.lettered { gap: 8px; }
+.bars.lettered .bar { grid-template-columns: 340px 1fr 64px 64px; }
+.bars.lettered .bar .lab { flex-direction: row; align-items: center; gap: 12px; }
+.bar .lab .letter { flex: none; width: 22px; font-size: 22px; }
+.bar .thumb { flex: none; height: var(--thumb-h, 52px); aspect-ratio: 80 / 52; background: var(--surface-card); border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm); padding: 2px; }
+.bar .lab .words { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; overflow: hidden; }
 .big-count { flex: 1; display: flex; flex-direction: column; justify-content: center; }
 .big-count .n { font-size: 120px; }
 

@@ -1,14 +1,19 @@
-"""Browser check of pictures on the phone page (decisions.md Q42, spec "Phones").
+"""Browser check of pictures on the phone page and the projector (decisions.md Q42, spec "Phones", "Projector").
 
 Builds its own question file and pictures in a temporary folder, runs the app on 127.0.0.1:8798 (no tunnel,
 no AI), and checks with a 390x844 phone: picture size and shape, lettered option tiles in 2 columns, tap a
 picture to zoom (never a vote), closing the zoom view, voting by the letter area, loading one question ahead
-only when allowed, page size, and that a file without pictures looks as before.
+only when allowed, page size, and that a file without pictures looks as before. A 1280x720 presenter page
+checks the projector: nothing outside the stage, QR code visible, question picture right of the title,
+letters on tiles and bars, a small picture in each picture option's bar, every picture loaded at start.
+Screenshots of the projector go to $TMPDIR/pictures_check_*.png.
 
     uv run --with playwright python tools/pictures_check.py
 """
 import asyncio
+import os
 import secrets
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -29,6 +34,8 @@ from simple_ars.storage import RunStorage  # noqa: E402
 PORT = 8798
 BASE = f"http://127.0.0.1:{PORT}"
 VIEW = {"width": 390, "height": 844}
+STAGE = {"width": 1280, "height": 720}
+SHOTS = Path(os.environ.get("TMPDIR", tempfile.gettempdir()))
 STATIC = ROOT / "src/simple_ars/static"
 QUESTIONS = """title: Pictures check
 code: "4321"
@@ -55,8 +62,18 @@ questions:
     title: A wide strip
     image: figs/wide.png
     options: [Yes, No]
+  - id: q5
+    type: choice
+    title: The most crowded screen, with a long title that takes two full lines on the projector stage
+    subtitle: A subtitle and a time limit too
+    time_limit: 30
+    image: figs/shared figure.png
+    options: [{image: figs/a.png}, {image: figs/b.png}, {image: figs/c.png}, {image: figs/d.png},
+              {text: Five, image: figs/e.png}, {image: figs/tall.png}, {image: figs/wide.png}, Eight]
 """
 results = []
+temp_dirs: list[Path] = []
+phone_downloads: list[str] = []  # /pic/ paths the server sent to the phone (browser cache hits never get here)
 
 
 def check(name, ok, extra=""):
@@ -78,12 +95,22 @@ def make_files(folder: Path) -> Path:
 
 async def serve(qpath: Path, port: int):
     qfile, _ = load_questions(str(qpath))
+    run_dir = Path(tempfile.mkdtemp())
+    temp_dirs.append(run_dir)
     engine = Engine(qfile, run_secret=secrets.token_bytes(32), presenter_key="k" * 20,
-                    sink=RunStorage(Path(tempfile.mkdtemp()) / "run"), question_file=str(qpath))
+                    sink=RunStorage(run_dir / "run"), question_file=str(qpath))
     engine.public_url = f"http://127.0.0.1:{port}"
     engine.tunnel_status = "ready"
     engine.start()
-    server = uvicorn.Server(uvicorn.Config(create_app(engine), host="127.0.0.1", port=port, log_level="warning"))
+    app = create_app(engine)
+
+    @app.middleware("http")
+    async def count_phone_downloads(request, call_next):
+        if request.url.path.startswith("/pic/") and "/present" not in request.headers.get("referer", ""):
+            phone_downloads.append(request.url.path)
+        return await call_next(request)
+
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     task = asyncio.create_task(server.serve())
     while not server.started:
         await asyncio.sleep(0.05)
@@ -104,8 +131,45 @@ async def picture_shape(page, sel, ratio):
         f"{box['width']:.0f}x{box['height']:.0f}, ratio {shown:.3f} vs {ratio:.3f}"
 
 
+# Every element of the stage inside the 1280x720 box, nothing clipped at the bottom of the body, the QR code
+# whole and visible, and (when given) the question picture right of the title.
+STAGE_JS = """() => {
+  const r = (n) => n.getBoundingClientRect();
+  const out = [...document.querySelectorAll("#stage *")].filter((n) => {
+    const b = r(n);
+    return b.width && b.height && (b.left < -1 || b.top < -1 || b.right > 1281 || b.bottom > 721);
+  }).map((n) => n.className || n.tagName);
+  const body = document.querySelector("#stage .body");
+  const qr = document.querySelector("#stage .qrbox img");
+  const qb = qr && r(qr), bb = body && r(body);
+  const pic = document.querySelector("#stage .qimg img"), title = document.querySelector("#stage h1.title");
+  const pb = pic && r(pic), tb = title && r(title);
+  return {
+    outside: out,
+    clipped: body ? body.scrollHeight > body.clientHeight + 1 : true,
+    qr: !!qb && qb.width > 100 && qb.top >= bb.top - 1 && qb.bottom <= bb.bottom + 1 && qr.complete,
+    picRight: !!pb && !!tb && pb.left >= tb.right - 1 && pb.top < tb.bottom && pb.width >= 20 && pb.height >= 20 && pic.complete,
+  };
+}"""
+
+
+async def stage_ok(page, name, picture=True):
+    await page.screenshot(path=str(SHOTS / f"pictures_check_{name}.png"))
+    info = await page.evaluate(STAGE_JS)
+    check(f"projector {name}: everything inside 1280x720, nothing clipped",
+          not info["outside"] and not info["clipped"], info)
+    check(f"projector {name}: QR code visible", info["qr"])
+    if picture:
+        check(f"projector {name}: question picture right of the title", info["picRight"])
+
+
+async def letters_of(page, sel):
+    return [(await t.text_content() or "").strip() for t in await page.locator(sel).all()]
+
+
 async def main():
     tmp = Path(tempfile.mkdtemp())
+    temp_dirs.append(tmp)
     qpath = make_files(tmp)
     engine, server, task = await serve(qpath, PORT)
     store = PictureStore.load(engine.qfile.questions)[0]
@@ -129,6 +193,16 @@ async def main():
         def got():
             return set(seen)
 
+        # ---- projector: every picture loaded at start ----
+        pctx = await browser.new_context(viewport=STAGE)
+        pres = await pctx.new_page()
+        pres_seen: list[str] = []
+        pres.on("request", lambda r: pres_seen.append(r.url.removeprefix(BASE)) if "/pic/" in r.url else None)
+        await pres.goto(f"{BASE}/present?key={engine.presenter_key}")
+        await pres.wait_for_timeout(2000)
+        every = set().union(*urls)
+        check("projector: every picture requested at start", set(pres_seen) == every, sorted(every - set(pres_seen)))
+
         # ---- title page: Q1's pictures load ahead, nothing further ----
         await phone.goto(f"{BASE}/join?code=4321")
         await phone.wait_for_timeout(3000)
@@ -140,8 +214,15 @@ async def main():
         check("Q1: phone followed the presenter", "/q/" in phone.url)
         ok, info = await picture_shape(phone, ".qpic img", 800 / 600)
         check("Q1: question picture shown, within 40% height, in proportion", ok, info)
+        await stage_ok(pres, "idle")
+        got_letters = await letters_of(pres, "#stage .ptile .letter")
+        check("projector idle: tiles show letters A-D", got_letters == ["A", "B", "C", "D"], got_letters)
+        check("projector idle: every tile has its picture", await pres.locator("#stage .ptile img").count() == 4)
         await act("start")
         await phone.wait_for_timeout(3000)
+        await stage_ok(pres, "voting")
+        got_letters = await letters_of(pres, "#stage .ptile .letter")
+        check("projector voting (results hidden): tiles show letters A-D", got_letters == ["A", "B", "C", "D"], got_letters)
         letters = [(await t.text_content() or "").strip() for t in await phone.locator(".tile .letter").all()]
         check("Q1: tiles show letters A-D", letters == ["A", "B", "C", "D"], letters)
         boxes = [await t.bounding_box() for t in await phone.locator(".tile").all()]
@@ -193,6 +274,11 @@ async def main():
         await phone.wait_for_timeout(3500)
         result = await phone.locator("#content").text_content() or ""
         check("stopped: own result shown", "Correct" in result, result)
+        await stage_ok(pres, "stopped")
+        got_letters = await letters_of(pres, "#stage .bar .letter")
+        check("projector stopped: bars show letters A-D", got_letters == ["A", "B", "C", "D"], got_letters)
+        check("projector stopped: every picture option's bar has its picture",
+              [await b.locator("img").count() for b in await pres.locator("#stage .bar").all()] == [1, 1, 1, 1])
         check("stopped: Q2's pictures loaded, nothing further", got() == urls[0] | urls[1], sorted(got()))
 
         # ---- Q2: a text option and a text-with-picture option ----
@@ -209,17 +295,36 @@ async def main():
         result = await phone.locator("#content").text_content() or ""
         check("Q2 stopped: own result gives the letter and the text", "B · Text with a picture" in result, result)
         check("Q2 stopped: Q3's picture loaded, nothing further", got() == urls[0] | urls[1] | urls[2], sorted(got()))
+        await stage_ok(pres, "mixed-stopped")
+        check("projector Q2 stopped: only the picture option's bar has a picture",
+              [await b.locator("img").count() for b in await pres.locator("#stage .bar").all()] == [0, 1])
+        shared = next(iter(urls[0] & urls[1]))
+        check("shared figure downloaded once by the phone", phone_downloads.count(shared) == 1,
+              f"{phone_downloads.count(shared)} downloads")
 
         # ---- extreme shapes ----
         await act("next")
         await phone.wait_for_timeout(3000)
         ok, info = await picture_shape(phone, ".qpic img", 300 / 2000)
         check("tall strip: within 40% height, in proportion", ok, info)
+        await stage_ok(pres, "tall-idle")
         await act("start"); await act("stop"); await act("next")
         await phone.wait_for_timeout(3000)
         ok, info = await picture_shape(phone, ".qpic img", 2000 / 200)
         check("wide strip: within 40% height, in proportion", ok, info)
+        await stage_ok(pres, "wide-idle")
+        check("projector Q4: options without pictures keep their numbers", await pres.locator("#stage .letter").count() == 0)
         check("Q4: options without pictures have no letters", await phone.locator(".letter").count() == 0)
+        await act("start"); await act("stop"); await act("next")
+        await pres.wait_for_timeout(1500)
+        await stage_ok(pres, "crowded-idle")
+        await act("start")
+        await pres.wait_for_timeout(1500)
+        await stage_ok(pres, "crowded-voting")
+        await act("stop")
+        await pres.wait_for_timeout(1500)
+        await stage_ok(pres, "crowded-stopped")
+        check("projector crowded: 8 lettered bars", len(await letters_of(pres, "#stage .bar .letter")) == 8)
 
         size = sum((STATIC / n).stat().st_size for n in ("audience.html", "audience.css", "audience.js"))
         check("phone page under 50 KB", size < 51200, f"{size} bytes")
@@ -236,9 +341,17 @@ async def main():
         check("no pictures: no picture element, no tiles, no letters",
               await plain_page.locator(".qpic, .tile, .letter, .pic").count() == 0)
         check("no pictures: plain option list as before", await plain_page.locator(".opts > button.opt").count() == 4)
+        await pres.goto(f"{BASE}/present?key={engine2.presenter_key}")
+        await pres.wait_for_timeout(1500)
+        await stage_ok(pres, "no-pictures", picture=False)
+        check("projector no pictures: numbered preview, no letters, no pictures",
+              await pres.locator("#stage .preview .num").count() == 4
+              and await pres.locator("#stage .letter, #stage .qimg, #stage .ptile").count() == 0)
         await browser.close()
         server2.should_exit = True
         await task2
+    for d in temp_dirs:
+        shutil.rmtree(d, ignore_errors=True)
     print(f"\n{sum(results)}/{len(results)} passed")
     if not all(results):
         raise SystemExit(1)

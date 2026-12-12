@@ -92,6 +92,7 @@ async function poll(force = false) {
     if (!r.ok) throw new Error(r.status);
     etag = r.headers.get("ETag");
     S = await r.json();
+    preloadPictures();
     const q0 = S.question;  // reading counts down the reading time, voting the answer time
     syncDeadline(q0 && (typeof q0.read_left_ms === "number" ? q0.read_left_ms : q0.time_left_ms), performance.now() - sent);
     render();
@@ -192,6 +193,57 @@ function showFatal(msg) {
   stage.append(h);
 }
 
+// ---------- pictures (decisions.md Q42) ----------
+
+// The presenter page runs on the laptop: load every picture of the file once, at start, so each question
+// shows at once. The browser keeps them in its cache (the server marks them immutable).
+const preloaded = new Map();
+function preloadPictures() {
+  for (const u of S.pictures || []) {
+    if (preloaded.has(u)) continue;
+    const img = new Image();
+    img.src = u;
+    preloaded.set(u, img);
+  }
+}
+
+function picImg(p) {
+  const img = el("img");
+  img.alt = "";
+  img.src = p.url;
+  img.width = p.w;
+  img.height = p.h;
+  return img;
+}
+const letterOf = (i) => String.fromCharCode(65 + i);
+const isPictureOnly = (q, i) => (q.picture_only || []).includes(i);
+
+// Option tiles for a question with option pictures: the picture (or the text, for an option without one)
+// fills the tile, with the letter and any text under it. Columns: up to 4 in a row.
+function optionTiles(q) {
+  const n = q.options.length, cols = n <= 4 ? n : Math.ceil(n / 2);
+  const grid = el("div", "ptiles");
+  grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  grid.style.gridTemplateRows = `repeat(${Math.ceil(n / cols)}, minmax(0, 1fr))`;
+  q.options.forEach((o, i) => {
+    const tile = el("div", "ptile");
+    const pic = el("div", "tpic");
+    const p = q.option_images[i];
+    if (p) pic.append(picImg(p));
+    else { pic.classList.add("text"); pic.append(rich("span", "opt-text", o, optRich(q, i))); }
+    const lab = el("div", "tlab");
+    lab.append(el("span", "letter", letterOf(i)));
+    if (p && !isPictureOnly(q, i)) {
+      const t = rich("span", "opt-text", o, optRich(q, i));
+      t.title = o;
+      lab.append(t);
+    }
+    tile.append(pic, lab);
+    grid.append(tile);
+  });
+  return grid;
+}
+
 // ---------- rendering ----------
 
 function render() {
@@ -206,6 +258,7 @@ function render() {
   const hideNow = (q.hide_results || q.quiz) && s && s.state === "voting";
   const k = [q.id, q.type, s && s.id, s && s.state, hideNow, S.public_url, S.current_index,
     S.questions.length, q.title, q.subtitle, q.options.join("\u0001"), !!q.title_rich, S.code, S.language,
+    q.image && q.image.url, (q.option_images || []).map((p) => p && p.url).join(","),
     !!S.named, q.answer, !!(s && s.fastest && s.fastest.length), q.time_limit, q.read_time].join("|");
   if (k !== layoutKey) {
     layoutKey = k;
@@ -326,17 +379,33 @@ function build() {
   if (logo) head.append(logo);
   head.append(codeChip("chip"));
   stage.append(head);
-  stage.append(rich("h1", "title", q.title, q.title_rich));
-  if (q.subtitle) stage.append(rich("div", "subtitle", q.subtitle, q.subtitle_rich));
+  // With a question picture, the title, subtitle and time line sit in a column left of the picture.
+  const titleCol = q.image ? el("div", "qtext") : stage;
+  titleCol.append(rich("h1", "title", q.title, q.title_rich));
+  if (q.subtitle) titleCol.append(rich("div", "subtitle", q.subtitle, q.subtitle_rich));
   refs.timer = null;
-  if (q.time_limit) stage.append(timeBox(q, state));
+  if (q.time_limit) titleCol.append(timeBox(q, state));
+  if (q.image) {
+    const row = el("div", "qhead");
+    // The box takes the picture's shape, at most 460x200, so a wide strip leaves no empty band below it.
+    const box = el("div", "qimg");
+    const k = Math.min(460 / q.image.w, 200 / q.image.h);
+    box.style.width = `${Math.round(q.image.w * k)}px`;
+    box.style.height = `${Math.round(q.image.h * k)}px`;
+    box.append(picImg(q.image));
+    row.append(titleCol, box);
+    stage.append(row);
+  }
 
   // Body
-  const body = el("div", "body");
+  const body = el("div", q.image ? "body with-qimg" : "body");
   if (state === "idle" || state === "reading") {
     body.append(qrBlock("idle-left"));
     const pv = el("div", "preview");
-    if (q.type === "choice") {
+    if (q.type === "choice" && q.option_images) {
+      pv.classList.add("tiles");
+      pv.append(optionTiles(q));
+    } else if (q.type === "choice") {
       q.options.forEach((o, i) => {
         const row = el("div", "opt");
         row.append(el("span", "num", String(i + 1)), rich("span", null, o, optRich(q, i)));
@@ -359,14 +428,20 @@ function build() {
       const top = el("div", "hidden-top");
       top.append(cnt, el("div", "hidden-note", inline("results_after_stop")));
       res.append(top);
-      const list = el("div", `preview hidden-opts${q.options.length > 4 ? " two-col" : ""}`);  // 5-8 options: two columns
-      q.options.forEach((o, i) => {
-        const row = el("div", "opt");
-        const txt = rich("span", "opt-text", o, optRich(q, i));
-        txt.title = o;
-        row.append(el("span", "num", String(i + 1)), txt);
-        list.append(row);
-      });
+      let list;
+      if (q.option_images) {
+        list = el("div", "preview hidden-opts tiles");
+        list.append(optionTiles(q));
+      } else {
+        list = el("div", `preview hidden-opts${q.options.length > 4 ? " two-col" : ""}`);  // 5-8 options: two columns
+        q.options.forEach((o, i) => {
+          const row = el("div", "opt");
+          const txt = rich("span", "opt-text", o, optRich(q, i));
+          txt.title = o;
+          row.append(el("span", "num", String(i + 1)), txt);
+          list.append(row);
+        });
+      }
       res.append(list);
     } else if (hideNow) {
       const big = el("div", "big-count");
@@ -377,13 +452,22 @@ function build() {
       buildText(res, cnt, state);
     } else {
       res.append(cnt);
-      const bars = el("div", "bars");
+      // With option pictures: each label is the letter, a small copy of the picture, then the text.
+      const pics = q.option_images;
+      const bars = el("div", pics ? "bars lettered" : "bars");
       refs.bars = q.options.map((o, i) => {
         const row = el("div", "bar");
         const isRight = q.quiz && state === "stopped" && q.answer === i;
         const lab = el("div", "lab");
-        lab.append(rich("span", "opt-text", o, optRich(q, i)));
-        if (isRight) { row.classList.add("correct"); lab.append(el("span", "mark", inline("correct"))); }
+        let words = lab;
+        if (pics) {
+          lab.append(el("span", "letter", letterOf(i)));
+          if (pics[i]) { const th = el("span", "thumb"); th.append(picImg(pics[i])); lab.append(th); }
+          words = el("span", "words");
+          lab.append(words);
+        }
+        if (!pics || !isPictureOnly(q, i)) words.append(rich("span", "opt-text", o, optRich(q, i)));
+        if (isRight) { row.classList.add("correct"); words.append(el("span", "mark", inline("correct"))); }
         lab.title = o;
         const track = el("div", "track");
         const fill = el("div", "fill");
@@ -433,6 +517,13 @@ function build() {
 
   stage.append(statusRow());
   // Options or bars too tall for the stage (8 options with fractions, decisions.md Q41): shrink the list.
+  // Bars with pictures: thumbnails share the free height (26 to 52 px) before the list is shrunk.
+  const lettered = stage.querySelector(".body .bars.lettered");
+  if (lettered) {
+    const res = lettered.closest(".results"), n = lettered.children.length;
+    const free = res.clientHeight - (lettered.offsetTop - res.offsetTop) - (n - 1) * 8;
+    lettered.style.setProperty("--thumb-h", `${Math.max(26, Math.min(52, Math.floor(free / n)))}px`);
+  }
   for (const list of stage.querySelectorAll(".body .preview, .body .bars")) fitList(list, list.closest(".results") || list);
 }
 

@@ -174,9 +174,13 @@ questions/*.yaml
 !questions/sample-pop-culture.zh-TW.yaml
 !questions/sample-math.yaml
 !questions/sample-math.zh-TW.yaml
+!questions/sample-pictures.yaml
+!questions/sample-pictures.zh-TW.yaml
 questions/logos/*
 !questions/logos/sample-party.svg
 !questions/logos/sample-party.zh-TW.svg
+questions/figures/*
+!questions/figures/sample-pictures/
 
 # Built by tools/pack_skill.py during the Pages deploy
 site/downloads/

@@ -1,0 +1,47 @@
+# simple_ars sample for a quiz with pictures. `image:` puts a picture with a question; an option can be a
+# picture only, or text with a picture. Pictures are PNG or JPEG files next to the question file.
+# Every phone downloads every picture, so use fewer pictures or a fast network; simple_ars shrinks large ones.
+# Copy it, edit it, run your copy: cp questions/sample-pictures.yaml questions/my-picture-quiz.yaml
+#   uv run simple-ars questions/my-picture-quiz.yaml
+# Check a file without starting anything: uv run simple-ars --check questions/my-file.yaml
+# Every key explained: https://samsonchen.github.io/simple-ars/question-file.html
+
+title: "Look and Answer"
+subtitle: "Three questions with pictures"
+code: "0808"            # session code, shown on every screen
+language: en            # en | zh-TW (Traditional Chinese) | bilingual (both on every screen)
+
+questions:
+  - id: clock
+    type: choice
+    title: "What time does the clock show?"
+    image: figures/sample-pictures/clock.png    # a picture with the question
+    options:
+      - "Three o'clock"
+      - "Nine o'clock"
+      - "Twelve o'clock"
+      - "A quarter past twelve"
+    answer: 1           # the number of the correct option (first = 1)
+    time_limit: 30      # seconds; the vote stops by itself
+
+  - id: circuit
+    type: choice
+    title: "In which circuit does the bulb light up?"
+    options:            # picture-only options are shown as A, B, C, D
+      - image: figures/sample-pictures/circuit-open-switch.png
+      - image: figures/sample-pictures/circuit-closed.png
+      - image: figures/sample-pictures/circuit-one-end.png
+      - image: figures/sample-pictures/circuit-no-battery.png
+    answer: 2           # a picture-only option is given by number
+    time_limit: 30
+
+  - id: sides
+    type: choice
+    title: "Which shape has the most sides?"
+    options:
+      - {text: "Triangle", image: figures/sample-pictures/triangle.png}
+      - {text: "Square", image: figures/sample-pictures/square.png}
+      - {text: "Hexagon", image: figures/sample-pictures/hexagon.png}
+      - "They all have the same number"   # a text-only option in the same question
+    answer: "Hexagon"   # or write the correct option's text exactly
+    time_limit: 30

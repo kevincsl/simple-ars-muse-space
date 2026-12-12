@@ -1,5 +1,6 @@
 # simple_ars 數學小測驗範例（微積分課堂）繁體中文版。`math: true` 讓 $...$ 顯示成數學式；
 # 選擇題加上 `answer:` 就成為測驗題。沒有 `audience:` 這一行，所以不用輸入名字。
+# 有圖片的測驗（題目附圖、選項是圖）：questions/sample-pictures.zh-TW.yaml
 # 複製一份、修改、再用你的版本啟動：cp questions/sample-math.zh-TW.yaml questions/my-math-quiz.yaml
 #   uv run simple-ars questions/my-math-quiz.yaml
 # 不啟動、只檢查檔案：uv run simple-ars --check questions/my-file.yaml

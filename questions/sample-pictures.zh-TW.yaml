@@ -1,0 +1,47 @@
+# simple_ars 圖片小測驗範例繁體中文版。`image:` 讓題目附一張圖；選項可以只有圖，也可以是文字加圖。
+# 圖片是放在題目檔旁邊的 PNG 或 JPEG 檔，和英文版共用同一組圖。
+# 每支手機都要下載每一張圖，所以圖少一點，或用快一點的網路；太大的圖 simple_ars 會自己縮小。
+# 複製一份、修改、再用你的版本啟動：cp questions/sample-pictures.zh-TW.yaml questions/my-picture-quiz.yaml
+#   uv run simple-ars questions/my-picture-quiz.yaml
+# 不啟動、只檢查檔案：uv run simple-ars --check questions/my-file.yaml
+# 每個設定的說明：https://samsonchen.github.io/simple-ars/zh-tw/question-file.html
+
+title: "看圖回答"
+subtitle: "三題，每題都有圖"
+code: "0808"            # 場次代碼，每個畫面都會顯示
+language: zh-TW         # en | zh-TW | bilingual（中英並列）
+
+questions:
+  - id: clock
+    type: choice
+    title: "圖中的時鐘是幾點？"
+    image: figures/sample-pictures/clock.png    # 題目附的圖
+    options:
+      - "三點"
+      - "九點"
+      - "十二點"
+      - "十二點十五分"
+    answer: 1           # 正確選項的編號（第一個 = 1）
+    time_limit: 30      # 秒數；時間到會自動停止投票
+
+  - id: circuit
+    type: choice
+    title: "哪一個電路的燈泡會亮？"
+    options:            # 只有圖的選項會顯示成 A、B、C、D
+      - image: figures/sample-pictures/circuit-open-switch.png
+      - image: figures/sample-pictures/circuit-closed.png
+      - image: figures/sample-pictures/circuit-one-end.png
+      - image: figures/sample-pictures/circuit-no-battery.png
+    answer: 2           # 只有圖的選項要用編號指定
+    time_limit: 30
+
+  - id: sides
+    type: choice
+    title: "哪一個圖形的邊最多？"
+    options:
+      - {text: "三角形", image: figures/sample-pictures/triangle.png}
+      - {text: "正方形", image: figures/sample-pictures/square.png}
+      - {text: "六邊形", image: figures/sample-pictures/hexagon.png}
+      - "邊數都一樣"      # 同一題裡也可以有只有文字的選項
+    answer: "六邊形"    # 也可以直接寫正確選項的文字
+    time_limit: 30

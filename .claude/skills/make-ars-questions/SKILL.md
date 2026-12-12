@@ -74,7 +74,7 @@ Never invent a correct answer about a real person (a couple, a colleague, a team
 Start from the sample that matches the kind of event and the language (the English one, or the `.zh-TW` one):
 
 - In `examples/` next to this SKILL.md, if it exists (the downloaded skill in Claude Desktop or Cowork).
-- Otherwise in `questions/` of the simple-ars folder: `questions/sample.yaml`, `questions/sample-party.yaml`, `questions/sample-quiz.yaml`, `questions/sample-pop-culture.yaml` (a fast quiz night), `questions/sample-math.yaml` (a quiz with formulas), and their `.zh-TW.yaml` versions.
+- Otherwise in `questions/` of the simple-ars folder: `questions/sample.yaml`, `questions/sample-party.yaml`, `questions/sample-quiz.yaml`, `questions/sample-pop-culture.yaml` (a fast quiz night), `questions/sample-math.yaml` (a quiz with formulas), `questions/sample-pictures.yaml` (a quiz with pictures), and their `.zh-TW.yaml` versions.
 
 rules.md lists what each sample is for. If you can read neither, the complete examples in rules.md are enough.
 

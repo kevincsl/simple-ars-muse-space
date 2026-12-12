@@ -200,7 +200,7 @@ def test_samples_come_in_english_and_traditional_chinese():
 
     from simple_ars.questions import load_questions
 
-    for en in ("sample", "sample-party", "sample-quiz", "sample-pop-culture", "sample-math"):
+    for en in ("sample", "sample-party", "sample-quiz", "sample-pop-culture", "sample-math", "sample-pictures"):
         assert load_questions(f"questions/{en}.yaml")[0].language == "en"
         assert load_questions(f"questions/{en}.zh-TW.yaml")[0].language == "zh-TW"
 
@@ -360,6 +360,21 @@ def test_math_sample_loads(path):
     assert any(len(segs := qf.rich_of(q.title)) >= 3 and "t" in segs[0] and "m" in segs[1] and "t" in segs[2]
                for q in qf.questions)
     assert any("m" in qf.rich_of(o)[0] for q in qf.questions for o in q.options)
+
+
+@pytest.mark.parametrize("path", ["questions/sample-pictures.yaml", "questions/sample-pictures.zh-TW.yaml"])
+def test_pictures_sample_loads(path):
+    from simple_ars.questions import load_questions
+
+    qf, warnings = load_questions(path)
+    assert warnings == []
+    assert qf.has_quiz and not qf.named
+    assert all(q.answer is not None for q in qf.questions)
+    assert any(q.image for q in qf.questions)  # a question picture
+    assert any(q.option_images and len(q.picture_only) == len(q.options) for q in qf.questions)  # pictures only
+    assert any(p and j not in q.picture_only for q in qf.questions for j, p in enumerate(q.option_images))
+    pics = [p for q in qf.questions for p in (q.image, *q.option_images) if p]
+    assert all(p.size <= 150 * 1024 for p in pics)  # sent as they are
 
 
 def test_sample_header_links_reference():

@@ -1,5 +1,6 @@
 # simple_ars 匿名小測驗範例（課堂、員工訓練）繁體中文版。沒有 `audience:` 這一行，所以不用輸入名字；
 # 選擇題加上 `answer:` 就成為測驗題：停止投票後，每支手機會看到自己是否答對。
+# 有圖片的測驗（題目附圖、選項是圖）：questions/sample-pictures.zh-TW.yaml
 # 複製一份、修改、再用你的版本啟動：cp questions/sample-quiz.zh-TW.yaml questions/my-quiz.yaml
 #   uv run simple-ars questions/my-quiz.yaml
 # 不啟動、只檢查檔案：uv run simple-ars --check questions/my-file.yaml

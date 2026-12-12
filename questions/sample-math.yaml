@@ -1,5 +1,6 @@
 # simple_ars sample for a math quiz (a calculus class). `math: true` turns $...$ into formulas; `answer:`
 # makes each choice question a quiz question, and no `audience:` line means nobody gives a name.
+# A quiz with pictures (figures, picture options): questions/sample-pictures.yaml
 # Copy it, edit it, run your copy: cp questions/sample-math.yaml questions/my-math-quiz.yaml
 #   uv run simple-ars questions/my-math-quiz.yaml
 # Check a file without starting anything: uv run simple-ars --check questions/my-file.yaml

@@ -340,9 +340,8 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
                     if 1 <= value <= len(opts):
                         answer = value - 1
                 elif isinstance(value, str):
-                    names = [o for j, o in enumerate(opts) if j not in picture_only]
-                    if value.strip() in names:
-                        answer = opts.index(value.strip())
+                    answer = next((j for j, o in enumerate(opts)
+                                   if j not in picture_only and o == value.strip()), None)
                 if answer is None and option_images:
                     errors.append(f"{label}: answer must be 1–{len(opts)}; picture options are given by number")
                 elif answer is None:

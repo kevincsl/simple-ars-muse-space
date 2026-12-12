@@ -449,9 +449,19 @@ def test_scoreboard_cannot_have_image(tmp_path):
     with pytest.raises(QuestionFileError) as ei:
         parse_questions("title: X\naudience: named\nquestions:\n  - {id: a, type: scoreboard, title: T, image: f/q.png}\n",
                         base_dir=tmp_path)
-    assert any("scoreboard items have no image" in e for e in ei.value.errors)
+    assert len(ei.value.errors) == 1 and "scoreboard items have no image" in ei.value.errors[0]
 
 
 def test_text_option_still_matches_by_text(tmp_path):
     qf, _ = _pic_file(tmp_path, 'options: [{image: f/a.png}, {text: maybe, image: f/c.png}, plain], answer: maybe')
     assert qf.questions[0].answer == 1
+
+
+def test_text_answer_skips_picture_only_letter(tmp_path):
+    qf, _ = _pic_file(tmp_path, 'options: [{image: f/a.png}, "A", "B"], answer: "A"')
+    assert qf.questions[0].answer == 1
+
+
+def test_out_of_range_number_in_lettered_question(tmp_path):
+    e = _pic_errs(tmp_path, "options: [{image: f/a.png}, b], answer: 5")
+    assert len(e) == 1 and "picture options are given by number" in e[0]

@@ -419,6 +419,7 @@ def test_report_shows_question_and_option_pictures(picture_run_dir):
     doc = report.render_html(report.load_run(picture_run_dir))
     assert doc.count("data:image/png;base64,") == 2  # question picture + option thumbnail
     assert '<td class="lab"><img class="thumb"' in doc and "> A</td>" in doc
+    assert '<td class="lab">B · Plain</td>' in doc  # a text option in a lettered question keeps its letter
 
 
 def test_report_still_builds_when_the_picture_files_are_gone(picture_run_dir, tmp_path):

@@ -30,7 +30,7 @@ from typing import Any, Awaitable, Callable
 
 from .grouping import GroupingError, clean_label, parse_output
 from .mathtext import to_mathml
-from .pictures import data_url
+from .pictures import data_url, letter
 from .questions import QuestionFileError, load_questions, parse_questions
 from .storage import now_iso
 
@@ -318,7 +318,10 @@ def load_run(run_dir: str | Path) -> Run:
         if r.type == "choice":
             r.counts = list(results.get("counts") or [])
             if q is not None and len(q.options) == len(r.counts):
-                r.options = list(q.options)
+                # Phones and the projector show a lettered question's options with A, B…; a
+                # picture-only option's text already is its letter.
+                r.options = [o if not q.lettered or j in q.picture_only else f"{letter(j)} · {o}"
+                             for j, o in enumerate(q.options)]
                 if q.option_images:
                     r.option_images = [data_url(p) or "" for p in q.option_images]
             else:

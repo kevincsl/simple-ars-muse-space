@@ -64,3 +64,9 @@ def test_home_pages_have_question_file_section(home):
     section = section[:section.index("</section>")]
     assert 'href="question-file.html"' in section
     assert "math: true" in html  # math formulas are mentioned on the home page
+
+
+def test_reference_explains_shrinking():
+    en, zh = _read("en"), _read("zh-TW")
+    assert "shrinks" in en and "150 KB" in en
+    assert "縮小" in zh and "150 KB" in zh

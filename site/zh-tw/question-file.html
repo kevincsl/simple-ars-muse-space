@@ -105,8 +105,10 @@ questions:
       <dd>必填。題目。1 到 200 字。</dd>
       <dt id="question-subtitle">subtitle:</dt>
       <dd>選填。第二行，例如翻譯。</dd>
+      <dt id="image">image:</dt>
+      <dd>選填（選擇題與文字題）。題目附的一張圖：<code>.png</code>、<code>.jpg</code> 或 <code>.jpeg</code> 檔，路徑相對於題目檔所在的資料夾。更多說明見<a href="#pictures">圖片</a>。</dd>
       <dt id="options">options:</dt>
-      <dd>只限選擇題，而且必填。2 到 8 個選項，每個 1 到 80 字。</dd>
+      <dd>只限選擇題，而且必填。2 到 8 個選項。每個選項可以是文字（1 到 80 字）、只有圖（<code>{image: figures/a.png}</code>），或文字加圖（<code>{text: "台北", image: figures/b.png}</code>）。每個選項最多一張圖。更多說明見<a href="#pictures">圖片</a>。</dd>
       <dt id="hide-results">hide_results:</dt>
       <dd><code>true</code>：按下「停止投票」前，講者畫面顯示選項和回答人數，但不顯示各選項票數。</dd>
       <dt id="time-limit">time_limit:</dt>
@@ -114,10 +116,45 @@ questions:
         兩個數字，<code>[5, 20]</code>：快問快答。先是閱讀秒數（0 到 60），再是作答秒數（5 到 600）。按「下一題：快問快答」後先顯示題目讓大家閱讀，然後自動開放作答、自動停止。<br>
         <code>[0, 20]</code>：搶答，不給閱讀時間，按「下一題：搶答」立刻開放作答，方便主持人先預告下一題是搶答。搶答的作答時間少於 10 秒時會有警告，因為手機可能晚 1 到 3 秒才收到。按「清除投票」會從閱讀倒數重新開始這一題。</dd>
       <dt id="answer">answer:</dt>
-      <dd>只限選擇題。正確選項，可寫編號（<code>2</code> = 第二個選項）或完全相同的選項文字。寫了就成為測驗題：停止投票後，每支手機會看到自己是否答對，得分只計算答對的題目。</dd>
+      <dd>只限選擇題。正確選項，可寫編號（<code>2</code> = 第二個選項）或完全相同的選項文字（只有圖的選項要寫編號）。寫了就成為測驗題：停止投票後，每支手機會看到自己是否答對，得分只計算答對的題目。</dd>
       <dt id="sort-answers">sort_answers:</dt>
       <dd>只限文字題，最多 200 字。停止投票後，AI 依這個指示排序回答，供「顯示回答」使用。指示有兩種：挑選，<code>"挑出最有創意的 3 則回答"</code>（挑中的排最前面並標示）；排名，<code>"最實用的排最前面"</code>（全部編號）。AI 只負責排序，不會新增、刪除或改寫任何回答。</dd>
     </dl>
+  </section>
+
+  <section id="pictures">
+    <h2>圖片</h2>
+<pre><code>questions:
+  - id: circuit
+    type: choice
+    title: "哪一個電路的燈泡會亮？"
+    image: figures/my-quiz/circuit.png       # 題目附的圖
+    options:
+      - image: figures/my-quiz/circuit-a.png  # 只有圖：顯示成 A
+      - "都不會亮"                        # 只有文字
+      - {text: "都會亮", image: figures/my-quiz/circuit-c.png}   # 文字加圖
+    answer: 1</code></pre>
+    <ul class="notes">
+      <li>只接受 PNG 和 JPEG。每題最多一張圖，每個選項最多一張圖；排行榜不能放圖。</li>
+      <li>路徑相對於題目檔所在的資料夾，和 logo 一樣：把圖放在像 <code>questions/figures/my-quiz/</code> 這樣的資料夾。檔名可以有空格或中文。</li>
+      <li><b>選項代號。</b>一題裡只要有一個選項有圖，這一題的每個選項在投影畫面和手機上都會加上代號 A、B、C……。只有圖的選項，在結果和報告裡就記成它的代號。</li>
+      <li>手機上，題目的圖在標題下方，有圖的選項排成兩欄。點圖片會在頁面裡全螢幕放大，可以用兩指縮放；點圖片不會算成投票。要選答案，請點代號或圖片周圍的選項框。</li>
+      <li>手機只會在標題頁、停止投票後或排行榜時，先下載下一題的圖；投票進行中不會下載，也不會再往後多載。</li>
+      <li>錯誤：找不到檔案、檔案其實不是 PNG 或 JPEG、原始檔超過 20 MB。警告：縮小後仍超過 300 KB 的圖。</li>
+    </ul>
+    <div class="callout">
+      <h3>太大的圖，simple_ars 會自己縮小</h3>
+      <p>你不需要自己調整圖片大小。每次啟動（以及 <code>--check</code>）時，simple_ars 會在記憶體裡把太大的圖做成一份小的副本：</p>
+      <ul>
+        <li>150 KB 以下的圖，原封不動送出。</li>
+        <li>比較大的 PNG，長邊縮到最多 1600 像素；縮完若在 150 KB 以下，就維持 PNG，線條圖依然清楚。</li>
+        <li>否則改成 JPEG 送出（PNG 透明的地方補成白色），先降低畫質，再逐步縮小尺寸，直到夠小為止。手機拍的照片會自動轉正。</li>
+      </ul>
+      <p>你自己的圖檔永遠不會被修改。<code>uv run simple-ars --check questions/my-quiz.yaml</code> 會列出總大小，以及每一張被縮小的圖：</p>
+<pre><code>pictures: 9 files, 0.8 MB as sent (3 shrunk from 6.4 MB); every phone downloads these during the quiz
+  figures/my-quiz/q2.png: 2.1 MB PNG 3000×2000 -> 96 KB PNG 1600×1067</code></pre>
+    </div>
+    <p><b>圖片會用掉網路流量。</b>每支手機都要下載每一張圖。simple_ars 會讓每張圖都很小，但圖多、手機多，加起來還是很可觀：請少用一些圖，或使用快一點的網路。圖片總共超過 10 MB 時，<code>--check</code> 會提醒。</p>
   </section>
 
   <section id="math-details">
@@ -164,11 +201,12 @@ questions:
       <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-quiz.zh-TW.yaml">sample-quiz.zh-TW.yaml</a></td><td>匿名小測驗：選擇題加上 <code>answer:</code>，並有主題外觀（沒有 logo）。</td></tr>
       <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pop-culture.zh-TW.yaml">sample-pop-culture.zh-TW.yaml</a></td><td>快節奏的問答之夜：每一題都是快問快答或搶答。</td></tr>
       <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-math.zh-TW.yaml">sample-math.zh-TW.yaml</a></td><td>數學測驗，用 <code>math: true</code> 顯示數學式。</td></tr>
+      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pictures.zh-TW.yaml">sample-pictures.zh-TW.yaml</a></td><td>有圖片的測驗：題目附圖、只有圖的選項，以及文字加圖的選項。圖放在 <code>questions/figures/sample-pictures/</code>。</td></tr>
     </table>
     </div>
 <pre><code>cp questions/sample.zh-TW.yaml questions/my-talk.yaml
 uv run simple-ars questions/my-talk.yaml</code></pre>
-    <p>英文版：<a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample.yaml">sample.yaml</a>、<a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-party.yaml">sample-party.yaml</a>、<a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-quiz.yaml">sample-quiz.yaml</a>、<a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pop-culture.yaml">sample-pop-culture.yaml</a>、<a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-math.yaml">sample-math.yaml</a>。</p>
+    <p>英文版：<a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample.yaml">sample.yaml</a>、<a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-party.yaml">sample-party.yaml</a>、<a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-quiz.yaml">sample-quiz.yaml</a>、<a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pop-culture.yaml">sample-pop-culture.yaml</a>、<a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-math.yaml">sample-math.yaml</a>、<a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pictures.yaml">sample-pictures.yaml</a>。</p>
   </section>
 
   <section id="mistakes">
@@ -183,6 +221,7 @@ uv run simple-ars questions/my-talk.yaml</code></pre>
       <tr><td>有 <code>$</code> 卻沒有 <code>math: true</code></td><td>只會顯示成普通的 <code>$</code>；<code>--check</code> 會警告 <code>has $; add `math: true` at the top …</code></td></tr>
       <tr><td>同一個 <code>id</code> 用了兩次</td><td><code>question 'q1': duplicate id</code></td></tr>
       <tr><td><code>answer: "巴黎黎"</code></td><td>文字必須和某個選項完全相同。<code>answer must be 1–3 or one of the options</code>。寫編號比較省事。</td></tr>
+      <tr><td>選項 A 只有圖，卻寫 <code>answer: "A"</code></td><td>代號不是選項文字。<code>answer must be 1–4; picture options are given by number</code>。請寫 <code>answer: 1</code>。</td></tr>
       <tr><td>檔案沒有 <code>audience: named</code>，卻用了 <code>type: scoreboard</code></td><td><code>scoreboard items need `audience: named` at the top of the file</code></td></tr>
       <tr><td>設定名稱拼錯，例如 <code>hide_result: true</code></td><td>會被忽略，並出現警告 <code>question 'x': unknown key 'hide_result' ignored</code>。請留意警告。</td></tr>
       <tr><td>用 Tab 縮排而不是空格</td><td>YAML 只能用空格。<code>YAML syntax error (line 5, column 1): …</code></td></tr>

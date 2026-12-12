@@ -155,6 +155,28 @@ questions:
 
 List order is presentation order. There is one code for the whole talk; questions don't have their own. Leave out `code` and a random one is made up at each start (printed in the terminal), so set it if you print it on a handout. Full rules: [docs/design-plan.md §5](docs/design-plan.md#5-question-file).
 
+### Pictures
+
+A choice or text question can have one picture, and each option can be a picture only or text with a picture (PNG or JPEG, paths relative to the question file):
+
+```yaml
+  - id: circuit
+    type: choice
+    title: "In which circuit does the bulb light up?"
+    image: figures/my-quiz/circuit.png       # optional picture with the question
+    options:
+      - image: figures/my-quiz/circuit-a.png  # a picture only: shown as A
+      - "None of them"
+      - {text: "Both", image: figures/my-quiz/circuit-c.png}
+    answer: 1           # a picture-only option is given by number
+```
+
+When an option has a picture, every option of that question gets a letter (A, B, C…). On phones, tapping a picture opens it full screen with pinch zoom; it never counts as a vote. Try `questions/sample-pictures.yaml`.
+
+**simple_ars shrinks large pictures by itself**, so you don't need to resize anything: a picture of 150 KB or less is sent as it is; a bigger one is scaled to at most 1600 pixels, kept as PNG if that is small enough, otherwise sent as a JPEG. Your own files are never changed. `uv run simple-ars --check questions/my-quiz.yaml` shows the total size and each picture it shrank.
+
+**Pictures cost bandwidth.** Every phone downloads every picture (one question ahead, never while a vote is open). Each one is kept small, but with many pictures and many phones the total still adds up: use fewer pictures, or a fast network. Details: [question-file reference](https://samsonchen.github.io/simple-ars/question-file.html#pictures).
+
 ## Your own look
 
 An optional `theme:` block gives the projector and the phones your event's colors, a font style and a logo:

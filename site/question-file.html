@@ -105,8 +105,10 @@ questions:
       <dd>required. The question. 1 to 200 characters.</dd>
       <dt id="question-subtitle">subtitle:</dt>
       <dd>optional. A second line, e.g. a translation.</dd>
+      <dt id="image">image:</dt>
+      <dd>optional (choice and text). One picture shown with the question: a <code>.png</code>, <code>.jpg</code> or <code>.jpeg</code> file, relative to the question file's folder. More in <a href="#pictures">Pictures</a>.</dd>
       <dt id="options">options:</dt>
-      <dd>choice only, required there. 2 to 8 options, each 1 to 80 characters.</dd>
+      <dd>choice only, required there. 2 to 8 options. Each is text (1 to 80 characters), a picture only (<code>{image: figures/a.png}</code>), or text with a picture (<code>{text: "Paris", image: figures/b.png}</code>). One picture per option at most. More in <a href="#pictures">Pictures</a>.</dd>
       <dt id="hide-results">hide_results:</dt>
       <dd><code>true</code>: until Stop Vote the presenter screen shows the options and the number of answers, but not the votes for each option.</dd>
       <dt id="time-limit">time_limit:</dt>
@@ -114,10 +116,45 @@ questions:
         Two numbers, <code>[5, 20]</code>: quick-fire. Seconds to read (0 to 60), then seconds to answer (5 to 600). Press [Next: Quick-fire] and the question is shown for the reading time, then voting opens and stops by itself.<br>
         <code>[0, 20]</code>: a speed round, with no reading time. [Next: Speed round] opens voting at once, so the host can announce it before anyone sees the question. A speed round with under 10 seconds to answer gives a warning, because phones may arrive 1–3 s late. [Clear Vote] runs the question again from the reading time.</dd>
       <dt id="answer">answer:</dt>
-      <dd>choice only. The correct option, by number (<code>2</code> = the second option) or its exact text. Makes it a quiz question: after Stop each phone shows its own result, and points count correct answers only.</dd>
+      <dd>choice only. The correct option, by number (<code>2</code> = the second option) or its exact text (an option that is only a picture: by number). Makes it a quiz question: after Stop each phone shows its own result, and points count correct answers only.</dd>
       <dt id="sort-answers">sort_answers:</dt>
       <dd>text only, up to 200 characters. After Stop the AI orders the answers by this instruction, for [Show answers]. Two kinds: a pick, <code>"pick the 3 most innovative answers"</code> (the picks come first, highlighted), or a ranking, <code>"most practical first"</code> (all answers numbered). The AI only orders the answers; it never adds, drops or rewords one.</dd>
     </dl>
+  </section>
+
+  <section id="pictures">
+    <h2>Pictures</h2>
+<pre><code>questions:
+  - id: circuit
+    type: choice
+    title: "In which circuit does the bulb light up?"
+    image: figures/my-quiz/circuit.png       # a picture with the question
+    options:
+      - image: figures/my-quiz/circuit-a.png  # a picture only: shown as A
+      - "None of them"                        # text only
+      - {text: "Both", image: figures/my-quiz/circuit-c.png}   # text with a picture
+    answer: 1</code></pre>
+    <ul class="notes">
+      <li>PNG and JPEG only. One picture per question and one per option; no pictures on scoreboard items.</li>
+      <li>Paths are relative to the question file's folder, like the logo: put the pictures in a folder such as <code>questions/figures/my-quiz/</code>. File names may have spaces or Chinese characters.</li>
+      <li><b>Letters.</b> When any option of a question has a picture, every option of that question is shown with its letter A, B, C… on the projector and on phones. An option that is only a picture is recorded as its letter in the results and the report.</li>
+      <li>On phones the question picture sits under the title, and picture options are tiles in two columns. Tapping a picture opens it full screen inside the page, with pinch zoom; it never counts as a vote. Tap the letter or the tile around the picture to choose.</li>
+      <li>Phones load the next question's pictures only on the title page, after Stop, or on a scoreboard, never while a vote is open and never further ahead.</li>
+      <li>Errors: a missing file, a file that is not really PNG or JPEG, or an original over 20 MB. A warning: a picture still over 300 KB after shrinking.</li>
+    </ul>
+    <div class="callout">
+      <h3>simple_ars shrinks large pictures by itself</h3>
+      <p>You don't need to resize anything. At each start (and in <code>--check</code>), simple_ars makes a small copy in memory of every picture that is too big:</p>
+      <ul>
+        <li>A picture of 150 KB or less is sent exactly as it is.</li>
+        <li>A bigger PNG is scaled down to at most 1600 pixels on its long side. If it is then 150 KB or less it stays a PNG, so line drawings stay sharp.</li>
+        <li>Otherwise it is sent as a JPEG (on white where the PNG was transparent), at lower quality and then smaller sizes until it fits. Phone photos are turned the right way up.</li>
+      </ul>
+      <p>Your own picture files are never changed. <code>uv run simple-ars --check questions/my-quiz.yaml</code> shows the total and every picture it shrank:</p>
+<pre><code>pictures: 9 files, 0.8 MB as sent (3 shrunk from 6.4 MB); every phone downloads these during the quiz
+  figures/my-quiz/q2.png: 2.1 MB PNG 3000×2000 -> 96 KB PNG 1600×1067</code></pre>
+    </div>
+    <p><b>Pictures cost bandwidth.</b> Every phone downloads every picture. simple_ars keeps each one small, but with many pictures and many phones the total still adds up: use fewer pictures, or a fast network. <code>--check</code> warns when the pictures add up to more than 10 MB.</p>
   </section>
 
   <section id="math-details">
@@ -164,11 +201,12 @@ questions:
       <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-quiz.yaml">sample-quiz.yaml</a></td><td>An anonymous quiz: <code>answer:</code> on choice questions, with a theme (no logo).</td></tr>
       <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pop-culture.yaml">sample-pop-culture.yaml</a></td><td>A fast quiz night where every question is quick-fire or a speed round.</td></tr>
       <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-math.yaml">sample-math.yaml</a></td><td>A math quiz with <code>math: true</code> formulas.</td></tr>
+      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pictures.yaml">sample-pictures.yaml</a></td><td>A quiz with pictures: a question picture, picture-only options, and text with pictures. Its pictures are in <code>questions/figures/sample-pictures/</code>.</td></tr>
     </table>
     </div>
 <pre><code>cp questions/sample.yaml questions/my-talk.yaml
 uv run simple-ars questions/my-talk.yaml</code></pre>
-    <p>Chinese versions: <a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample.zh-TW.yaml">sample.zh-TW.yaml</a>, <a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-party.zh-TW.yaml">sample-party.zh-TW.yaml</a>, <a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-quiz.zh-TW.yaml">sample-quiz.zh-TW.yaml</a>, <a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pop-culture.zh-TW.yaml">sample-pop-culture.zh-TW.yaml</a>, <a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-math.zh-TW.yaml">sample-math.zh-TW.yaml</a>.</p>
+    <p>Chinese versions: <a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample.zh-TW.yaml">sample.zh-TW.yaml</a>, <a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-party.zh-TW.yaml">sample-party.zh-TW.yaml</a>, <a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-quiz.zh-TW.yaml">sample-quiz.zh-TW.yaml</a>, <a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pop-culture.zh-TW.yaml">sample-pop-culture.zh-TW.yaml</a>, <a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-math.zh-TW.yaml">sample-math.zh-TW.yaml</a>, <a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pictures.zh-TW.yaml">sample-pictures.zh-TW.yaml</a>.</p>
   </section>
 
   <section id="mistakes">
@@ -183,6 +221,7 @@ uv run simple-ars questions/my-talk.yaml</code></pre>
       <tr><td>A <code>$</code> with no <code>math: true</code></td><td>Shown as a plain <code>$</code>; <code>--check</code> warns <code>has $; add `math: true` at the top …</code></td></tr>
       <tr><td>The same <code>id</code> twice</td><td><code>question 'q1': duplicate id</code></td></tr>
       <tr><td><code>answer: "Pariss"</code></td><td>The text must match an option exactly. <code>answer must be 1–3 or one of the options</code>. A number is easier.</td></tr>
+      <tr><td><code>answer: "A"</code> when option A is only a picture</td><td>Letters are not option text. <code>answer must be 1–4; picture options are given by number</code>. Write <code>answer: 1</code>.</td></tr>
       <tr><td><code>type: scoreboard</code> in a file without <code>audience: named</code></td><td><code>scoreboard items need `audience: named` at the top of the file</code></td></tr>
       <tr><td>A key spelled wrong, <code>hide_result: true</code></td><td>Ignored, with the warning <code>question 'x': unknown key 'hide_result' ignored</code>. Read warnings.</td></tr>
       <tr><td>Tabs instead of spaces</td><td>YAML only allows spaces. <code>YAML syntax error (line 5, column 1): …</code></td></tr>

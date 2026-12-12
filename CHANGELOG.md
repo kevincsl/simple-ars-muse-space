@@ -6,6 +6,8 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+- Pictures in quizzes: a question can have a picture, and options can be pictures with or without text (lettered A, B, C…). Phones show them and open a picture full screen with a tap; simple_ars shrinks large pictures by itself, and `--check` shows the total every phone will download. Try `questions/sample-pictures.yaml`.
+
 ## 1.4.1 — 2026-12-12
 
 ### New

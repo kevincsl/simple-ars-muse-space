@@ -1,12 +1,11 @@
 import io
 import os
-import random
 from types import SimpleNamespace
 
 import pytest
-from PIL import Image, ImageDraw
+from PIL import Image
 
-from conftest import jpeg_bytes, png_bytes
+from conftest import jpeg_bytes, line_drawing_png, png_bytes
 from simple_ars.pictures import Picture, PictureStore, check_picture, letter, shrink, sniff
 
 
@@ -66,20 +65,6 @@ def _smooth_noise(w, h, mode="RGB"):
     sw, sh = w // 100, h // 100
     small = Image.frombytes(mode, (sw, sh), os.urandom(sw * sh * bands))
     return small.resize((w, h), Image.Resampling.BICUBIC)
-
-
-LINES = 40
-
-
-def line_drawing_png(w, h):
-    img = Image.new("RGB", (w, h), "white")
-    draw = ImageDraw.Draw(img)
-    rng = random.Random(1)
-    for _ in range(LINES):
-        draw.line([(rng.randrange(w), rng.randrange(h)), (rng.randrange(w), rng.randrange(h))],
-                  fill="black", width=3)
-    draw.text((50, 50), "R1 = 10 kOhm", fill="black")
-    return _save(img, "PNG")
 
 
 def noise_png_rgba(w, h):

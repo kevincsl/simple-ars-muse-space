@@ -129,7 +129,7 @@ def test_check_prints_picture_total(tmp_path, capsys):
 
 
 def test_check_shows_shrunk_picture_with_relative_path(tmp_path, capsys):
-    from test_pictures import line_drawing_png
+    from conftest import line_drawing_png
     f = _pictures_file(tmp_path, {"a.png": line_drawing_png(6000, 4000), "b.png": None})
     assert _run_check(["--check", str(f)]) == 0
     out = capsys.readouterr().out

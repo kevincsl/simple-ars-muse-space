@@ -200,8 +200,28 @@ def jpeg_bytes(w: int, h: int) -> bytes:
             + b"\xff\xc0" + struct.pack(">H", len(sof) + 2) + sof + b"\xff\xd9")
 
 
-def write_png(path: Path, w: int = 100, h: int = 50) -> Path:
+def write_png(path: Path, w: int = 100, h: int = 50, color: str = "navy") -> Path:
+    """A real PNG that Pillow can open."""
+    from PIL import Image
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(png_bytes(w, h))
+    Image.new("RGB", (w, h), color).save(path, "PNG")
     return path
+
+
+def line_drawing_png(w, h):
+    """A big black-on-white line drawing: compresses well as PNG."""
+    import io
+    import random
+
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (w, h), "white")
+    draw = ImageDraw.Draw(img)
+    rng = random.Random(1)
+    for _ in range(40):
+        draw.line([(rng.randrange(w), rng.randrange(h)), (rng.randrange(w), rng.randrange(h))],
+                  fill="black", width=3)
+    draw.text((50, 50), "R1 = 10 kOhm", fill="black")
+    out = io.BytesIO()
+    img.save(out, "PNG")
+    return out.getvalue()

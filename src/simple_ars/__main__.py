@@ -137,7 +137,7 @@ def main(argv: list[str] | None = None) -> None:
     for w in warnings:
         print(f"warning: {w}", file=sys.stderr)
     if picture_line:
-        print(picture_line.split("\n")[0], flush=True)  # Task 5 passes `pictures` to create_app
+        print(picture_line.split("\n")[0], flush=True)
 
     question_file = str(Path(args.questions).resolve())
     snap = None
@@ -200,7 +200,7 @@ def main(argv: list[str] | None = None) -> None:
             engine.tunnel_restarts += 1  # a fixed address (--public-url, named tunnel, --no-tunnel) different from before
     else:
         engine.start()
-    app = create_app(engine)
+    app = create_app(engine, pictures=pictures)
     app.state.resumed = resumed
 
     def on_term(signum, frame):  # `kill` / logout: shut down like Ctrl-C so the CSVs get written

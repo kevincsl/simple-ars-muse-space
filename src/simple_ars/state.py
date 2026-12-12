@@ -19,6 +19,7 @@ from typing import Any, Protocol
 from .cloud import raw_term, raw_terms
 from .grouping import MAX_FAILURES, term_lines
 from .i18n import ui_strings
+from .pictures import letter
 from .players import NAME_MAX, Players, seconds_between
 from .questions import Question, QuestionFile
 from .storage import now_iso
@@ -653,6 +654,8 @@ class Engine:
         result = {"answered": answered, "correct": answered and v.option == q.answer,
                   "seconds": seconds_between(s.started_at, v.at) if answered and s.started_at else None,
                   "answer": q.options[q.answer]}
+        if q.lettered:
+            result["letter"] = letter(q.answer)
         if self.qfile.math:
             result["answer_rich"] = self.qfile.rich_of(q.options[q.answer])
         if self.named:

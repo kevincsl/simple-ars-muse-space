@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from .grouping import MAX_FAILURES
 from .i18n import ui_strings
 from .identity import client_ip, is_https, new_device_id, read_device, set_device_cookie
+from .pictures import PictureStore
 from .qr import qr_svg
 from .state import ActionError, Engine, VoteError
 from .theme import theme_css
@@ -55,6 +56,31 @@ def with_rich(qf, d: dict) -> dict:
     return d
 
 
+def with_pictures(store: PictureStore, q, d: dict) -> dict:
+    """Add `image`, `option_images` and `picture_only` to a question dict; none for questions without pictures."""
+    ref = store.ref(q.image)
+    if ref:
+        d["image"] = ref
+    if q.option_images:
+        d["option_images"] = [store.ref(p) for p in q.option_images]
+        if q.picture_only:
+            d["picture_only"] = list(q.picture_only)
+    return d
+
+
+def next_pictures(engine: Engine, store: PictureStore) -> list[str]:
+    """Pictures phones may fetch ahead: the next question's, but only on the title page, on a scoreboard
+    item or once the current question is stopped. Never further ahead."""
+    qs = engine.qfile.questions
+    if engine.current is None:
+        nxt = 0
+    elif engine.current.type == "scoreboard" or (engine.session is not None and engine.session.state == "stopped"):
+        nxt = engine.current_index + 1
+    else:
+        return []
+    return store.urls(qs[nxt]) if 0 <= nxt < len(qs) else []
+
+
 def _json(data: dict, status: int = 200, etag: str | None = None) -> JSONResponse:
     headers = dict(NO_STORE)
     if etag:
@@ -66,8 +92,9 @@ def _not_modified(request: Request, etag: str) -> bool:
     return request.headers.get("if-none-match") == etag
 
 
-def create_app(engine: Engine) -> FastAPI:
+def create_app(engine: Engine, pictures: PictureStore | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    store = pictures if pictures is not None else PictureStore.load(engine.qfile.questions)[0]
     app.state.engine = engine
     lock = asyncio.Lock()
     app.state.lock = lock
@@ -115,6 +142,15 @@ def create_app(engine: Engine) -> FastAPI:
         if not css_text or digest != css_hash:
             return PlainTextResponse("Not found", status_code=404)
         return Response(css_text.encode(), media_type="text/css; charset=utf-8",
+                        headers={"Cache-Control": IMMUTABLE, "X-Content-Type-Options": "nosniff"})
+
+    @app.get("/pic/{name}")
+    async def picture(name: str) -> Response:
+        found = store.get(name)
+        if found is None:
+            return PlainTextResponse("not found", status_code=404)
+        data, media_type = found
+        return Response(data, media_type=media_type,
                         headers={"Cache-Control": IMMUTABLE, "X-Content-Type-Options": "nosniff"})
 
     @app.get("/theme/logo.{name}")
@@ -170,6 +206,9 @@ def create_app(engine: Engine) -> FastAPI:
     async def current(request: Request) -> JSONResponse:
         """Where the presenter is; in named runs also the guest's own name, for the landing page."""
         body = current_info(engine)
+        ahead = next_pictures(engine, store)
+        if ahead:
+            body["next_pictures"] = ahead
         if engine.named:
             device, _ = read_device(request)
             body["me"] = me(engine, device)
@@ -202,9 +241,9 @@ def create_app(engine: Engine) -> FastAPI:
         status = engine.status_for(q)
         body: dict = {
             "v": engine.v,
-            "question": with_rich(engine.qfile, {
+            "question": with_pictures(store, q, with_rich(engine.qfile, {
                 "title": q.title, "subtitle": q.subtitle, "type": q.type, "options": list(q.options),
-                "time_limit": q.time_limit, "read_time": q.read_time}),
+                "time_limit": q.time_limit, "read_time": q.read_time})),
             "status": status,
             "session_id": engine.session.id if status != "not_current" and engine.session else None,
             "has_voted": engine.has_voted(q, device),
@@ -217,6 +256,9 @@ def create_app(engine: Engine) -> FastAPI:
         read_left = engine.read_left_ms() if status == "reading" else None
         if read_left is not None:
             body["read_left_ms"] = read_left
+        ahead = next_pictures(engine, store)
+        if ahead:
+            body["next_pictures"] = ahead
         you = engine.quiz_result(q, device)
         if you is not None:
             body["you"] = you
@@ -306,7 +348,7 @@ def create_app(engine: Engine) -> FastAPI:
         etag = f'"{engine.v}"'
         if _not_modified(request, etag):
             return Response(status_code=304, headers={**NO_STORE, "ETag": etag})
-        return _json(presenter_payload(engine), etag=etag)
+        return _json(presenter_payload(engine, store), etag=etag)
 
     @app.post("/api/presenter/action")
     async def presenter_action(request: Request) -> JSONResponse:
@@ -373,7 +415,7 @@ def current_info(engine: Engine) -> dict:
     return {"token": engine.token_for(q.id), "title": q.title, "state": s.state if s else "idle"}
 
 
-def presenter_payload(engine: Engine) -> dict:
+def presenter_payload(engine: Engine, store: PictureStore) -> dict:
     q = engine.current
     s = engine.session
     public = engine.public_url or ""
@@ -400,6 +442,9 @@ def presenter_payload(engine: Engine) -> dict:
         "named": engine.named,
         "names_unchecked": engine.names_unchecked,
     }
+    all_pictures = store.all_urls(qf.questions)
+    if all_pictures:
+        base["pictures"] = all_pictures
     if q is None:
         return {
             **base,
@@ -432,7 +477,7 @@ def presenter_payload(engine: Engine) -> dict:
         **extra,
         **base,
         "title_page": None,
-        "question": with_rich(qf, {
+        "question": with_pictures(store, q, with_rich(qf, {
             "id": q.id,
             "type": q.type,
             "title": q.title,
@@ -446,6 +491,6 @@ def presenter_payload(engine: Engine) -> dict:
             "read_time": q.read_time,
             "read_left_ms": engine.read_left_ms(),
             **({"answer": q.answer} if quiz and s is not None and s.state == "stopped" else {}),
-        }),
+        })),
         "session": session,
     }

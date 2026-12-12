@@ -420,6 +420,16 @@ def test_report_shows_question_and_option_pictures(picture_run_dir):
     assert doc.count("data:image/png;base64,") == 2  # question picture + option thumbnail
     assert '<td class="lab"><img class="thumb"' in doc and "> A</td>" in doc
     assert '<td class="lab">B · Plain</td>' in doc  # a text option in a lettered question keeps its letter
+    run = report.load_run(picture_run_dir)
+    assert run.rounds[0].options == ["A", "Plain"]  # the letter is added only when drawn
+
+
+def test_report_letter_keeps_a_formula_option(picture_run_dir):
+    qpath = picture_run_dir.parent.parent / "talk.yaml"
+    qpath.write_text(PICTURE_QUESTIONS.replace("      - Plain", "      - $x^2$")
+                     .replace("questions:", "math: true\nquestions:", 1), encoding="utf-8")
+    doc = report.render_html(report.load_run(picture_run_dir))
+    assert '<td class="lab">B · <math' in doc and "$x^2$" not in doc
 
 
 def test_report_still_builds_when_the_picture_files_are_gone(picture_run_dir, tmp_path):

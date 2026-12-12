@@ -181,6 +181,7 @@ class Round:
     by_name: list[dict] = field(default_factory=list)  # named runs: {"name", "answer", "correct", "seconds", "hidden"}
     image: str = ""  # data: URL of the question picture
     option_images: list[str] = field(default_factory=list)  # one data: URL ("" if none) per option
+    option_letters: list[str] = field(default_factory=list)  # "B" before a text option of a lettered question
 
 
 @dataclass
@@ -318,10 +319,12 @@ def load_run(run_dir: str | Path) -> Run:
         if r.type == "choice":
             r.counts = list(results.get("counts") or [])
             if q is not None and len(q.options) == len(r.counts):
+                r.options = list(q.options)
                 # Phones and the projector show a lettered question's options with A, B…; a
-                # picture-only option's text already is its letter.
-                r.options = [o if not q.lettered or j in q.picture_only else f"{letter(j)} · {o}"
-                             for j, o in enumerate(q.options)]
+                # picture-only option's text already is its letter. Added when drawn, so formula
+                # lookups and the AI summary keep the option text as written.
+                if q.lettered:
+                    r.option_letters = ["" if j in q.picture_only else letter(j) for j in range(len(q.options))]
                 if q.option_images:
                     r.option_images = [data_url(p) or "" for p in q.option_images]
             else:
@@ -545,16 +548,18 @@ def R(run: Run, text: str) -> str:
 
 
 def _bars(rows: list[tuple[str, int]], total: int, pct: bool = True, esc: Callable[[str], str] | None = None,
-          thumbs: list[str] | None = None) -> str:
+          thumbs: list[str] | None = None, letters: list[str] | None = None) -> str:
     if not rows:
         return ""
     top = max([v for _, v in rows] + [1])
     out = ['<table class="bars">']
-    for label, v in rows:
+    for i, (label, v) in enumerate(rows):
         p = f' <span class="pct">{100 * v / total:.0f}%</span>' if pct and total else ""
-        thumb = thumbs[len(out) - 1] if thumbs and len(out) - 1 < len(thumbs) else ""
+        thumb = thumbs[i] if thumbs and i < len(thumbs) else ""
         img = f'<img class="thumb" src="{thumb}" alt=""> ' if thumb else ""
-        out.append(f'<tr><td class="lab">{img}{(esc or E)(label)}</td><td class="bar"><div class="fill" '
+        let = letters[i] if letters and i < len(letters) else ""
+        pre = f"{E(let)} · " if let else ""
+        out.append(f'<tr><td class="lab">{img}{pre}{(esc or E)(label)}</td><td class="bar"><div class="fill" '
                    f'style="width:{84 * v / top:.1f}%"></div><span class="val">{v}{p}</span></td></tr>')
     out.append("</table>")
     return "".join(out)
@@ -646,7 +651,8 @@ def render_html(run: Run, summary: dict | None = None, ai_label: str = "") -> st
         if r.total == 0:
             h.append(f'<p class="rest">{E(tr("no_answers", lang))}</p>')
         elif r.type == "choice":
-            h.append(_bars(list(zip(r.options, r.counts)), r.total, esc=lambda t: R(run, t), thumbs=r.option_images))
+            h.append(_bars(list(zip(r.options, r.counts)), r.total, esc=lambda t: R(run, t), thumbs=r.option_images,
+                                 letters=r.option_letters))
         else:
             rows = [(t["label"], t["count"]) for t in r.terms if not t["hidden"]]
             if rows:

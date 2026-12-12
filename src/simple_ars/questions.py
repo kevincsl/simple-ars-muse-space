@@ -9,6 +9,7 @@ from typing import Any
 
 import yaml
 
+from .pictures import Picture, check_picture, letter
 from .mathtext import MathError, Segment, has_math, rich
 from .theme import Theme, parse_theme
 
@@ -19,7 +20,7 @@ ID_RE = re.compile(r"^[a-z0-9-]{1,40}$")
 CODE_RE = re.compile(r"^[0-9]{4}$")
 
 TOP_KEYS = {"title", "subtitle", "code", "language", "audience", "questions", "theme", "math"}
-QUESTION_KEYS = {"id", "type", "title", "subtitle", "options", "hide_results", "sort_answers", "answer", "time_limit"}
+QUESTION_KEYS = {"id", "type", "title", "subtitle", "options", "hide_results", "sort_answers", "answer", "time_limit", "image"}
 RETIRED_KEYS = {"cloud_language": "cloud_language is no longer used: AI theme labels follow the top-level `language`"}
 # Per-question codes were dropped on 2026-12-02: phones follow the presenter, so one session code is enough.
 QUESTION_CODE_RETIRED = ("per-question `code` is no longer used (ignored in {where}); people join with the one "
@@ -52,6 +53,14 @@ class Question:
     time_limit: int | None = None  # seconds (5-600) after which the vote stops by itself
     answer: int | None = None  # quiz: 0-based index of the correct option (choice questions only)
     read_time: int | None = None  # quick-fire: seconds (0-60) to read before voting opens by itself; 0 opens it at once
+    image: Picture | None = None  # one picture shown with the question
+    option_images: tuple[Picture | None, ...] = ()  # () when no option has a picture, else one entry per option
+    picture_only: tuple[int, ...] = ()  # 0-based indexes of options without text (their text is the letter A, B, ...)
+
+    @property
+    def lettered(self) -> bool:
+        """Some option has a picture, so options are shown with letters."""
+        return bool(self.option_images)
 
     @property
     def quick_fire(self) -> bool:
@@ -225,20 +234,59 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
 
         options = raw.get("options")
         opts: tuple[str, ...] = ()
+        option_images: tuple[Picture | None, ...] = ()
+        picture_only: list[int] = []
         if qtype == "choice":
             if not isinstance(options, list) or not 2 <= len(options) <= 8:
                 errors.append(f"{label}: choice questions need 2–8 options")
             else:
+                texts_: list[str] = []
+                pics: list[Picture | None] = []
                 for j, opt in enumerate(options):
+                    pic: Picture | None = None
+                    if isinstance(opt, dict):
+                        extra = set(opt) - {"text", "image"}
+                        if extra:
+                            errors.append(f"{label}: option {j + 1} takes only `text` and `image` (got "
+                                          f"{', '.join(sorted(map(str, extra)))})")
+                            continue
+                        if "image" not in opt:
+                            errors.append(f"{label}: option {j + 1} needs `image:`; for plain text write the text itself")
+                            continue
+                        pic, pic_errors, pic_warnings = check_picture(
+                            opt["image"], base_dir, f"{label}: option {j + 1} image")
+                        errors += pic_errors
+                        warnings += pic_warnings
+                        text = opt.get("text")
+                        if text is None:
+                            if pic is not None:
+                                picture_only.append(j)
+                                texts_.append(letter(j))
+                                pics.append(pic)
+                            continue
+                        opt = text
                     if not isinstance(opt, (str, int, float)) or isinstance(opt, bool):
                         errors.append(f"{label}: option {j + 1} must be text")
                         continue
                     opt = str(opt).strip()
                     if not 1 <= len(opt) <= 80:
                         errors.append(f"{label}: option {j + 1} must be 1–80 characters")
-                opts = tuple(str(o).strip() for o in options if isinstance(o, (str, int, float)))
+                    texts_.append(opt)
+                    pics.append(pic)
+                opts = tuple(texts_)
+                if any(p is not None for p in pics):
+                    option_images = tuple(pics)
         elif qtype == "text" and options is not None:
             errors.append(f"{label}: text questions must not have options")
+
+        image: Picture | None = None
+        if "image" in raw:
+            if qtype == "scoreboard":
+                errors.append(f"{label}: scoreboard items have no image")
+            else:
+                image, pic_errors, pic_warnings = check_picture(raw["image"], base_dir, f"{label}: image")
+                errors += pic_errors
+                warnings += pic_warnings
 
         if qtype == "scoreboard":
             if options is not None:
@@ -291,9 +339,13 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
                 if isinstance(value, int) and not isinstance(value, bool):
                     if 1 <= value <= len(opts):
                         answer = value - 1
-                elif isinstance(value, str) and value.strip() in opts:
-                    answer = opts.index(value.strip())
-                if answer is None:
+                elif isinstance(value, str):
+                    names = [o for j, o in enumerate(opts) if j not in picture_only]
+                    if value.strip() in names:
+                        answer = opts.index(value.strip())
+                if answer is None and option_images:
+                    errors.append(f"{label}: answer must be 1–{len(opts)}; picture options are given by number")
+                elif answer is None:
                     errors.append(f"{label}: answer must be 1–{len(opts)} or one of the options")
 
         questions.append(
@@ -308,6 +360,9 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
                 time_limit=time_limit,
                 answer=answer,
                 read_time=read_time,
+                image=image,
+                option_images=option_images,
+                picture_only=tuple(picture_only),
             )
         )
 
@@ -324,7 +379,7 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
     for q in questions:
         label = f"question '{q.id}'" if q.id else "question"
         texts += [(f"{label}: title", q.title), (f"{label}: subtitle", q.subtitle)]
-        texts += [(f"{label}: option {j + 1}", o) for j, o in enumerate(q.options)]
+        texts += [(f"{label}: option {j + 1}", o) for j, o in enumerate(q.options) if j not in q.picture_only]
     for where, text in texts:
         text = text.strip() if isinstance(text, str) else ""
         if not text:

@@ -378,3 +378,80 @@ def test_sample_header_links_reference():
         assert want in text, f.name
         assert other not in text.replace(want, ""), f.name
         assert len(block) <= 10, (f.name, len(block))
+
+
+QUIZ_WITH_PICTURES = """\
+title: X
+questions:
+  - id: a
+    type: choice
+    title: Which?
+    image: f/q.png
+    options:
+      - image: f/a.png
+      - "none of all"
+      - {text: "maybe", image: f/c.png}
+    answer: 1
+  - id: b
+    type: text
+    title: Say
+    image: f/q.png
+"""
+
+
+def _pic_file(tmp_path, body):
+    from conftest import write_png
+    for n in ("q", "a", "c"):
+        write_png(tmp_path / "f" / f"{n}.png")
+    return parse_questions("title: X\nquestions:\n  - {id: a, type: choice, title: T, " + body + "}\n",
+                           base_dir=tmp_path)
+
+
+def _pic_errs(tmp_path, body):
+    with pytest.raises(QuestionFileError) as ei:
+        _pic_file(tmp_path, body)
+    return ei.value.errors
+
+
+def test_question_image_and_three_option_forms(tmp_path):
+    from conftest import write_png
+    for n in ("q", "a", "c"):
+        write_png(tmp_path / "f" / f"{n}.png")
+    qf, warnings = parse_questions(QUIZ_WITH_PICTURES, base_dir=tmp_path)
+    q = qf.questions[0]
+    assert q.image.path == (tmp_path / "f" / "q.png").resolve()
+    assert q.options == ("A", "none of all", "maybe")
+    assert q.picture_only == (0,) and q.lettered
+    assert q.option_images[1] is None and q.option_images[2].path.name == "c.png"
+    assert q.answer == 0 and warnings == []
+    assert qf.questions[1].image is not None and not qf.questions[1].lettered
+
+
+def test_plain_file_has_no_pictures():
+    qf, _ = parse_questions("title: X\nquestions:\n  - {id: a, type: choice, title: T, options: [x, y]}\n")
+    assert all(q.image is None and q.option_images == () and not q.lettered for q in qf.questions)
+
+
+@pytest.mark.parametrize("snippet, needle", [
+    ('options: [{image: f/a.png}, b], answer: "A"', "picture options are given by number"),
+    ("options: [{text: x}, b]", "needs `image:`"),
+    ("options: [{image: f/a.png, size: 3}, b]", "only `text` and `image`"),
+    ("options: [{image: [f/a.png, f/c.png]}, b]", "one file path"),
+])
+def test_picture_option_errors(tmp_path, snippet, needle):
+    e = _pic_errs(tmp_path, snippet)
+    assert len(e) == 1 and needle in e[0]
+
+
+def test_scoreboard_cannot_have_image(tmp_path):
+    from conftest import write_png
+    write_png(tmp_path / "f" / "q.png")
+    with pytest.raises(QuestionFileError) as ei:
+        parse_questions("title: X\naudience: named\nquestions:\n  - {id: a, type: scoreboard, title: T, image: f/q.png}\n",
+                        base_dir=tmp_path)
+    assert any("scoreboard items have no image" in e for e in ei.value.errors)
+
+
+def test_text_option_still_matches_by_text(tmp_path):
+    qf, _ = _pic_file(tmp_path, 'options: [{image: f/a.png}, {text: maybe, image: f/c.png}, plain], answer: maybe')
+    assert qf.questions[0].answer == 1

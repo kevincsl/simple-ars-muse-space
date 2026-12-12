@@ -1,5 +1,13 @@
+import io
+import os
+import random
+from types import SimpleNamespace
+
+import pytest
+from PIL import Image, ImageDraw
+
 from conftest import jpeg_bytes, png_bytes
-from simple_ars.pictures import check_picture, letter, sniff
+from simple_ars.pictures import Picture, PictureStore, check_picture, letter, shrink, sniff
 
 
 def test_sniff_png_and_jpeg():
@@ -42,3 +50,168 @@ def test_without_base_dir_checks_extension_only():
 
 def test_letter():
     assert [letter(i) for i in range(8)] == list("ABCDEFGH")
+
+
+# ---- shrinking and the store (real pixels made with Pillow)
+
+def _save(img, fmt, **kw):
+    out = io.BytesIO()
+    img.save(out, fmt, **kw)
+    return out.getvalue()
+
+
+def _smooth_noise(w, h, mode="RGB"):
+    """A photo-like picture: random colors at low resolution, blown up smoothly."""
+    bands = len(mode)
+    sw, sh = w // 100, h // 100
+    small = Image.frombytes(mode, (sw, sh), os.urandom(sw * sh * bands))
+    return small.resize((w, h), Image.Resampling.BICUBIC)
+
+
+LINES = 40
+
+
+def line_drawing_png(w, h):
+    img = Image.new("RGB", (w, h), "white")
+    draw = ImageDraw.Draw(img)
+    rng = random.Random(1)
+    for _ in range(LINES):
+        draw.line([(rng.randrange(w), rng.randrange(h)), (rng.randrange(w), rng.randrange(h))],
+                  fill="black", width=3)
+    draw.text((50, 50), "R1 = 10 kOhm", fill="black")
+    return _save(img, "PNG")
+
+
+def noise_png_rgba(w, h):
+    img = _smooth_noise(w, h, "RGBA")
+    img.paste((0, 0, 0, 0), (0, 0, w // 2, h // 4))  # transparent corner
+    return _save(img, "PNG")
+
+
+def noise_jpeg(w, h, exif_orientation=None, smooth=True):
+    img = _smooth_noise(w, h) if smooth else Image.frombytes("RGB", (w, h), os.urandom(w * h * 3))
+    exif = Image.Exif()
+    if exif_orientation:
+        exif[0x0112] = exif_orientation
+    return _save(img, "JPEG", quality=95, exif=exif)
+
+
+def small_jpeg():
+    return _save(Image.new("RGB", (3000, 2000), "navy"), "JPEG")
+
+
+def test_small_files_sent_as_is():
+    for data in (_save(Image.new("RGB", (3000, 2000), "white"), "PNG"), small_jpeg()):
+        assert len(data) <= 150 * 1024
+        sent = shrink(data)
+        assert sent.data == data and not sent.shrunk
+
+
+def test_big_line_drawing_png_stays_png():
+    data = line_drawing_png(6000, 4000)
+    assert len(data) > 150 * 1024
+    sent = shrink(data)
+    assert sent.kind == "png" and max(sent.width, sent.height) == 1600 and len(sent.data) <= 150 * 1024
+    assert sent.shrunk and sent.original_kind == "png" and (sent.original_width, sent.original_height) == (6000, 4000)
+
+
+def test_big_photo_png_becomes_jpeg_on_white():
+    data = noise_png_rgba(2400, 1800)
+    assert len(data) > 150 * 1024
+    sent = shrink(data)
+    assert sent.kind == "jpg" and len(sent.data) <= 300 * 1024 and max(sent.width, sent.height) <= 1600
+    img = Image.open(io.BytesIO(sent.data))
+    assert img.mode == "RGB" and img.size == (sent.width, sent.height)
+    assert img.getpixel((5, 5)) == (255, 255, 255)  # the transparent corner is white
+
+
+def test_big_jpeg_shrunk_and_upright():
+    data = noise_jpeg(4000, 3000, exif_orientation=6)
+    assert len(data) > 150 * 1024
+    sent = shrink(data)
+    assert sent.kind == "jpg" and (sent.width, sent.height) == (1200, 1600)
+
+
+def test_small_jpeg_with_exif_rotation_reports_upright_size():
+    data = _save(Image.new("RGB", (300, 200), "red"), "JPEG", exif=_exif(6))
+    sent = shrink(data)
+    assert sent.data == data and (sent.width, sent.height) == (200, 300)
+
+
+def _exif(orientation):
+    exif = Image.Exif()
+    exif[0x0112] = orientation
+    return exif
+
+
+def test_never_enlarged_never_bigger():
+    data = noise_jpeg(500, 400, smooth=False)
+    assert len(data) > 150 * 1024
+    sent = shrink(data)
+    assert max(sent.width, sent.height) <= 500 and len(sent.data) <= len(data)
+
+
+def test_broken_file_is_value_error():
+    with pytest.raises(ValueError):
+        shrink(png_bytes(10, 10)[:30])
+    with pytest.raises(ValueError):
+        shrink(b"GIF89a" + b"x" * 200)
+
+
+def test_truncated_big_file_is_value_error():
+    with pytest.raises(ValueError):
+        shrink(noise_jpeg(2000, 1500)[:200 * 1024])
+
+
+def _q(image=None, option_images=()):
+    return SimpleNamespace(image=image, option_images=tuple(option_images))
+
+
+def _pic(path):
+    kind, w, h = sniff(path.read_bytes())
+    return Picture(path, kind, w, h, path.stat().st_size)
+
+
+def test_store_dedupes_and_summary(tmp_path):
+    big = tmp_path / "圖 1.png"
+    big.write_bytes(line_drawing_png(6000, 4000))
+    small = tmp_path / "s.jpg"
+    small.write_bytes(small_jpeg())
+    qs = [_q(_pic(big), [_pic(small), None]), _q(_pic(big)), _q(None, [_pic(small)])]
+    store, warnings = PictureStore.load(qs)
+    assert warnings == []
+    assert len(store.all_urls(qs)) == 2
+    assert store.urls(qs[0]) == store.all_urls(qs)
+    ref = store.ref(_pic(big))
+    assert (ref["w"], ref["h"]) == (1600, 1067) and ref["url"].startswith("/pic/") and ref["url"].endswith(".png")
+    assert len(ref["url"].removeprefix("/pic/").split(".")[0]) == 10
+    data, media = store.get(ref["url"].removeprefix("/pic/"))
+    assert media == "image/png" and data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) <= 150 * 1024
+    assert store.get("nope.png") is None and store.ref(None) is None
+    text, total_warnings = store.summary()
+    assert text.startswith("pictures: 2 files, ") and "(1 shrunk from" in text
+    lines = text.splitlines()
+    assert len(lines) == 2 and "圖 1.png" in lines[1] and "-> " in lines[1] and "PNG 6000×4000" in lines[1]
+    assert total_warnings == []
+
+
+def test_store_without_pictures_and_unreadable(tmp_path):
+    store, warnings = PictureStore.load([_q(), _q(Picture(tmp_path / "x.png"))])
+    assert warnings == [] and store.summary() == (None, []) and store.all_urls([]) == []
+    broken = tmp_path / "b.png"
+    broken.write_bytes(png_bytes(10, 10)[:30])
+    store, warnings = PictureStore.load([_q(Picture(broken, "png", 10, 10, 30))])
+    assert len(warnings) == 1 and "b.png" in warnings[0] and store.summary()[0] is None
+
+
+def test_store_warns_over_300_kb_and_over_10_mb(tmp_path, monkeypatch):
+    import simple_ars.pictures as pictures
+    monkeypatch.setattr(pictures, "PICTURE_WARN_BYTES", 1000)
+    monkeypatch.setattr(pictures, "PICTURES_TOTAL_WARN_BYTES", 2000)
+    path = tmp_path / "p.jpg"
+    path.write_bytes(small_jpeg())
+    big = tmp_path / "q.png"
+    big.write_bytes(line_drawing_png(6000, 4000))
+    store, warnings = PictureStore.load([_q(_pic(path), [_pic(big)])])
+    assert len(warnings) >= 1 and "still" in warnings[0]
+    assert store.summary()[1]

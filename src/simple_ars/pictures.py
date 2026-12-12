@@ -1,9 +1,18 @@
 """Pictures in questions: checking PNG and JPEG files (type from the file itself, size)."""
 from __future__ import annotations
 
+import hashlib
+import io
 import struct
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+from PIL import Image, ImageOps
+
+if TYPE_CHECKING:
+    from .questions import Question
 
 PICTURE_EXTENSIONS = (".png", ".jpg", ".jpeg")
 PICTURE_MAX_BYTES = 20 * 1024 * 1024
@@ -93,3 +102,192 @@ def check_picture(value: object, base_dir: Path | None,
         return None, [f"{where}: not a PNG or JPEG file: {path}"], []
     kind, width, height = found
     return Picture(path, kind, width, height, size), [], []
+
+
+# ---------------------------------------------------------------- shrinking and the store
+
+@dataclass(frozen=True)
+class Sent:
+    """A picture as it is sent to the pages, with what the original file was."""
+    data: bytes
+    kind: str
+    width: int
+    height: int
+    original_size: int
+    original_kind: str
+    original_width: int
+    original_height: int
+
+    @property
+    def shrunk(self) -> bool:
+        return self.original_size != len(self.data) or self.kind != self.original_kind \
+            or (self.width, self.height) != (self.original_width, self.original_height)
+
+
+def _open(data: bytes) -> Image.Image:
+    try:
+        return Image.open(io.BytesIO(data))
+    except Exception as e:  # broken file, unknown format, Pillow's pixel limit
+        raise ValueError(f"cannot open the picture: {e}") from e
+
+
+def _upright_size(img: Image.Image) -> tuple[int, int]:
+    width, height = img.size
+    if img.getexif().get(0x0112, 1) in (5, 6, 7, 8):
+        width, height = height, width
+    return width, height
+
+
+def _scaled(img: Image.Image, side: int) -> Image.Image:
+    long = max(img.size)
+    if long <= side:
+        return img
+    scale = side / long
+    return img.resize((max(1, round(img.width * scale)), max(1, round(img.height * scale))),
+                      Image.Resampling.LANCZOS)
+
+
+def _png(img: Image.Image) -> bytes:
+    if img.mode not in ("RGB", "RGBA", "L", "LA", "P"):
+        img = img.convert("RGBA" if "A" in img.getbands() else "RGB")
+    if img.mode in ("RGB", "RGBA") and img.getcolors(256) is not None:
+        img = img.quantize(colors=256, method=Image.Quantize.FASTOCTREE if img.mode == "RGBA"
+                           else Image.Quantize.MEDIANCUT)
+    out = io.BytesIO()
+    img.save(out, "PNG", optimize=True)
+    return out.getvalue()
+
+
+def _on_white(img: Image.Image) -> Image.Image:
+    if img.mode == "RGB":
+        return img
+    rgba = img.convert("RGBA")
+    white = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+    return Image.alpha_composite(white, rgba).convert("RGB")
+
+
+def _jpeg_steps(img: Image.Image) -> bytes:
+    """JPEG on white: quality 80, 70, 60, then the long side 20% smaller, down to MIN_SIDE."""
+    base = _on_white(img)
+    side = min(max(base.size), MAX_SIDE)
+    best = b""
+    while True:
+        small = _scaled(base, side)
+        for quality in (80, 70, 60):
+            out = io.BytesIO()
+            small.save(out, "JPEG", quality=quality, optimize=True)
+            best = out.getvalue()
+            if len(best) <= SEND_TARGET_BYTES:
+                return best
+        side = int(side * 0.8)
+        if side < MIN_SIDE or side >= max(small.size):
+            return best
+
+
+def shrink(data: bytes) -> Sent:
+    """What to send for one picture file. Never enlarges, never sends more bytes than the original."""
+    img = _open(data)
+    original_kind = "png" if img.format == "PNG" else "jpg"
+    original_width, original_height = img.size
+    width, height = _upright_size(img)
+    as_is = Sent(data, original_kind, width, height, len(data), original_kind,
+                 original_width, original_height)
+    if len(data) <= SEND_TARGET_BYTES:
+        return as_is
+    try:
+        img.load()
+        img = ImageOps.exif_transpose(img)
+        result = None
+        if original_kind == "png":
+            png = _png(_scaled(img, MAX_SIDE))
+            if len(png) <= SEND_TARGET_BYTES:
+                result = (png, "png", _scaled(img, MAX_SIDE).size)
+        if result is None:
+            jpg = _jpeg_steps(img)
+            result = (jpg, "jpg", Image.open(io.BytesIO(jpg)).size)
+    except Exception as e:  # truncated or corrupt pixel data
+        raise ValueError(f"cannot read the picture: {e}") from e
+    sent, kind, (w, h) = result
+    if len(sent) >= len(data):
+        return as_is
+    return Sent(sent, kind, w, h, len(data), original_kind, original_width, original_height)
+
+
+def _size_text(n: int) -> str:
+    return f"{n / 1024 / 1024:.1f} MB" if n >= 1024 * 1024 else f"{max(1, round(n / 1024))} KB"
+
+
+class PictureStore:
+    """The pictures of a run, shrunk once at start and kept in memory under their hash."""
+
+    def __init__(self) -> None:
+        self._by_path: dict[Path, tuple[str, Sent]] = {}  # resolved path -> (url name, sent)
+        self._by_name: dict[str, Sent] = {}
+
+    @classmethod
+    def load(cls, questions: Iterable[Question]) -> tuple[PictureStore, list[str]]:
+        store, warnings = cls(), []
+        for q in questions:
+            for pic in (q.image, *q.option_images):
+                if pic is None or not pic.kind or pic.path in store._by_path:
+                    continue
+                try:
+                    sent = shrink(pic.path.read_bytes())
+                except (OSError, ValueError) as e:
+                    warnings.append(f"picture {pic.path}: cannot read it: {getattr(e, 'strerror', None) or e}")
+                    store._by_path[pic.path] = ("", None)  # type: ignore[assignment]
+                    continue
+                name = f"{hashlib.sha256(sent.data).hexdigest()[:10]}.{sent.kind}"
+                store._by_path[pic.path] = (name, sent)
+                store._by_name[name] = sent
+                if len(sent.data) > PICTURE_WARN_BYTES:
+                    warnings.append(f"picture {pic.path} is still {_size_text(len(sent.data))} after "
+                                    f"shrinking; phones will be slow to load it")
+        store._by_path = {p: v for p, v in store._by_path.items() if v[1] is not None}
+        return store, warnings
+
+    def ref(self, pic: Picture | None) -> dict | None:
+        found = self._by_path.get(pic.path) if pic else None
+        if found is None:
+            return None
+        name, sent = found
+        return {"url": f"/pic/{name}", "w": sent.width, "h": sent.height}
+
+    def get(self, name: str) -> tuple[bytes, str] | None:
+        sent = self._by_name.get(name)
+        return (sent.data, MEDIA_TYPES[sent.kind]) if sent else None
+
+    def urls(self, q: Question) -> list[str]:
+        out: list[str] = []
+        for pic in (q.image, *q.option_images):
+            ref = self.ref(pic)
+            if ref and ref["url"] not in out:
+                out.append(ref["url"])
+        return out
+
+    def all_urls(self, questions: Iterable[Question]) -> list[str]:
+        out: list[str] = []
+        for q in questions:
+            out.extend(u for u in self.urls(q) if u not in out)
+        return out
+
+    def summary(self) -> tuple[str | None, list[str]]:
+        files = list(self._by_path.values())
+        if not files:
+            return None, []
+        total = sum(len(s.data) for _, s in files)
+        shrunk = [s for _, s in files if s.shrunk]
+        line = f"pictures: {len(files)} files, {total / 1024 / 1024:.1f} MB as sent"
+        if shrunk:
+            line += (f" ({len(shrunk)} shrunk from "
+                     f"{sum(s.original_size for s in shrunk) / 1024 / 1024:.1f} MB)")
+        line += "; every phone downloads these during the quiz"
+        details = [f"  {p}: {_size_text(s.original_size)} {s.original_kind.upper()} "
+                   f"{s.original_width}×{s.original_height} -> {_size_text(len(s.data))} "
+                   f"{s.kind.upper()} {s.width}×{s.height}"
+                   for p, (_, s) in self._by_path.items() if s.shrunk]
+        warnings = []
+        if total > PICTURES_TOTAL_WARN_BYTES:
+            warnings.append(f"the pictures add up to {total / 1024 / 1024:.1f} MB as sent; "
+                            f"every phone downloads all of them, so over 10 MB can be slow on a weak network")
+        return "\n".join([line, *details]), warnings

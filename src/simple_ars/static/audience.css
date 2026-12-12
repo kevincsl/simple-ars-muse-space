@@ -52,3 +52,22 @@ label.lbl { display: block; margin-top: 28px; color: var(--sec); }
 .me-line button { font: inherit; color: var(--blue); background: none; border: 0; padding: 4px 2px; cursor: pointer; text-decoration: underline; }
 /* Formulas (`math: true`, decisions.md Q41): math fonts run small next to the sans text. */
 math { font-size: 1.1em; }
+/* Pictures (decisions.md Q42): the script sets each picture's width so it keeps its proportions. */
+.qpic, .pic { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; -webkit-tap-highlight-color: transparent; }
+.qpic { margin-top: 12px; }
+.qpic img, .pic img { display: block; height: auto; margin: 0 auto; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; }
+.tile { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.tile:has(.opt[aria-pressed="true"]) { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+.tile .pic { flex: 1; display: flex; align-items: center; padding: 8px; background: #fff; border-bottom: 1px solid var(--line); }
+.tile .opt, .tile .opt[aria-pressed="true"] { display: flex; gap: 8px; align-items: baseline; min-height: 48px; padding: 10px 12px; border: 0; border-radius: 0; }
+.tile .opt[aria-pressed="true"] { background: var(--raised); }
+.tile .opt:only-child { flex: 1; }
+.letter { font-weight: 800; color: var(--blue); }
+.opt:disabled .letter { color: var(--muted); }
+.zoom { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  background: rgba(17, 17, 17, 0.92); touch-action: none; }
+.zoom img { height: auto; background: #fff; transform-origin: center; }
+.zoom .close { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; min-height: 44px; padding: 8px 18px;
+  font: inherit; font-weight: 600; color: var(--text); background: var(--card); border: 0; border-radius: 10px; cursor: pointer; }
+.zoom .close .sub { display: block; font-size: 0.82em; font-weight: 500; }

@@ -41,6 +41,8 @@ STRINGS: dict[str, tuple[str, str]] = {
     "you_none": ("You didn't answer this one. The answer was: {answer}", "這題你沒有作答，正確答案是：{answer}"),
     "you_place": ("You're #{place} · {points} points", "你目前第 {place} 名 · {points} 分"),
     "you_place_1": ("You're #{place} · 1 point", "你目前第 {place} 名 · 1 分"),
+    "close": ("Close", "關閉"),
+    "enlarge": ("Show larger", "放大"),
     # presenter
     "question_n_of_m": ("Question {n} of {m}", "第 {n} 題，共 {m} 題"),
     "quick_fire": ("Quick-fire", "快問快答"),

@@ -1,0 +1,256 @@
+"""Browser check of pictures on the phone page (decisions.md Q42, spec "Phones").
+
+Builds its own question file and pictures in a temporary folder, runs the app on 127.0.0.1:8798 (no tunnel,
+no AI), and checks with a 390x844 phone: picture size and shape, lettered option tiles in 2 columns, tap a
+picture to zoom (never a vote), closing the zoom view, voting by the letter area, loading one question ahead
+only when allowed, page size, and that a file without pictures looks as before.
+
+    uv run --with playwright python tools/pictures_check.py
+"""
+import asyncio
+import secrets
+import sys
+import tempfile
+from pathlib import Path
+
+import httpx
+import uvicorn
+from PIL import Image
+from playwright.async_api import async_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from simple_ars.app import create_app  # noqa: E402
+from simple_ars.pictures import PictureStore  # noqa: E402
+from simple_ars.questions import load_questions  # noqa: E402
+from simple_ars.state import Engine  # noqa: E402
+from simple_ars.storage import RunStorage  # noqa: E402
+
+PORT = 8798
+BASE = f"http://127.0.0.1:{PORT}"
+VIEW = {"width": 390, "height": 844}
+STATIC = ROOT / "src/simple_ars/static"
+QUESTIONS = """title: Pictures check
+code: "4321"
+language: en
+questions:
+  - id: q1
+    type: choice
+    title: Which part is the resistor?
+    image: figs/shared figure.png
+    options: [{image: figs/a.png}, {image: figs/b.png}, {image: figs/c.png}, {image: figs/d.png}]
+    answer: 2
+  - id: q2
+    type: choice
+    title: Same figure, second question
+    image: figs/shared figure.png
+    options: [Plain text, {text: Text with a picture, image: figs/e.png}]
+    answer: 2
+  - id: q3
+    type: text
+    title: A tall strip
+    image: figs/tall.png
+  - id: q4
+    type: choice
+    title: A wide strip
+    image: figs/wide.png
+    options: [Yes, No]
+"""
+results = []
+
+
+def check(name, ok, extra=""):
+    results.append(bool(ok))
+    print(("PASS " if ok else "FAIL ") + name + (f"  [{extra}]" if extra else ""))
+
+
+def make_files(folder: Path) -> Path:
+    figs = folder / "figs"
+    figs.mkdir()
+    shapes = {"shared figure": (800, 600), "a": (300, 200), "b": (200, 300), "c": (240, 240), "d": (320, 180),
+              "e": (260, 200), "tall": (300, 2000), "wide": (2000, 200)}
+    for i, (name, size) in enumerate(shapes.items()):
+        Image.new("RGB", size, (30 * i, 90, 200 - 20 * i)).save(figs / f"{name}.png", "PNG")
+    qpath = folder / "pictures.yaml"
+    qpath.write_text(QUESTIONS, encoding="utf-8")
+    return qpath
+
+
+async def serve(qpath: Path, port: int):
+    qfile, _ = load_questions(str(qpath))
+    engine = Engine(qfile, run_secret=secrets.token_bytes(32), presenter_key="k" * 20,
+                    sink=RunStorage(Path(tempfile.mkdtemp()) / "run"), question_file=str(qpath))
+    engine.public_url = f"http://127.0.0.1:{port}"
+    engine.tunnel_status = "ready"
+    engine.start()
+    server = uvicorn.Server(uvicorn.Config(create_app(engine), host="127.0.0.1", port=port, log_level="warning"))
+    task = asyncio.create_task(server.serve())
+    while not server.started:
+        await asyncio.sleep(0.05)
+    return engine, server, task
+
+
+async def picture_shape(page, sel, ratio):
+    """The picture is shown, at most 40% of the screen high, and keeps its proportions (within 2%)."""
+    img = page.locator(sel)
+    try:
+        await img.wait_for(state="visible", timeout=5000)
+    except Exception:
+        return False, "no picture shown"
+    await page.wait_for_function(f"document.querySelector({sel!r}).complete")
+    box = await img.bounding_box()
+    shown = box["width"] / box["height"]
+    return box["height"] <= 0.4 * VIEW["height"] + 0.5 and abs(shown / ratio - 1) <= 0.02, \
+        f"{box['width']:.0f}x{box['height']:.0f}, ratio {shown:.3f} vs {ratio:.3f}"
+
+
+async def main():
+    tmp = Path(tempfile.mkdtemp())
+    qpath = make_files(tmp)
+    engine, server, task = await serve(qpath, PORT)
+    store = PictureStore.load(engine.qfile.questions)[0]
+    qs = engine.qfile.questions
+    urls = [set(store.urls(q)) for q in qs]
+    client = httpx.AsyncClient(base_url=BASE)
+
+    async def act(a):
+        sid = engine.session.id if engine.session else None
+        r = await client.post("/api/presenter/action", json={"action": a, "session_id": sid},
+                              headers={"X-ARS-Key": engine.presenter_key})
+        r.raise_for_status()
+
+    async with async_playwright() as pw:
+        browser = await pw.chromium.launch()
+        ctx = await browser.new_context(viewport=VIEW, is_mobile=True, has_touch=True)
+        phone = await ctx.new_page()
+        seen: list[str] = []
+        phone.on("request", lambda r: seen.append(r.url.removeprefix(BASE)) if "/pic/" in r.url else None)
+
+        def got():
+            return set(seen)
+
+        # ---- title page: Q1's pictures load ahead, nothing further ----
+        await phone.goto(f"{BASE}/join?code=4321")
+        await phone.wait_for_timeout(3000)
+        check("title page: Q1's pictures loaded ahead", got() == urls[0], sorted(got()))
+
+        # ---- Q1, idle then voting: picture, letters, 2 columns ----
+        await act("next")
+        await phone.wait_for_timeout(3000)
+        check("Q1: phone followed the presenter", "/q/" in phone.url)
+        ok, info = await picture_shape(phone, ".qpic img", 800 / 600)
+        check("Q1: question picture shown, within 40% height, in proportion", ok, info)
+        await act("start")
+        await phone.wait_for_timeout(3000)
+        letters = [(await t.text_content() or "").strip() for t in await phone.locator(".tile .letter").all()]
+        check("Q1: tiles show letters A-D", letters == ["A", "B", "C", "D"], letters)
+        boxes = [await t.bounding_box() for t in await phone.locator(".tile").all()]
+        xs = sorted({round(b["x"]) for b in boxes})
+        check("Q1: tiles in a 2-column grid", len(xs) == 2 and abs(boxes[0]["y"] - boxes[1]["y"]) < 1
+              and boxes[2]["y"] > boxes[0]["y"], [(round(b["x"]), round(b["y"])) for b in boxes])
+
+        # ---- tap a picture: zoom view, never a vote ----
+        send = phone.locator("#content button.btn")
+        await phone.locator(".tile .pic").first.tap()
+        await phone.wait_for_timeout(300)
+        check("zoom: opens on tapping an option picture", await phone.locator(".zoom img").is_visible())
+        pressed = [await b.get_attribute("aria-pressed") for b in await phone.locator(".opt").all()]
+        check("zoom: no option selected", pressed == ["false"] * 4, pressed)
+        check("zoom: Send still disabled", await send.is_disabled())
+        scale = await phone.evaluate("""() => {
+          const box = document.querySelector(".zoom");
+          const ev = (type, id, x) => box.dispatchEvent(new PointerEvent(type, {pointerId: id, clientX: x, clientY: 400, bubbles: true}));
+          ev("pointerdown", 1, 150); ev("pointerdown", 2, 250);
+          ev("pointermove", 2, 300); ev("pointermove", 2, 2000);
+          ev("pointerup", 1, 150); ev("pointerup", 2, 2000);
+          return new DOMMatrix(getComputedStyle(box.querySelector("img")).transform).a;
+        }""")
+        check("zoom: pinch zooms in, at most 6x", scale == 6, scale)
+        await phone.locator(".zoom .close").tap()
+        await phone.wait_for_timeout(200)
+        check("zoom: Close closes it", await phone.locator(".zoom").count() == 0)
+        await phone.locator(".qpic").tap()
+        await phone.wait_for_timeout(200)
+        check("zoom: opens on tapping the question picture", await phone.locator(".zoom img").is_visible())
+        await phone.touchscreen.tap(20, VIEW["height"] - 20)
+        await phone.wait_for_timeout(200)
+        check("zoom: tap outside the picture closes it", await phone.locator(".zoom").count() == 0)
+        check("zoom: still no vote", len(engine.session.votes) == 0 and await send.is_disabled())
+
+        # ---- the letter area selects; Send works ----
+        await phone.locator(".tile .opt").nth(1).tap()
+        check("vote: letter area selects the tile",
+              await phone.locator(".tile .opt").nth(1).get_attribute("aria-pressed") == "true")
+        check("vote: Send enabled", await send.is_enabled())
+        await send.tap()
+        await phone.wait_for_timeout(1500)
+        check("vote: arrived", [v.option for v in engine.session.votes.values()] == [1])
+        await phone.wait_for_timeout(2500)
+        check("voting: next question's pictures not loaded", got() == urls[0], sorted(got() - urls[0]))
+
+        # ---- stopped: own result with the letter; Q2's pictures load ----
+        await act("stop")
+        await phone.wait_for_timeout(3500)
+        result = await phone.locator("#content").text_content() or ""
+        check("stopped: own result shown", "Correct" in result, result)
+        check("stopped: Q2's pictures loaded, nothing further", got() == urls[0] | urls[1], sorted(got()))
+
+        # ---- Q2: a text option and a text-with-picture option ----
+        await act("next")
+        await phone.wait_for_timeout(3000)
+        tiles = [(await t.text_content() or "").strip() for t in await phone.locator(".tile .opt").all()]
+        check("Q2: letters with text", tiles == ["APlain text", "BText with a picture"], tiles)
+        check("Q2: only the picture option has a picture", await phone.locator(".tile .pic").count() == 1)
+        await act("start")
+        await phone.wait_for_timeout(3000)
+        check("Q2 voting: Q3's picture not loaded", got() == urls[0] | urls[1], sorted(got()))
+        await act("stop")
+        await phone.wait_for_timeout(3500)
+        result = await phone.locator("#content").text_content() or ""
+        check("Q2 stopped: own result gives the letter and the text", "B · Text with a picture" in result, result)
+        check("Q2 stopped: Q3's picture loaded, nothing further", got() == urls[0] | urls[1] | urls[2], sorted(got()))
+
+        # ---- extreme shapes ----
+        await act("next")
+        await phone.wait_for_timeout(3000)
+        ok, info = await picture_shape(phone, ".qpic img", 300 / 2000)
+        check("tall strip: within 40% height, in proportion", ok, info)
+        await act("start"); await act("stop"); await act("next")
+        await phone.wait_for_timeout(3000)
+        ok, info = await picture_shape(phone, ".qpic img", 2000 / 200)
+        check("wide strip: within 40% height, in proportion", ok, info)
+        check("Q4: options without pictures have no letters", await phone.locator(".letter").count() == 0)
+
+        size = sum((STATIC / n).stat().st_size for n in ("audience.html", "audience.css", "audience.js"))
+        check("phone page under 50 KB", size < 51200, f"{size} bytes")
+
+        # ---- a file without pictures looks as before ----
+        server.should_exit = True
+        await task
+        plain = ROOT / "tools/site/demo.en.yaml"
+        engine2, server2, task2 = await serve(plain, PORT)
+        await act_on(engine2, "next")
+        plain_page = await ctx.new_page()
+        await plain_page.goto(f"{BASE}/q/{engine2.token_for(engine2.current.id)}")
+        await plain_page.wait_for_timeout(1500)
+        check("no pictures: no picture element, no tiles, no letters",
+              await plain_page.locator(".qpic, .tile, .letter, .pic").count() == 0)
+        check("no pictures: plain option list as before", await plain_page.locator(".opts > button.opt").count() == 4)
+        await browser.close()
+        server2.should_exit = True
+        await task2
+    print(f"\n{sum(results)}/{len(results)} passed")
+    if not all(results):
+        raise SystemExit(1)
+    print("pictures_check: OK")
+
+
+async def act_on(engine, a):
+    async with httpx.AsyncClient(base_url=BASE) as c:
+        sid = engine.session.id if engine.session else None
+        r = await c.post("/api/presenter/action", json={"action": a, "session_id": sid},
+                         headers={"X-ARS-Key": engine.presenter_key})
+        r.raise_for_status()
+
+
+asyncio.run(main())

@@ -134,7 +134,23 @@ async function pollCurrent() {
     }
     // Follow the presenter, but a guest still without a usable name stays here to type it first.
     if (c.token && !needsName()) location.replace(`/q/${c.token}`);
+    else loadPictures(c.next_pictures || []); // on the title page: Q1's pictures
   } catch {}
+}
+
+// Pictures ahead (decisions.md Q42): one at a time, none while the tab is hidden; the browser cache keeps them.
+const loaded = new Set();
+let toLoad = [], loading = false;
+async function loadPictures(urls) {
+  toLoad = [...new Set(urls)].filter((u) => u && !loaded.has(u));
+  if (loading) return;
+  loading = true;
+  while (toLoad.length) {
+    while (document.hidden) await new Promise((res) => document.addEventListener("visibilitychange", res, { once: true }));
+    const u = toLoad.shift();
+    if (await new Promise((res) => { const i = new Image(); i.onload = () => res(true); i.onerror = () => res(false); i.src = u; })) loaded.add(u);
+  }
+  loading = false;
 }
 
 let timer = null;

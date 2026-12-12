@@ -84,6 +84,86 @@ function visiblePoll(fn, ms) {
   return tick;
 }
 
+// Pictures ahead (decisions.md Q42): one at a time, none while the tab is hidden; the browser cache keeps them.
+const loaded = new Set();
+let toLoad = [], loading = false;
+async function loadPictures(urls) {
+  toLoad = [...new Set(urls)].filter((u) => u && !loaded.has(u));
+  if (loading) return;
+  loading = true;
+  while (toLoad.length) {
+    while (document.hidden) await new Promise((res) => document.addEventListener("visibilitychange", res, { once: true }));
+    const u = toLoad.shift();
+    if (await new Promise((res) => { const i = new Image(); i.onload = () => res(true); i.onerror = () => res(false); i.src = u; })) loaded.add(u);
+  }
+  loading = false;
+}
+
+// ---------- pictures: shown in proportion, never enlarged, at most `vh` of the screen high ----------
+function picture(p, vh) {
+  const img = el("img");
+  img.alt = ""; img.width = p.w; img.height = p.h; img.src = p.url; // width/height reserve the space before it loads
+  img.style.width = vh ? `min(100%, ${p.w}px, ${(vh * p.w / p.h).toFixed(2)}vh)` : `min(100vw, ${(100 * p.w / p.h).toFixed(2)}vh)`;
+  return img;
+}
+// A picture is its own button: tapping it opens the zoom view and never selects or sends a vote.
+function picButton(p, cls, vh) {
+  const b = el("button", cls);
+  b.type = "button";
+  b.setAttribute("aria-label", (UI.enlarge || ["Show larger"]).join(" "));
+  b.append(picture(p, vh));
+  b.onclick = () => zoom(p);
+  return b;
+}
+// Zoom view: the picture fitted to the screen, pinch to zoom (1-6x), drag to pan; Close or a tap outside closes it.
+function zoom(p) {
+  const box = el("div", "zoom"), img = picture(p), close = say(el("button", "close"), "close");
+  close.type = "button";
+  box.append(img, close);
+  const pts = new Map();
+  let s = 1, x = 0, y = 0, last = null, moved = false;
+  box.onpointerdown = (e) => { if (!pts.size) moved = false; pts.set(e.pointerId, [e.clientX, e.clientY]); last = null; };
+  box.onpointermove = (e) => {
+    const prev = pts.get(e.pointerId);
+    if (!prev) return;
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    const [a, b] = [...pts.values()];
+    if (b) {
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (last) s = Math.min(6, Math.max(1, s * d / last));
+      last = d;
+    } else if (s > 1) { x += e.clientX - prev[0]; y += e.clientY - prev[1]; }
+    else return;
+    moved = true;
+    if (s === 1) x = y = 0;
+    img.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+  };
+  box.onpointerup = box.onpointercancel = (e) => { pts.delete(e.pointerId); last = null; };
+  box.onclick = (e) => { if (!moved && e.target !== img) box.remove(); };
+  document.body.append(box);
+}
+const letterOf = (i) => String.fromCharCode(65 + i);
+// Option buttons. With option pictures (decisions.md Q42): lettered tiles in 2 columns, each a picture button
+// (zoom) above a select button with the letter and the text (none for picture-only options).
+function optionButtons(q) {
+  const pics = q.option_images, only = q.picture_only || [];
+  const list = el("div", pics ? "opts tiles" : "opts");
+  const btns = q.options.map((o, i) => {
+    const b = el("button", "opt");
+    b.type = "button";
+    const rich = q.options_rich && q.options_rich[i];
+    if (!pics) { list.append(richInto(b, o, rich)); return b; }
+    b.append(el("span", "letter", letterOf(i)));
+    if (!only.includes(i)) b.append(richInto(el("span"), o, rich));
+    const tile = el("div", "tile");
+    if (pics[i]) tile.append(picButton(pics[i], "pic", 25));
+    tile.append(b);
+    list.append(tile);
+    return b;
+  });
+  return [list, btns];
+}
+
 // ---------- page ----------
 // Theme logo (only when the question file sets one): first thing on the page, above the title.
 const logoMeta = document.querySelector('meta[name="ars-logo"]');
@@ -177,8 +257,10 @@ function showResult(you) {
   content.textContent = "";
   const key = you.correct ? "you_correct" : you.answered ? "you_wrong" : "you_none";
   const mark = "\u0001";
-  const card = say(el("div", "msg " + (you.correct ? "ok" : "warn")), key, { s: you.seconds == null ? "" : you.seconds.toFixed(1), answer: you.answer_rich ? mark : you.answer });
-  if (you.answer_rich) swapIn(card, mark, you.answer_rich);
+  // Lettered question: "B · text" (just "B" for a picture-only option, whose text is its letter).
+  const lt = you.letter && you.letter !== you.answer ? `${you.letter} · ` : "";
+  const card = say(el("div", "msg " + (you.correct ? "ok" : "warn")), key, { s: you.seconds == null ? "" : you.seconds.toFixed(1), answer: you.answer_rich ? mark : lt + you.answer });
+  if (you.answer_rich) swapIn(card, mark, lt ? [{ t: lt }, ...you.answer_rich] : you.answer_rich);
   content.append(card);
   if (S.named && you.place != null) {
     const k = you.points === 1 ? "you_place_1" : "you_place";
@@ -198,7 +280,8 @@ function render() {
   // an unsent answer is dropped. On the title page there is nowhere to go, so stay.
   if (S.current && S.current.token) { location.replace(`/q/${S.current.token}`); return; }
   const q = S.question;
-  const tk = [q.title, q.subtitle, !!q.title_rich].join("\u0001");
+  loadPictures([q.image && q.image.url, ...(q.option_images || []).map((p) => p && p.url), ...(S.next_pictures || [])]);
+  const tk = [q.title, q.subtitle, !!q.title_rich, JSON.stringify(q.image || null)].join("\u0001");
   if (tk !== titleKey) {
     titleKey = tk;
     richInto($("title"), q.title, q.title_rich);
@@ -206,6 +289,9 @@ function render() {
     const sub = $("subtitle");
     sub.hidden = !q.subtitle;
     richInto(sub, q.subtitle || "", q.subtitle_rich);
+    const old = document.querySelector(".qpic");
+    if (old) old.remove();
+    if (q.image) sub.after(picButton(q.image, "qpic", 40));
   }
   const named = !!S.named && q.type !== "scoreboard";
   const me = S.me || null;
@@ -217,7 +303,8 @@ function render() {
   // The name area has its own key, so a half-typed name survives the start of a new round.
   const mk = [named, me && me.name, me && me.rejected, me && me.can_change, showBox].join("|");
   if (mk !== meKey) { meKey = mk; renderMe(named, me, showBox); }
-  const k = [S.status, S.session_id, S.has_voted, JSON.stringify(S.you || null), q.type, q.options.join("\u0001"), !!q.options_rich, needName].join("|");
+  const k = [S.status, S.session_id, S.has_voted, JSON.stringify(S.you || null), q.type, q.options.join("\u0001"), !!q.options_rich, needName,
+    JSON.stringify([q.option_images, q.picture_only])].join("|");
   if (k === viewKey) return;
   if (S.session_id !== lastSession) { lastSession = S.session_id; selected = null; setNote(pendingNote); pendingNote = null; }
   viewKey = k;
@@ -231,8 +318,8 @@ function render() {
   // idle or reading: question visible, options greyed out (reading: the timer line counts down)
   content.textContent = "";
   if (q.type === "choice") {
-    const list = el("div", "opts");
-    q.options.forEach((o, i) => { const b = richInto(el("button", "opt"), o, q.options_rich && q.options_rich[i]); b.disabled = true; list.append(b); });
+    const [list, btns] = optionButtons(q);
+    btns.forEach((b) => { b.disabled = true; }); // pictures stay zoomable
     content.append(list);
   }
   if (S.status !== "reading") content.append(say(el("div", "msg"), "waiting"));
@@ -300,14 +387,10 @@ function renderForm(q) {
   send.type = "button";
   if (q.type === "choice") {
     say(send, "send_vote");
-    const list = el("div", "opts");
-    const btns = q.options.map((o, i) => {
-      const b = richInto(el("button", "opt"), o, q.options_rich && q.options_rich[i]);
-      b.type = "button";
+    const [list, btns] = optionButtons(q);
+    btns.forEach((b, i) => {
       b.setAttribute("aria-pressed", String(selected === i));
       b.onclick = () => { selected = i; btns.forEach((x, j) => x.setAttribute("aria-pressed", String(j === i))); send.disabled = false; };
-      list.append(b);
-      return b;
     });
     send.disabled = selected === null || needName;
     if (needName) btns.forEach((b) => { b.disabled = true; });

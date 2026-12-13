@@ -6,9 +6,89 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
-- Pictures in quizzes: a question can have a picture, and options can be pictures with or without text (lettered A, B, C…). Phones show them and open a picture full screen with a tap; simple_ars shrinks large pictures by itself, and `--check` shows the total every phone will download. Try `questions/sample-pictures.yaml`.
+## 1.5.0 — 2026-12-13
+
+### New
+- Pictures in quizzes: a question can have a picture (`image:`), and options can be pictures with or without text (lettered A, B, C…). PNG and JPEG files work. Phones show them and open a picture full screen with a tap. Tapping beside an option's picture chooses that option. Only the picture itself opens the full-screen view. Try `questions/sample-pictures.yaml`.
+- simple_ars shrinks large pictures by itself. It keeps a PNG when it stays small, and otherwise makes a JPEG. Your original files are never touched.
+- `--check` shows which pictures get shrunk and the total every phone will download. Small totals show in KB. Picture errors name the question and the path as written, and a strange EXIF block gives a clean error.
+- The projector shows question and option pictures, with small pictures beside the result bars. The report shows them too.
 - Phones now load the next question's pictures while people are still answering the current one, so slow networks have more time. The presenter screen shows how many phones have them (a small download icon and `37 / 42`), so you can press Next when everyone is ready.
-- The Quick Tunnel is tested before anything is shown: simple_ars sends a word through Cloudflare and checks it comes back, and replaces a tunnel that fails (up to 5 tunnels). The addresses and QR code appear only after a pass, usually within a minute.
+- The Quick Tunnel is tested before anything is shown: simple_ars sends a word through Cloudflare and checks it comes back, and replaces a tunnel that fails (up to 5 tunnels). The addresses and QR code appear only after a pass, usually within a minute. The terminal says "Waiting for the tunnel to be ready" during the check.
+- New samples: a picture quiz (English and Chinese) with simple line drawings, and a math and electricity class quiz with circuit pictures. Every sample question file points to the picture quiz sample.
+- `/make-ars-questions` handles pictures and gives you a zip in chat apps.
+- When simple-ars runs in Muse, no AI tool is needed. Muse's own AI, Muse Spark, is used automatically.
+
+### Changed
+- On the presenter screen, the credit line moves to the center.
+- In the report, text options in questions with option pictures show their letter, as on phones and the projector.
+
+### Fixed
+- A quiz answer given as text no longer lands on a picture-only option.
+- Phones that join by QR code keep a saved copy of their device id again.
+- The report keeps math formulas in lettered options.
+- The presenter status line says "1 phone", not "1 phones".
+- A phone's first poll on the title page is no longer counted as having the next pictures.
+- Counting phones with the next pictures stays fast with many devices.
+- Pressing Ctrl-C while cloudflared is starting no longer leaves it running.
+- Phones no longer show an unused "Show larger" label on pictures.
+
+<details>
+<summary>All commits (51)</summary>
+
+- Design: pictures in quiz questions and options (PNG/JPEG, tap to zoom on phones, next question loaded ahead) (7f7489e)
+- Plan: pictures in quiz questions and options (08db3a1)
+- Design and plan: simple_ars shrinks large pictures itself (Pillow), explained on the question-file pages (bc0e7d2)
+- Pictures: check PNG and JPEG files (type from the file itself, size) (11aaa00)
+- Large pictures are shrunk by simple_ars itself (PNG kept when it stays small, else JPEG); originals never touched (c9b354c)
+- Pictures: a file sent unchanged is never counted as shrunk, even with an EXIF rotation (bda2c79)
+- Question file: one picture per question (image:) and per option (picture only, or text with a picture) (7f9352a)
+- Quiz answer given as text never lands on a picture-only option (d6458af)
+- --check shows which pictures get shrunk and the total every phone will download (756303a)
+- Pictures are served from memory, and phones are told only the next question's pictures (e166768)
+- Design: next_pictures comes from /api/current, which the landing page already polls (bb8ff84)
+- Phones show question and option pictures; tap a picture to see it full screen (7bc7d87)
+- Projector shows question and option pictures, with small pictures beside the result bars (3588395)
+- Report shows the pictures of each question and its options (b8cf912)
+- /make-ars-questions handles pictures, and gives a zip in chat apps (04f0d32)
+- Picture quiz sample (English and Chinese) with simple line drawings, also in the skill download (7b2b74a)
+- Picture quiz sample, README and website pages about pictures and bandwidth (f076857)
+- Website screenshots of a picture question on the projector and a phone, and of the full-screen view (077623a)
+- --check shows small picture totals in KB, picture errors name the question and the path as written, and a strange EXIF block is a clean error (7fb30e9)
+- Report shows the letter before text options in questions with option pictures, as phones and the projector do (5a47202)
+- README says plainly when phones load pictures ahead of time (3d685ca)
+- On phones, tapping beside an option's picture chooses that option; only the picture itself opens the full-screen view (6d247c1)
+- Report keeps math formulas in lettered options: the letter is added when the bars are drawn (75ed722)
+- Website and README: when simple-ars runs in Muse, no AI tool is needed; Muse's own AI, Muse Spark, is used automatically (7280265)
+- Every sample question file points to the picture quiz sample (f00d94b)
+- Phones no longer carry the unused "Show larger" label on pictures (db20b1a)
+- Decisions grouped by topic: question-file features together, phone and presenter rules in their own sections (3436f72)
+- New sample: a named math and electricity class quiz with circuit pictures (ce38686)
+- The skill download leaves out the math and electricity class quiz sample (18d224f)
+- The math and electricity class quiz sample names where its questions come from (440626a)
+- Design: earlier picture preloading, a preload counter for the presenter, and a Quick Tunnel echo test (88579d7)
+- Plan: earlier picture preloading, preload counter and Quick Tunnel echo test (677b4ac)
+- Phones get the next question's pictures during the vote, and the server counts which phones have them (c23bc3f)
+- Phones load the next question's pictures while people answer and tell the server when they have them (3c148dd)
+- Quick Tunnel is proven with an echo through the tunnel before the addresses are shown; a tunnel that fails is replaced (7748905)
+- Quick Tunnel test waits up to 90 s per tunnel, finds Cloudflare without looking up the new name, and Ctrl-C works while it runs (387ba14)
+- Quick Tunnel progress lines count tries the same way, so the numbers agree (f6d2d6b)
+- Presenter screen shows how many phones have the next question's pictures; the credit line moves to the center (c82b1e2)
+- A phone's first title-page poll is not counted as a phone with the pictures; it is counted from its next poll (3d8a8b3)
+- Manual, website and decisions explain earlier preloading, the Next pictures counter and the tunnel test (1127313)
+- Website screenshots show the new presenter status line (9740cb1)
+- Phones that join by QR code keep a saved copy of their device id again (24e40ff)
+- Presenter status line says "1 phone", not "1 phones" (05ca811)
+- Counting phones with the next pictures stays fast with many devices (f17d752)
+- Design plan lists the picture preloading fields and the 2 s landing-page poll (55bd982)
+- Ctrl-C while cloudflared is starting no longer leaves it running (4f5792e)
+- Presenter screen shows the picture preload count as a small download icon and numbers, with the words only in the tooltip (f2d54da)
+- Manual, website and decisions describe the preload icon on the presenter screen (a77a253)
+- Terminal says "Waiting for the tunnel to be ready" while a new Quick Tunnel is being checked, so the presenter knows the wait is needed (0bf345b)
+- Math and electricity sample starts with the circuit-picture question, so the title page already shows picture preloading (b358af1)
+- Chinese math and electricity sample uses the same three picture options as the English one (94b234a)
+
+</details>
 
 ## 1.4.1 — 2026-12-12
 

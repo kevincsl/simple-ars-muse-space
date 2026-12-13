@@ -732,7 +732,7 @@ wheels = [
 
 [[package]]
 name = "simple-ars"
-version = "1.4.1"
+version = "1.5.0"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },

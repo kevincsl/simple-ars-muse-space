@@ -323,6 +323,17 @@ UI behavior contract:
   locked: teacher can accept that round, retry another revision
   from it, or discard. Nothing is created or changed before
   Accept; Reject leaves all sets untouched.
+- Starting panel (session starting, links not yet published): show
+  a permission hint, because free Pinggy tunnels get a new
+  host:port each session and Muse network permission is asked
+  again; an unanswered card stalls the start until it times out.
+  Wording (zh-TW): 「若出現 Muse 權限卡，請核准（有『一律允許』
+  或較寬範圍時請選它）——免費 Pinggy tunnel 每次 host:port 都
+  不同，未核准前課程無法開始。」 Wording (en): "If a Muse
+  permission card appears, please approve it (choose 'always
+  allow' or the widest scope offered) — free Pinggy tunnels get a
+  new host:port each session, and the class cannot start until you
+  approve."
 - Running panel: a prominent **Open presenter page** button (new
   tab), AI-ready indicator, elapsed session time since `startedAt`
   (whole minutes/seconds, never fractional seconds), and stop

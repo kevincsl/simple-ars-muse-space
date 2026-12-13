@@ -335,7 +335,12 @@ unverified rather than substituting a local-only check silently.
    log carries
    no join code/presenter key in link gate lines. If the presenter
    URL contains `dashboard.pinggy.io`, the URL regex regressed —
-   see pitfalls.
+   see pitfalls. If a Muse permission card appears while the
+   session starts, approve it (widest scope / always allow when
+   offered): free Pinggy tunnels get a new host:port each session,
+   so network permission is asked again, and an unanswered card
+   stalls the start until it times out. The space's starting panel
+   must say so (specification.md, starting panel).
 1b. **Link gate simulated failure**: force the link gate to fail
    (e.g. temporarily point the launcher's link gate at a dead
    URL/port, or stub `/api/echo` to return a wrong nonce for the
@@ -407,11 +412,6 @@ unverified rather than substituting a local-only check silently.
    again **in the main chat**, and the success copy points there.
    Send a no-picture set (arrives as `.yaml`) and a picture set
    (arrives as `.zip` in the upstream layout) via send-to-main-chat;
-   If a Muse permission card appears while a session starts,
-   approve it (widest scope / always allow when offered): free
-   Pinggy tunnels get a new host:port each session, so network
-   permission is asked again, and an unanswered card stalls the
-   start until it times out. The space's starting panel says so.
    each arrives **once**, described as a question set (never as
    class results; `notify.json` carries `bundle`+`kind` only, no
    legacy `export` alias).

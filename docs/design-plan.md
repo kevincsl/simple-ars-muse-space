@@ -236,7 +236,9 @@ All JSON. Audience endpoints set the device cookie ([§7](#7-device-identity)). 
 - `ui` is sent only when the client asks with `?ui=1` (first load), to keep poll replies small.
 - `v` is the global state version. The client sends `If-None-Match: "<v>-<device>"`, and the server replies `304` when nothing relevant changed.
 
-`GET /api/current` → `{"token": "...", "title": "..."} | {"token": null}`. Used by the landing page, polled every 3s.
+- `next_pictures` (picture URLs) and `next_key` (a short name for that set) appear only while the next question has pictures the phone should load ahead (decisions.md Q42). Once a phone has all of them, its polls (here and on `/api/current`) send `X-ARS-Ready: <next_key>`; the server only remembers this for 30 s per device, to count phones for the presenter.
+
+`GET /api/current` → `{"token": "...", "title": "..."} | {"token": null}`. Used by the landing page, polled every 2s. It also carries `next_pictures`/`next_key` (as above), and when the request has no device id it makes one, sets the `ars_did` cookie and returns it as `device` so the page keeps its localStorage copy.
 
 `POST /api/q/{token}/vote` body `{"session_id": 17, "option": 2}` or `{"session_id": 17, "text": "..."}`
 
@@ -251,7 +253,7 @@ All JSON. Audience endpoints set the device cookie ([§7](#7-device-identity)). 
 
 ### 6.3 Presenter API
 
-`GET /api/presenter/state` (poll every 1s) returns everything the screen needs: the full question list (id, title, type), the session `code` and `qr` (the same on every screen), `current_index`, the current `question` (with `question.time_limit` and `question.time_left_ms`, the latter null unless the question is voting with a deadline), the live session with `state`, `count`, results (option counts, or grouping and raw terms), `hidden_terms`, `public_url`, `tunnel_status`, `ai_available`, `ai_busy`, `reload_error`, and `v`. It supports `If-None-Match`.
+`GET /api/presenter/state` (poll every 1s) returns everything the screen needs: the full question list (id, title, type), the session `code` and `qr` (the same on every screen), `current_index`, the current `question` (with `question.time_limit` and `question.time_left_ms`, the latter null unless the question is voting with a deadline), the live session with `state`, `count`, results (option counts, or grouping and raw terms), `hidden_terms`, `public_url`, `tunnel_status`, `ai_available`, `ai_busy`, `reload_error`, and `v`. It supports `If-None-Match`. While the next question has pictures it also has `preload: {ready, total}`: phones that have them (`total` is the number of named guests seen in the last 30 s, null in anonymous runs), shown as "Next pictures: …" on the status line.
 
 `POST /api/presenter/action`: see [§4.3](#43-actions).
 

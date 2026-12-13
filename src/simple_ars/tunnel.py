@@ -18,10 +18,9 @@ import yaml
 
 STARTUP_ATTEMPTS = 5  # tunnels in all at startup: no address (e.g. Cloudflare's 429) and failed echoes share it
 ECHO_RETRY_WAIT_S = 3.0  # after a Quick Tunnel failed its echo test: kill it, wait, start a new one
-ECHO_TIMEOUT_S = 30.0  # new names can take a few seconds to work at Cloudflare
+ECHO_TIMEOUT_S = 90.0  # a new name answered 530 at Cloudflare for ~31 s after it registered (2026-12-13)
 REGISTER_TIMEOUT_S = 20.0  # wait this long for "Registered tunnel connection", then test anyway
-DOH_URL = "https://1.1.1.1/dns-query"  # an IP: reaching it needs no lookup
-EDGE_FALLBACK_HOST = "api.trycloudflare.com"  # an old name; Cloudflare's edge routes by host name
+EDGE_HOST = "api.trycloudflare.com"  # an old name; Cloudflare's edge routes by host name
 URL_RE = re.compile(r"https://[a-z0-9]+(?:-[a-z0-9]+)+\.trycloudflare\.com")  # not api.trycloudflare.com
 CONFIG_FILES = [Path.home() / ".cloudflared" / "config.yaml", Path.home() / ".cloudflared" / "config.yml"]
 INSTALL_COMMANDS = {
@@ -102,23 +101,15 @@ async def wait_healthy(url: str, timeout: float = 30.0) -> bool:
     return False
 
 
-async def edge_ip(host: str, transport: httpx.AsyncBaseTransport | None = None) -> str | None:
-    """An IP of Cloudflare's edge for `host`, without asking the laptop's DNS about `host` itself.
+async def edge_ip(host: str) -> str | None:
+    """An IP of Cloudflare's edge that serves `host`, without asking any DNS about `host` itself.
 
-    On macOS, looking up a brand-new trycloudflare name too early can fail and cache "not found" for a
-    working tunnel. So: Cloudflare's DNS over HTTPS first; if that is blocked, the IP of an old name.
+    Looking up a brand-new trycloudflare name too early gets "not found", and resolvers (macOS, and
+    public ones like 1.1.1.1) then cache that for a while, even for phones. So we never look it up: we use
+    the IP of an old name instead, since Cloudflare's edge routes by host name.
     """
     try:
-        async with httpx.AsyncClient(timeout=5.0, transport=transport) as client:
-            r = await client.get(DOH_URL, params={"name": host, "type": "A"},
-                                 headers={"accept": "application/dns-json"})
-            for answer in r.json().get("Answer") or []:
-                if answer.get("type") == 1 and answer.get("data"):
-                    return str(answer["data"])
-    except (httpx.HTTPError, ValueError, AttributeError):
-        pass
-    try:
-        infos = await asyncio.get_running_loop().getaddrinfo(EDGE_FALLBACK_HOST, 443, family=socket.AF_INET,
+        infos = await asyncio.get_running_loop().getaddrinfo(EDGE_HOST, 443, family=socket.AF_INET,
                                                              type=socket.SOCK_STREAM)
         return str(infos[0][4][0]) if infos else None
     except OSError:
@@ -139,7 +130,7 @@ async def echo_test(url: str, timeout: float = ECHO_TIMEOUT_S,
     async with httpx.AsyncClient(timeout=5.0, transport=transport) as client:
         while time.monotonic() < deadline:
             if ip is None:
-                ip = await edge_ip(host, transport=transport)
+                ip = await edge_ip(host)
             if ip is not None:
                 try:
                     r = await client.get(f"https://{ip}/healthz", params={"echo": word}, headers={"Host": host},
@@ -255,7 +246,8 @@ class QuickTunnel:
         self._tries += 1
         with contextlib.suppress(asyncio.TimeoutError):
             await asyncio.wait_for(registered.wait(), REGISTER_TIMEOUT_S)  # the echo test is the real proof
-        print(f"Testing the tunnel (try {self._tries} of {STARTUP_ATTEMPTS})…", file=sys.stderr, flush=True)
+        print(f"Testing the tunnel (try {self._tries} of {STARTUP_ATTEMPTS}), this can take up to a minute…",
+              file=sys.stderr, flush=True)
         if await echo_test(url):
             if self._stopping or proc.returncode is not None:
                 return

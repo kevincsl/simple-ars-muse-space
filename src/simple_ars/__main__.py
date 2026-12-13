@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import os
 import re
 import secrets
@@ -30,7 +31,20 @@ from .state import Engine
 from .storage import RunStorage, latest_run, read_state
 from .tunnel import NamedTunnel, QuickTunnel, TunnelSetupError, preflight, read_named_config, wait_healthy
 
-QUICK_TUNNEL_STARTUP_S = 600  # fits 5 tunnels with their back-off, registration wait and echo test
+QUICK_TUNNEL_STARTUP_S = 720  # fits 5 tunnels with their back-off, registration wait and echo test
+
+
+async def wait_first_url(tunnel: QuickTunnel, server_task: asyncio.Task, timeout: float) -> bool:
+    """Wait for the tunnel's first address. True when it is there; False when the server stopped first
+    (Ctrl-C or `kill`). Raises TunnelSetupError, or asyncio.TimeoutError after `timeout` seconds."""
+    done, _ = await asyncio.wait({tunnel.first_url, server_task}, timeout=timeout,
+                                 return_when=asyncio.FIRST_COMPLETED)
+    if tunnel.first_url.done():
+        tunnel.first_url.result()  # raises TunnelSetupError
+        return True
+    if done:
+        return False
+    raise asyncio.TimeoutError
 
 
 def lan_ip() -> str:
@@ -408,12 +422,33 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
 
     side_tasks.append(asyncio.create_task(time_limit_ticks()))
 
+    async def shut_down() -> None:
+        await grouper.close()  # kills a running `claude -p` / `agy -p` and waits for it to exit
+        if tunnel:
+            await tunnel.stop()
+        for t in side_tasks:
+            t.cancel()
+        if side_tasks:  # e.g. the startup AI check, still waiting for its CLI
+            await asyncio.wait(side_tasks, timeout=5)
+
+    async def stop_early() -> int:
+        """Ctrl-C while waiting for the first tunnel: stop cloudflared and the server, print no addresses."""
+        server.should_exit = True
+        await shut_down()
+        with contextlib.suppress(BaseException):
+            await task
+        return 0
+
     if cloudflared and args.cloudflare_tunnel_config:
         print(f"Starting Cloudflare named tunnel for {engine.public_url}…", flush=True)
         tunnel = NamedTunnel(cloudflared, args.cloudflare_tunnel_config, engine.public_url or "", engine.set_tunnel)
         side_tasks.append(asyncio.create_task(tunnel.run()))
         try:
-            await asyncio.wait_for(asyncio.shield(tunnel.first_url), 120)  # includes startup retries
+            if not await wait_first_url(tunnel, task, 120):  # includes startup retries
+                return await stop_early()
+        except asyncio.CancelledError:  # Ctrl-C
+            await stop_early()
+            raise
         except (TunnelSetupError, asyncio.TimeoutError) as e:
             msg = str(e) or "cloudflared did not connect to Cloudflare within 120s."
             print(f"Tunnel failed: {msg}", file=sys.stderr)
@@ -435,7 +470,11 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
         tunnel = QuickTunnel(cloudflared, args.port, on_tunnel)
         side_tasks.append(asyncio.create_task(tunnel.run()))
         try:  # up to 5 tunnels, each proven by an echo through it before anything is printed
-            await asyncio.wait_for(asyncio.shield(tunnel.first_url), QUICK_TUNNEL_STARTUP_S)
+            if not await wait_first_url(tunnel, task, QUICK_TUNNEL_STARTUP_S):
+                return await stop_early()
+        except asyncio.CancelledError:  # Ctrl-C
+            await stop_early()
+            raise
         except (TunnelSetupError, asyncio.TimeoutError) as e:
             msg = str(e) or f"cloudflared did not give a working public URL within {QUICK_TUNNEL_STARTUP_S}s."
             print(f"Tunnel failed: {msg}", file=sys.stderr)
@@ -474,13 +513,7 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
     try:
         await task
     finally:
-        await grouper.close()  # kills a running `claude -p` / `agy -p` and waits for it to exit
-        if tunnel:
-            await tunnel.stop()
-        for t in side_tasks:
-            t.cancel()
-        if side_tasks:  # e.g. the startup AI check, still waiting for its CLI
-            await asyncio.wait(side_tasks, timeout=5)
+        await shut_down()
     return 0
 
 

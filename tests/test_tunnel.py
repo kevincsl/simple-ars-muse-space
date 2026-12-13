@@ -96,7 +96,7 @@ def test_echo_pass_resolves_first_url(tmp_path, monkeypatch, capsys):
     assert statuses[-1] == ("ready", url_n(1))
     assert all(u is None for st, u in statuses[:-1])  # no address before it passed: no QR codes, no prints
     assert starts(tmp_path) == 1
-    assert "Testing the tunnel (try 1 of 5)" in capsys.readouterr().err
+    assert "Testing the tunnel (try 1 of 5), this can take up to a minute" in capsys.readouterr().err
 
 
 def test_failed_echo_restarts_after_3s(tmp_path, monkeypatch, capsys):
@@ -138,7 +138,7 @@ def test_no_retest_after_pass(tmp_path, monkeypatch):
     assert verified == [url_n(2)] and tested == [url_n(1)]
 
 
-def test_edge_ip_falls_back_without_resolving_new_name(monkeypatch):
+def test_edge_ip_never_resolves_new_name(monkeypatch):
     asked = []
 
     def fake_getaddrinfo(host, *a, **kw):
@@ -146,31 +146,19 @@ def test_edge_ip_falls_back_without_resolving_new_name(monkeypatch):
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("104.16.230.132", 443))]
     monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
 
-    def blocked(request):
-        raise httpx.ConnectError("blocked", request=request)
-
-    host = "reviewed-advance-lewis-1.trycloudflare.com"
-    ip = asyncio.run(tunnel.edge_ip(host, transport=httpx.MockTransport(blocked)))
+    ip = asyncio.run(tunnel.edge_ip("reviewed-advance-lewis-1.trycloudflare.com"))
     assert ip == "104.16.230.132" and asked == ["api.trycloudflare.com"]
 
 
-def test_edge_ip_uses_dns_over_https(monkeypatch):
-    seen = []
-
-    def doh(request):
-        seen.append(request)
-        return httpx.Response(200, json={"Status": 0, "Answer": [
-            {"name": "x", "type": 5, "data": "alias."}, {"name": "x", "type": 1, "data": "104.16.231.132"}]})
-    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **kw: pytest.fail("no system lookup"))
-    host = "reviewed-advance-lewis-1.trycloudflare.com"
-    assert asyncio.run(tunnel.edge_ip(host, transport=httpx.MockTransport(doh))) == "104.16.231.132"
-    r = seen[0]
-    assert r.url.host == "1.1.1.1" and r.url.params["name"] == host and r.url.params["type"] == "A"
-    assert r.headers["accept"] == "application/dns-json"
+def test_edge_ip_none_when_lookup_fails(monkeypatch):
+    def fail(*a, **kw):
+        raise socket.gaierror("no network")
+    monkeypatch.setattr(socket, "getaddrinfo", fail)
+    assert asyncio.run(tunnel.edge_ip("reviewed-advance-lewis-1.trycloudflare.com")) is None
 
 
 def test_echo_test_requires_same_word(monkeypatch):
-    async def fake_ip(host, transport=None):
+    async def fake_ip(host):
         return "203.0.113.5"
     monkeypatch.setattr(tunnel, "edge_ip", fake_ip)
     monkeypatch.setattr(tunnel.asyncio, "sleep", _fast_sleep)
@@ -286,3 +274,30 @@ def test_named_tunnel_runs_config_and_keeps_url(tmp_path, monkeypatch):
     assert (tmp_path / "count").read_text().strip() == "2"            # retried after the first failure
     assert (tmp_path / "args").read_text().split() == [
         "tunnel", "--no-autoupdate", "--config", str(tmp_path / "simple-ars.yml"), "run"]
+
+
+# ---- waiting for the first tunnel in __main__ (Ctrl-C must still work) ----
+
+def test_wait_first_url_ends_when_server_stops():
+    from types import SimpleNamespace
+
+    from simple_ars.__main__ import wait_first_url
+
+    async def go(set_url=None, set_error=None, stop_server=False, timeout=5):
+        t = SimpleNamespace(first_url=asyncio.get_running_loop().create_future())
+        server = asyncio.create_task(asyncio.sleep(0 if stop_server else 30))
+        if set_url:
+            t.first_url.set_result(set_url)
+        if set_error:
+            t.first_url.set_exception(set_error)
+        try:
+            return await wait_first_url(t, server, timeout)
+        finally:
+            server.cancel()
+
+    assert asyncio.run(go(stop_server=True)) is False  # Ctrl-C: the server task ended first
+    assert asyncio.run(go(set_url="https://a-b.trycloudflare.com")) is True
+    with pytest.raises(TunnelSetupError):
+        asyncio.run(go(set_error=TunnelSetupError("5 tries")))
+    with pytest.raises(asyncio.TimeoutError):
+        asyncio.run(go(timeout=0.05))

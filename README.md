@@ -13,7 +13,7 @@ A small self-hosted audience response system for talks, classes and meetups of u
 - **Quizzes.** Put `answer:` on a choice question and it has a correct answer: the projector marks it after Stop, and each phone shows its own result. For a class or a training check; also works in party games.
 - **Party games** (`audience: named`). Guests type a name; the projector shows who joined, the fastest guests after each question, and scoreboards that count down to first place. For a wedding, a year-end party or a team night.
 
-**How to use it: [docs/user-manual.md](docs/user-manual.md).** What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+**How to use it: [docs/user-manual.md](docs/user-manual.md).** Traditional Chinese: [docs/user-manual.zh-TW.md](docs/user-manual.zh-TW.md). What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 It runs on your laptop. Phones reach it through a free Cloudflare Quick Tunnel: no accounts, no app install, no cloud database. There is no simple-ars server or domain; if you want a fixed address, use your own domain with `--public-url`. No computer? See [No computer? Run it in Muse](#no-computer-run-it-in-muse).
 

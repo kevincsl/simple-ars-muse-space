@@ -1,5 +1,7 @@
 # simple-ars — User Manual
 
+中文版：[user-manual.zh-TW.md](user-manual.zh-TW.md)
+
 simple-ars runs live polls and word clouds for a talk of up to about 100 people. It runs on your laptop. The audience joins from their phones by scanning a QR code; they don't install anything or sign up.
 
 - **Multiple-choice polls** show live bar charts on the projector.

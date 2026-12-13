@@ -126,7 +126,7 @@ curl -fL -o ~/.local/bin/cloudflared \
   https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
 chmod +x ~/.local/bin/cloudflared
 # 若 uname -m 顯示 aarch64，請改用 cloudflared-linux-arm64；然後開一個新的終端機</code></pre>
-        <p class="note">Linux 的更多說明：<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.md#1-install-once">使用手冊</a>（英文）。</p></li>
+        <p class="note">Linux 的更多說明：<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.zh-TW.md#1-install-once">使用手冊</a>。</p></li>
       <li><b>安裝 AI 工具（選用）。</b>用來把文字題的回答分組成文字雲；只用選擇題可以不裝（見<a href="#no-ai">沒有 AI CLI 也能用</a>）。擇一安裝並登入一次；simple-ars 使用該登入，不會要求 API 金鑰。
         <div class="os">選項 A：Claude Code <span>預設</span></div>
 <pre><code># macOS / Linux
@@ -145,7 +145,7 @@ irm https://antigravity.google/cli/install.ps1 | iex
 #（Windows：先開一個新的 PowerShell 視窗）
 agy       # 選 Google OAuth，登入後離開</code></pre>
         <p class="note">Antigravity 本身無法關閉工具，所以 simple-ars 一律封鎖它所有的工具，並在啟動時測試封鎖是否有效；測試沒通過就不會使用它。</p>
-        <p class="note">這台電腦沒有 CLI 登入，或想用架在自己伺服器上的模型？可以用 OpenAI 相容的 API（OpenAI、Gemini、OpenRouter、Ollama、vLLM 等），啟動時加 <code>--ai openai</code>；或用 Anthropic API，加 <code>--ai anthropic</code>。用環境變數設定，說明見<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.md#or-an-ai-api-openai-compatible-or-anthropic">使用手冊</a>（英文）。</p>
+        <p class="note">這台電腦沒有 CLI 登入，或想用架在自己伺服器上的模型？可以用 OpenAI 相容的 API（OpenAI、Gemini、OpenRouter、Ollama、vLLM 等），啟動時加 <code>--ai openai</code>；或用 Anthropic API，加 <code>--ai anthropic</code>。用環境變數設定，說明見<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.zh-TW.md#or-an-ai-api-openai-compatible-or-anthropic">使用手冊</a>。</p>
         <p class="note">在 Muse 裡執行 simple-ars？以上都不用裝：Muse 會自動幫你用它自己的 AI，Muse Spark。請看<a href="#no-computer">沒有電腦？在 Muse 裡執行</a>。</p></li>
       <li><b>下載程式碼。</b>
 <pre><code>git clone https://github.com/samsonchen/simple-ars.git
@@ -156,7 +156,7 @@ uv run simple-ars questions/sample.zh-TW.yaml
 
 # 或使用 Google Antigravity
 uv run simple-ars questions/sample.zh-TW.yaml --ai antigravity</code></pre>
-        <p class="note">在家用同一個 Wi-Fi 測試？加上 <code>--no-tunnel</code>。按 Ctrl-C 結束。完整說明請看<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.md">使用手冊</a>（英文）。</p></li>
+        <p class="note">在家用同一個 Wi-Fi 測試？加上 <code>--no-tunnel</code>。按 Ctrl-C 結束。完整說明請看<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.zh-TW.md">使用手冊</a>。</p></li>
       <li><b>寫自己的題目。</b>最簡單的方法是請 Claude 幫你寫，請看下一節<a href="#make-ars-questions">用 Claude 出題</a>。想自己動手的話，挑一個合適的範例，複製、修改後，再用同樣的方式執行你的檔案：演講或課堂用 <code>questions/sample.zh-TW.yaml</code>，<a href="#party">派對遊戲</a>用 <code>questions/sample-party.zh-TW.yaml</code>，匿名測驗用 <code>questions/sample-quiz.zh-TW.yaml</code>，全部快問快答和搶答的流行文化問答之夜用 <code>questions/sample-pop-culture.zh-TW.yaml</code>（這四個是繁體中文版；去掉 <code>.zh-TW</code> 就是英文版）。
 <pre><code>cp questions/sample.zh-TW.yaml questions/my-talk.yaml
 uv run simple-ars questions/my-talk.yaml</code></pre>

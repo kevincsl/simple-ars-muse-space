@@ -19,9 +19,13 @@ SAMPLES = (
     "sample-math.zh-TW.yaml",
     "sample-pictures.yaml",
     "sample-pictures.zh-TW.yaml",
+    "sample-math-ee.yaml",
+    "sample-math-ee.zh-TW.yaml",
 )
 LOGOS = ("sample-party.svg", "sample-party.zh-TW.svg")
-FIGURES = sorted((ROOT / "questions" / "figures" / "sample-pictures").glob("*.png"))
+FIGURES = sorted(f.relative_to(ROOT / "questions").as_posix()
+                 for d in ("sample-pictures", "sample-math-ee")
+                 for f in (ROOT / "questions" / "figures" / d).glob("*.png"))
 
 
 def test_pack_contents(tmp_path):
@@ -35,7 +39,7 @@ def test_pack_contents(tmp_path):
             {"make-ars-questions/SKILL.md", "make-ars-questions/rules.md"}
             | {f"make-ars-questions/examples/{n}" for n in SAMPLES}
             | {f"make-ars-questions/examples/logos/{n}" for n in LOGOS}
-            | {f"make-ars-questions/examples/figures/sample-pictures/{f.name}" for f in FIGURES}
+            | {f"make-ars-questions/examples/{f}" for f in FIGURES}
         )
         for n in SAMPLES:
             assert z.read(f"make-ars-questions/examples/{n}") == (ROOT / "questions" / n).read_bytes()
@@ -59,7 +63,7 @@ def test_default_output_is_ignored_path():
 
 
 def test_zip_keeps_picture_sample_paths(tmp_path):
-    """Unzipped, examples/sample-pictures.yaml finds its pictures at the same relative paths."""
+    """Unzipped, the picture samples in examples/ find their pictures at the same relative paths."""
     out = tmp_path / "x.zip"
     r = subprocess.run([sys.executable, str(SCRIPT), "--out", str(out)],
                        capture_output=True, text=True, cwd=tmp_path)
@@ -68,7 +72,9 @@ def test_zip_keeps_picture_sample_paths(tmp_path):
     with zipfile.ZipFile(out) as z:
         z.extractall(tmp_path / "x")
     examples = tmp_path / "x" / "make-ars-questions" / "examples"
-    for n in ("sample-pictures.yaml", "sample-pictures.zh-TW.yaml"):
+    for n in ("sample-pictures.yaml", "sample-pictures.zh-TW.yaml", "sample-math-ee.yaml", "sample-math-ee.zh-TW.yaml"):
         text = (examples / n).read_text(encoding="utf-8")
-        for path in re.findall(r"figures/sample-pictures/[\w.-]+\.png", text):
+        paths = re.findall(r"figures/[\w-]+/[\w.-]+\.png", text)
+        assert paths, n
+        for path in paths:
             assert (examples / path).is_file(), path

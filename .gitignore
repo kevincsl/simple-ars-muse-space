@@ -176,11 +176,14 @@ questions/*.yaml
 !questions/sample-math.zh-TW.yaml
 !questions/sample-pictures.yaml
 !questions/sample-pictures.zh-TW.yaml
+!questions/sample-math-ee.yaml
+!questions/sample-math-ee.zh-TW.yaml
 questions/logos/*
 !questions/logos/sample-party.svg
 !questions/logos/sample-party.zh-TW.svg
 questions/figures/*
 !questions/figures/sample-pictures/
+!questions/figures/sample-math-ee/
 
 # Built by tools/pack_skill.py during the Pages deploy
 site/downloads/

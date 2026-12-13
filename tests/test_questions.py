@@ -200,7 +200,7 @@ def test_samples_come_in_english_and_traditional_chinese():
 
     from simple_ars.questions import load_questions
 
-    for en in ("sample", "sample-party", "sample-quiz", "sample-pop-culture", "sample-math", "sample-pictures"):
+    for en in ("sample", "sample-party", "sample-quiz", "sample-pop-culture", "sample-math", "sample-pictures", "sample-math-ee"):
         assert load_questions(f"questions/{en}.yaml")[0].language == "en"
         assert load_questions(f"questions/{en}.zh-TW.yaml")[0].language == "zh-TW"
 
@@ -373,6 +373,21 @@ def test_pictures_sample_loads(path):
     assert any(q.image for q in qf.questions)  # a question picture
     assert any(q.option_images and len(q.picture_only) == len(q.options) for q in qf.questions)  # pictures only
     assert any(p and j not in q.picture_only for q in qf.questions for j, p in enumerate(q.option_images))
+    pics = [p for q in qf.questions for p in (q.image, *q.option_images) if p]
+    assert all(p.size <= 150 * 1024 for p in pics)  # sent as they are
+
+
+
+@pytest.mark.parametrize("path", ["questions/sample-math-ee.yaml", "questions/sample-math-ee.zh-TW.yaml"])
+def test_math_ee_sample_loads(path):
+    from simple_ars.questions import load_questions
+
+    qf, warnings = load_questions(path)
+    assert warnings == []
+    assert qf.math and qf.has_quiz and qf.named
+    assert qf.questions[-1].type == "scoreboard"
+    assert all(q.answer is not None for q in qf.questions if q.type == "choice")
+    assert any(q.image for q in qf.questions)  # a question picture
     pics = [p for q in qf.questions for p in (q.image, *q.option_images) if p]
     assert all(p.size <= 150 * 1024 for p in pics)  # sent as they are
 

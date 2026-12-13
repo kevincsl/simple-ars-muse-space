@@ -182,8 +182,10 @@ Six samples, each in English and in Traditional Chinese (Taiwan), so twelve file
 | `sample-math.zh-TW.yaml` | The same math quiz in Traditional Chinese. |
 | `sample-pictures.yaml` | An anonymous quiz with pictures: a question picture with text options, four picture-only options (`answer` by number), and text-with-picture options next to a text-only one. Its pictures are in `figures/sample-pictures/` next to it. |
 | `sample-pictures.zh-TW.yaml` | The same picture quiz in Traditional Chinese, using the same pictures. |
+| `sample-math-ee.yaml` | A named class quiz from worksheets: one calculus question with `math: true`, a circuit question with a question picture, a question whose options are three circuit pictures (`answer` by number), and a scoreboard at the end. Its pictures are in `figures/sample-math-ee/` next to it. |
+| `sample-math-ee.zh-TW.yaml` | The same class quiz in Traditional Chinese; its last question shows the three circuits in one question picture, with the worksheet's own Chinese labels. |
 
-Never write over a sample; save a new file. Only `sample-pictures.yaml` uses pictures; the "Pictures" section above has the rules.
+Never write over a sample; save a new file. Only `sample-pictures.yaml` and `sample-math-ee.yaml` use pictures; the "Pictures" section above has the rules.
 
 ## Complete examples
 

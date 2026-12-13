@@ -1,0 +1,48 @@
+# simple_ars 具名課堂小測驗範例繁體中文版：一題微積分（`math: true`）和兩題附電路圖的電學題，
+# 圖取自題目卷。學生要輸入名字，所以每題之後會顯示「最快答對」，最後有排行榜。
+# 電路圖放在 questions/figures/sample-math-ee/，題目附圖用 `image:`。
+# 複製一份、修改、再用你的版本啟動：cp questions/sample-math-ee.zh-TW.yaml questions/my-class-quiz.yaml
+#   uv run simple-ars questions/my-class-quiz.yaml
+# 不啟動、只檢查檔案：uv run simple-ars --check questions/my-file.yaml
+# 每個設定的說明：https://samsonchen.github.io/simple-ars/zh-tw/question-file.html
+
+title: "數學與電學小測驗"
+subtitle: "共三題"
+code: "0708"
+language: zh-TW
+audience: named
+math: true              # 下方 $...$ 是數學式；含數學式的文字用單引號
+
+theme:
+  accent: "#1f3a68"
+  background: "#ffffff"
+  font: sans
+
+questions:
+  - id: integral-split
+    type: choice
+    title: '已知 $\int_{-4}^{3} 2f(x)\,dx = 28$ 且 $\int_{0}^{3} f(x)\,dx = 2$，求 $\int_{-4}^{0} f(x)\,dx$ 的值。'
+    options:
+      - '$26$'
+      - '$12$'
+      - '$16$'
+      - '$-12$'
+    answer: 2
+
+  - id: parallel-cells-current
+    type: choice
+    title: "如圖，每個電池電壓為 1.5V，燈泡的電阻為 50Ω。若將毫安培計裝在 gh 位置，測得的電流是多少？"
+    image: figures/sample-math-ee/q2-cells.png
+    options: ["30mA", "75mA", "90mA", "225mA"]
+    answer: 1
+
+  - id: largest-ammeter
+    type: choice
+    title: "下列電路圖中，燈泡、電池皆相同，哪一個電路中安培計的讀數最大？"
+    image: figures/sample-math-ee/q3-circuits.png
+    options: ["甲", "乙", "丙", "甲乙丙皆相同"]
+    answer: 3
+
+  - id: final
+    type: scoreboard
+    title: "最終排名"

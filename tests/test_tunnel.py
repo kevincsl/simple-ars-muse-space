@@ -96,7 +96,7 @@ def test_echo_pass_resolves_first_url(tmp_path, monkeypatch, capsys):
     assert statuses[-1] == ("ready", url_n(1))
     assert all(u is None for st, u in statuses[:-1])  # no address before it passed: no QR codes, no prints
     assert starts(tmp_path) == 1
-    assert "Testing the tunnel (try 1 of 5), this can take up to a minute" in capsys.readouterr().err
+    assert "Waiting for the tunnel to be ready (try 1 of 5); a new tunnel usually needs about 30 s" in capsys.readouterr().err
 
 
 def test_failed_echo_restarts_after_3s(tmp_path, monkeypatch, capsys):
@@ -108,7 +108,7 @@ def test_failed_echo_restarts_after_3s(tmp_path, monkeypatch, capsys):
     assert tunnel.ECHO_RETRY_WAIT_S == 3.0 and 3.0 in SLEEPS
     err = capsys.readouterr().err
     assert "Tunnel failed its test; starting a new one in 3 s (try 2 of 5)" in err
-    assert "Testing the tunnel (try 2 of 5)" in err
+    assert "Waiting for the tunnel to be ready (try 2 of 5)" in err
 
 
 def test_five_failures_shared_count(tmp_path, monkeypatch, capsys):
@@ -119,10 +119,10 @@ def test_five_failures_shared_count(tmp_path, monkeypatch, capsys):
     assert starts(tmp_path) == 5
     lines = [ln for ln in capsys.readouterr().err.splitlines() if "try" in ln]  # one count in every line
     assert lines[0].startswith("Tunnel attempt 1 failed") and lines[1].startswith("Tunnel attempt 2 failed")
-    assert lines[2].startswith("Testing the tunnel (try 3 of 5)")
+    assert lines[2].startswith("Waiting for the tunnel to be ready (try 3 of 5)")
     assert lines[3] == "Tunnel failed its test; starting a new one in 3 s (try 4 of 5)"
-    assert lines[4].startswith("Testing the tunnel (try 4 of 5)")
-    assert lines[-1].startswith("Testing the tunnel (try 5 of 5)")
+    assert lines[4].startswith("Waiting for the tunnel to be ready (try 4 of 5)")
+    assert lines[-1].startswith("Waiting for the tunnel to be ready (try 5 of 5)")
 
 
 def test_no_retest_after_pass(tmp_path, monkeypatch):

@@ -226,7 +226,7 @@ If the file has a mistake, the app prints what is wrong and on which line, and d
 uv run simple-ars questions/my-talk.yaml
 ```
 
-With the Quick Tunnel (the default), simple-ars first tests the new tunnel: it sends a random word through Cloudflare to itself and checks that the same word comes back. The terminal says `Testing the tunnel (try 1 of 5), this can take up to a minute…`; a brand-new tunnel usually needs about 30 seconds before it answers. If a tunnel fails its test, it is replaced: `Tunnel failed its test; starting a new one in 3 s (try 2 of 5)`. Nothing is shown to anyone until a tunnel has passed, so the QR code never points to a broken tunnel. With your own address (`--cloudflare-tunnel-config`, `--public-url`, `--no-tunnel`) there is no such test.
+With the Quick Tunnel (the default), simple-ars first tests the new tunnel: it sends a random word through Cloudflare to itself and checks that the same word comes back. The terminal says `Waiting for the tunnel to be ready (try 1 of 5); a new tunnel usually needs about 30 s…`; a brand-new tunnel usually needs about 30 seconds before it answers. If a tunnel fails its test, it is replaced: `Tunnel failed its test; starting a new one in 3 s (try 2 of 5)`. Nothing is shown to anyone until a tunnel has passed, so the QR code never points to a broken tunnel. With your own address (`--cloudflare-tunnel-config`, `--public-url`, `--no-tunnel`) there is no such test.
 
 When it is ready (with the Quick Tunnel usually within a minute) it prints:
 

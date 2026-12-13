@@ -249,7 +249,7 @@ class QuickTunnel:
         """Startup: prove `url` with an echo through the tunnel; use it if it passes, else kill cloudflared."""
         with contextlib.suppress(asyncio.TimeoutError):
             await asyncio.wait_for(registered.wait(), REGISTER_TIMEOUT_S)  # the echo test is the real proof
-        print(f"Testing the tunnel (try {self._tries} of {STARTUP_ATTEMPTS}), this can take up to a minute…",
+        print(f"Waiting for the tunnel to be ready (try {self._tries} of {STARTUP_ATTEMPTS}); a new tunnel usually needs about 30 s…",
               file=sys.stderr, flush=True)
         if await echo_test(url):
             if self._stopping or proc.returncode is not None:

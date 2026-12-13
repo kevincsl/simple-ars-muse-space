@@ -132,6 +132,31 @@ If `uv` or `simple-ars` is not available (for example "command not found" in a s
 
 Where you cannot run commands, check the file against rules.md yourself, line by line, and tell the presenter to run the command above (or simply start the app, which prints the same errors).
 
+## Offer a zip (pictures or a logo)
+
+Where you can write files and run commands (Claude Code, the Desktop Code tab, Cowork or another agent working in the simple-ars folder), and the file uses pictures or a logo, the question set is more than one file. After `--check` passes, ask once: "Do you want a zip of this question set, to send by email or upload to the simple-ars space in Muse?" If the file is only the YAML (no `image:`, no `logo:`), do not ask.
+
+If they say yes, make `questions/<name>.zip` (never over an existing file without asking). Paths inside the zip are relative to `questions/`, the layout simple-ars and its Muse space both read:
+
+- `<name>.yaml`
+- `figures/<name>/...`: every picture the file uses
+- `logos/<logo file>`: only the logo the file uses, if any
+
+Make it with Python, so it works the same on every system. Run it from the simple-ars folder with `uv run python -c "..."` or save it to a temporary script; fill in `name` and `logo` (`None` without a logo):
+
+```python
+import pathlib, zipfile
+name, logo = "<name>", "logos/<logo file>"
+q = pathlib.Path("questions")
+files = [q / f"{name}.yaml", *sorted((q / "figures" / name).rglob("*"))] + ([q / logo] if logo else [])
+with zipfile.ZipFile(q / f"{name}.zip", "x", zipfile.ZIP_DEFLATED) as z:
+    for f in files:
+        if f.is_file():
+            z.write(f, f.relative_to(q).as_posix())
+```
+
+Tell them where the zip is, and that the person who gets it unzips it into the `questions/` folder of their simple-ars (or uploads it as is in the Muse space).
+
 ## Closing
 
 End by telling them how to try it on their own laptop and phone on the same Wi-Fi:

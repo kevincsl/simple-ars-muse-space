@@ -180,6 +180,7 @@ questions/*.yaml
 !questions/sample-math-ee.zh-TW.yaml
 !questions/sample-classroom.yaml
 !questions/sample-classroom.zh-TW.yaml
+questions/*.zip
 questions/logos/*
 !questions/logos/sample-party.svg
 !questions/logos/sample-party.zh-TW.svg

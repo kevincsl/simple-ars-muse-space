@@ -6,8 +6,48 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+## 1.6.0 — 2026-12-13
+
+### New
+
 - At start, simple-ars checks once whether a newer release exists and, if so, prints one line saying how to update (`git pull`). It never updates anything, says nothing when it can't reach GitHub, and `--no-update-check` (or `SIMPLE_ARS_NO_UPDATE_CHECK=1`) turns it off.
-- Named files can turn off the AI name check with `name_check: false`: guest names show on the projector as soon as they are typed. Good for a class you know.
+- Named files can turn off the AI name check with `name_check: false`: guest names show on the projector as soon as they are typed. Good for a class you know. The name check stays on by default.
+- New sample `questions/sample-classroom.yaml` (and its Chinese version) for a class you know. Student names show at once with `name_check: false`. The sample says how to turn the name check back on.
+- `/make-ars-questions` now includes the classroom sample. It always asks whether to check names in a named file and writes `name_check` either way.
+- `/make-ars-questions` offers a zip of the question set when it has pictures or a logo. You can send it by email or upload it to the simple-ars space in Muse.
+- `/make-ars-questions` now works on a computer without simple-ars. It saves in `questions/` of the current folder. The manual explains writing at home and running in class.
+
+### Changed
+
+- Muse version: free Pinggy makes Muse ask for network permission at every class start. Pinggy Pro's fixed address needs "always allow" only once. Approve Muse's permission card when a class starts. The Chinese website calls the card's button 一律允許.
+- Muse version: the worker runs the start command exactly as written, so no extra permission cards appear. The permission card check is now part of the class start test, and the space's starting panel tells the teacher to approve the card.
+- Muse version: before publishing links, the launcher checks the tunnel with `GET /api/healthz` and `POST /api/echo`. Every reference file now says it is Muse's code, not part of simple-ars.
+- The AI summary prompt no longer asks for formulas in LaTeX, so reports printed without formula support stay readable.
+
+### Fixed
+
+- The report now draws formulas in the AI summary of a math run instead of showing raw LaTeX.
+
+<details>
+<summary>All commits (15)</summary>
+
+- Muse version docs follow simple-ars 1.5.1: the launcher's link gate checks the tunnel with GET /api/healthz and POST /api/echo before publishing links, and every reference file says it is Muse's code, not part of simple-ars (e694816)
+- Website and README: in the Muse version, free Pinggy makes Muse ask for network permission at every class start; Pinggy Pro's fixed address needs "always allow" only once (a8c6fc6)
+- Chinese website: the Muse permission card's button is called 一律允許 (9fb44a2)
+- Muse version docs: approve Muse's permission card when a class starts, and the worker runs the start command exactly as written so no extra permission cards appear (337b9db)
+- Muse version docs: the permission card check is part of the class start test, and the space's starting panel tells the teacher to approve the card (fdb1cbb)
+- Report draws formulas in the AI summary of a math run instead of showing raw LaTeX (c57296d)
+- AI summary prompt no longer asks for formulas in LaTeX, so reports printed without formula support stay readable (f1072c4)
+- Named files can turn off the AI name check with name_check: false, so guest names show on the projector as soon as they are typed (eee1c3b)
+- New sample questions/sample-classroom.yaml (and its Chinese version) for a class you know: student names show at once with name_check: false (120104b)
+- /make-ars-questions offers a zip of the question set when it has pictures or a logo, to send by email or upload to the simple-ars space in Muse (18797c5)
+- Docs say the name check is on by default; /make-ars-questions always asks whether to check names in a named file and writes name_check either way (a568f30)
+- Named samples say the name check is on by default and how to turn it off (a052e61)
+- Classroom sample says how to turn the name check back on (d18375d)
+- /make-ars-questions includes the classroom sample, and works on a computer without simple-ars: it saves in questions/ of the current folder and makes the zip for pictures or a logo; the manual explains writing at home and running in class (6985904)
+- At start, simple-ars checks once whether a newer release exists and prints how to update; it never updates anything, stays silent when GitHub can't be reached, and --no-update-check turns it off (6caebdf)
+
+</details>
 
 ## 1.5.1 — 2026-12-13
 

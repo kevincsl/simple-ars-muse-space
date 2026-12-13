@@ -207,6 +207,9 @@ class QuickTunnel:
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.PIPE,
         )
+        if self._stopping:  # stop() ran while cloudflared was starting, before self.proc was set
+            await self._kill(self.proc)
+            return False
         assert self.proc.stderr is not None
         found = False
         registered = asyncio.Event()
@@ -312,6 +315,9 @@ class NamedTunnel(QuickTunnel):
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.PIPE,
         )
+        if self._stopping:  # stop() ran while cloudflared was starting, before self.proc was set
+            await self._kill(self.proc)
+            return False
         assert self.proc.stderr is not None
         found = False
         while True:

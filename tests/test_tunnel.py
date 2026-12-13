@@ -282,6 +282,27 @@ def test_named_tunnel_runs_config_and_keeps_url(tmp_path, monkeypatch):
         "tunnel", "--no-autoupdate", "--config", str(tmp_path / "simple-ars.yml"), "run"]
 
 
+def test_stop_during_startup_kills_cloudflared(tmp_path, monkeypatch):
+    """stop() that runs while cloudflared is being started (self.proc still None) must not leave it running."""
+    exe = fake_cloudflared(tmp_path, fails=0)
+    real_exec = asyncio.create_subprocess_exec
+    procs = []
+
+    async def go():
+        t = QuickTunnel(exe, 8000, lambda st, url: None)
+
+        async def exec_then_stop(*args, **kwargs):
+            await t.stop()  # nothing to kill yet
+            p = await real_exec(*args, **kwargs)
+            procs.append(p)
+            return p
+        monkeypatch.setattr(tunnel.asyncio, "create_subprocess_exec", exec_then_stop)
+        await asyncio.wait_for(t.run(), 10)
+
+    asyncio.run(go())
+    assert len(procs) == 1 and procs[0].returncode is not None
+
+
 # ---- waiting for the first tunnel in __main__ (Ctrl-C must still work) ----
 
 def test_wait_first_url_ends_when_server_stops():

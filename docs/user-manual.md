@@ -226,7 +226,9 @@ If the file has a mistake, the app prints what is wrong and on which line, and d
 uv run simple-ars questions/my-talk.yaml
 ```
 
-After 5–15 seconds it prints:
+With the Quick Tunnel (the default), simple-ars first tests the new tunnel: it sends a random word through Cloudflare to itself and checks that the same word comes back. The terminal says `Testing the tunnel (try 1 of 5), this can take up to a minute…`; a brand-new tunnel usually needs about 30 seconds before it answers. If a tunnel fails its test, it is replaced: `Tunnel failed its test; starting a new one in 3 s (try 2 of 5)`. Nothing is shown to anyone until a tunnel has passed, so the QR code never points to a broken tunnel. With your own address (`--cloudflare-tunnel-config`, `--public-url`, `--no-tunnel`) there is no such test.
+
+When it is ready (with the Quick Tunnel usually within a minute) it prints:
 
 ```
 simple-ars 0.2.0 (2026-12-03) ready
@@ -375,6 +377,18 @@ Add `answer:` to a choice question and it has a correct answer. Start from `ques
 - **Points.** If any question in the file has an `answer:`, points are correct answers only. Ties go to the lower total time over the correct answers, then to the guest who answered more. Text questions and choice questions without `answer:` never score. A file with no `answer:` keeps the old rule: one point per answered question. The scoreboard works as described under "Party games" below, but anonymous quiz files have no scoreboard; the result is on each phone and in the files.
 - **Files.** `answers.csv` has a trailing `correct` column (`yes` or `no`; blank for questions without an answer). `scores.csv` has a `correct` column after `answered`.
 
+### Pictures
+
+A choice or text question can have a picture, and options can be pictures (`image:`; see the [question-file reference](https://samsonchen.github.io/simple-ars/question-file.html#pictures) and `questions/sample-pictures.yaml`).
+
+- **When phones load them.** A phone first loads the pictures of the question you are on, then at once the next question's pictures, while people are still answering. On the title page it loads question 1's. A picture that fails to load is tried again about 2 seconds later. Phones never load further ahead than the next question.
+- **The next question is on the phones early.** During the current vote, the next question's pictures are already on the phones. Phones don't show them, but a determined student could find them in the browser's developer tools. For a graded test, you decide whether that matters.
+- **Next pictures counter.** When the next question has pictures, the right end of the status line shows how many phones have all of them:
+  - Named file: `Next pictures: 37 / 42`: 37 phones have the pictures, out of 42 guests with a name seen in the last 30 seconds.
+  - Anonymous file: `Next pictures: 37 phones`: only the phones that have them, since there is no list of who is in the room.
+
+  When the first number reaches the second, every phone has the next question's pictures, and you can press Next. A phone that leaves (closes the page or loses its connection) drops out of both numbers after 30 seconds. A slow phone that is still loading stays in the total, so you can see someone is not ready yet. The counter is shown only to you, never on phones, and only when the next question has pictures.
+
 ### Party games: named mode
 
 Put `audience: named` at the top of the file (under `language`) and the app becomes a party game. Start from `questions/sample-party.yaml`: a short wedding game with three choice questions, a text question, a halftime scoreboard and a final one.
@@ -399,11 +413,12 @@ questions:
 
 ### Status line
 
-The bottom line of the presenter screen:
+The bottom line of the presenter screen: the tunnel status on the left, the credit line in the center, and the Next pictures counter on the right when the next question has pictures.
 
 | Text | Meaning |
 |---|---|
 | Public URL ready | Phones anywhere can reach you. |
+| Next pictures: 37 / 42 (right end) | How many phones have the next question's pictures; see "Pictures" above. |
 | Tunnel starting… / Tunnel reconnecting… | Wait; phones may not reach you right now. |
 | Public URL not reachable from this laptop yet | Usually a slow address lookup on the laptop itself; phones are normally fine. It clears within about a minute. |
 | Same Wi-Fi only (--no-tunnel) | Only phones on the same network can join. |
@@ -517,7 +532,9 @@ More on tunnels and venue networks: [tunnel-setup.md](tunnel-setup.md).
 |---|---|
 | "cloudflared not found" | macOS: `brew install cloudflared`. Windows: `winget install --id Cloudflare.cloudflared -e`, then open a new terminal. Linux: download `cloudflared-linux-amd64` (or `cloudflared-linux-arm64` if `uname -m` prints `aarch64`) from https://github.com/cloudflare/cloudflared/releases/latest into `~/.local/bin` and `chmod +x` it. Or start with `--no-tunnel` for same-Wi-Fi only. |
 | Error about `~/.cloudflared/config.yaml` | Quick Tunnels won't start while that file exists. Rename it while presenting. |
-| "Tunnel attempt 1 failed (… status 429 …); retrying" | Cloudflare limits how many Quick Tunnels one network can create in a short time. The app retries up to 5 times. If it still fails, wait a few minutes before starting again, or connect the laptop to your phone's hotspot. Avoid restarting the app many times in a row before a talk. |
+| "Tunnel attempt 1 failed (… status 429 …); retrying" | Cloudflare limits how many Quick Tunnels one network can create in a short time. The app tries up to 5 tunnels in all. If it still fails, wait a few minutes before starting again, or connect the laptop to your phone's hotspot. Avoid restarting the app many times in a row before a talk. |
+| "Tunnel failed its test; starting a new one in 3 s (try 2 of 5)" | A new Quick Tunnel did not pass the startup test, so the app replaces it. Nothing to do; wait. |
+| "Tunnel failed: cloudflared could not create a working tunnel after 5 tries" | Try again later: Cloudflare may be refusing new tunnels from your network for a while. Or connect the laptop to your phone's hotspot, or use `--public-url` with your own tunnel, or `--no-tunnel` (same Wi-Fi only). |
 | Tunnel never becomes ready | The venue network may block it. Connect the laptop to your phone's hotspot, or use your own tunnel (`--cloudflare-tunnel-config` or `--public-url`). |
 | Presenter page says the key is missing or out of date | The app was restarted as a new run. Open the new Presenter address from the terminal, or restart again and resume (Enter at the question, or `--resume runs/<folder>`). |
 | "AI grouping unavailable. claude said: Not logged in" (or a message about `claude setup-token`) | Claude Code on this laptop is not logged in, or its login expired. Run `claude` in a terminal and log in, check that `claude -p "hi"` answers, then restart the app. Details of any failed call are in `ai_calls.jsonl`. |

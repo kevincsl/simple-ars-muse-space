@@ -177,7 +177,7 @@ When an option has a picture, every option of that question gets a letter (A, B,
 
 **simple_ars shrinks large pictures by itself**, so you don't need to resize anything: a picture of 150 KB or less is sent as it is; a bigger one is scaled to at most 1600 pixels, kept as PNG if that is small enough, otherwise sent as a JPEG. Your own files are never changed. `uv run simple-ars --check questions/my-quiz.yaml` shows the total size and each picture it shrank.
 
-**Pictures cost bandwidth.** Every phone downloads every picture. Phones load the next question's pictures ahead of time only when no vote is open (on the title page, after Stop, or on a scoreboard); a phone that arrives on a question loads that question's own pictures at once. Each one is kept small, but with many pictures and many phones the total still adds up: use fewer pictures, or a fast network. Details: [question-file reference](https://samsonchen.github.io/simple-ars/question-file.html#pictures).
+**Pictures cost bandwidth.** Every phone downloads every picture. A phone loads the current question's pictures first, then the next question's, also while the vote is open; on the title page it loads question 1's. When the next question has pictures, the presenter screen shows how many phones have them (`Next pictures: 37 / 42`). Each one is kept small, but with many pictures and many phones the total still adds up: use fewer pictures, or a fast network. Details: [question-file reference](https://samsonchen.github.io/simple-ars/question-file.html#pictures).
 
 ## Your own look
 

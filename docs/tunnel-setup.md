@@ -27,8 +27,10 @@ No Cloudflare account and no login are needed.
 
 1. Starts `cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8000`.
 2. Reads the `https://….trycloudflare.com` URL that cloudflared prints.
-3. Checks `<url>/healthz`, then puts the URL in every QR code and on the presenter screen.
-4. If cloudflared dies, the app restarts it. **The URL changes**: the presenter screen and QR codes update automatically, but phones on the old URL must rescan.
+3. Tests the tunnel before anyone sees it: waits for cloudflared's "Registered tunnel connection" line (up to 20 s), then sends a random word to `<url>/healthz?echo=<word>` through Cloudflare and checks that the same word comes back, for up to 90 s. It reaches Cloudflare at the address of `api.trycloudflare.com` and never looks up the new name on the laptop, whose own lookup can take a minute on macOS. A brand-new tunnel usually answers after about 30 s. The terminal shows `Testing the tunnel (try 1 of 5), this can take up to a minute…`.
+4. If the test fails, it stops that cloudflared, waits 3 s and starts a new tunnel: `Tunnel failed its test; starting a new one in 3 s (try 2 of 5)`. At most 5 tunnels in all; a tunnel that never prints an address (for example Cloudflare's 429 "too many requests") counts too and waits 2, 4, 8 s… before the next try. After 5 failures the app stops with `Try again, or use --public-url / --no-tunnel.`: try again later (Cloudflare may be refusing new tunnels from your network for a while), use your phone's hotspot, or use mode 2 or 3 below.
+5. Only after a pass does it print the Presenter and Audience addresses, open the presenter screen and put the URL in every QR code. After that first pass the app never tests or replaces the tunnel by itself.
+6. If cloudflared dies later, the app restarts it. **The URL changes**: the presenter screen and QR codes update automatically, but phones on the old URL must rescan.
 
 ### Known limits (from Cloudflare's docs)
 

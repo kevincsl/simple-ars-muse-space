@@ -75,7 +75,7 @@ Rules:
 - When any option of a question has a picture, all options of that question show letters (A, B, ...).
 - `answer` can point to a picture-only option only by its number (`3`). A text `answer` matches only options that have text.
 - Do not resize or convert pictures. simple_ars shrinks large ones itself at start: a picture of 150 KB or less is sent as it is; a bigger one is scaled to at most 1600 pixels, kept as PNG if that fits 150 KB, otherwise made a JPEG. The original files are never changed. An original over 20 MB is an error.
-- Phones download every picture of the quiz during the talk, one question ahead. Many pictures need a fast network; suggest fewer pictures when there are many.
+- Phones download every picture of the quiz during the talk, one question ahead (the next question's pictures while people answer the current one). Many pictures need a fast network; suggest fewer pictures when there are many.
 - Where you can write files, put the pictures in `questions/figures/<question-file-name-without-.yaml>/` and write paths like `figures/<name>/q3.png`. Never overwrite an existing picture file; pick another name.
 - `uv run simple-ars --check FILE` prints a line such as `pictures: 38 files, 2.4 MB as sent (12 shrunk from 19.6 MB); every phone downloads these during the quiz`, then one line per shrunk picture. Pass that line on to the presenter, with the note about fast networks if the total is large.
 

@@ -67,7 +67,7 @@ Python dependencies: `fastapi`, `uvicorn[standard]`, `pyyaml`, `segno`, `httpx` 
 3. Generate `presenter_key` (24 random URL-safe chars) and `run_secret` (32 bytes) and keep both in `state.json`, so a resumed run keeps the same presenter URL and question tokens.
 4. Start uvicorn on `127.0.0.1:<port>`.
 5. Tunnel ([§12](#12-tunnel-integration)):
-   - default: spawn `cloudflared tunnel --no-autoupdate --url http://127.0.0.1:<port>`, read the public URL from its output, then confirm `GET <public>/healthz` works;
+   - default: spawn `cloudflared tunnel --no-autoupdate --url http://127.0.0.1:<port>`, read the public URL from its output, then prove it with an echo through Cloudflare (`GET <public>/healthz?echo=<word>`, decisions.md Q43) before printing anything; up to 5 tunnels;
    - `--cloudflare-tunnel-config FILE`: public URL = `https://<first ingress hostname>` from the file (which must route it to `http://127.0.0.1:<port>`); spawn `cloudflared tunnel --no-autoupdate --config FILE run`, restarted with the same back-off as the Quick Tunnel. The URL never changes. (Added 2026-12-03, Samson.)
    - `--public-url URL`: use it as given, no child process;
    - `--no-tunnel`: public URL = `http://<LAN IP>:<port>`, for same-Wi-Fi testing; in this mode uvicorn binds `0.0.0.0`.
@@ -210,7 +210,7 @@ All JSON. Audience endpoints set the device cookie ([§7](#7-device-identity)). 
 | `GET /join?code=1234` | audience | session code → 302 to `/?joined=1`; anything else → `/?err=unknown_code` |
 | `GET /present?key=` | presenter | presenter screen |
 | `GET /qr/home.svg` | any | the one QR code, for `<public_url>/join?code=<session code>`, shown on every screen |
-| `GET /healthz` | any | `ok` |
+| `GET /healthz` | any | `ok`; with `?echo=<word>` the word (Quick Tunnel startup test, Q43) |
 
 ### 6.2 Audience API
 
@@ -576,7 +576,7 @@ Manrope has no CJK glyphs, so Chinese falls back to PingFang TC (macOS/iOS) or N
 ## 12. Tunnel integration
 
 - `tunnel.py` spawns `cloudflared tunnel --no-autoupdate --url http://127.0.0.1:<port>` and reads its stderr lines for `https://[a-z0-9-]+\.trycloudflare\.com`.
-- Status: `starting` → `ready` (after `GET <url>/healthz` returns `ok`, retried for up to 30s) → `down` (process exited).
+- Status: `starting` → `ready` → `down` (process exited). Quick Tunnel at startup: after cloudflared's "Registered tunnel connection" line (up to 20 s), `GET <url>/healthz?echo=<word>` sent to the IP of `api.trycloudflare.com` with the new host name must return the word within 90 s; a pass sets `ready`, a failure kills cloudflared and starts a new tunnel 3 s later, at most 5 tunnels in all (decisions.md Q43). Other cases: `ready` after `GET <url>/healthz` returns `ok`, retried for up to 30s.
 - If the process exits, restart it after 2s with back-off (max 30s). A new URL is expected. Update `public_url`, clear the QR cache, log `tunnel_url`, and bump `v`, so the presenter screen shows the new QR code by itself. Phones on the old URL lose access and must rescan. The presenter screen shows "Tunnel restarted — audience needs to rescan" in amber for 30s.
 - If `cloudflared` is not installed: exit with `Install cloudflared: brew install cloudflared — or use --public-url / --no-tunnel`.
 - Quick Tunnels refuse to start if `~/.cloudflared/config.yaml` exists. Detect that error text and print the fix (rename the file, or use `--public-url`).

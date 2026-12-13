@@ -7,6 +7,8 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 ## Unreleased
 
 - Pictures in quizzes: a question can have a picture, and options can be pictures with or without text (lettered A, B, C…). Phones show them and open a picture full screen with a tap; simple_ars shrinks large pictures by itself, and `--check` shows the total every phone will download. Try `questions/sample-pictures.yaml`.
+- Phones now load the next question's pictures while people are still answering the current one, so slow networks have more time. The presenter screen shows how many phones have them (`Next pictures: 37 / 42`), so you can press Next when everyone is ready.
+- The Quick Tunnel is tested before anything is shown: simple_ars sends a word through Cloudflare and checks it comes back, and replaces a tunnel that fails (up to 5 tunnels). The addresses and QR code appear only after a pass, usually within a minute.
 
 ## 1.4.1 — 2026-12-12
 

@@ -422,6 +422,7 @@ The bottom line of the presenter screen: the tunnel status on the left, the cred
 | Download icon 37 / 42 (right end) | How many phones have the next question's pictures; see "Pictures" above. |
 | Tunnel starting… / Tunnel reconnecting… | Wait; phones may not reach you right now. |
 | Public URL not reachable from this laptop yet | Usually a slow address lookup on the laptop itself; phones are normally fine. It clears within about a minute. |
+| Public URL may not pass votes — check the tunnel | Your own tunnel or proxy (`--public-url`, `--cloudflare-tunnel-config`) answers, but votes may not get through it. Send a test vote from a phone; if it doesn't arrive, check the tunnel's settings or use the Quick Tunnel. |
 | Same Wi-Fi only (--no-tunnel) | Only phones on the same network can join. |
 | AI grouping unavailable — showing raw answers | Text questions show answers as typed. See Troubleshooting. |
 | Names are not being checked | Named files only: the AI name check is not working, so guest names show unchecked. |

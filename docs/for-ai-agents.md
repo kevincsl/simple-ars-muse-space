@@ -1,0 +1,170 @@
+# simple-ars for AI agents and launchers
+
+This document is for AI agents, launcher scripts and other programs that start simple-ars, put it behind a tunnel or proxy, and need to know whether it works. It describes a fixed self-test contract: two HTTP endpoints whose paths, request shapes and answers do not change between versions. Use them instead of reading the audience or presenter pages, whose wording, markup and file names can change in any release.
+
+The contract was added after 1.5.0 (decisions.md Q45). Everything here applies to that version and later unless a section says otherwise.
+
+## Summary
+
+| Request | Pass |
+|---|---|
+| `GET <base>/api/healthz` | HTTP 200, JSON `{"ok": true, "version": "<x.y.z>"}` |
+| `POST <base>/api/echo`, body `{"nonce": "<your nonce>"}` | HTTP 200, JSON `{"nonce": "<the same nonce>"}` |
+
+`<base>` is the address you want to test: the public tunnel URL (for example `https://some-words.trycloudflare.com`, an ngrok or Pinggy address, or a school reverse proxy), or `http://127.0.0.1:<port>` for the local server. No path prefix: simple-ars always serves from the root of its address.
+
+A tunnel is working when both pass through `<base>`. One without the other is not enough:
+
+- `GET /api/healthz` proves the address reaches a running simple-ars.
+- `POST /api/echo` proves that POST bodies get through unchanged. Phones send every vote and every guest name as a JSON POST, and some proxies pass GET requests but block or rewrite POST bodies. Only the echo catches that before the audience does.
+
+## GET /api/healthz
+
+Request: `GET <base>/api/healthz`. No body, no headers needed, no key, no cookie.
+
+Answer:
+
+```
+HTTP/1.1 200 OK
+Content-Type: application/json
+Cache-Control: no-store
+
+{"ok": true, "version": "<x.y.z>"}
+```
+
+- `ok` is always `true` when simple-ars answers. Anything else (a different status, an HTML page, a timeout, a JSON body without `"ok": true`) means the request did not reach simple-ars: the tunnel is down, the address is wrong, or something in between answered instead.
+- `version` is the installed simple-ars version (`"unknown"` when the package metadata is missing, for example when run from an unusual checkout). Use it to pick behavior for older or newer engines; don't require a specific value.
+- Other fields may be added later. Ignore fields you don't know.
+
+## POST /api/echo
+
+Request:
+
+```
+POST <base>/api/echo
+Content-Type: application/json
+
+{"nonce": "k3Jd_8a-Qz19"}
+```
+
+Answer when the nonce is valid:
+
+```
+HTTP/1.1 200 OK
+Content-Type: application/json
+Cache-Control: no-store
+
+{"nonce": "k3Jd_8a-Qz19"}
+```
+
+Rules for the nonce:
+
+- 8 to 64 characters, each one of `A–Z`, `a–z`, `0–9`, `_`, `-`. Regular expression: `^[A-Za-z0-9_-]{8,64}$`.
+- Make a new random one for every attempt (for example 16 hex characters from a secure random source), so a cached or replayed answer can't pass.
+- Compare the returned `nonce` with the one you sent, exactly. A 200 with a different nonce, or without one, is a failure: something between you and simple-ars changed the body or answered for it.
+
+Everything else gets `400` with `{"error": "invalid"}`: a nonce with other characters or another length, a non-string nonce, a missing `nonce` key, a body that is not a JSON object, a body that is not JSON, and any body over 256 bytes. `GET /api/echo` gets `405`. Extra keys in a valid object are ignored, as long as the whole body stays within 256 bytes.
+
+## What they never reveal
+
+Both endpoints can be reached by anyone who has the tunnel address, so they return nothing about the run: no session code, no question, no counts, no guest names, no presenter key, no device cookie. They have no side effects: they don't create a device ID, don't count as a phone, and don't change anything simple-ars shows or saves.
+
+## A complete check
+
+Shell:
+
+```bash
+BASE=https://some-words.trycloudflare.com
+NONCE=$(openssl rand -hex 8)
+curl -fsS --max-time 10 "$BASE/api/healthz"
+curl -fsS --max-time 10 -X POST -H 'Content-Type: application/json' \
+  -d "{\"nonce\":\"$NONCE\"}" "$BASE/api/echo" | grep -q "\"$NONCE\"" && echo PASS || echo FAIL
+```
+
+Python (httpx; `requests` works the same way):
+
+```python
+import secrets, time, httpx
+
+def check(base: str, timeout_s: float = 90.0) -> str:
+    """'ok', 'no_post' (GET works, POST echo doesn't), or 'none' (no answer)."""
+    deadline = time.monotonic() + timeout_s
+    get_ok = False
+    with httpx.Client(timeout=5.0) as c:
+        while time.monotonic() < deadline:
+            try:
+                r = c.get(f"{base}/api/healthz")
+                if r.status_code == 200 and r.json().get("ok") is True:
+                    get_ok = True
+                    nonce = secrets.token_hex(8)
+                    r = c.post(f"{base}/api/echo", json={"nonce": nonce})
+                    if r.status_code == 200 and r.json().get("nonce") == nonce:
+                        return "ok"
+            except (httpx.HTTPError, ValueError, AttributeError):
+                pass
+            time.sleep(1.0)
+    return "no_post" if get_ok else "none"
+```
+
+Retry for a while before giving up. A brand-new tunnel address often fails at first:
+
+- A new Cloudflare Quick Tunnel answered about 30 seconds after cloudflared reported it registered (measured 2026-12-13). simple-ars itself waits up to 90 seconds.
+- On macOS, the first lookup of a brand-new hostname can fail and be cached as "not found" for about a minute. Phones are usually not affected. If you test from the same machine and keep getting name-resolution errors for a new address, wait and retry rather than restarting the tunnel.
+
+Suggested order when you start simple-ars yourself:
+
+1. Start it, then check `http://127.0.0.1:<port>/api/healthz` until it answers. The default port is 8000 (`--port`).
+2. Start or confirm the tunnel, then run the full check (healthz and echo) against the public address.
+3. Only then show the audience link or QR code to people.
+
+## Older versions (1.5.0 and earlier)
+
+These two endpoints don't exist there: `/api/healthz` and `/api/echo` return 404. Fall back to:
+
+- `GET <base>/healthz`: plain text `ok` (still present in every version).
+- 1.5.0 also answers `GET <base>/healthz?echo=<word>` with the word itself, for a word of 8 to 32 letters and digits. It proves GET only, not POST.
+
+A good launcher tries `/api/healthz` first and falls back to `/healthz` on 404.
+
+## What simple-ars checks by itself
+
+You don't need to repeat these, but they explain the terminal messages and the presenter's status line:
+
+| How simple-ars was started | Its own check | When it fails |
+|---|---|---|
+| Default (Cloudflare Quick Tunnel) | Before anything is printed or shown: the same `POST /api/echo` through Cloudflare, for up to 90 s per tunnel. The terminal says `Waiting for the tunnel to be ready (try 1 of 5)…`. | Kills that tunnel, starts a new one 3 s later, at most 5 tunnels; then exits with code 2. Nothing is shown until a tunnel passes. |
+| `--cloudflare-tunnel-config FILE` (named tunnel) | In the background after startup: `GET /healthz`, then `POST /api/echo`, for up to 30 s, repeated while it fails. | Warning only. Nothing is stopped or held back. |
+| `--public-url URL` (a tunnel you run yourself) | In the background after startup: `GET /healthz`, then `POST /api/echo`, for up to 30 s. | Warning only. Nothing is stopped or held back. |
+| `--no-tunnel` | None. | — |
+
+Status line on the presenter screen, and the matching `tunnel_status` value:
+
+| Status line | `tunnel_status` | Meaning |
+|---|---|---|
+| Public URL ready | `ready` | Both GET and POST echo passed through the public address. |
+| Public URL not reachable from this laptop yet | `unverified` | No answer from the public address, seen from the laptop. |
+| Public URL may not pass votes — check the tunnel | `no_post` | GET works, but the POST echo did not come back unchanged. Votes may not arrive. |
+| Tunnel starting… / Tunnel reconnecting… | `starting` / `down` | cloudflared is starting or restarting. |
+| Same Wi-Fi only (--no-tunnel) | `lan` | No public address. |
+
+Terminal warnings that come from these checks:
+
+- `warning: <url>/healthz did not answer — is your tunnel running?`
+- `warning: <url> answers, but a POST through it did not come back unchanged — votes may not get through. Check your tunnel or proxy.`
+
+## Other things a launcher should know
+
+- **Presenter key.** The presenter page is `/present?key=<key>`, printed in the terminal on the `Presenter:` and `Presenter Remote:` lines. Treat the key as a secret. The self-test endpoints never need it.
+- **Audience link.** The `Audience:` line in the terminal is the link to show or turn into a QR code (`<base>/join?code=<session code>`). simple-ars also serves that QR code itself at `/qr/home.svg`.
+- **Ready line.** `simple-ars <version> (<date>) ready` is printed once the server is up and, with the Quick Tunnel, after the tunnel passed its test. The addresses follow on the next lines.
+- **Check a question file without starting anything.** `uv run simple-ars --check FILE` prints an `OK:` line (plus warnings) and exits 0, or prints errors and exits 2.
+- **Scripts that must not wait for a keypress.** With a fixed address, an earlier run of the same question file makes simple-ars ask in the terminal whether to resume. Pass `--resume-last` (resume without asking) or `--new-session` (always new) to decide it yourself. When stdin is not a terminal it never asks: it starts a new session and prints a note. `--no-browser` stops it from opening the presenter page.
+- **Stopping.** Send SIGINT (Ctrl-C). simple-ars saves the results and stops cloudflared. In a terminal it then asks whether to make a PDF report; when stdin is not a terminal it doesn't ask. Make a report later with `uv run simple-ars-report runs/<folder>`.
+- **Polling, not push.** Phones poll every 2 s and the presenter page every 1 s. A tunnel doesn't need WebSockets or server-sent events.
+
+## Where this is defined
+
+- Server: `src/simple_ars/app.py` (`api_healthz`, `api_echo`).
+- simple-ars's own checks: `src/simple_ars/tunnel.py` (`echo_test` for the Quick Tunnel, `self_test` for the others).
+- Tests: `tests/test_api.py` and `tests/test_tunnel.py`.
+- Decisions: `docs/decisions.md` Q43 (Quick Tunnel test) and Q45 (this contract).

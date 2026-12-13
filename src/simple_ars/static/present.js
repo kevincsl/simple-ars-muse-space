@@ -618,6 +618,7 @@ function updateStatus() {
   const ts = S.tunnel_status;
   if (ts === "ready") add("Public URL ready", "ok");
   else if (ts === "unverified") add("Public URL not reachable from this laptop yet", "warn");
+  else if (ts === "no_post") add("Public URL may not pass votes — check the tunnel", "warn");
   else if (ts === "lan") add("Same Wi-Fi only (--no-tunnel)", "ok");
   else if (ts === "starting") add("Tunnel starting…", "warn");
   else if (ts === "down") add("Tunnel reconnecting…", "warn");

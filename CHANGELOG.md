@@ -6,7 +6,7 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
-- New self-test endpoints for launchers and AI agents: `GET /api/healthz` (ok and version) and `POST /api/echo` (sends a nonce back). The Quick Tunnel startup test now uses the POST echo, so it also proves that votes get through.
+- New self-test endpoints for launchers and AI agents: `GET /api/healthz` (ok and version) and `POST /api/echo` (sends a nonce back). The Quick Tunnel startup test now uses the POST echo, so it also proves that votes get through. With `--public-url` or a named Cloudflare tunnel, the startup check also sends the POST echo, and the status line warns "Public URL may not pass votes" when only GET works. Details for agents: docs/for-ai-agents.md.
 
 ## 1.5.0 — 2026-12-13
 

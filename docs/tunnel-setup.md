@@ -47,7 +47,7 @@ simple-ars does not care how the public URL is made. Start any tunnel that forwa
 uv run simple-ars q.yaml --public-url https://vote.example.com
 ```
 
-The app starts no tunnel of its own and checks `<public-url>/healthz` at startup.
+The app starts no tunnel of its own. At startup it checks that `<public-url>/healthz` answers and that a POST (like a vote) comes back unchanged through it; if not, it prints a warning and keeps running.
 
 ### Option A: Cloudflare named tunnel (free, needs a domain on Cloudflare DNS)
 

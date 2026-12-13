@@ -49,7 +49,7 @@ cloudflared tunnel run --token <your token>
 uv run simple-ars questions/<talk>.yaml --public-url https://p1.example.site
 ```
 
-simple-ars checks `https://p1.example.site/healthz` at startup and puts that address in the QR code. Stop `cloudflared` with Ctrl-C after the talk.
+simple-ars checks `https://p1.example.site` at startup (a GET and a POST through it) and puts that address in the QR code. Stop `cloudflared` with Ctrl-C after the talk.
 
 Keep the token like a password: in a password manager, not in the question file, not in a repository, not on a slide.
 

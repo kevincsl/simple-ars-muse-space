@@ -86,19 +86,33 @@ def read_named_config(path: str | Path, port: int) -> str:
     return f"https://{host}"
 
 
-async def wait_healthy(url: str, timeout: float = 30.0) -> bool:
-    """Poll <url>/healthz until it says ok. New trycloudflare hostnames can take a few seconds to resolve."""
+async def self_test(url: str, timeout: float = 30.0, transport: httpx.AsyncBaseTransport | None = None) -> str:
+    """Check a public address from this laptop, retrying until `timeout` (decisions.md Q45).
+
+    "ok": GET <url>/healthz says ok and POST <url>/api/echo sends our nonce back.
+    "no_post": the GET works but the POST echo never came back, so votes may not get through.
+    "none": no answer at all. New trycloudflare hostnames can take a while to resolve on the laptop.
+    """
     deadline = time.monotonic() + timeout
-    async with httpx.AsyncClient(timeout=5.0) as client:
+    get_ok = False
+    async with httpx.AsyncClient(timeout=5.0, transport=transport) as client:
         while time.monotonic() < deadline:
             try:
                 r = await client.get(f"{url}/healthz")
                 if r.status_code == 200 and r.text.strip() == "ok":
-                    return True
-            except httpx.HTTPError:
+                    get_ok = True
+                    nonce = secrets.token_hex(8)
+                    r = await client.post(f"{url}/api/echo", json={"nonce": nonce})
+                    if r.status_code == 200 and r.json().get("nonce") == nonce:
+                        return "ok"
+            except (httpx.HTTPError, ValueError, AttributeError):
                 pass
             await asyncio.sleep(1.0)
-    return False
+    return "no_post" if get_ok else "none"
+
+
+NO_POST_WARNING = ("warning: {url} answers, but a POST through it did not come back unchanged — votes may not "
+                   "get through. Check your tunnel or proxy.")
 
 
 async def edge_ip(host: str) -> str | None:
@@ -146,7 +160,7 @@ async def echo_test(url: str, timeout: float = ECHO_TIMEOUT_S,
 class QuickTunnel:
     """Runs `cloudflared tunnel --url`, reads the public URL, restarts with back-off if it exits.
 
-    on_status(status, url) is called with status in starting | ready | unverified | down.
+    on_status(status, url) is called with status in starting | ready | unverified | no_post | down.
     """
 
     def __init__(self, exe: str, port: int, on_status: Callable[[str, str | None], None]):
@@ -269,17 +283,20 @@ class QuickTunnel:
     async def _verify(self, url: str) -> None:
         # Querying a brand-new hostname too early makes macOS cache "not found" for a while, so wait a bit.
         await asyncio.sleep(5)
-        first = True
+        reported = None
         while url == self.url and self.proc and self.proc.returncode is None:
-            ok = await wait_healthy(url, timeout=30)
+            result = await self_test(url, timeout=30)
             if url != self.url:
                 return
-            if ok:
+            if result == "ok":
                 self.on_status("ready", url)
                 return
-            if first:
-                self.on_status("unverified", url)
-                first = False
+            status = "no_post" if result == "no_post" else "unverified"
+            if status != reported:
+                self.on_status(status, url)
+                if status == "no_post":
+                    print(NO_POST_WARNING.format(url=url), file=sys.stderr, flush=True)
+                reported = status
             await asyncio.sleep(5)
 
     async def stop(self) -> None:

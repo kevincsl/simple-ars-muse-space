@@ -438,6 +438,7 @@ questions:
 | 下載圖示 37 / 42（最右邊） | 有多少支手機已經下載好下一題的圖片；見上方的「圖片」。 |
 | Tunnel starting… / Tunnel reconnecting… | 請等一下；手機現在可能連不到你。 |
 | Public URL not reachable from this laptop yet | 通常是筆電自己查詢網址比較慢；手機通常沒問題。大約一分鐘內會消失。 |
+| Public URL may not pass votes — check the tunnel | 你自己的通道或 proxy（`--public-url`、`--cloudflare-tunnel-config`）有回應，但投票可能傳不過去。用手機送一票試試；如果沒收到，檢查通道設定，或改用 Quick Tunnel。 |
 | Same Wi-Fi only (--no-tunnel) | 只有同一個網路的手機能加入。 |
 | AI grouping unavailable — showing raw answers | 文字題顯示原本輸入的回答。見「疑難排解」。 |
 | 名字未經檢查 | 只限具名檔案：AI 名字檢查沒有運作，來賓名字未經檢查就顯示。 |

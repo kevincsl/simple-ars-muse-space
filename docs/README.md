@@ -2,7 +2,9 @@
 
 A small self-hosted audience response system: multiple-choice polls and AI-grouped word clouds, run from the presenter's laptop through a free tunnel. Built for talks and meetups of up to about 100 people.
 
-Using simple-ars: [user-manual.md](user-manual.md).
+Using simple-ars: [user-manual.md](user-manual.md) (Traditional Chinese: [user-manual.zh-TW.md](user-manual.zh-TW.md)).
+
+Starting simple-ars from a script, launcher or AI agent, or checking a tunnel: [for-ai-agents.md](for-ai-agents.md).
 
 Building simple-ars — read in this order:
 

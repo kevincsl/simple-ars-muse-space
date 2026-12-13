@@ -29,7 +29,7 @@ from .questions import QuestionFileError, load_questions
 from .report import offer_report
 from .state import Engine
 from .storage import RunStorage, latest_run, read_state
-from .tunnel import NamedTunnel, QuickTunnel, TunnelSetupError, preflight, read_named_config, wait_healthy
+from .tunnel import NamedTunnel, QuickTunnel, TunnelSetupError, preflight, read_named_config, self_test, NO_POST_WARNING
 
 QUICK_TUNNEL_STARTUP_S = 720  # fits 5 tunnels with their back-off, registration wait and echo test
 
@@ -485,9 +485,11 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
             return 2
     elif args.public_url:
         async def check_public() -> None:
-            ok = await wait_healthy(engine.public_url or "")
-            engine.set_tunnel("ready" if ok else "unverified", engine.public_url)
-            if not ok:
+            result = await self_test(engine.public_url or "")
+            engine.set_tunnel({"ok": "ready", "no_post": "no_post"}.get(result, "unverified"), engine.public_url)
+            if result == "no_post":
+                print(NO_POST_WARNING.format(url=engine.public_url), file=sys.stderr)
+            elif result != "ok":
                 print(f"warning: {engine.public_url}/healthz did not answer — is your tunnel running?", file=sys.stderr)
         side_tasks.append(asyncio.create_task(check_public()))
 

@@ -1,4 +1,6 @@
 import asyncio
+import contextlib
+import gc
 import json
 import socket
 import stat
@@ -268,6 +270,7 @@ def test_named_tunnel_runs_config_and_keeps_url(tmp_path, monkeypatch):
     exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setattr(tunnel.asyncio, "sleep", _fast_sleep)
 
+
     async def go():
         statuses = []
         t = NamedTunnel(str(exe), tmp_path / "simple-ars.yml", "https://vote.example.site",
@@ -278,6 +281,9 @@ def test_named_tunnel_runs_config_and_keeps_url(tmp_path, monkeypatch):
         finally:
             await t.stop()
             task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+            gc.collect()  # close the finished cloudflared's pipes while the loop still runs, not after
 
     url, statuses = asyncio.run(go())
     assert url == "https://vote.example.site"
@@ -333,3 +339,37 @@ def test_wait_first_url_ends_when_server_stops():
         asyncio.run(go(set_error=TunnelSetupError("5 tries")))
     with pytest.raises(asyncio.TimeoutError):
         asyncio.run(go(timeout=0.05))
+
+
+# ---- self_test: --public-url, named tunnels, and Quick Tunnel restarts (decisions.md Q45) ----
+
+def _site(get_ok=True, post="echo"):
+    def handler(request):
+        if request.method == "GET" and request.url.path == "/healthz":
+            return httpx.Response(200, text="ok") if get_ok else httpx.Response(502, text="bad gateway")
+        if request.method == "POST" and request.url.path == "/api/echo":
+            if post == "echo":
+                return httpx.Response(200, json={"nonce": json.loads(request.content)["nonce"]})
+            if post == "mangled":
+                return httpx.Response(200, json={"nonce": "changedbytheproxy"})
+            return httpx.Response(405, text="method not allowed")
+        return httpx.Response(404)
+    return httpx.MockTransport(handler)
+
+
+def test_self_test_passes_when_get_and_post_echo_work(monkeypatch):
+    monkeypatch.setattr(tunnel.asyncio, "sleep", _fast_sleep)
+    assert asyncio.run(tunnel.self_test("https://vote.example.site", timeout=5, transport=_site())) == "ok"
+
+
+def test_self_test_reports_a_tunnel_that_breaks_posts(monkeypatch):
+    monkeypatch.setattr(tunnel.asyncio, "sleep", _fast_sleep)
+    for post in ("mangled", "blocked"):
+        result = asyncio.run(tunnel.self_test("https://vote.example.site", timeout=0.2, transport=_site(post=post)))
+        assert result == "no_post"
+
+
+def test_self_test_reports_no_answer(monkeypatch):
+    monkeypatch.setattr(tunnel.asyncio, "sleep", _fast_sleep)
+    result = asyncio.run(tunnel.self_test("https://vote.example.site", timeout=0.2, transport=_site(get_ok=False)))
+    assert result == "none"

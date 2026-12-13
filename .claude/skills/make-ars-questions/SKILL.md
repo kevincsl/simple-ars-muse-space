@@ -27,6 +27,7 @@ If their request already describes the event, skip the offer and go straight to 
 Before you draft any questions (on both paths), settle these four settings. Ask them in this order, **one per message**, never all at once. **Skip any that the request already answers** ("a wedding game in Chinese" settles 1 and 2; "our company blue" settles 3). Each message offers 2 to 4 choices with the recommended one first, marked "(recommended)", plus "or tell me in your own words".
 
 1. **Audience: named or anonymous.** Recommended: named for a party game (guest names, fastest-guests podium, scoreboards), anonymous for a talk or a quiz.
+   - **If named: name check, yes or no.** Always ask this in its own message right after, unless the request already says ("no name check", "names should show at once"). Never assume either answer, and mark neither as recommended. The two choices: **Yes**, the AI checks each name and a name shows only after its check, a few seconds later (longer in Muse), so rude names never reach the screen; **No**, names show the moment they are typed, which suits a class they know. Write `name_check: true` or `name_check: false` in the file either way.
 2. **Language: English, Traditional Chinese, or both (`bilingual`).** Recommended: the language the presenter is writing in.
 3. **Look: your own look (colors, a font style, a logo), or the default?** Recommended: the default, which is fine and quick; for the default, write no `theme:` block. Otherwise propose 2 or 3 color schemes that suit the event, each with its hex codes, or let them give their own colors or logo. See "Your own look" below for the rules.
 4. **Anything in particular they want asked**: topics to cover, questions that must be in it. Recommended: "No, draft from what I told you."
@@ -102,7 +103,7 @@ Offer pictures only when the presenter mentions them or has image files (a pictu
 
 Show the presenter the file as plain text, not YAML, and ask if it is right:
 
-- Title, subtitle, code, language, audience (anonymous or named).
+- Title, subtitle, code, language, audience (anonymous or named), and for a named file the name check (on or off).
 - The look, if they chose one, in plain words with the hex codes: `Accent: deep blue #1f4e79 · Background: white #ffffff · Font: sans · Logo: logos/acme.png`. Otherwise "Look: default".
 - Each question in order: its type, title, options, and which option is correct (if any), marked with the word "(correct)", not a symbol or emoji. Scoreboards as "Scoreboard: <title>".
 

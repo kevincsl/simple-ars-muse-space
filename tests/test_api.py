@@ -129,7 +129,9 @@ def test_go_to_current(app, engine):
 def test_title_page_api(app, engine):
     act(app, "prev")  # back to the title page
     c = phone(app)
-    assert c.get("/api/current").json() == {"token": None, "title": None, "state": "title"}
+    body = c.get("/api/current").json()
+    assert body.pop("device")  # a new phone gets its device id (the cookie's copy)
+    assert body == {"token": None, "title": None, "state": "title"}
     s = c.get(f"/api/q/{tok(engine, 'q1')}/state").json()
     assert s["status"] == "not_current" and s["current"]["state"] == "title"
     p = c.get("/api/presenter/state", headers={"X-ARS-Key": engine.presenter_key}).json()
@@ -872,7 +874,9 @@ def test_current_gives_cookie_without_counting_the_first_poll(app):
     c = phone(app)
     r = c.get("/api/current")
     assert "ars_did" in r.cookies and "httponly" in r.headers["set-cookie"].lower()
+    assert r.json()["device"] == r.cookies["ars_did"]  # the page keeps a localStorage copy
     assert len(tracker._seen) == 0  # the new id is not recorded on the request that made it
     r2 = c.get("/api/current")  # now carries the cookie
     assert "set-cookie" not in r2.headers
+    assert "device" not in r2.json()
     assert len(tracker._seen) == 1

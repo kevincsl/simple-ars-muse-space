@@ -209,9 +209,12 @@ def create_app(engine: Engine, pictures: PictureStore | None = None) -> FastAPI:
         device, from_cookie = read_device(request)
         tracker.seen(device, request.headers.get("x-ars-ready"))
         # A phone on the title page only polls here: give it its device cookie now (counted from its next poll).
-        if device is None:
+        made = device is None
+        if made:
             device = new_device_id()
         body = current_info(engine)
+        if made:
+            body["device"] = device  # the page keeps a localStorage copy, like after a first vote
         ahead = next_pictures(engine, store)
         if ahead:
             body["next_pictures"] = ahead

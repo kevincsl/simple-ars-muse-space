@@ -127,6 +127,7 @@ async function pollCurrent() {
     if (next.key && next.urls.every((u) => loaded.has(u))) h["X-ARS-Ready"] = next.key;
     const r = await fetch("/api/current", { cache: "no-store", credentials: "same-origin", headers: h, signal: c0.signal }).finally(() => clearTimeout(t));
     const c = await r.json();
+    if (c.device) saveDevice(c.device);
     next = { key: c.next_key || null, urls: c.next_pictures || [] };
     if (named && "me" in c) {
       me = c.me || null;

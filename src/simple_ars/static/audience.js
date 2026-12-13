@@ -111,7 +111,6 @@ function picture(p, vh) {
 function picButton(p, cls, vh) {
   const b = el("button", cls), img = picture(p, vh);
   b.type = "button";
-  b.setAttribute("aria-label", (UI.enlarge || ["Show larger"]).join(" "));
   b.style.width = img.style.width; img.style.width = "100%";
   b.append(img);
   b.onclick = (e) => { e.stopPropagation(); zoom(p); };

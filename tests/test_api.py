@@ -865,3 +865,14 @@ def test_no_html_parsing_in_static():
         text = f.read_text(encoding="utf-8")
         for bad in ("innerHTML", "outerHTML", "insertAdjacentHTML", "DOMParser"):
             assert bad not in text, (f.name, bad)
+
+
+def test_current_gives_cookie_without_counting_the_first_poll(app):
+    tracker = app.state.preload
+    c = phone(app)
+    r = c.get("/api/current")
+    assert "ars_did" in r.cookies and "httponly" in r.headers["set-cookie"].lower()
+    assert len(tracker._seen) == 0  # the new id is not recorded on the request that made it
+    r2 = c.get("/api/current")  # now carries the cookie
+    assert "set-cookie" not in r2.headers
+    assert len(tracker._seen) == 1

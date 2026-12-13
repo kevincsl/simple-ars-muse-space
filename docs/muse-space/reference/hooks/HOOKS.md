@@ -57,11 +57,17 @@ Worker prompt:
 > — it reads `<WORKDIR>/tunnel/request.json`, starts
 > or stops the Pinggy tunnel + original simple-ars session (stopping
 > only this instance's previous session, via its recorded PID in
-> `<WORKDIR>/tunnel/session.pid`), and reports links back to the space through the
-> relay. Wait for it to finish (up to ~3 minutes). If it succeeds, do
-> not notify the teacher in chat; the space shows the links. Only
-> report if it fails, with the error from the relay `/tunnel/status`
-> or the `tunnel/session.log` tail.
+> `<WORKDIR>/tunnel/session.pid`), self-tests the public audience
+> page through the tunnel before publishing any links (fetch must
+> return 200 + landing markers + static script; retries/rebuilds up
+> to 3 attempts within ~90 s), and reports links back to the space
+> through the relay. Wait for it to finish (up to ~3 minutes). If it
+> succeeds, do not notify the teacher in chat; the space shows the
+> links. Only report if it fails — including a self-test failure,
+> where the status is `error` with a `self_test` diagnosis and no
+> links were published — with the error/`self_test` summary from
+> the relay `/tunnel/status` or the `tunnel/session.log` tail. Do
+> not invent or relay links from a failed attempt.
 
 ## 2. `ars-ai-bridge`
 
@@ -149,10 +155,44 @@ Worker prompt:
 > rounds in either mode). Start from `base_yaml`, change only what
 > the prompt asks, and preserve untouched
 > settings/questions/slugs/answers/timing; mode/target never change
-> across rounds. Then:
+> across rounds. Math: when questions contain formulas, set
+> top-level `math: true`, write LaTeX `$...$` in titles/subtitles/
+> options in single-quoted (or unquoted) values, never double
+> quotes (`\$` for a literal dollar sign), and `--check` until
+> clean; if `--check` rejects `math`, report the error instead of
+> silently dropping formulas. Pictures and proposal assets:
+> attachments are source material first — embed one as a question
+> `image:` or an option picture (`{image: path}` /
+> `{text: "...", image: path}`; `.png`/`.jpg`/`.jpeg` only, never
+> on a scoreboard, picture-only `answer` by number only) only when
+> the prompt asks or the figure clearly is the question image; do
+> not embed slides/pages/worksheets merely because they were
+> attached. For each embedded picture: write it under
+> `<WORKDIR>/questions/figures/<stem>/` (`<stem>` = proposal YAML
+> file stem) and reference `figures/<stem>/<file>` in the YAML so
+> `--check` finds it (do not resize/convert; the engine shrinks
+> pictures itself); upload the same bytes with
+> `POST http://127.0.0.1:<RELAY_PORT>/assets`
+> `{"mime":"image/png"|"image/jpeg","base64":"<base64 bytes>"}`
+> (localhost, bypass any proxy), which returns `{"asset_ref":...}`;
+> and include `"assets":[{"path":"figures/<stem>/<file>",
+> "asset_ref":"<ref>"}]` in the `proposal_ready` POST, one entry
+> per `figures/...` path in `proposal_yaml` (`"assets":[]` when
+> there are none). Never send a proposal referencing a
+> `figures/...` path with no matching `assets` entry. Revision
+> rounds preserve untouched assets: carry the existing mapping
+> forward unchanged (same `path`/`asset_ref`, no re-upload or
+> rename) for pictures the revision does not touch; upload only
+> new/replaced pictures and drop entries only for removed/replaced
+> ones. If `base_yaml` references `figures/...` but no assets
+> mapping was provided, locate the files under
+> `<WORKDIR>/questions/figures/...` and upload them to rebuild the
+> mapping; if a referenced picture cannot be found, POST the error
+> status instead of a proposal with dangling paths. Then:
 > 1) write the full proposal YAML to `<WORKDIR>/questions/` and run
 > `<WORKDIR>/venv/bin/simple-ars --check` on it until OK with no
-> warnings; 2) do **not** import or apply anything — the teacher
+> warnings (with pictures, put the `--check` `pictures:` line in
+> the summary); 2) do **not** import or apply anything — the teacher
 > must preview and accept in the space first (the skill's
 > chat-request import step does not apply to AI-panel jobs; this
 > proposal-only rule overrides it); 3) POST
@@ -162,7 +202,9 @@ Worker prompt:
 > "target_set_id":<id or null>,"target_set_name":"<original name>",
 > "set_name":"<proposal name>","question_count":<n>,
 > "summary":"<what was created / what changed>",
-> "proposal_yaml":"<full YAML text>"}`. On failure POST
+> "proposal_yaml":"<full YAML text>",
+> "assets":[{"path":"figures/<stem>/<file>","asset_ref":"<ref>"}]}`
+> (`"assets":[]` when the proposal has no pictures). On failure POST
 > `{"state":"error","error":"<reason>","mode":"<create|modify>",
 > "revision_round":<n>,"target_set_id":<id or null>,
 > "target_set_name":"<original name>"}` (relay preserves the last
@@ -183,9 +225,15 @@ Worker prompt:
 
 > Files from the ARS space are ready to send to the teacher in the
 > main chat: a session's final report + results zip, and/or a
-> question-set YAML file (teacher pressed "Send YAML to main chat").
-> Read `<WORKDIR>/tunnel/notify.json` for the report, export, and/or
-> yaml file paths. Copy the files that exist into
+> question-set file (teacher pressed "Send to main chat" — a plain
+> `.yaml`, or a `.zip` bundle in the upstream layout when the set
+> has pictures/a logo).
+> Read `<WORKDIR>/tunnel/notify.json` for the report, export, yaml,
+> and/or bundle file paths. A question-set send carries
+> `"bundle": "<path>"` plus `"kind": "yaml"|"zip"` and `"filename"`
+> only — no legacy `export` alias, so it is never described as
+> class results. **Send each distinct path once.** Copy the files
+> that exist into
 > `~/workspace/your_files/`, prefixing each delivered filename with
 > `<INSTANCE_PREFIX>-` (unless it already starts with that prefix)
 > so two instances stopping in the same second cannot overwrite
@@ -196,7 +244,8 @@ Worker prompt:
 > send it.
 >
 > Message wording: name the files actually attached (report, CSV
-> zip, and/or question-set YAML) in one short line. If there is no report,
+> zip, and/or question-set YAML/ZIP bundle, per `kind`) in one short
+> line. If there is no report,
 > say so plainly with the reason from `notify.json` instead of
 > calling it missing — e.g. when `report_skipped_reason` says no
 > votes were recorded: "No votes were recorded in this session, so
@@ -224,7 +273,9 @@ Worker prompt:
 > `/etc/systemd/system/`, run `systemctl daemon-reload` and
 > `systemctl enable --now` for each, then verify both healthz
 > endpoints return ok. If the venv or simple-ars install is also
-> missing, reinstall from `<WORKDIR>/simple-ars`
-> into `<WORKDIR>/venv`. Report what you found and
+> missing, reinstall simple-ars **1.5.0** from
+> `<WORKDIR>/simple-ars` (git clone; simple-ars is not on PyPI —
+> never `pip install simple-ars`) into `<WORKDIR>/venv`, including its
+> `latex2mathml`/`Pillow` dependencies and `weasyprint`. Report what you found and
 > whether the services are healthy again; only notify the teacher
 > if repair fails or a live class session was interrupted.

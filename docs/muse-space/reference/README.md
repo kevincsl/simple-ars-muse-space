@@ -14,12 +14,12 @@ and re-verify each assumption with the checklists in
 
 | File | Installs to | Role |
 |---|---|---|
-| `relay.py` | `~/workspace/ars-muse-space/relay/relay.py` | Relay daemon: localhost control API (8100), question-set → YAML conversion, YAML import/export (`/yaml/export`, `/yaml/import`), tunnel/AI request files. Runs in the venv (PyYAML is a simple-ars dependency); no JSON import/export |
+| `relay.py` | `~/workspace/ars-muse-space/relay/relay.py` | Relay daemon: localhost control API (8100), question-set → YAML conversion (`math`, picture/logo asset refs), YAML + zip-bundle import/export (`/yaml/export`, `/yaml/import`, `/bundle/export`, `/bundle/import`, `/bundle/send`; upstream layout root `<stem>.yaml` + `figures/<stem>/...` + `logos/...`, no manifest), content-addressed asset store (`POST /assets`, `POST /assets/get`, `GET /assets/<sha256>.<ext>`), tunnel materialization of `figures/questions/` + `logos/`, tunnel/AI request files (AI proposal `assets` mapping, preserved-proposal assets). Runs in the venv (PyYAML is a simple-ars dependency); no JSON import/export |
 | `ars-relay.service` | workspace copy + `/etc/systemd/system/` | systemd unit for the relay. Replace `/home/USER` with the real home |
 | `muse_ai_bridge.py` | `~/workspace/ars-muse-space/muse_ai_bridge.py` | OpenAI-compatible AI bridge (8200) queuing prompts for Muse workers; always-answer failure contract + stale-pending sweep (504) per specification.md §5 |
 | `muse-ai-bridge.service` | workspace copy + `/etc/systemd/system/` | systemd unit for the bridge. Replace `/home/USER` |
-| `launch_tunnel.py` | `~/workspace/ars-muse-space/launch_tunnel.py` | Pinggy tunnel (free TCP / Pro HTTPS) + engine launcher; `--check` mode verifies without opening anything |
-| `tunnel_session.py` | `~/workspace/ars-muse-space/tunnel_session.py` | Worker entry point: start/stop session (instance-scoped process cleanup only), parse links/code, final report (simple-ars-report + WeasyPrint; empty/no-vote session → zip only + `report_skipped_reason`), zip + notify |
+| `launch_tunnel.py` | `~/workspace/ars-muse-space/launch_tunnel.py` | Pinggy tunnel (free TCP / Pro HTTPS) + engine launcher with **audience-page self-test** (fetch public audience URL through the tunnel, require 200 + landing markers + static script; retries/rebuilds ≤3 attempts within ~90 s; links published only after a pass; `self_test` diagnosis logged, host only); `--check` mode verifies without opening anything |
+| `tunnel_session.py` | `~/workspace/ars-muse-space/tunnel_session.py` | Worker entry point: start/stop session (instance-scoped process cleanup only), publish links only after the self-test passes (failure → `state:"error"` + `self_test`, no links), parse links/code, final report (simple-ars-report + WeasyPrint; empty/no-vote session → zip only + `report_skipped_reason`), zip + notify |
 | `proxy_connect.py` | `~/workspace/ars-muse-space/proxy_connect.py` | ssh ProxyCommand: HTTP CONNECT through the egress proxy, auth read from env (never in argv) |
 | `hooks/*.sh` | `~/hooks/scripts/` | The five hook polling scripts |
 | `hooks/HOOKS.md` | — | Poll intervals and worker prompt for each hook |
@@ -29,10 +29,14 @@ and re-verify each assumption with the checklists in
 - `relay.py` here is a **cleaned** version of the original: an
   earlier, abandoned Google Apps Script student-ingress path (engine
   spawning, sheet sync, vote injection) was removed. What remains —
-  healthz, tunnel endpoints, AI endpoints, `build_yaml` — is exactly
-  the documented system, and is byte-equivalent in behavior to what
-  ran live. It was syntax-checked and smoke-tested (all endpoints,
-  YAML output passing `simple-ars --check`) before inclusion.
+  healthz, tunnel endpoints, AI endpoints, `build_yaml`, plus the
+  1.5.0 math/picture/zip-bundle/asset-store surface — is exactly
+  the documented system. Engine target is simple-ars **1.5.0**
+  (simple-ars is not on PyPI; always install from the git clone,
+  never `pip install simple-ars`; deps include
+  `latex2mathml`/`Pillow`). The Pinggy Pro HTTPS self-test path is
+  the same verification as free TCP but is **untested live without
+  a Pro token**.
 - Personal data scrubbed: home paths generalized to `/home/USER` in
   service units, no usernames, deployment URLs, presenter keys, or
   credentials anywhere. The Pinggy Pro token is read at runtime from
@@ -80,8 +84,22 @@ Keep these invariants whatever you change:
 8. Report + zip are delivered to the teacher's main chat under
    instance-prefixed filenames; the space copy says main chat
    (「傳到主聊天室」 / "Send to the main chat").
-9. Question-set import/export is simple-ars YAML only. The space
-   never shows the student QR or join code (clickable presenter/
-   student URLs for sharing are shown as secondary links); its
-   running panel sends the teacher to the original presenter page,
-   whose first page is the joining/lobby screen.
+9. Question-set import/export is the native simple-ars format only:
+   plain YAML, or a zip bundle in exactly the upstream layout
+   (root `<stem>.yaml` + `figures/<stem>/...` + `logos/...`, no
+   Muse manifest) when the set has pictures/a logo; plain YAML
+   referencing missing pictures is a clear error, never a silent
+   drop. The space never shows the student QR or join code
+   (clickable presenter/student URLs for sharing are shown as
+   secondary links); its running panel sends the teacher to the
+   original presenter page, whose first page is the joining/lobby
+   screen.
+10. Tunnel links publish only after the audience-page self-test
+    passes through the tunnel (≤3 attempts / ~90 s); failure is an
+    error status with the `self_test` diagnosis and no links.
+    Self-test logs carry host/status/timing only — never the join
+    code or presenter key.
+11. AI proposals carry `proposal_yaml` + `assets: [{path,
+    asset_ref}]` covering every `figures/...` path; attachments are
+    source material first, embedded only on request/clear figure;
+    revisions and `preserved_proposal` keep untouched assets.

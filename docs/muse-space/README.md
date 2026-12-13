@@ -6,18 +6,29 @@ laptop server, no Cloudflare account, and no external AI API key.
 
 A teacher opens one Muse space to:
 
-- **Create question sets** with full simple-ars coverage: choice / text /
-  scoreboard questions, subtitles, fixed join code, language
-  (`en` / `zh-TW` / `bilingual`), named or anonymous audience, theme colors
-  and font, `hide_results`, AI `sort_answers`, and timed / quick-fire /
-  speed-round timing. Sets **import/export as native simple-ars
-  YAML** (the same question files a presenter's laptop uses) —
-  YAML only, no JSON import/export.
+- **Create question sets** with full simple-ars 1.5.0 coverage: choice /
+  text / scoreboard questions, subtitles, fixed join code, language
+  (`en` / `zh-TW` / `bilingual`), named or anonymous audience, theme
+  colors, font and logo, `hide_results`, AI `sort_answers`, timed /
+  quick-fire / speed-round timing, **`math: true` LaTeX formula sets**,
+  and **pictures** (a question `image:` and picture options —
+  `{image: ...}` or `{text: ..., image: ...}` — PNG/JPEG). Sets
+  **import/export in the native simple-ars format** (the same files a
+  presenter's laptop uses): plain **YAML** when a set has no pictures
+  or logo, otherwise a **zip bundle in exactly the upstream layout** —
+  root `<stem>.yaml` + `figures/<stem>/...` (+ `logos/...`), no Muse
+  manifest — so unzipping it into `questions/` runs as-is. No JSON
+  import/export.
 - **Create or modify question sets with AI**: type a prompt, optionally
   attach up to 4 images or PDFs (slides, textbook pages, worksheets),
   and Muse drafts a complete new set — or a revised version of an
   existing set — following the repo's `make-ars-questions` skill
-  rules and validating it with `simple-ars --check`. The result is a
+  rules and validating it with `simple-ars --check` (which catches
+  broken LaTeX in math sets and reports a `pictures:` line for picture
+  sets). Math proposals follow the LaTeX rules in specification.md;
+  attached images/PDFs are source material first and are embedded as
+  question/option pictures only when the prompt asks or the figure
+  clearly is the question image. The result is a
   **proposal**: the teacher previews the summary and every question
   in the space and accepts or rejects it; nothing is created or
   changed until they accept. The chosen create/modify mode (and
@@ -33,7 +44,14 @@ A teacher opens one Muse space to:
   presenter lobby. It shows the presenter-page button, clickable
   presenter and student URLs (for copying/sharing), AI-grouping
   status, and elapsed session time (not an expiry countdown, since
-  Pinggy Pro has no fixed session expiry).
+  Pinggy Pro has no fixed session expiry). Before any link is
+  published, the launcher **self-tests the tunnel**: it fetches the
+  public audience URL back through the tunnel and requires HTTP 200,
+  the landing-page markers, and the key static script — retrying and
+  rebuilding the tunnel up to 3 attempts within ~90 s. If every
+  attempt fails, the space shows an error with the self-test
+  diagnosis instead of dead links (this targets the reported
+  blank-audience-page problem).
 - **AI word-cloud grouping, name checks, answer sorting, and report
   summaries are done by Muse itself** — simple-ars 1.2+ `--ai openai` is
   pointed at a local bridge that routes each prompt to a Muse worker.
@@ -69,7 +87,7 @@ language of the space UI (and of Muse's conversation with you).
 | Document | What it is | Who reads it |
 |---|---|---|
 | [`architecture.md`](architecture.md) | Components, data flows, and the platform constraints that shaped the design (egress proxy, tunnel screening pages, webview downloads, VM replacement) | Anyone evaluating or debugging the system |
-| [`specification.md`](specification.md) | The contract: space actions, relay HTTP API, JSON hook-file formats, question-set schema, YAML import/export mapping, security rules | The building agent; anyone changing a component |
+| [`specification.md`](specification.md) | The contract: space actions, relay HTTP API, JSON hook-file formats, question-set schema, YAML/zip-bundle import/export mapping, asset store, tunnel self-test, security rules | The building agent; anyone changing a component |
 | [`build-procedure.md`](build-procedure.md) | Step-by-step build from scratch with a verification checklist per stage, second-instance/test-isolation guidance, pitfalls table, and future-proofing guidance | The building agent |
 | [`reference/`](reference/) | Proven baseline implementations of every script, service unit, and hook | The building agent (copy, then adapt) |
 | [`prompts/`](prompts/) | Paste-ready build prompts (zh-TW / en) | The teacher |
@@ -81,7 +99,10 @@ relay cannot open tunnels itself (under systemd it has no egress-proxy
 credentials), so it records requests as JSON files; **Muse hooks** poll
 those files and wake a Muse worker — which does have proxy access — to
 launch the **Pinggy TCP tunnel** and the original **simple-ars engine**
-(port 8000, the only port ever exposed). AI calls from the engine go to a
+(port 8000, the only port ever exposed), materializing any question
+pictures/logo next to the session YAML (`tunnel/figures/questions/`,
+`tunnel/logos/`) and self-testing the public audience page through the
+tunnel before publishing links. AI calls from the engine go to a
 local **Muse AI bridge** (port 8200, OpenAI-compatible) that queues each
 prompt for a Muse worker and returns its answer. On stop, the worker
 generates the final report and Muse sends report + CSV zip to the
@@ -95,11 +116,21 @@ behind each choice.
   hooks, and fullstack spaces with localhost HTTP access from space
   actions. The build procedure verifies each assumption before relying on
   it.
-- simple-ars **≥ 1.2.1** (the `--ai openai` provider and the localhost
-  proxy fix). This system was built and verified against 1.2.1.
+- simple-ars **1.5.0** (math formulas, picture questions/options, zip
+  bundles; on top of the 1.2+ `--ai openai` provider and the 1.2.1
+  localhost proxy fix). Install from the git clone
+  (`pip install -e ./simple-ars`). simple-ars is not on PyPI;
+  always install from the git clone — never `pip install simple-ars`,
+  which could fetch an unrelated package of the same name. Its
+  dependencies include `latex2mathml` and `Pillow` (the engine renders
+  formulas and shrinks/preloads pictures itself — the space and relay
+  never resize images).
 - Free Pinggy tunnels last **~60 minutes** and the URL changes each
   session. Pinggy Pro (persistent subdomain, HTTPS, no cap) is supported
-  by the launcher if a token file exists, but is not required.
+  by the launcher if a token file exists, but is not required. The
+  audience-page self-test runs the same verification on the Pro HTTPS
+  URL; that Pro path is **untested live without a token** — see the
+  build-procedure verification checklist.
 - The free tunnel is a raw TCP tunnel, so student traffic is plain
   **HTTP, unencrypted** (see architecture.md for why, and the trade-off).
 - AI grouping and name checks through Muse update in steps of
@@ -114,7 +145,8 @@ behind each choice.
 
 ## Provenance
 
-Built and verified live on 2026-12-11/12. Every constraint in
+Built and verified live on 2026-12-11/12; synced to simple-ars 1.5.0
+(math, pictures, zip bundles, tunnel self-test). Every constraint in
 architecture.md was discovered by testing on a real Muse VM, not assumed.
 The reference code is the code that ran those tests, with one cleanup: the
 relay reference omits an earlier, abandoned Google Apps Script ingress

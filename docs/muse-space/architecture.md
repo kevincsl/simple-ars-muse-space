@@ -28,7 +28,7 @@ constraints section is the part that will save you days.
    woken by a hook, because daemons under systemd lack proxy credentials
    and spaces cannot spawn processes.
 
-The same chat-delivery path serves question-set YAML export: beside Copy YAML, a "Send YAML to main chat" button posts to relay `POST /yaml/send`, which saves the `.yaml` file and notifies the send-files hook to attach it in the main chat — the teacher gets a real file that runs as-is with laptop simple-ars.
+The same chat-delivery path serves question-set export: beside Copy YAML, a "Send to main chat" button posts to relay `POST /bundle/send`, which saves a plain `.yaml` file when the set has no pictures/logo, or a `.zip` bundle in exactly the upstream simple-ars layout (root `<stem>.yaml` + `figures/<stem>/...` + `logos/...`, no Muse manifest) when it does, and notifies the send-files hook (`bundle` + `kind` in `notify.json`) to attach it in the main chat — the teacher gets a real file that runs as-is with laptop simple-ars (unzip into `questions/`).
 
 ## Components
 
@@ -71,13 +71,13 @@ flowchart TB
 
 | Component | Where it runs | Role |
 |---|---|---|
-| **Muse space** (fullstack web artifact) | Muse space runtime | Question-set CRUD + simple-ars **YAML** import/export (via relay; no JSON import/export); AI question panel (create/modify prompt + images/PDF, proposal preview + revision rounds + accept/reject); tunnel panel (presenter-page button, AI status, elapsed time, stop, send-files; never QR/join code; clickable presenter/student URLs for sharing). Talks only to the relay. |
-| **Relay daemon** `relay/relay.py` | systemd `ars-relay`, `127.0.0.1:8100` | Localhost control API. Converts a question set to simple-ars YAML (tunnel sessions and YAML export), parses imported YAML back to the internal set shape, records tunnel/AI requests as JSON files, and serves status. Stdlib-only Python. Unauthenticated — loopback only, never tunnelled. |
+| **Muse space** (fullstack web artifact) | Muse space runtime | Question-set CRUD incl. **math toggle** and **picture uploads with thumbnails** (question image, option pictures, theme logo); simple-ars **YAML/zip-bundle** import/export + send-to-main-chat (via relay; no JSON import/export); AI question panel (create/modify prompt + images/PDF, proposal preview with picture thumbnails + math badge, revision rounds, accept/reject); tunnel panel (presenter-page button, AI status, elapsed time, stop, send-files, self-test error display; never QR/join code; clickable presenter/student URLs for sharing). Talks only to the relay. |
+| **Relay daemon** `relay/relay.py` | systemd `ars-relay`, `127.0.0.1:8100` | Localhost control API. Converts a question set to simple-ars YAML (tunnel sessions and export), parses imported YAML / zip bundles back to the internal set shape, holds the content-addressed **asset store** (`assets/`, question/option pictures + theme logos as `asset:<sha256>.<ext>` refs), materializes `figures/`+`logos/` for tunnel sessions, records tunnel/AI requests as JSON files, and serves status. Stdlib-only Python (PyYAML from the venv). Unauthenticated — loopback only, never tunnelled. |
 | **Hooks** (5) | Muse hook poller | Wake Muse workers: tunnel start/stop, AI grouping, AI question generation, send report files, service health/repair. |
-| **Tunnel worker** `tunnel_session.py` + `launch_tunnel.py` + `proxy_connect.py` | Muse worker process (has proxy env) | Opens Pinggy tunnel through the egress proxy, launches the engine with `--public-url`, parses presenter/audience links + code from the log, reports status to the relay. On stop: kills tunnel+engine, generates report, zips run files, requests chat delivery. |
-| **simple-ars engine** | `127.0.0.1:8000`, tunnelled | Original presenter/audience UIs and APIs. The only publicly exposed port; presenter side protected by its presenter key. |
+| **Tunnel worker** `tunnel_session.py` + `launch_tunnel.py` + `proxy_connect.py` | Muse worker process (has proxy env) | Opens Pinggy tunnel through the egress proxy, launches the engine with `--public-url`, **self-tests the public audience page through the tunnel** (200 + landing markers + static script; retries/rebuilds ≤3 attempts within ~90 s; links published only after a pass), parses presenter/audience links + code from the log, reports status (incl. the `self_test` diagnosis) to the relay. On stop: kills tunnel+engine, generates report, zips run files, requests chat delivery. |
+| **simple-ars engine** (1.5.0) | `127.0.0.1:8000`, tunnelled | Original presenter/audience UIs and APIs, incl. `math: true` LaTeX rendering and picture questions/options (engine shrinks pictures and preloads the next question's pictures). The only publicly exposed port; presenter side protected by its presenter key. |
 | **Muse AI bridge** `muse_ai_bridge.py` | systemd `muse-ai-bridge`, `127.0.0.1:8200` | OpenAI-compatible `POST /v1/chat/completions`. Queues each prompt as a file, waits up to ~280 s for a Muse worker's answer file, returns chat-completions JSON. |
-| **make-ars-questions skill** | Muse custom skill (or the instance's repo copy) | The repo's own skill (`.claude/skills/make-ars-questions`), adapted so chat requests import after teacher agreement while space AI-panel requests return `--check`-validated proposals only, never importing. If a custom skill already exists (another instance's), it is **not overwritten** — merge the adaptation or point the hook at the instance's repo copy. |
+| **make-ars-questions skill** | Muse custom skill (or the instance's repo copy) | The repo's own skill (`.claude/skills/make-ars-questions`), adapted so chat requests import after teacher agreement while space AI-panel requests return `--check`-validated proposals only, never importing; the adaptation also carries the 1.5.0 math/picture rules (LaTeX quoting, picture embedding, proposal `assets` mapping — specification.md §1/§4, HOOKS.md hook 3), since an older skill copy may not know them. If a custom skill already exists (another instance's), it is **not overwritten** — merge the adaptation or point the hook at the instance's repo copy. |
 
 Canonical filesystem layout (all components assume it):
 
@@ -92,9 +92,13 @@ Canonical filesystem layout (all components assume it):
   muse_ai_bridge.py  AI bridge (+ muse-ai-bridge.service canonical unit)
   tunnel/            request.json status.json notify.json
                      ai-request.json ai-status.json questions.yaml
+                     figures/questions/ + logos/  (session pictures/logo,
+                     materialized by the relay next to questions.yaml)
                      session.log ai-images/
+  assets/            relay asset store: <sha256>.<ext> pictures + logos
   ai-bridge/         pending/ done/   (grouping queue)
-  questions/         generated YAML files
+  questions/         generated YAML files (+ figures/<stem>/ pictures
+                     written by the AI worker so --check finds them)
   runs/              engine run folders (answers.csv, scores.csv, ...)
   exports/           packaged result zips
   backups/           question-set JSON backups before space edits
@@ -107,19 +111,36 @@ Canonical filesystem layout (all components assume it):
 ### Start a class
 
 1. Teacher picks a set in the space, presses the tunnel start button.
-2. Space action POSTs the full set to relay `/tunnel/request`.
-3. Relay renders `tunnel/questions.yaml`, writes `tunnel/request.json`
+2. Space action POSTs the full set (incl. `math`, question `image` /
+   `optionImages` asset refs, `theme.logo` asset ref) to relay
+   `/tunnel/request`.
+3. Relay renders `tunnel/questions.yaml` (asset refs become
+   `figures/questions/<hash>.<ext>` / `logos/<hash>.<ext>` paths),
+   materializes those picture/logo files under `tunnel/figures/questions/`
+   and `tunnel/logos/` (clearing the previous session's first, so stale
+   pictures never leak in), writes `tunnel/request.json`
    `{action:"start",...}` and `status.json` `{state:"starting"}`.
 4. `ars-tunnel-request` hook (poll 5 s, wakes once per request mtime)
    wakes a Muse worker, which runs `tunnel_session.py`.
 5. Worker kills any previous session, runs `launch_tunnel.py`: Pinggy
    SSH tunnel through the egress proxy → public `http://host:port`;
    engine started with `--public-url <tunnel> --ai openai` and bridge
-   env vars.
+   env vars. The launcher then **self-tests** before publishing any
+   link: it fetches the public audience URL back through the tunnel
+   and requires HTTP 200, the landing-page markers, and the key static
+   script. Fetch failures retry a few times (warmup), then the whole
+   tunnel+engine is rebuilt — at most 3 attempts within a ~90 s budget.
+   Link-bearing engine lines are buffered until the self-test passes,
+   so a failed attempt's stale links/presenter key never reach the log;
+   every fetch attempt is logged (host only — never the join code or
+   presenter key) and summarized as a `self_test` diagnosis. The same
+   verification runs on a Pinggy Pro HTTPS URL. If every attempt
+   fails, no links are published: status becomes `{state:"error", …,
+   self_test}` and the space shows the error/diagnosis, not dead links.
 6. Worker parses `Presenter Remote:`, `Audience:`, `Code:`, and
    `AI grouping ready` from the engine log and POSTs
    `{state:"running", presenter_url, audience_url, code, ai_ready,
-   started_at, expires_at}` to relay `/tunnel/status`.
+   started_at, expires_at, self_test}` to relay `/tunnel/status`.
 7. Space polls `/tunnel/status` every ~3 s. When running, it shows a
    prominent **Open presenter page** button, AI-ready indicator, and
    elapsed session time — never an expiry countdown, because a Pinggy
@@ -134,7 +155,8 @@ Canonical filesystem layout (all components assume it):
    members in real time in named sessions (anonymous sessions show
    just the QR and code); duplicating joining information in the space
    lets the teacher linger on the launch panel and miss that lobby.
-   Typical time to running: ~25 s.
+   Typical time to running: ~25 s when the self-test passes first try;
+   a rebuild adds time within the ~90 s self-test budget.
 
 ### Vote + AI grouping
 
@@ -189,9 +211,12 @@ blocks the engine for the full timeout (specification.md §5).
    (picking the target set), enters a prompt, and optionally attaches
    ≤4 images/PDFs in the space's AI panel.
 2. Space action POSTs `{prompt, images:[{mime, base64}], mode,
-   target_set_id?, target_set_name?, base_yaml?}` to relay
+   target_set_id?, target_set_name?, base_yaml?, assets?}` to relay
    `/ai/generate` (`base_yaml` is the target set exported as
-   simple-ars YAML, modify mode only); relay saves attachments under
+   simple-ars YAML, modify mode only; `assets: [{path, asset_ref}]`
+   maps the `figures/...`/`logos/...` paths in `base_yaml` to asset
+   refs already in the relay store, whenever the base set/proposal
+   has pictures); relay saves attachments under
    `tunnel/ai-images/`, writes `ai-request.json`, sets
    `ai-status.json` to `generating`.
 3. `ars-ai-questions` hook wakes a Muse worker, which reads the
@@ -201,15 +226,35 @@ blocks the engine for the full timeout (specification.md §5).
    is present (modify round 1: existing set; revision rounds in
    either mode: current proposal) it starts from there and changes
    only what the prompt asks, preserving untouched
-   settings/questions/slugs. It writes the full
-   proposal YAML, runs `simple-ars --check` until clean, and POSTs
-   `/ai/status` `{state:"proposal_ready", mode, target_set_id,
-   set_name, question_count, summary, proposal_yaml}`. **The worker
-   never imports or applies anything.**
+   settings/questions/slugs. Math: formulas mean top-level
+   `math: true` with LaTeX `$...$` in single-quoted/unquoted values
+   (never double quotes; `\$` for a literal dollar), and `--check`
+   catches broken LaTeX — if `--check` rejects `math`, the worker
+   reports the error instead of silently dropping formulas.
+   Pictures: attachments are **source material first** — the worker
+   embeds one as a question `image:` or option picture only when the
+   prompt asks or the figure clearly is the question image, never
+   merely because a slide/page/worksheet was attached. Each embedded
+   picture is written under `questions/figures/<stem>/` (so `--check`
+   finds it; no resizing — the engine shrinks pictures itself),
+   uploaded to relay `POST /assets`, and returned in the proposal's
+   `assets: [{path, asset_ref}]` mapping, one entry per `figures/...`
+   path in `proposal_yaml` (`assets: []` when none; never a dangling
+   path). Revision rounds carry untouched assets forward unchanged
+   (same path/ref, no re-upload); only new/replaced pictures upload.
+   It writes the full proposal YAML, runs `simple-ars --check` until
+   clean (putting the `pictures:` line in the summary when there are
+   pictures), and POSTs `/ai/status` `{state:"proposal_ready", mode,
+   target_set_id, set_name, question_count, summary, proposal_yaml,
+   assets}`. **The worker never imports or applies anything.**
 4. Space polls `/ai/status` every ~3 s. On `proposal_ready` it shows
-   a review panel (change summary, proposed settings, every question
-   with options/answers/timing; for modify, target set and current
-   vs proposed counts). The chosen mode/target **sticks** (selector
+   a review panel (change summary, proposed settings incl. a math
+   badge when `math: true`, every question with options/answers/timing
+   and picture thumbnails; for modify, target set and current vs
+   proposed counts). The relay parses `proposal_yaml` together with
+   its `assets` mapping into `proposal_set` for this preview; a
+   proposal referencing a picture with no `assets` entry is an error,
+   never a silent drop. The chosen mode/target **sticks** (selector
    locked, restored from status on reload) until final acceptance.
    The teacher may instead send another prompt (+ attachments) to
    revise the current proposal: the space re-posts `/ai/generate`
@@ -220,7 +265,8 @@ blocks the engine for the full timeout (specification.md §5).
    keeping its id — then discards it. **Reject** discards the whole
    proposal chain and leaves all sets untouched. A failed revision
    round preserves the last good proposal in the status
-   (`preserved_proposal`, with mode/target) through `generating`
+   (`preserved_proposal`, with mode/target **and its `assets`
+   mapping**) through `generating`
    and `error`, so the teacher can still accept it or retry.
    Generation never starts a tunnel.
 
@@ -275,6 +321,25 @@ URL parsing pitfall: the Pinggy SSH banner contains a
 `dashboard.pinggy.io` URL. A naive `https://...` regex grabs it and
 produces a broken presenter link. The launcher requires
 `tcp://host:port` or `https://*.pinggy.link|net`.
+
+### Blank audience page reports → tunnel self-test before publishing links
+
+Some users report a blank audience page through the tunnel; the cause
+(tunnel vs space vs phone) is unknown. Rather than publish links and
+let students discover it, the launcher verifies the tunnel end to end
+before any link reaches the space: fetch the public audience URL back
+through the tunnel, require HTTP 200 + landing-page markers + the key
+static script (200, non-trivial size). Retries cover warmup; a failed
+fetch series rebuilds tunnel+engine, at most **3 attempts within a
+~90 s budget**. Links are published only after a pass; total failure
+is `state:"error"` with a `self_test` diagnosis (per-attempt
+host/status/timing in status and `tunnel/session.log`, never the join
+code or presenter key) and **no links** in the space. Rebuilding
+restarts the engine, so each attempt creates a fresh `runs/<ts>/`
+folder; only the final published attempt's folder is the session's
+results. Pinggy Pro HTTPS gets exactly the same verification — but
+that path is **untested live without a Pro token**, so the build
+procedure lists it as an honest unverified leg until a token exists.
 
 ### systemd daemons have no proxy credentials → agent-mediated launch
 
@@ -395,3 +460,10 @@ build; do not improvise isolation by search-and-replace alone.
   patterns carrying the instance's launcher path / engine port).
   Bare `pkill -f simple_ars`-style patterns kill every other
   instance on the VM and are forbidden (specification.md §7).
+- **Asset store and zip import stay loopback and validated.** Pictures
+  are content-addressed (`asset:<sha256>.<ext>`), magic-byte checked,
+  size-capped (pictures PNG/JPEG ≤20 MB; logo ≤1 MB, WebP/SVG also
+  allowed); zip-bundle import rejects zip-slip paths, caps entry
+  count/total size, and leaves no orphan assets on failure. The
+  tunnel self-test logs host/status/timing only — never the join code
+  or presenter key — and failed attempts' links are never published.

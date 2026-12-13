@@ -45,22 +45,35 @@ contracts in `specification.md`, and tell the teacher what changed.
 ## Stage 1 — Clone simple-ars and install the venv
 
 ```bash
-mkdir -p ~/workspace/ars-muse-space/{questions,runs,exports,backups,tunnel}
+mkdir -p ~/workspace/ars-muse-space/{questions,runs,exports,backups,tunnel,assets}
 cd ~/workspace/ars-muse-space
 git clone https://github.com/samsonchen/simple-ars
 python3 -m venv venv
 ./venv/bin/pip install -e ./simple-ars weasyprint
-./venv/bin/simple-ars --version   # expect >= 1.2.1
+./venv/bin/simple-ars --version   # expect 1.5.0
 ```
 
-simple-ars must be ≥ 1.2.1 (`--ai openai` provider + localhost
-proxy fix). If the clone is older, pull. `weasyprint` is for report
-PDF rendering (VM Chrome cannot print — architecture.md).
+simple-ars must be **1.5.0** (math formulas, picture
+questions/options, zip bundles; includes the 1.2+ `--ai openai`
+provider and the 1.2.1 localhost proxy fix). Install from the git
+clone as above. simple-ars is not on PyPI; always install from the
+git clone — never `pip install simple-ars`, which could fetch an
+unrelated package of the same name. If the clone is older, pull. Its dependencies
+include `latex2mathml` (formula rendering) and `Pillow` (the engine
+shrinks/preloads pictures) — they install with the package; verify
+they import in the venv. `weasyprint` is for report PDF rendering
+(VM Chrome cannot print — architecture.md).
 
 Verify:
 - [ ] `./venv/bin/simple-ars --check simple-ars/questions/sample.yaml`
       prints `OK: ...` with no warnings.
 - [ ] `./venv/bin/simple-ars-report --help` works.
+- [ ] A scratch math set (`math: true`, a `$...$` formula) passes
+      `--check`, and the same set with deliberately broken LaTeX
+      **fails** `--check` (broken formulas are caught, not rendered
+      raw). A scratch picture set (question `image:` +
+      `figures/<stem>/` PNG beside the YAML) passes `--check` and
+      prints its `pictures:` line.
 
 ## Stage 2 — Place the reference code
 
@@ -93,11 +106,17 @@ Verify:
       instance's engine, launcher, and tunnel.
 - [ ] `python3 -m py_compile` passes on every `.py` file.
 - [ ] Relay smoke test on a spare port:
-      `RELAY_PORT=18100 python3 relay/relay.py &` then
+      `RELAY_PORT=18100 ./venv/bin/python relay/relay.py &` then
       `curl --noproxy '*' http://127.0.0.1:18100/healthz` → `{"ok": true}`;
       POST a small `/tunnel/request` and run
       `./venv/bin/simple-ars --check tunnel/questions.yaml` → OK.
-      Kill the test instance.
+      Also smoke the 1.5.0 surface: `POST /assets` a small PNG →
+      `asset_ref`; `/bundle/export` a set using it → `kind: "zip"`
+      whose listing is exactly `<stem>.yaml` +
+      `figures/<stem>/<hash>.png`; `/bundle/import` that zip back →
+      same set (same asset ref); `/yaml/import` of YAML referencing
+      `figures/...` with no `assets` → 400 naming the missing
+      picture. Kill the test instance.
 
 ## Stage 3 — systemd services + health hook
 
@@ -153,16 +172,27 @@ Create a fullstack space (name it in the UI language, e.g.
 「ARS 即時投票」or "ARS Live Voting") implementing
 `specification.md` §2:
 
-- Question-set management with the full schema (§1), validation,
-  and **YAML-only import/export** (simple-ars question-file YAML
-  via relay `POST /yaml/export` / `POST /yaml/import`, plus a "Send YAML to main chat" button via `POST /yaml/send` (file attached in main chat by the send-files hook); no JSON
-  import/export — internal storage/API stays JSON).
+- Question-set management with the full schema (§1) incl. **math
+  toggle** (LaTeX `$...$` hint) and **picture uploads with
+  thumbnails** (question image, per-option pictures incl.
+  picture-only options, theme logo; PNG/JPEG, logo also WebP/SVG;
+  via relay `POST /assets`), validation, and **YAML/zip-bundle
+  import/export** (import `.yaml` or `.zip` via relay
+  `POST /bundle/import`, wrapping folder tolerated; export/send via
+  `POST /bundle/export` / `POST /bundle/send` — plain YAML with no
+  pictures/logo, upstream-layout zip otherwise; "Send YAML/ZIP to
+  main chat" button, file attached in main chat by the send-files
+  hook; Copy YAML via `POST /yaml/export`; no JSON import/export —
+  internal storage/API stays JSON).
 - Start-class card + tunnel panel with 3 s status polling, a
   prominent Open-presenter-page button, AI-ready, elapsed session time (never an expiry countdown; Pinggy Pro has no fixed expiry),
   stop, send-files
   button labelled for the main chat (en: "Send to the main chat";
   zh-TW: 「傳到主聊天室」; success copy tells the teacher to check
-  the main chat). Running panel shows the latency hint: AI
+  the main chat). A tunnel **self-test failure** shows the error +
+  `self_test` diagnosis and **no links** (links publish only after
+  the public audience page verifies through the tunnel). Running
+  panel shows the latency hint: AI
   grouping/name checks update in ~15–35 s steps, placeholder
   names resolve on their own.
 - **No joining information in the space:** do not render a student
@@ -176,7 +206,8 @@ Create a fullstack space (name it in the UI language, e.g.
   set), prompt textarea, ≤4 image/PDF attachments with previews and
   size limits in both modes, generate-proposal button, status
   polling, and a proposal review panel (round, summary + every
-  question) with Accept/Reject and a revise-again prompt +
+  question, **picture thumbnails + math badge**) with Accept/Reject
+  and a revise-again prompt +
   attachments box. Mode/target selection sticks (locked, restored
   on reload) until final Accept; revision rounds base on the
   current proposal and repeat without limit; nothing applied before
@@ -200,10 +231,25 @@ Verify:
       `time_limit` scalar vs `[read, answer]`, theme block).
       Import a repo sample YAML too (e.g. `questions/sample.yaml`),
       including an answer given as option text if available.
+- [ ] **Math round-trip**: set with `math: true` + LaTeX formulas
+      exports YAML with `math: true`, passes `--check`, re-imports
+      with `math` and formulas intact; broken LaTeX is caught by
+      `--check` (Stage 1 check), not silently dropped.
+- [ ] **Picture zip round-trip**: set with a question picture, an
+      option picture (incl. one picture-only option), and a logo →
+      export is `kind: "zip"` with exactly the upstream layout
+      (root `<stem>.yaml` + `figures/<stem>/...` + `logos/...`, no
+      manifest/extra entries) → unzip elsewhere and `--check` the
+      YAML there (clean, `pictures:` line) → import the zip back
+      (also with a single wrapping folder) → same pictures/logo,
+      same asset refs → export again: same layout. Importing the
+      bundle's `.yaml` alone fails with a clear error naming the
+      missing pictures.
 - [ ] **Exported/stored field types match the schema**, not just
       round-trip equality: `sortAnswers` is a string (`""`, never
       `false`/`null`), `answer` integer-or-null, `readTimeSec`
-      integer-or-null, `hideResults` boolean.
+      integer-or-null, `hideResults`/`math` boolean, `image`/
+      `theme.logo` string, `optionImages` parallel string array.
 - [ ] Running panel contains no QR code or join code, but does show clickable presenter/student URLs for sharing;
       its primary action opens the original presenter page, and the
       presenter first page shows QR/code plus, for the named sample set, joined audience.
@@ -235,6 +281,21 @@ question creator is the ARS space; the four settings map to space
 set fields; write YAML under `~/workspace/ars-muse-space/questions/`
 and run `venv/bin/simple-ars --check` until clean; closing
 instructions point to the space tunnel button, not laptop commands.
+The adaptation must also carry the **1.5.0 math/picture rules** (an
+older skill copy may predate them): formulas → top-level
+`math: true`, LaTeX `$...$` in single-quoted/unquoted values, never
+double quotes (`\$` = literal dollar), `--check` until clean and
+report rather than drop formulas if `--check` rejects `math`;
+pictures are question `image:` / option `{image}` / `{text, image}`
+(PNG/JPEG, never on scoreboard, picture-only answer by number),
+files under `questions/figures/<stem>/` referenced as
+`figures/<stem>/<file>` (no resizing — the engine shrinks/preloads),
+and for AI-panel proposals each embedded picture is uploaded via
+relay `POST /assets` and returned in the `assets: [{path,
+asset_ref}]` mapping (attachments are source material first — embed
+only when asked or the figure clearly is the question image;
+revision rounds preserve untouched assets). Chat-request sets with
+pictures import via the zip bundle layout, not bare YAML.
 **The adaptation must distinguish the two entry points, because the
 AI-panel worker reads this same skill file:** importing straight
 away (after the teacher agrees to the summary in chat, import via
@@ -262,12 +323,27 @@ panel data is not an opened presenter lobby. If an approval card times out durin
 (e.g. sending requests to the tunnel URL), report that leg as
 unverified rather than substituting a local-only check silently.
 
-1. **Tunnel start**: from the space, start the sample set. Expect
-   `running` in ~25–60 s with a presenter-page button and
-   `ai_ready: true`, with no QR/join code in the space panel and
-   clickable presenter/student URLs shown only as secondary links.
-   If the presenter URL contains `dashboard.pinggy.io`, the URL
-   regex regressed — see pitfalls.
+1. **Tunnel start + self-test pass**: from the space, start the
+   sample set. Expect `running` in ~25–60 s (self-test budget ~90 s
+   worst case) with a presenter-page button and `ai_ready: true`,
+   with no QR/join code in the space panel and clickable
+   presenter/student URLs shown only as secondary links. Confirm in
+   `tunnel/session.log`/status that the **self-test passed** (public
+   audience URL fetched through the tunnel: 200 + markers + static
+   script) *before* links were published, and that the log carries
+   no join code/presenter key in self-test lines. If the presenter
+   URL contains `dashboard.pinggy.io`, the URL regex regressed —
+   see pitfalls.
+1b. **Self-test simulated failure**: force the self-test to fail
+   (e.g. temporarily point the launcher's audience fetch at a dead
+   URL/port, or block the tunnel after URL creation in a test copy)
+   and start a session. Expect retries/rebuilds capped at 3 attempts
+   within ~90 s, then status `error` with the `self_test` diagnosis,
+   **no presenter/student links** in status or space, and the space
+   showing the self-test error copy. Restore the launcher and
+   confirm a normal start passes again. (Pinggy **Pro HTTPS** runs
+   the same verification, but without a Pro token that path is
+   **untested live** — report it as unverified, never as passed.)
 2. **Presenter lobby + phone QR scan + vote**: open the presenter
    page from the space, scan the QR **shown on its first page** with
    a real phone camera, confirm the joined student appears there in
@@ -305,9 +381,32 @@ unverified rather than substituting a local-only check silently.
    expect a proposal preview with a change summary, original set
    unchanged before Accept, and after Accept the same set id with
    only the requested change applied.
-7. **Send-files resend**: press the space's 「傳到主聊天室」 /
-   "Send to the main chat" button; files arrive again **in the
-   main chat**, and the success copy points there.
+6b. **Math set end to end**: create (or AI-generate, item 6c) a
+   `math: true` set with LaTeX formulas; export → `--check` clean →
+   re-import round-trip; start a tunnel session and confirm formulas
+   render on presenter + phone audience pages (not raw `$...$`).
+6c. **AI math proposal**: prompt the AI panel for a formula quiz;
+   expect a proposal with `math: true`, math badge in the preview,
+   `--check`-clean LaTeX; Accept and confirm the set kept `math`.
+6d. **Picture session + AI picture modify proposal**: start a tunnel
+   session from a set with question/option pictures (and logo);
+   confirm pictures render on presenter + phone (engine-shrunk,
+   next-question preload) and the relay materialized
+   `tunnel/figures/questions/` + `tunnel/logos/`. Then AI-modify a
+   temporary picture set (prompt + attached figure to embed): expect
+   the proposal to carry `assets` for every `figures/...` path,
+   thumbnails in the preview, untouched pictures preserved across a
+   revision round, and Accept applying pictures with the same set
+   id. Also confirm an attached slide/worksheet is *not* embedded
+   when the prompt only asks questions about it.
+7. **Send-files resend + bundle send**: press the space's
+   「傳到主聊天室」 / "Send to the main chat" button; files arrive
+   again **in the main chat**, and the success copy points there.
+   Send a no-picture set (arrives as `.yaml`) and a picture set
+   (arrives as `.zip` in the upstream layout) via send-to-main-chat;
+   each arrives **once**, described as a question set (never as
+   class results; `notify.json` carries `bundle`+`kind` only, no
+   legacy `export` alias).
 8. **Health hook**: `sudo systemctl stop muse-ai-bridge`, wait for
    the health poll (or run the hook), confirm repair. (Mind the
    1-hour wake cooldown when testing repeatedly.)
@@ -383,6 +482,12 @@ answer, its sets and skill unchanged).
 | Starting/stopping one instance kills another | Kill patterns not instance-scoped | Scope patterns to launcher path / engine port, or kill by recorded PID (Stage 2 check) |
 | No report PDF, zip only | Empty / no-vote session (normal) | Expected: `report: null` + `report_skipped_reason`; delivery message says no votes plainly. If votes existed, check `tunnel/report.log` |
 | Teacher stays in space and misses joining students | Space duplicated QR/code | Remove QR/code from the space (clickable URLs for sharing are fine); make Open presenter page the primary running-panel action so the original presenter lobby is used |
+| Blank audience page on student phones | Tunnel/page delivery failure (cause unknown) | Self-test should have caught it before publishing links: check `self_test` in status + `tunnel/session.log` (attempts, status, marker/static results); if the self-test passed but phones still blank, record phone/browser details — do not disable the self-test |
+| Session start ends in error, no links | Self-test failed all ≤3 attempts within ~90 s | Expected failure mode, not dead links: read the `self_test` diagnosis, fix tunnel/engine cause, start again |
+| Import error naming missing picture files | Plain `.yaml` imported without its pictures | Import the `.zip` bundle (`<stem>.yaml` + `figures/<stem>/...` + `logos/...`) instead; never silently drop pictures |
+| Zip bundle rejected / pictures missing after import | Wrong layout (extra manifest, YAML not at root or in one wrapping folder, pictures outside `figures/<stem>/`/`logos/`), non-PNG/JPEG picture, oversize file | Re-export in exactly the upstream layout; check the 400 error — it names the problem file |
+| Formulas show as raw `$...$` or `--check` rejects the set | `math: true` missing, or LaTeX in double-quoted YAML mangling backslashes, or broken LaTeX | Set the math toggle / `math: true`; single-quoted/unquoted `$...$` values, `\$` for a literal dollar; fix LaTeX until `--check` is clean — never drop formulas silently |
+| AI proposal preview errors / dangling `figures/...` | Worker returned `proposal_yaml` without a matching `assets` entry (or didn't upload via `POST /assets`) | Worker contract violation (HOOKS.md hook 3): every `figures/...` path needs an `assets` entry; revision rounds preserve untouched assets |
 | Grouping hangs ~280 s, stale `ai-bridge/pending/` file | Worker refused and wrote no answer | Always-answer contract + safe fallback; bridge stale sweep log-and-drop + 504 (specification.md §5) |
 | Report lands in the wrong chat | Hook delivery chat unspecified | Always the teacher's main chat; button/hint/success copy says main chat (Stage 4 check) |
 | Build/test leg stalls silently | Approval card timed out unattended | Teacher stays present; report the leg unverified, don't claim success |
@@ -414,14 +519,21 @@ on 2026-12-11/12. Treat the pieces as follows:
   gain richer triggers, replace mtime polling; if simple-ars gains
   a native Muse AI provider, retire the bridge. Keep the
   specification contracts so components can be swapped one at a
-  time.
+  time. (The tunnel self-test is a workaround for blank-page
+  reports: if a native ingress ever guarantees delivery, retire the
+  rebuild loop but keep publish-only-after-verify.)
 - **Track upstream simple-ars.** The system depends on: `--ai
   openai` with `SIMPLE_ARS_AI_*` env vars, `--public-url`,
   presenter/audience log lines (`Presenter Remote:`, `Audience:`,
   `Code:`, `AI grouping ready`) parsed by `tunnel_session.py`, YAML
-  schema, and `simple-ars-report`. If log wording or flags change,
-  update the parser/launcher and re-run Stage 7. Pin the tested
-  version in your report to the teacher.
+  schema (incl. `math: true`, picture `image:`/option pictures, and
+  the zip-bundle layout `<stem>.yaml` + `figures/<stem>/...` +
+  `logos/...`), `--check` behavior (LaTeX validation, `pictures:`
+  line), the audience landing-page markers/static script the tunnel
+  self-test fetches, and `simple-ars-report`. If log wording, flags,
+  schema, bundle layout, or landing markers change, update the
+  parser/launcher/relay and re-run Stage 7. Pin the tested version
+  (1.5.0) in your report to the teacher.
 - **When something breaks after a platform upgrade**, check in
   this order: healthz endpoints → hook enablement/logs → relay
   status files → `tunnel/session.log` → space action errors. Most

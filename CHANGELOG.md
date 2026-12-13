@@ -6,7 +6,31 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
-- New self-test endpoints for launchers and AI agents: `GET /api/healthz` (ok and version) and `POST /api/echo` (sends a nonce back). The Quick Tunnel startup test now uses the POST echo, so it also proves that votes get through. With `--public-url` or a named Cloudflare tunnel, the startup check also sends the POST echo, and the status line warns "Public URL may not pass votes" when only GET works. Details for agents: docs/for-ai-agents.md.
+## 1.5.1 — 2026-12-13
+
+### New
+- New self-test endpoints for launchers and AI agents: `GET /api/healthz` (ok and version) and `POST /api/echo` (sends a nonce back). The Quick Tunnel startup test now uses the POST echo, so it also proves that votes get through. With `--public-url` or a named Cloudflare tunnel, the startup check also sends the POST echo, and the status line warns "Public URL may not pass votes" when only GET works. Details for agents: `docs/for-ai-agents.md`.
+- The user manual is now available in Traditional Chinese. It is linked from the Chinese website pages and the README.
+- The website has a User manual button next to the intro video.
+
+### Changed
+- The user manuals now say what happens and what to do, without the design reasons behind it.
+
+<details>
+<summary>All commits (10)</summary>
+
+- README describes the picture preload counter as the download icon and numbers (451617a)
+- Website shows one phone screenshot for pictures and leaves the zoom view to the user manual (ad8f2b7)
+- User manual says what happens and what to do, without the design reasons behind it (a0e369f)
+- User manual in Traditional Chinese, linked from the Chinese website pages and the README (1910f2e)
+- Both user manuals drop the reason why anonymous runs show only one preload number (2490c4e)
+- Website has a User manual button next to the intro video (6234cce)
+- Muse screenshots live only with the website: the README uses the website's copy, the Chinese page shows the new capture of the space, and docs/muse-space no longer holds them (130b769)
+- Muse version docs follow simple-ars 1.5.0: picture and math quizzes, question sets as YAML or zip with pictures, and the student page is checked through the tunnel before links appear (c343af0)
+- Launchers and AI agents can check a tunnel with GET /api/healthz and POST /api/echo; the Quick Tunnel test now uses the POST echo (1f3a6c2)
+- Your own tunnel (--public-url or a named Cloudflare tunnel) is also checked with a POST echo, and the presenter screen warns when votes may not get through; new guide for AI agents and launchers in docs/for-ai-agents.md (1b0f9a8)
+
+</details>
 
 ## 1.5.0 — 2026-12-13
 

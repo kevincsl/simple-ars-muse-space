@@ -6,6 +6,15 @@ Run by a Muse worker (has egress-proxy env) when the space writes a
 tunnel request via the relay. Reports state back through the relay's
 /tunnel/status so the space can direct the teacher to the presenter page.
 
+The engine's start-up update check (simple-ars 1.6.0+, marker
+UPDATE_AVAILABLE_JSON, host raw.githubusercontent.com) is left ON:
+when the marker is seen in the session log it is recorded as
+status update_available {current, latest} (the launcher also writes
+tunnel/update-available.json, which the relay merges into a running
+status if the marker lands after links were published). Silence is
+ambiguous — up to date or check blocked — so the space starting
+panel always hints at the permission card; never update mid-class.
+
 Links are published only after the launcher's tunnel link gate passes
 ("Link gate: OK" in the session log): GET /api/healthz + POST /api/echo
 (simple-ars 1.5.1+ contract, docs/for-ai-agents.md) must both pass
@@ -21,14 +30,18 @@ another ARS instance's processes — no broad pkill patterns like
 "simple_ars" or "a.pinggy.io", which on a shared VM would kill a
 production or second test instance's launcher, engine, and tunnel.
 """
+import fcntl
+import html as _html
 import json
 import os
 import re
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
@@ -61,6 +74,23 @@ def _parse_link_gate(text):
         return json.loads(found[-1])
     except Exception:
         return None
+
+
+def _parse_update_available(text):
+    """Last UPDATE_AVAILABLE_JSON {current, latest} from the session
+    log, or None. The engine prints it only when a newer release is
+    found and GitHub was reachable; absence proves nothing."""
+    found = re.findall(r"UPDATE_AVAILABLE_JSON (\{.*\})", text)
+    if not found:
+        return None
+    try:
+        data = json.loads(found[-1])
+    except Exception:
+        return None
+    if (isinstance(data, dict) and isinstance(data.get("current"), str)
+            and isinstance(data.get("latest"), str)):
+        return {"current": data["current"], "latest": data["latest"]}
+    return None
 
 
 def _redact(text):
@@ -139,6 +169,20 @@ def kill_existing():
 def start(yaml_path, title):
     kill_existing()
     TUNNEL.mkdir(parents=True, exist_ok=True)
+    # Remember when this session was requested so stop() only reports
+    # a run folder created for THIS session — never the previous
+    # class's, when Stop is pressed before the engine even started.
+    try:
+        _requested_at = json.loads(
+            (TUNNEL / "request.json").read_text(encoding="utf-8")
+        ).get("requested_at") or time.time()
+    except Exception:
+        _requested_at = time.time()
+    (TUNNEL / "session-started.json").write_text(
+        json.dumps({"requested_at": _requested_at}), encoding="utf-8")
+    # Stale update marker from a previous session must not merge into
+    # this one (relay merges tunnel/update-available.json when running).
+    (TUNNEL / "update-available.json").unlink(missing_ok=True)
     with open(LOG, "w") as log:
         proc = subprocess.Popen(
             [sys.executable, "-u", str(ROOT / "launch_tunnel.py"), yaml_path],
@@ -154,7 +198,20 @@ def start(yaml_path, title):
     deadline = time.time() + 240
     info = {}
     link_gate = None
+    update_available = None
     while time.time() < deadline:
+        # A Stop pressed while starting rewrites request.json; honor it
+        # instead of publishing links for a class the teacher cancelled.
+        try:
+            _req = json.loads((TUNNEL / "request.json").read_text(encoding="utf-8"))
+        except Exception:
+            _req = {}
+        if _req.get("action") == "stop":
+            kill_existing()
+            post_status({"state": "idle", "title": title,
+                         "stopped_at": time.time()})
+            print("start cancelled by stop request")
+            return 0
         text = LOG.read_text(errors="replace") if LOG.exists() else ""
         # Last match wins (defense in depth: the launcher already buffers
         # link lines until the link gate passes, so a failed attempt's
@@ -168,6 +225,7 @@ def start(yaml_path, title):
         if "AI grouping ready" in text:
             info["ai_ready"] = True
         link_gate = _parse_link_gate(text) or link_gate
+        update_available = _parse_update_available(text) or update_available
         if "Link gate: FAILED" in text:
             # Links were never published; clean up the launcher (it exits
             # on its own, this just guarantees no orphan session) and
@@ -175,6 +233,8 @@ def start(yaml_path, title):
             kill_existing()
             mode = (link_gate or {}).get("mode", "none")
             post_status({"state": "error", "title": title,
+                         **({"update_available": update_available}
+                            if update_available else {}),
                          "error": (f"連結把關失敗（mode={mode}），"
                                    "未發布連結，請再試一次。/ Tunnel "
                                    "link gate (healthz+echo) failed "
@@ -190,6 +250,8 @@ def start(yaml_path, title):
             break
         if "did not produce a URL" in text or "problems above" in text:
             post_status({"state": "error", "title": title,
+                         **({"update_available": update_available}
+                            if update_available else {}),
                          "error": "tunnel launch failed",
                          "link_gate": link_gate,
                          "log_tail": _redact(text[-800:])})
@@ -202,14 +264,22 @@ def start(yaml_path, title):
         text = LOG.read_text(errors="replace") if LOG.exists() else ""
         kill_existing()
         post_status({"state": "error", "title": title,
+                     **({"update_available": update_available}
+                        if update_available else {}),
                      "error": "tunnel launch timed out",
                      "link_gate": _parse_link_gate(text) or link_gate,
                      "log_tail": _redact(text[-800:])})
         return 1
+    # One last look: the update marker may have landed after the loop.
+    if LOG.exists():
+        update_available = (_parse_update_available(
+            LOG.read_text(errors="replace")) or update_available)
     status = {"state": "running", "title": title,
               "started_at": time.time(), **info}
     if link_gate:
         status["link_gate"] = link_gate
+    if update_available:
+        status["update_available"] = update_available
     # expires_at is internal diagnostics for the free Pinggy tunnel
     # only; Pinggy Pro has no fixed expiry, and it is never displayed.
     if not (Path.home() / ".config" / "pinggy" / "token").exists():
@@ -217,6 +287,167 @@ def start(yaml_path, title):
     post_status(status)
     print(json.dumps(info))
     return 0
+
+
+# --- MathML -> styled HTML spans (report PDF only) -----------------------
+# WeasyPrint has no MathML layout: it flattens <math> to running text
+# (integral limits become "∫02", fractions lose their bar). The report
+# HTML itself is correct in a browser and is delivered untouched; only
+# the copy fed to WeasyPrint has each <math> element rewritten as
+# styled spans (sup/sub, stacked limits, fraction bar, radical).
+
+_MATHML_PDF_CSS = """
+.ars-math { font-family: "DejaVu Serif", "Noto Serif", serif; white-space: nowrap; }
+.ars-math-block { display: block; text-align: center; margin: 0.4em 0; }
+.ars-math mi, .ars-math .ars-mi { font-style: italic; }
+.ars-math sup, .ars-math sub { font-size: 0.68em; line-height: 1; }
+.ars-math sup { vertical-align: 0.55em; }
+.ars-math sub { vertical-align: -0.25em; }
+.ars-msubsup, .ars-munderover { display: inline-block; vertical-align: middle; }
+.ars-limits { display: inline-block; vertical-align: middle; margin-left: 0.06em; }
+.ars-limits .ars-sup, .ars-limits .ars-sub {
+  display: block; font-size: 0.68em; line-height: 1.1; text-align: left; }
+.ars-stack { display: inline-block; vertical-align: middle; text-align: center; }
+.ars-stack .ars-over, .ars-stack .ars-under {
+  display: block; font-size: 0.68em; line-height: 1.1; }
+.ars-frac { display: inline-block; vertical-align: middle; text-align: center;
+  margin: 0 0.12em; }
+.ars-frac .ars-num, .ars-frac .ars-den { display: block; padding: 0 0.18em;
+  font-size: 0.82em; line-height: 1.25; }
+.ars-frac .ars-den { border-top: 0.055em solid currentColor; }
+.ars-sqrt .ars-radicand { border-top: 0.055em solid currentColor;
+  padding: 0 0.12em 0 0.05em; }
+.ars-root-index { font-size: 0.62em; vertical-align: 0.75em; margin-right: -0.35em; }
+.ars-mtable { display: inline-table; vertical-align: middle; }
+.ars-mtr { display: table-row; }
+.ars-mtd { display: table-cell; padding: 0 0.25em; text-align: center; }
+"""
+
+
+def _math_children(el):
+    parts = [_html.escape(el.text)] if el.text and el.text.strip() else []
+    for child in el:
+        parts.append(_mathml_element(child))
+        if child.tail and child.tail.strip():
+            parts.append(_html.escape(child.tail))
+    return "".join(parts)
+
+
+def _math_kid(el, index):
+    kids = list(el)
+    return _mathml_element(kids[index]) if index < len(kids) else ""
+
+
+def _mathml_element(el):
+    """One MathML element -> styled HTML. Unknown elements degrade to
+    their children (never to nothing); text is always escaped."""
+    tag = el.tag.rsplit("}", 1)[-1].lower()
+    if tag in ("annotation", "annotation-xml"):
+        return ""
+    if tag in ("mi", "mn", "mo", "mtext", "ms"):
+        text = _html.escape("".join(el.itertext()))
+        if tag == "mi":
+            return f'<span class="ars-mi">{text}</span>'
+        return f"<span>{text}</span>"
+    if tag == "mspace":
+        width = el.get("width") or "0.167em"
+        if not re.fullmatch(r"[0-9.]+(em|ex|px|%)", width):
+            width = "0.167em"
+        return f'<span style="display:inline-block;width:{width}"></span>'
+    if tag == "msup":
+        return f"{_math_kid(el, 0)}<sup>{_math_kid(el, 1)}</sup>"
+    if tag == "msub":
+        return f"{_math_kid(el, 0)}<sub>{_math_kid(el, 1)}</sub>"
+    if tag == "msubsup":
+        return (f'<span class="ars-msubsup">{_math_kid(el, 0)}'
+                f'<span class="ars-limits">'
+                f'<span class="ars-sup">{_math_kid(el, 2)}</span>'
+                f'<span class="ars-sub">{_math_kid(el, 1)}</span>'
+                f"</span></span>")
+    if tag in ("munder", "mover", "munderover"):
+        over = _math_kid(el, 2) if tag == "munderover" else (
+            _math_kid(el, 1) if tag == "mover" else "")
+        under = _math_kid(el, 1) if tag in ("munder", "munderover") else ""
+        return (f'<span class="ars-stack">'
+                + (f'<span class="ars-over">{over}</span>' if over else "")
+                + f"<span>{_math_kid(el, 0)}</span>"
+                + (f'<span class="ars-under">{under}</span>' if under else "")
+                + "</span>")
+    if tag == "mfrac":
+        return (f'<span class="ars-frac">'
+                f'<span class="ars-num">{_math_kid(el, 0)}</span>'
+                f'<span class="ars-den">{_math_kid(el, 1)}</span></span>')
+    if tag == "msqrt":
+        return (f'<span class="ars-sqrt"><span>\u221a</span>'
+                f'<span class="ars-radicand">{_math_children(el)}</span></span>')
+    if tag == "mroot":
+        return (f'<span class="ars-sqrt">'
+                f'<span class="ars-root-index">{_math_kid(el, 1)}</span>'
+                f"<span>\u221a</span>"
+                f'<span class="ars-radicand">{_math_kid(el, 0)}</span></span>')
+    if tag == "mfenced":
+        open_ = _html.escape(el.get("open", "("))
+        close = _html.escape(el.get("close", ")"))
+        separators = el.get("separators", ",")
+        kids = [_mathml_element(c) for c in el]
+        body = ""
+        for i, kid in enumerate(kids):
+            if i:
+                sep = separators[min(i - 1, len(separators) - 1)] if separators else ""
+                body += _html.escape(sep)
+            body += kid
+        return f"<span>{open_}</span>{body}<span>{close}</span>"
+    if tag == "mtable":
+        return f'<span class="ars-mtable">{_math_children(el)}</span>'
+    if tag == "mtr":
+        return f'<span class="ars-mtr">{_math_children(el)}</span>'
+    if tag == "mtd":
+        return f'<span class="ars-mtd">{_math_children(el)}</span>'
+    if tag == "mphantom":
+        return (f'<span style="visibility:hidden">'
+                f"{_math_children(el)}</span>")
+    if tag in ("math", "mrow", "mstyle", "mpadded", "menclose",
+               "semantics", "maction", "merror"):
+        # semantics/maction: first child is the presentation form.
+        if tag in ("semantics", "maction") and len(el):
+            return _mathml_element(list(el)[0])
+        return _math_children(el)
+    return _math_children(el)
+
+
+_MATH_RE = re.compile(r"<math\b[^>]*>.*?</math>", re.S | re.I)
+
+
+def mathml_to_html(html_text):
+    """Report HTML -> (HTML with <math> as styled spans, count).
+
+    For the WeasyPrint PDF copy only; the delivered HTML file keeps
+    real MathML for browsers. A <math> fragment that does not parse
+    as XML is left untouched (flattened by WeasyPrint, as before)
+    rather than dropped.
+    """
+    count = 0
+
+    def replace(match):
+        nonlocal count
+        fragment = match.group(0)
+        try:
+            root = ET.fromstring(fragment)
+        except Exception:
+            return fragment
+        count += 1
+        block = (root.get("display") or "").lower() == "block"
+        cls = "ars-math ars-math-block" if block else "ars-math"
+        return f'<span class="{cls}">{_math_children(root)}</span>'
+
+    out = _MATH_RE.sub(replace, html_text)
+    if count:
+        style = f"<style>{_MATHML_PDF_CSS}</style>"
+        if re.search(r"</head>", out, re.I):
+            out = re.sub(r"</head>", style + "</head>", out, count=1, flags=re.I)
+        else:
+            out = style + out
+    return out, count
 
 
 def _report_log(text):
@@ -276,12 +507,28 @@ def make_report(run_dir):
         report_error = f"simple-ars-report failed to run: {e} (see tunnel/report.log)"
     html = run_dir / f"ars_report_{run_dir.name}.html"
     pdf = run_dir / f"ars_report_{run_dir.name}.pdf"
-    if html.exists() and not pdf.exists():
+    if html.exists():
+        # WeasyPrint flattens MathML, so render the PDF from a copy
+        # with <math> rewritten as styled spans; the HTML file itself
+        # is delivered untouched. Regenerate even if a PDF exists, so
+        # a stale/flattened PDF never survives a re-run.
+        pdf_html = html
+        tmp_html = None
         try:
+            transformed, math_count = mathml_to_html(
+                html.read_text(encoding="utf-8", errors="replace"))
+            if math_count:
+                fd, tmp_name = tempfile.mkstemp(
+                    prefix=".ars-report-pdf-", suffix=".html", dir=run_dir)
+                tmp_html = Path(tmp_name)
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    f.write(transformed)
+                pdf_html = tmp_html
+            _report_log(f"mathml->html for PDF: {math_count} formula(s)")
             proc = subprocess.run([str(ROOT / "venv" / "bin" / "python"), "-c",
                                    "from weasyprint import HTML; import sys; "
                                    "HTML(filename=sys.argv[1]).write_pdf(sys.argv[2])",
-                                   str(html), str(pdf)],
+                                   str(pdf_html), str(pdf)],
                                   timeout=180, capture_output=True, text=True)
             _report_log(f"weasyprint exit={proc.returncode}\n"
                         f"--- stdout ---\n{proc.stdout}\n--- stderr ---\n{proc.stderr}")
@@ -294,6 +541,9 @@ def make_report(run_dir):
             _report_log(f"weasyprint failed to run: {e!r}")
             report_error = (f"PDF conversion (WeasyPrint) failed: {e} "
                             f"(see tunnel/report.log); HTML report delivered instead")
+        finally:
+            if tmp_html is not None:
+                tmp_html.unlink(missing_ok=True)
     if pdf.exists():
         return str(pdf), None, None
     if html.exists():
@@ -304,7 +554,21 @@ def make_report(run_dir):
 def stop():
     kill_existing()
     export = report = report_error = report_skipped_reason = None
-    runs = sorted((ROOT / "runs").glob("20*"), key=lambda p: p.stat().st_mtime)
+    # Only a run folder created after this session's start request
+    # belongs to the class being stopped. Without one (Stop pressed
+    # while starting, before the engine created a run folder), send
+    # nothing — never resend the previous class's report.
+    try:
+        _since = json.loads(
+            (TUNNEL / "session-started.json").read_text(encoding="utf-8")
+        ).get("requested_at") or 0
+    except Exception:
+        _since = 0
+    runs = sorted(
+        (p for p in (ROOT / "runs").glob("20*")
+         if p.stat().st_ctime >= _since - 5
+         and not (p / ".ars-reported").exists()),
+        key=lambda p: p.stat().st_mtime)
     if runs:
         latest = runs[-1]
         report, report_error, report_skipped_reason = make_report(latest)
@@ -315,8 +579,21 @@ def stop():
                 if f.is_file():
                     z.write(f, f"{latest.name}/{f.name}")
         export = str(out)
+        # Never report the same run folder twice.
+        (latest / ".ars-reported").write_text(
+            json.dumps({"reported_at": time.time()}), encoding="utf-8")
     else:
-        report_skipped_reason = "no session run folder was found, so no report was generated"
+        # Distinguish a repeat Stop (report already sent) from a class
+        # cancelled before it ever started.
+        _reported = [p for p in (ROOT / "runs").glob("20*")
+                     if p.stat().st_ctime >= _since - 5
+                     and (p / ".ars-reported").exists()]
+        if _reported:
+            report_skipped_reason = ("this class's report was already "
+                                     "sent, so nothing was sent again")
+        else:
+            report_skipped_reason = ("the class was cancelled before it "
+                                     "started, so no report was generated")
     status = {"state": "idle", "stopped_at": time.time(),
               "export": export, "report": report}
     # When there is no PDF, say why — in status and in the send-files
@@ -339,7 +616,26 @@ def stop():
 
 
 if __name__ == "__main__":
+    # One tunnel_session at a time: duplicate starts (hook wake races,
+    # permission-card retries) must not each launch a tunnel or trigger
+    # another permission card, so a duplicate start exits quietly. A
+    # STOP is never dropped: it waits for the lock (a start holds it up
+    # to ~240 s), and start() also re-reads request.json and gives up
+    # if it now says stop.
+    TUNNEL.mkdir(parents=True, exist_ok=True)
     req = json.loads((TUNNEL / "request.json").read_text(encoding="utf-8"))
+    _lock = open(TUNNEL / "session.lock", "w")
     if req.get("action") == "stop":
+        fcntl.flock(_lock, fcntl.LOCK_EX)  # wait for any start to finish
+        # Re-read: a newer start may have superseded this stop.
+        req = json.loads((TUNNEL / "request.json").read_text(encoding="utf-8"))
+        if req.get("action") != "stop":
+            print("stop superseded by a newer start request")
+            sys.exit(0)
         sys.exit(stop())
+    try:
+        fcntl.flock(_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("another tunnel_session is already handling this request")
+        sys.exit(0)
     sys.exit(start(req["yaml"], req.get("title", "ARS")))

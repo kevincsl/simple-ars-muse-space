@@ -17,7 +17,7 @@ shape used between space actions and the relay. It is **not** a
 teacher-facing file format: question-set import/export is the native
 simple-ars format — **plain YAML, or a zip bundle in exactly the
 upstream layout when the set has pictures/a logo** (see "YAML and zip
-bundle import/export" below; engine: simple-ars **1.5.1**). There is
+bundle import/export" below; engine: simple-ars **1.6.0**). There is
 no JSON import/export and no Muse manifest inside the bundle.
 
 ```json
@@ -77,6 +77,7 @@ no JSON import/export and no Muse manifest inside the bundle.
 | `code` | string | `""` | Empty = engine invents a code each session; otherwise exactly 4 digits (validate; YAML `code`, always quoted) |
 | `language` | `en` \| `zh-TW` \| `bilingual` | `zh-TW` (zh build) / `en` (en build) | YAML `language` |
 | `audience` | `named` \| `anonymous` | `named` | YAML `audience`. Scoreboards require `named` |
+| `nameCheck` | boolean | `false` (space default for school teachers; simple-ars default is `true`) | YAML `name_check`, written explicitly either way for named sets, omitted for anonymous. `true`: AI checks each guest name before it shows on the projector. `false`: names show immediately. Editor: checkbox shown for named audience, hidden/disabled for anonymous. Existing stored sets without the field display/export as `false`; imported YAML without `name_check` preserves simple-ars default `true` |
 | `math` | boolean | `false` | YAML `math: true` when set (omitted when `false`). LaTeX `$...$` in titles/subtitles/options; space shows a math toggle. AI generation rules below; `simple-ars --check` catches broken LaTeX |
 | `theme.accent/background/text` | hex string | `""` | `#rgb` or `#rrggbb`; empty = omit. YAML `theme:` block only if any theme field set |
 | `theme.font` | `sans` \| `serif` \| `rounded` | `sans` | Omitted from YAML when `sans` |
@@ -206,6 +207,7 @@ Field mapping (import is the exact inverse of export):
 | `language` | `language` | Missing → `bilingual` (the simple-ars default), not the space UI default |
 | `audience` | `audience` | Missing → `anonymous` (the simple-ars default) |
 | `math` | `math` | Boolean; missing → `false`; non-boolean is a 400. Export emits `math: true` only when set |
+| `name_check` | `nameCheck` | Boolean; missing → `true` (simple-ars default, preserved on import); non-boolean is a 400; anonymous + `name_check` warns (ignored upstream). Export writes `name_check: true/false` explicitly for named sets, omits for anonymous. Space-created sets default `false` |
 | `theme.accent/background/text/font` | `theme.*` | Missing colors → `""`; missing `font` → `sans` |
 | `theme.logo` | `theme.logo` | Path (`logos/...`) resolved via the bundle/`assets` mapping to an asset ref; missing file = the missing-pictures error above. Export writes `logos/<hash>.<ext>` |
 | `questions[].id` | `slug` | Sanitized/de-duplicated as for tunnel YAML |
@@ -323,17 +325,32 @@ UI behavior contract:
   locked: teacher can accept that round, retry another revision
   from it, or discard. Nothing is created or changed before
   Accept; Reject leaves all sets untouched.
+- Main page header/footer shows the core engine version live
+  from the relay (`GET /version` → `{version}`, sourced from the
+  venv `simple-ars --version`; never hard-coded), e.g. zh-TW
+  「Simple-ARS 核心版本 1.6.0」 / en "Simple-ARS core 1.6.0".
+  Relay unreachable → hide it or show unknown, never break the page.
 - Starting panel (session starting, links not yet published): show
   a permission hint, because free Pinggy tunnels get a new
   host:port each session and Muse network permission is asked
   again; an unanswered card stalls the start until it times out.
   Wording (zh-TW): 「若出現 Muse 權限卡，請核准（有『一律允許』
   或較寬範圍時請選它）——免費 Pinggy tunnel 每次 host:port 都
-  不同，未核准前課程無法開始。」 Wording (en): "If a Muse
+  不同，未核准前課程無法開始。開課時也會檢查 simple-ars
+  新版本（raw.githubusercontent.com），若出現權限卡請選
+  『一律允許』，之後就不會再問。」 Wording (en): "If a Muse
   permission card appears, please approve it (choose 'always
   allow' or the widest scope offered) — free Pinggy tunnels get a
   new host:port each session, and the class cannot start until you
-  approve."
+  approve. Starting a class also checks for a new simple-ars
+  version (raw.githubusercontent.com); if a permission card
+  appears for it, choose 'always allow' and it will not ask again."
+  The space cannot read Muse's permission grants, so this hint
+  cannot be hidden conditionally; it lives only in the starting
+  panel. The engine's update check is silent when GitHub is
+  unreachable and never blocks the class; when a newer version is
+  found the launcher records `update_available` in status and the
+  running panel may note it (never update mid-class).
 - Running panel: a prominent **Open presenter page** button (new
   tab), AI-ready indicator, elapsed session time since `startedAt`
   (whole minutes/seconds, never fractional seconds), and stop
@@ -381,9 +398,10 @@ Unauthenticated, loopback only. Errors: `{error: "..."}` with
 | Method + path | Caller | Request → Response |
 |---|---|---|
 | `GET /healthz` | health hook, checks | → `{ok: true}` |
-| `POST /tunnel/request` | space | `{title, subtitle?, code?, language?, audience?, math?, theme?, questions: [...]}` (theme/questions may carry `logo`/`image`/`optionImages` asset refs) → `{ok: true, state: "starting"}` or `{ok: false, error}`. Renders `tunnel/questions.yaml` (stem `questions`), materializes pictures/logo to `tunnel/figures/questions/` + `tunnel/logos/` (previous session's cleared first; missing asset file = error, no session started), writes `request.json`, `status.json` |
+| `GET /version` | space | → `{version}` — installed simple-ars version from the venv package metadata (equals `venv/bin/simple-ars --version`, cached after first success; `"unknown"` on any failure, never an error) |
+| `POST /tunnel/request` | space | `{title, subtitle?, code?, language?, audience?, math?, nameCheck?, theme?, questions: [...]}` (absent `nameCheck` = space default `false`; tunnel YAML writes `name_check` explicitly for named, omits for anonymous) (theme/questions may carry `logo`/`image`/`optionImages` asset refs) → `{ok: true, state: "starting"}` or `{ok: false, error}`. Renders `tunnel/questions.yaml` (stem `questions`), materializes pictures/logo to `tunnel/figures/questions/` + `tunnel/logos/` (previous session's cleared first; missing asset file = error, no session started), writes `request.json`, `status.json` |
 | `POST /tunnel/stop` | space | → `{ok: true, state: "stopping"}`. Writes request + status |
-| `GET /tunnel/status` | space | → contents of `status.json`, or `{state: "idle"}` |
+| `GET /tunnel/status` | space | → contents of `status.json`, or `{state: "idle"}`; when running and the launcher recorded `tunnel/update-available.json` (engine `UPDATE_AVAILABLE_JSON` marker, which can land after links publish), relay merges `update_available: {current, latest}` |
 | `POST /tunnel/status` | worker | Any status object → stored verbatim to `status.json`, `{ok: true}` |
 | `POST /yaml/export` | space | Set payload (same shape as `/tunnel/request`, incl. `math`/asset refs) → `{yaml}` (picture paths as `figures/<stem>/...` text only); 400 `{error}` on no questions / invalid field / missing asset. No auto-appended scoreboard (see §1) |
 | `POST /yaml/import` | space | `{yaml, assets?}` → `{set, warnings}` (internal camelCase shape incl. `math`, `image`, `optionImages`, `theme.logo`); `assets: [{path, asset_ref}]` resolves picture/logo paths. Plain YAML referencing pictures with no `assets` entry → 400 naming every missing picture and directing the teacher to the zip bundle; other invalid YAML/values → 400, no partial import |
@@ -397,7 +415,7 @@ Unauthenticated, loopback only. Errors: `{error: "..."}` with
 | `POST /tunnel/send-files` | space | → `{ok: true}` + writes `notify.json`; 404 `{error: "no files"}` if status has neither report nor export |
 | `GET /tunnel/download?kind=report\|export` | (legacy) | → `{filename, base64}`; path must resolve under `exports/` or `runs/` (403 otherwise). Kept for completeness; chat delivery is the supported path |
 | `POST /ai/generate` | space | `{prompt, images?: [{mime, base64}], mode?: "create"\|"modify", target_set_id?, target_set_name?, base_yaml?, assets?, revision?, revision_round?}` → `{ok: true, state: "generating"}`; 400 if prompt empty, mode invalid, modify without target/base_yaml, revision without base_yaml (current proposal), or `assets` not `[{path, asset_ref}]`. `assets` maps `base_yaml` picture/logo paths to store refs (modify round 1: target set's pictures; revision: current proposal's) and is carried into `ai-request.json` for the worker to preserve. Saves attachments to `tunnel/ai-images/ai-<ts>-<i>.<ext>` (png/jpg/webp/gif/pdf by mime), writes `ai-request.json` + `ai-status.json` |
-| `GET /ai/status` | space | → contents of `ai-status.json` (or `{state: "idle"}`); when `proposal_ready`, relay parses `proposal_yaml` **with its `assets` mapping** and adds `proposal_set` + `warnings` for preview (invalid proposal YAML, or a picture path with no `assets` entry, → `state: "error"`). During revision `generating`/`error`, also returns `preserved_proposal` (last good round, incl. its `assets`) + parsed `preserved_proposal_set` |
+| `GET /ai/status` | space | → contents of `ai-status.json` (or `{state: "idle"}`); when `proposal_ready`, relay parses `proposal_yaml` **with its `assets` mapping** and adds `proposal_set` (incl. `nameCheck`: explicit `name_check` preserved, absent = space default `false`, unlike YAML import's `true`) + `warnings` for preview (invalid proposal YAML, or a picture path with no `assets` entry, → `state: "error"`). During revision `generating`/`error`, also returns `preserved_proposal` (last good round, incl. its `assets`) + parsed `preserved_proposal_set` |
 | `POST /ai/status` | worker | Proposal/error status object → stored to `ai-status.json`, `{ok: true}`. A `proposal_ready` post carries `proposal_yaml` **and** `assets: [{path, asset_ref}]` (`[]` when no pictures; every `figures/...` path in the YAML needs an entry — worker uploads embedded pictures via `POST /assets` first). Worker must never import/apply the proposal. On `error`, relay merges the last good proposal (incl. `assets`) as `preserved_proposal` and fills mode/target from it, so a failed revision never loses the previous round or unlocks the selection |
 | `POST /ai/discard` | space | → `{ok: true, state: "idle"}`; clears proposal/status after accept or reject |
 
@@ -485,6 +503,14 @@ and warns on the presenter screen — `tunnel_status: no_post`,
 above is what withholds links.)
 `expires_at` is internal diagnostics only (for a free tunnel, `started_at + 3600`; omit or ignore it for Pinggy Pro) and must never be displayed as a countdown. `code` may remain in this internal status file for diagnostics, but the space `tunnelstatus` action must strip it (and any QR data) before returning status to the UI; `presenter_url` and `audience_url` are returned for the clickable sharing links.
 
+**Stop during start sends nothing:** `stop()` only reports a run
+folder created after this session's start request
+(`tunnel/session-started.json` records `requested_at`). If none
+exists — Stop pressed while starting, before the engine created a
+run folder — status goes idle with reason "the class was cancelled
+before it started" and nothing is sent to the chat; the previous
+class's report must never be resent.
+
 **Empty / no-vote sessions are normal, not an error:** a session
 with no recorded votes produces the CSV zip only — `report: null`
 plus a human-readable `report_skipped_reason` (short string or full sentence, e.g. `"no votes recorded"`) in both
@@ -494,8 +520,13 @@ the CSV zip"; zh-TW: 「這場沒有投票紀錄，因此沒有結案報告 PDF�
 附上 CSV 壓縮檔」), never "report PDF is missing". If report
 generation itself fails on a voted session, the worker logs
 `simple-ars-report`/WeasyPrint output (e.g. `tunnel/report.log`)
-and sets `report_error` to the failure instead of
-discarding the output silently. `report_skipped_reason` is only
+and sets `report_error` to the failure instead of discarding the
+output silently. WeasyPrint has no MathML layout (it flattens
+formulas), so the PDF is rendered from a copy of the report HTML
+with each `<math>` rewritten as styled spans (sup/sub, stacked
+integral limits, fraction bars, radicals) by
+`tunnel_session.mathml_to_html`; the delivered HTML keeps real
+MathML untouched. `report_skipped_reason` is only
 for a report intentionally not generated (no votes/no run folder).
 
 `tunnel/notify.json` — stop flow / space → send-files worker:

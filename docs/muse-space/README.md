@@ -6,7 +6,7 @@ laptop server, no Cloudflare account, and no external AI API key.
 
 A teacher opens one Muse space to:
 
-- **Create question sets** with full simple-ars 1.5.1 coverage: choice /
+- **Create question sets** with full simple-ars 1.6.0 coverage: choice /
   text / scoreboard questions, subtitles, fixed join code, language
   (`en` / `zh-TW` / `bilingual`), named or anonymous audience, theme
   colors, font and logo, `hide_results`, AI `sort_answers`, timed /
@@ -124,7 +124,7 @@ behind each choice.
   hooks, and fullstack spaces with localhost HTTP access from space
   actions. The build procedure verifies each assumption before relying on
   it.
-- simple-ars **1.5.1** (math formulas, picture questions/options, zip
+- simple-ars **1.6.0** (math formulas, picture questions/options, zip
   bundles, healthz+echo self-test contract; on top of the 1.2+ `--ai openai` provider and the 1.2.1
   localhost proxy fix). Install from the git clone
   (`pip install -e ./simple-ars`). simple-ars is not on PyPI;
@@ -142,9 +142,9 @@ behind each choice.
 - The free tunnel is a raw TCP tunnel, so student traffic is plain
   **HTTP, unencrypted** (see architecture.md for why, and the trade-off).
 - AI grouping and name checks through Muse update in steps of
-  **~15–35 s** (vs. a few seconds for a hosted API), and
-  placeholder/guest names resolve on their own once name checks
-  finish. Live word clouds update in bigger steps; the final pass
+  **~15–35 s** (vs. a few seconds for a hosted API); names show at
+  once when name check is off (the space default for school
+  classes). Live word clouds update in bigger steps; the final pass
   on Stop still covers everything.
 - Building takes a while and Muse may ask approval cards along the
   way (running the cloned code, tunnel requests) — stay present

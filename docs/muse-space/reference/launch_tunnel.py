@@ -53,6 +53,21 @@ Note: rebuilding restarts the engine, which creates a fresh runs/<ts>/
 folder per attempt; only the final, published attempt's folder is the
 session's results (stop/report packaging already picks the newest).
 
+Update check (simple-ars 1.6.0+, decisions Q47): the engine checks
+once at start, in the background, whether a newer release exists by
+fetching https://raw.githubusercontent.com/samsonchen/simple-ars/main/pyproject.toml
+(host raw.githubusercontent.com, 3 s timeout, silent on any failure,
+never updates anything). This launcher deliberately does NOT pass
+--no-update-check and clears SIMPLE_ARS_NO_UPDATE_CHECK, so the check
+runs: in Muse the new host may raise one permission card — the space
+starting panel tells the teacher to choose "always allow" for it.
+When a newer release exists the engine prints
+UPDATE_AVAILABLE_JSON {"current": ..., "latest": ...}; EngineRun
+records that to tunnel/update-available.json (cleared at each launch)
+for tunnel_session/relay to surface as status update_available, and
+the line also stays in the session log. Silence is ambiguous (up to
+date vs blocked), so nothing is recorded then.
+
 Usage:
   launch_tunnel.py --check [questions.yaml]   # verify only, opens nothing
   launch_tunnel.py [questions.yaml]           # tunnel + engine, Ctrl-C stops
@@ -66,6 +81,7 @@ ROOT = Path(__file__).resolve().parent
 ENGINE_PORT = int(os.environ.get("ENGINE_PORT", "8000"))
 BRIDGE_PORT = int(os.environ.get("BRIDGE_PORT", os.environ.get("MUSE_AI_BRIDGE_PORT", "8200")))
 DEFAULT_YAML = ROOT / "questions" / "sample.yaml"
+UPDATE_AVAILABLE_FILE = ROOT / "tunnel" / "update-available.json"
 
 # --- tunnel link gate tuning (bounded added startup time) ---
 LINK_GATE_MAX_TUNNELS = 3        # total tunnel+engine builds, first included
@@ -95,6 +111,10 @@ def fixed_env() -> dict:
     env["SIMPLE_ARS_AI_BASE_URL"] = f"http://127.0.0.1:{BRIDGE_PORT}/v1"
     env["SIMPLE_ARS_AI_MODEL"] = "muse"
     env["SIMPLE_ARS_AI_TIMEOUT"] = "300"
+    # Keep the engine's update check ON (see module docstring): the
+    # teacher should get the raw.githubusercontent.com permission
+    # card once and always-allow it, and learn about new releases.
+    env.pop("SIMPLE_ARS_NO_UPDATE_CHECK", None)
     return env
 
 def port_free(port: int) -> bool:
@@ -102,6 +122,7 @@ def port_free(port: int) -> bool:
         return s.connect_ex(("127.0.0.1", port)) != 0
 
 def engine_cmd(yaml_path: Path, public_url: str | None) -> list[str]:
+    # No --no-update-check: the start-up version check stays on.
     cmd = [str(ROOT / "venv" / "bin" / "python"), "-m", "simple_ars",
            str(yaml_path), "--port", str(ENGINE_PORT), "--ai", "openai"]
     if public_url:
@@ -126,6 +147,9 @@ def check(yaml_path: Path) -> int:
     print(f"proxy env present: {'yes' if env.get('https_proxy') or env.get('HTTPS_PROXY') else 'NO — tunnel will likely fail from this shell'}")
     print("engine command would be:")
     print("  " + " ".join(engine_cmd(yaml_path, "https://<pinggy-url>")))
+    print("update check: ON (engine fetches raw.githubusercontent.com "
+          "at start; marker UPDATE_AVAILABLE_JSON if a newer release "
+          "exists, silent otherwise)")
     print(f"link gate: GET /api/healthz + POST /api/echo through the public "
           f"tunnel URL before links are published (up to "
           f"{LINK_GATE_MAX_TUNNELS} tunnel attempts, {LINK_GATE_BUDGET_S:.0f}s budget)")
@@ -356,6 +380,9 @@ class EngineRun:
 
     def _read(self):
         for line in self.proc.stdout:
+            marker = re.match(r"UPDATE_AVAILABLE_JSON (\{.*\})", line)
+            if marker:
+                self._record_update_available(marker.group(1))
             m = re.match(r"Audience:\s+(https?://\S+)", line)
             if m:
                 self.audience_url = m.group(1)
@@ -364,6 +391,27 @@ class EngineRun:
                     self._buffered.append(line)
                 else:
                     print(line, end="", flush=True)
+
+    @staticmethod
+    def _record_update_available(raw_json: str) -> None:
+        """Persist the engine's update marker for tunnel_session/relay.
+        It can arrive after links are published (background check), so
+        the relay merges this file into the running status. The marker
+        line itself also streams to the session log unchanged."""
+        try:
+            data = json.loads(raw_json)
+            if not (isinstance(data, dict)
+                    and isinstance(data.get("current"), str)
+                    and isinstance(data.get("latest"), str)):
+                return
+            UPDATE_AVAILABLE_FILE.parent.mkdir(parents=True, exist_ok=True)
+            tmp = UPDATE_AVAILABLE_FILE.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(
+                {"current": data["current"], "latest": data["latest"],
+                 "seen_at": time.time()}), encoding="utf-8")
+            tmp.rename(UPDATE_AVAILABLE_FILE)
+        except Exception:
+            pass  # a failed record must never disturb the class
 
     def publish(self):
         with self._lock:
@@ -442,6 +490,7 @@ def main() -> int:
     if check(yaml_path) != 0:
         return 1
     env = fixed_env()
+    UPDATE_AVAILABLE_FILE.unlink(missing_ok=True)  # stale marker, prior class
     attempts: list = []
     deadline = time.time() + LINK_GATE_BUDGET_S
     tunnel = None

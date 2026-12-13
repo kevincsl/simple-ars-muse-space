@@ -17,7 +17,8 @@ egress-proxy credentials. It records requests as JSON files under
 tunnel/; Muse hooks poll those files and wake a worker agent, which
 does the privileged work and reports state back through this API.
 
-Endpoints include POST /yaml/export / /yaml/import / /yaml/send converting
+Endpoints include GET /version (core engine version, cached),
+POST /yaml/export / /yaml/import / /yaml/send converting
 between a space question set and simple-ars YAML (PyYAML, a
 simple-ars dependency — run this with the instance venv's python, as
 ars-relay.service does), POST /bundle/export / /bundle/import /
@@ -25,7 +26,9 @@ ars-relay.service does), POST /bundle/export / /bundle/import /
 figures/<stem>/... + logos/...; plain YAML when a set has no
 pictures/logo), and a content-addressed asset store under assets/
 (POST /assets, GET /assets/<sha256>.<ext>, POST /assets/get) holding
-question/option pictures and theme logos. Sets carry `math: bool`,
+question/option pictures and theme logos. Sets carry `math: bool`, `nameCheck: bool` (space default
+false for school teachers; YAML `name_check`, written explicitly
+for named sets, omitted for anonymous),
 question `image` / `optionImages` asset refs ("asset:<sha256>.<ext>"),
 and theme `logo` asset refs. The relay deliberately has no QR
 endpoint: student QR/join code belong on the original presenter
@@ -51,6 +54,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import time
 import unicodedata
 import zipfile
@@ -80,6 +84,43 @@ _MAX_BODY_BYTES = 300 * 1024 * 1024  # bundle zips carry pictures
 
 def log(*args):
     print(time.strftime("%H:%M:%S"), *args, flush=True)
+
+
+_ENGINE_VERSION = None  # cached once known; "unknown" is not cached
+
+
+def engine_version() -> str:
+    """Installed simple-ars version for GET /version (space header).
+
+    Sourced from the venv package metadata (the relay runs with the
+    venv python; this equals `venv/bin/simple-ars --version` without
+    spawning the engine per request), falling back to running that
+    binary when metadata is unavailable (relay started with another
+    python). Cached after the first success. Any failure returns
+    "unknown" — the space hides/shows-unknown, never breaks.
+    """
+    global _ENGINE_VERSION
+    if _ENGINE_VERSION:
+        return _ENGINE_VERSION
+    version = None
+    try:
+        from importlib.metadata import version as _pkg_version
+        version = _pkg_version("simple-ars")
+    except Exception:
+        version = None
+    if not version:
+        binary = WORKDIR / "venv" / "bin" / "simple-ars"
+        try:
+            proc = subprocess.run([str(binary), "--version"], timeout=10,
+                                  capture_output=True, text=True)
+            match = re.search(r"(\d+(?:\.\d+)+)", proc.stdout or "")
+            version = match.group(1) if proc.returncode == 0 and match else None
+        except Exception:
+            version = None
+    if version:
+        _ENGINE_VERSION = str(version)
+        return _ENGINE_VERSION
+    return "unknown"
 
 
 # --- asset store (pictures + logos, content-addressed) --------------------
@@ -264,7 +305,7 @@ def _yaml_image_path(ref_or_path, stem, *, logo=False):
     return str(ref_or_path)
 
 
-def build_yaml(title, subtitle, language, code, questions, audience="named", theme=None, append_scoreboard=True, math=False, stem="ars-set") -> str:
+def build_yaml(title, subtitle, language, code, questions, audience="named", theme=None, append_scoreboard=True, math=False, stem="ars-set", name_check=False) -> str:
     """Render a space question set as a simple-ars YAML question file.
 
     Space answers are 0-based; YAML answers are 1-based. A final
@@ -272,7 +313,12 @@ def build_yaml(title, subtitle, language, code, questions, audience="named", the
     ends with one. Picture/logo asset refs become upstream paths
     figures/<stem>/<hash>.<ext> / logos/<hash>.<ext> (the caller
     materializes the files next to the YAML); math emits `math: true`.
+    Named sets write `name_check: true/false` explicitly either way
+    (space default false, simple-ars default true — the file must say
+    which); anonymous sets omit it (upstream ignores it with a warning).
     """
+    if not isinstance(name_check, bool):
+        raise ValueError("name_check must be true or false")
     lines = [f"title: {yaml_str(title)}"]
     if subtitle:
         lines.append(f"subtitle: {yaml_str(subtitle)}")
@@ -280,6 +326,8 @@ def build_yaml(title, subtitle, language, code, questions, audience="named", the
         lines.append(f"code: {yaml_str(code)}")
     lines.append(f"language: {language}")
     lines.append(f"audience: {audience}")
+    if audience == "named":
+        lines.append(f"name_check: {'true' if name_check else 'false'}")
     if math:
         lines.append("math: true")
     if theme and (any(theme.get(k) for k in ("accent", "background", "text", "logo")) or theme.get("font") not in (None, "", "sans")):
@@ -353,7 +401,7 @@ _LANGUAGES = ("en", "zh-TW", "bilingual")
 _AUDIENCES = ("anonymous", "named")
 _QUESTION_TYPES = ("choice", "text", "scoreboard")
 _TOP_KEYS = {"title", "subtitle", "code", "language", "audience", "theme",
-             "questions", "math"}
+             "questions", "math", "name_check"}
 _QUESTION_KEYS = {"id", "type", "title", "subtitle", "options", "answer",
                   "hide_results", "sort_answers", "time_limit", "image"}
 _THEME_KEYS = {"accent", "background", "text", "font", "logo"}
@@ -468,7 +516,7 @@ def _validate_time_limit(value, label):
     raise ValueError(f"{label}.time_limit must be seconds or [read, answer]")
 
 
-def parse_yaml_set(text, assets=None):
+def parse_yaml_set(text, assets=None, *, name_check_default=True):
     """simple-ars YAML -> (space set dict, warnings).
 
     Raises ValueError with a teacher-readable message. Missing
@@ -480,6 +528,12 @@ def parse_yaml_set(text, assets=None):
     to asset refs through `assets` ({relative_path: asset_ref} or a
     [{path, asset_ref}] list); a referenced picture with no supplied
     asset is a clear error naming it, never a silent drop.
+    `name_check` absent uses `name_check_default`: True for imports
+    (the simple-ars default, preserved so an imported talk keeps its
+    name check), False for AI proposals (space-created sets default
+    to no name check for school teachers). An explicit true/false is
+    always preserved as `nameCheck`; anonymous + name_check warns,
+    exactly like upstream.
     """
     assets = normalize_assets_mapping(assets)
     missing = []
@@ -521,6 +575,12 @@ def parse_yaml_set(text, assets=None):
     math = data.get("math", False)
     if not isinstance(math, bool):
         raise ValueError("math must be true or false")
+    name_check = data.get("name_check", name_check_default)
+    if not isinstance(name_check, bool):
+        raise ValueError("name_check must be true or false")
+    if "name_check" in data and audience != "named":
+        warnings.append("name_check only matters with `audience: named`; "
+                        "it is ignored here")
     theme = _validate_theme(data.get("theme"), warnings,
                             assets=assets, missing=missing)
 
@@ -639,6 +699,7 @@ def parse_yaml_set(text, assets=None):
         raise _missing_pictures_error(missing)
     return ({"name": title, "subtitle": subtitle, "code": code,
              "language": language, "audience": audience, "math": math,
+             "nameCheck": name_check,
              "theme": theme, "questions": questions}, warnings)
 
 
@@ -668,6 +729,17 @@ def _validate_set_payload(payload):
     math = payload.get("math", False)
     if not isinstance(math, bool):
         raise ValueError("math must be true or false")
+    # Space payloads: absent nameCheck means the space default false
+    # (school teachers; existing stored sets without the field export
+    # as false). Unlike YAML import, never default true here.
+    if "nameCheck" in payload:
+        name_check = payload["nameCheck"]
+    elif "name_check" in payload:
+        name_check = payload["name_check"]
+    else:
+        name_check = False
+    if not isinstance(name_check, bool):
+        raise ValueError("nameCheck must be true or false")
     theme = _validate_theme(payload.get("theme"), [], for_export=True)
     if theme.get("logo"):
         require_asset_file(theme["logo"], logo=True, label="theme.logo")
@@ -750,6 +822,7 @@ def _validate_set_payload(payload):
                           "time_limit_sec": time_limit})
     return {"title": title, "subtitle": subtitle, "language": language,
             "audience": audience, "code": code, "math": math,
+            "name_check": name_check,
             "theme": theme, "questions": questions,
             "picture_refs": collect_picture_refs(questions),
             "logo_ref": theme.get("logo") or ""}
@@ -760,7 +833,8 @@ def _render_validated(validated, stem):
                       validated["language"], validated["code"] or None,
                       validated["questions"], audience=validated["audience"],
                       theme=validated["theme"], append_scoreboard=False,
-                      math=validated["math"], stem=stem)
+                      math=validated["math"], stem=stem,
+                      name_check=validated["name_check"])
 
 
 def export_yaml(payload, stem=None):
@@ -952,6 +1026,15 @@ def tunnel_request(payload):
     math = payload.get("math", False)
     if not isinstance(math, bool):
         return {"ok": False, "error": "math must be true or false"}
+    # Absent nameCheck = space default false (see _validate_set_payload).
+    if "nameCheck" in payload:
+        name_check = payload["nameCheck"]
+    elif "name_check" in payload:
+        name_check = payload["name_check"]
+    else:
+        name_check = False
+    if not isinstance(name_check, bool):
+        return {"ok": False, "error": "nameCheck must be true or false"}
     theme = payload.get("theme") or {}
     # The engine resolves figures/<stem>/ and logos/ relative to the
     # YAML file, which is always tunnel/questions.yaml, so the stem
@@ -968,7 +1051,8 @@ def tunnel_request(payload):
                                payload.get("language") or "zh-TW",
                                payload.get("code"), questions,
                                audience=payload.get("audience") or "named",
-                               theme=theme, math=math, stem=stem)
+                               theme=theme, math=math, stem=stem,
+                               name_check=name_check)
     except ValueError as e:
         return {"ok": False, "error": str(e)}
     TUNNEL_DIR.mkdir(parents=True, exist_ok=True)
@@ -982,6 +1066,10 @@ def tunnel_request(payload):
     qpath.write_text(yaml_text, encoding="utf-8")
     req = {"action": "start", "title": title, "yaml": str(qpath),
            "requested_at": time.time()}
+    # Record the start time here, at request receipt — not in the
+    # worker, which may never run the start if Stop is pressed within
+    # one hook poll. stop() only reports run folders newer than this.
+    _write("session-started.json", {"requested_at": req["requested_at"]})
     _write("request.json", req)
     _write("status.json", {"state": "starting", "title": title,
                            "requested_at": req["requested_at"]})
@@ -1116,16 +1204,38 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.path == "/healthz":
                 return self._send(200, {"ok": True})
+            if self.path == "/version":
+                return self._send(200, {"version": engine_version()})
             if self.path == "/tunnel/status":
-                return self._send(200, _read("status.json") or {"state": "idle"})
+                status = _read("status.json") or {"state": "idle"}
+                # The engine's update check runs in the background and
+                # its UPDATE_AVAILABLE_JSON marker can arrive after the
+                # running status was posted; the launcher records it in
+                # tunnel/update-available.json (cleared at each start).
+                # Merge it here so the space sees it whenever it lands.
+                # Silence means up-to-date OR check blocked — the space
+                # starting-panel hint covers the permission card.
+                if (status.get("state") == "running"
+                        and not status.get("update_available")):
+                    found = _read("update-available.json")
+                    if (isinstance(found, dict)
+                            and isinstance(found.get("current"), str)
+                            and isinstance(found.get("latest"), str)):
+                        status = {**status, "update_available": {
+                            "current": found["current"],
+                            "latest": found["latest"]}}
+                return self._send(200, status)
             if self.path == "/ai/status":
                 status = _read("ai-status.json") or {"state": "idle"}
                 # A proposal with pictures carries assets:
                 # [{path, asset_ref}] mapping YAML paths to store refs.
                 if status.get("state") == "proposal_ready" and status.get("proposal_yaml"):
                     try:
+                        # AI proposal: absent name_check is the space
+                        # default false, not the import default true.
                         proposal_set, warnings = parse_yaml_set(
-                            status["proposal_yaml"], assets=status.get("assets"))
+                            status["proposal_yaml"], assets=status.get("assets"),
+                            name_check_default=False)
                         status = {**status, "proposal_set": proposal_set,
                                   "warnings": warnings}
                     except ValueError as e:
@@ -1137,7 +1247,8 @@ class Handler(BaseHTTPRequestHandler):
                     try:
                         pset, pwarn = parse_yaml_set(
                             preserved["proposal_yaml"],
-                            assets=preserved.get("assets") or status.get("assets"))
+                            assets=preserved.get("assets") or status.get("assets"),
+                            name_check_default=False)
                         status["preserved_proposal_set"] = pset
                         status["preserved_warnings"] = pwarn
                     except ValueError:

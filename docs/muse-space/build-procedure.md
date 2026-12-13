@@ -50,10 +50,10 @@ cd ~/workspace/ars-muse-space
 git clone https://github.com/samsonchen/simple-ars
 python3 -m venv venv
 ./venv/bin/pip install -e ./simple-ars weasyprint
-./venv/bin/simple-ars --version   # expect 1.5.1
+./venv/bin/simple-ars --version   # expect 1.6.0
 ```
 
-simple-ars must be **1.5.1** (math formulas, picture
+simple-ars must be **1.6.0** (math formulas, picture
 questions/options, zip bundles, healthz+echo self-test contract; includes the 1.2+ `--ai openai`
 provider and the 1.2.1 localhost proxy fix). Install from the git
 clone as above. simple-ars is not on PyPI; always install from the
@@ -422,6 +422,26 @@ unverified rather than substituting a local-only check silently.
 Report results to the teacher honestly, including anything that
 could only be verified partially (e.g. phone join).
 
+## Updating simple-ars in Muse
+
+When the space reports a newer simple-ars version (the engine's
+start-up update check), update between classes — **never during a
+class**:
+
+```bash
+git -C simple-ars pull
+./venv/bin/pip install -e ./simple-ars
+./venv/bin/simple-ars --version   # expect the new version
+sudo systemctl restart ars-relay  # GET /version caches the version
+```
+
+The reinstall matters: an editable install records the version (and
+dependencies) at install time, so after a plain `git pull` the
+engine still reports the old version, the update notice keeps
+coming back, and new dependencies are missing. If the update
+changes question-file format or behavior, re-run the Stage 7 test
+checklist before the next class.
+
 ## Running a second instance / test isolation
 
 A second instance (practice, test, another language) can run
@@ -542,7 +562,7 @@ on 2026-12-11/12. Treat the pieces as follows:
   scrape audience-page markup), and `simple-ars-report`. If log
   wording, flags, schema, or bundle layout change, update the
   parser/launcher/relay and re-run Stage 7. Pin the tested version
-  (1.5.1) in your report to the teacher.
+  (1.6.0) in your report to the teacher.
 - **When something breaks after a platform upgrade**, check in
   this order: healthz endpoints → hook enablement/logs → relay
   status files → `tunnel/session.log` → space action errors. Most

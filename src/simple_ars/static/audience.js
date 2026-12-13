@@ -84,20 +84,24 @@ function visiblePoll(fn, ms) {
   return tick;
 }
 
-// Pictures ahead (decisions.md Q42): one at a time, none while the tab is hidden; the browser cache keeps them.
+// Pictures ahead (decisions.md Q42, Q44): this question's own, then the next question's, also during the vote;
+// one at a time, none while the tab is hidden; the browser cache keeps them. A failed one is tried again only
+// when a later poll asks for it. Once every next picture is in, polls carry `X-ARS-Ready: <next_key>`.
 const loaded = new Set();
-let toLoad = [], loading = false;
+let toLoad = [], loading = false, inFlight = null;
 async function loadPictures(urls) {
-  toLoad = [...new Set(urls)].filter((u) => u && !loaded.has(u));
+  toLoad = [...new Set(urls)].filter((u) => u && u !== inFlight && !loaded.has(u));
   if (loading) return;
   loading = true;
   while (toLoad.length) {
     while (document.hidden) await new Promise((res) => document.addEventListener("visibilitychange", res, { once: true }));
-    const u = toLoad.shift();
+    const u = inFlight = toLoad.shift();
     if (await new Promise((res) => { const i = new Image(); i.onload = () => res(true); i.onerror = () => res(false); i.src = u; })) loaded.add(u);
+    inFlight = null;
   }
   loading = false;
 }
+const readyKey = (d) => (d && d.next_key && (d.next_pictures || []).every((u) => loaded.has(u)) ? d.next_key : null);
 
 // ---------- pictures: shown in proportion, never enlarged, at most `vh` of the screen high ----------
 function picture(p, vh) {
@@ -237,12 +241,15 @@ function drawCountdown() {
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) startCountdown(); else { clearInterval(countdownTimer); countdownTimer = null; } });
 
+const ahead = (q) => loadPictures([q.image && q.image.url, ...(q.option_images || []).map((p) => p && p.url), ...(S.next_pictures || [])]);
 async function refresh() {
   const h = headers();
   if (etag && haveUI) h["If-None-Match"] = etag;
+  const rk = readyKey(S); // a 304 has no body: the last state's next_key and next_pictures still hold
+  if (rk) h["X-ARS-Ready"] = rk;
   const sent = performance.now();
   const r = await fetchT(`/api/q/${token}/state${haveUI ? "" : "?ui=1"}`, { headers: h, cache: "no-store", credentials: "same-origin" });
-  if (r.status === 304) return;
+  if (r.status === 304) { if (S && S.question) ahead(S.question); return; }
   if (!r.ok && r.status !== 404) throw new Error(`HTTP ${r.status}`); // e.g. a Cloudflare 429/5xx page: try again next poll
   const data = await r.json();
   if (data.ui) { UI = data.ui; haveUI = true; }
@@ -287,7 +294,7 @@ function render() {
   // an unsent answer is dropped. On the title page there is nowhere to go, so stay.
   if (S.current && S.current.token) { location.replace(`/q/${S.current.token}`); return; }
   const q = S.question;
-  loadPictures([q.image && q.image.url, ...(q.option_images || []).map((p) => p && p.url), ...(S.next_pictures || [])]);
+  ahead(q);
   const tk = [q.title, q.subtitle, !!q.title_rich, JSON.stringify(q.image || null)].join("\u0001");
   if (tk !== titleKey) {
     titleKey = tk;

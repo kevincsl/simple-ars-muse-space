@@ -124,8 +124,10 @@ async function pollCurrent() {
     const c0 = new AbortController();
     const t = setTimeout(() => c0.abort(), 10000); // give up after 10s; the next poll tries again
     const h = getDevice() ? { "X-ARS-Device": getDevice() } : {};
+    if (next.key && next.urls.every((u) => loaded.has(u))) h["X-ARS-Ready"] = next.key;
     const r = await fetch("/api/current", { cache: "no-store", credentials: "same-origin", headers: h, signal: c0.signal }).finally(() => clearTimeout(t));
     const c = await r.json();
+    next = { key: c.next_key || null, urls: c.next_pictures || [] };
     if (named && "me" in c) {
       me = c.me || null;
       if (!(me && me.can_change)) editing = false;
@@ -134,21 +136,24 @@ async function pollCurrent() {
     }
     // Follow the presenter, but a guest still without a usable name stays here to type it first.
     if (c.token && !needsName()) location.replace(`/q/${c.token}`);
-    else loadPictures(c.next_pictures || []); // on the title page: Q1's pictures
+    else loadPictures(next.urls); // on the title page: Q1's pictures
   } catch {}
 }
 
-// Pictures ahead (decisions.md Q42): one at a time, none while the tab is hidden; the browser cache keeps them.
+// Pictures ahead (decisions.md Q42, Q44): one at a time, none while the tab is hidden; the browser cache keeps them.
+// A failed one is tried again only when a later poll asks for it. Once every one of them is in, polls carry
+// `X-ARS-Ready: <next_key>`.
 const loaded = new Set();
-let toLoad = [], loading = false;
+let toLoad = [], loading = false, inFlight = null, next = { key: null, urls: [] };
 async function loadPictures(urls) {
-  toLoad = [...new Set(urls)].filter((u) => u && !loaded.has(u));
+  toLoad = [...new Set(urls)].filter((u) => u && u !== inFlight && !loaded.has(u));
   if (loading) return;
   loading = true;
   while (toLoad.length) {
     while (document.hidden) await new Promise((res) => document.addEventListener("visibilitychange", res, { once: true }));
-    const u = toLoad.shift();
+    const u = inFlight = toLoad.shift();
     if (await new Promise((res) => { const i = new Image(); i.onload = () => res(true); i.onerror = () => res(false); i.src = u; })) loaded.add(u);
+    inFlight = null;
   }
   loading = false;
 }

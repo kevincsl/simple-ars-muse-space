@@ -3,7 +3,8 @@
 Builds its own question file and pictures in a temporary folder, runs the app on 127.0.0.1:8798 (no tunnel,
 no AI), and checks with a 390x844 phone: picture size and shape, lettered option tiles in 2 columns, tap a
 picture to zoom (never a vote), closing the zoom view, choosing by the white area beside a tall picture or by
-the letter area, loading one question ahead only when allowed, page size, and that a file without pictures
+the letter area, loading one question ahead (during the vote too) and sending X-ARS-Ready once every next
+picture is loaded (never while one failed), page size, and that a file without pictures
 looks as before. A 1280x720 presenter page
 checks the projector: nothing outside the stage, QR code visible, question picture right of the title,
 letters on tiles and bars, a small picture in each picture option's bar, every picture loaded at start.
@@ -189,10 +190,26 @@ async def main():
         ctx = await browser.new_context(viewport=VIEW, is_mobile=True, has_touch=True)
         phone = await ctx.new_page()
         seen: list[str] = []
-        phone.on("request", lambda r: seen.append(r.url.removeprefix(BASE)) if "/pic/" in r.url else None)
+        polls: list[tuple[str, str | None]] = []  # (path, X-ARS-Ready) of every state/current poll
+
+        def on_request(r):
+            path = r.url.removeprefix(BASE)
+            if "/pic/" in r.url:
+                seen.append(path)
+            elif path.startswith("/api/current") or "/state" in path:
+                polls.append((path, r.headers.get("x-ars-ready")))
+        phone.on("request", on_request)
 
         def got():
             return set(seen)
+
+        async def state_of():
+            tok = engine.token_for(engine.current.id) if engine.current else None
+            return (await client.get(f"/api/q/{tok}/state" if tok else "/api/current")).json()
+
+        async def ready_count():
+            r = await client.get("/api/presenter/state", headers={"X-ARS-Key": engine.presenter_key})
+            return (r.json().get("preload") or {}).get("ready")
 
         # ---- projector: every picture loaded at start ----
         pctx = await browser.new_context(viewport=STAGE)
@@ -208,6 +225,9 @@ async def main():
         await phone.goto(f"{BASE}/join?code=4321")
         await phone.wait_for_timeout(3000)
         check("title page: Q1's pictures loaded ahead", got() == urls[0], sorted(got()))
+        key1 = (await state_of()).get("next_key")
+        check("title page: later polls carry X-ARS-Ready with Q1's key",
+              bool(key1) and polls[-1][1] == key1, (key1, polls[-2:]))
 
         # ---- Q1, idle then voting: picture, letters, 2 columns ----
         await act("next")
@@ -289,7 +309,15 @@ async def main():
         await phone.wait_for_timeout(1500)
         check("vote: arrived", [v.option for v in engine.session.votes.values()] == [1])
         await phone.wait_for_timeout(2500)
-        check("voting: next question's pictures not loaded", got() == urls[0], sorted(got() - urls[0]))
+        check("voting: Q2's pictures loaded during the vote, nothing further", got() == urls[0] | urls[1],
+              sorted(got() ^ (urls[0] | urls[1])))
+        first = {u: seen.index(u) for u in got()}
+        check("voting: Q1's own pictures requested before Q2's",
+              max(first[u] for u in urls[0]) < min(first[u] for u in urls[1] - urls[0]))
+        key2 = (await state_of()).get("next_key")
+        check("voting: polls carry X-ARS-Ready with Q2's key", bool(key2) and polls[-1][1] == key2,
+              (key2, polls[-2:]))
+        check("voting: presenter counts the phone as ready", await ready_count() == 1, await ready_count())
 
         # ---- stopped: own result with the letter; Q2's pictures load ----
         await act("stop")
@@ -311,7 +339,7 @@ async def main():
         check("Q2: only the picture option has a picture", await phone.locator(".tile .pic").count() == 1)
         await act("start")
         await phone.wait_for_timeout(3000)
-        check("Q2 voting: Q3's picture not loaded", got() == urls[0] | urls[1], sorted(got()))
+        check("Q2 voting: Q3's picture loaded, nothing further", got() == urls[0] | urls[1] | urls[2], sorted(got()))
         await act("stop")
         await phone.wait_for_timeout(3500)
         result = await phone.locator("#content").text_content() or ""
@@ -324,9 +352,30 @@ async def main():
         check("shared figure downloaded once by the phone", phone_downloads.count(shared) == 1,
               f"{phone_downloads.count(shared)} downloads")
 
-        # ---- extreme shapes ----
+        # ---- Q3, with Q4's picture failing: no X-ARS-Ready, tried again at most once per poll ----
+        # (Routing turns the browser cache off, so this comes after the shared-figure check.)
+        bad = next(iter(urls[3]))
+
+        async def fail(route):
+            await route.abort()
+        await ctx.route(f"{BASE}{bad}", fail)
         await act("next")
-        await phone.wait_for_timeout(3000)
+        await phone.wait_for_timeout(2000)
+        n_polls, n_seen = len(polls), len(seen)
+        await phone.wait_for_timeout(6500)
+        window_polls = polls[n_polls:]
+        tries = seen[n_seen:].count(bad)
+        check("failing picture: no X-ARS-Ready sent", all(h is None for _, h in window_polls), window_polls)
+        check("failing picture: tried again, at most once per poll", 1 <= tries <= len(window_polls),
+              f"{tries} tries, {len(window_polls)} polls")
+        check("failing picture: presenter counts no phone ready", await ready_count() == 0)
+        await ctx.unroute(f"{BASE}{bad}", fail)
+        await phone.wait_for_timeout(4500)
+        key3 = (await state_of()).get("next_key")
+        check("failing picture: once it loads, polls carry X-ARS-Ready", bool(key3) and polls[-1][1] == key3,
+              (key3, polls[-2:]))
+
+        # ---- extreme shapes ----
         ok, info = await picture_shape(phone, ".qpic img", 300 / 2000)
         check("tall strip: within 40% height, in proportion", ok, info)
         await stage_ok(pres, "tall-idle")

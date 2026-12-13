@@ -103,23 +103,18 @@ def test_next_pictures_window(app_pictures, engine_pictures):
     qs = engine_pictures.qfile.questions
     assert current(app_pictures)["next_pictures"] == store.urls(qs[0])  # title page: Q1
     engine_pictures.action("next", None)
-    assert "next_pictures" not in current(app_pictures)  # q1 idle
+    assert current(app_pictures)["next_pictures"] == store.urls(qs[1])  # q1 idle
     engine_pictures.action("start", engine_pictures.session.id)
-    assert "next_pictures" not in current(app_pictures)  # voting
+    assert current(app_pictures)["next_pictures"] == store.urls(qs[1])  # voting
     engine_pictures.action("stop", engine_pictures.session.id)
     assert current(app_pictures)["next_pictures"] == store.urls(qs[1])
     old = engine_pictures.token_for("q1")
     engine_pictures.action("next", engine_pictures.session.id)
     c = TestClient(app_pictures)
-    assert "next_pictures" not in c.get(f"/api/q/{old}/state").json()  # q2 idle: position-based
-    engine_pictures.action("start", engine_pictures.session.id)
-    engine_pictures.action("stop", engine_pictures.session.id)
-    # q2 stopped: next is q3 (no pictures) -> nothing to preload
+    # q2: next is q3 (no pictures) -> nothing to preload
     assert "next_pictures" not in c.get(f"/api/q/{old}/state").json()
     engine_pictures.action("next", engine_pictures.session.id)
-    engine_pictures.action("start", engine_pictures.session.id)
-    engine_pictures.action("stop", engine_pictures.session.id)
-    assert "next_pictures" not in current(app_pictures)  # last question stopped
+    assert "next_pictures" not in current(app_pictures)  # last question
 
 
 def test_shared_figure_is_one_url(engine_pictures):

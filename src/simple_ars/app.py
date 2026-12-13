@@ -18,6 +18,7 @@ from .grouping import MAX_FAILURES
 from .i18n import ui_strings
 from .identity import client_ip, is_https, new_device_id, read_device, set_device_cookie
 from .pictures import PictureStore
+from .preload import PreloadTracker, next_key
 from .qr import qr_svg
 from .state import ActionError, Engine, VoteError
 from .theme import theme_css
@@ -69,15 +70,10 @@ def with_pictures(store: PictureStore, q, d: dict) -> dict:
 
 
 def next_pictures(engine: Engine, store: PictureStore) -> list[str]:
-    """Pictures phones may fetch ahead: the next question's, but only on the title page, on a scoreboard
-    item or once the current question is stopped. Never further ahead."""
+    """Pictures phones may fetch ahead: question 1's on the title page, otherwise the next question's,
+    in any state. Never further ahead."""
     qs = engine.qfile.questions
-    if engine.current is None:
-        nxt = 0
-    elif engine.current.type == "scoreboard" or (engine.session is not None and engine.session.state == "stopped"):
-        nxt = engine.current_index + 1
-    else:
-        return []
+    nxt = 0 if engine.current is None else engine.current_index + 1
     return store.urls(qs[nxt]) if 0 <= nxt < len(qs) else []
 
 
@@ -96,6 +92,8 @@ def create_app(engine: Engine, pictures: PictureStore | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     store = pictures if pictures is not None else PictureStore.load(engine.qfile.questions)[0]
     app.state.engine = engine
+    tracker = PreloadTracker()
+    app.state.preload = tracker
     lock = asyncio.Lock()
     app.state.lock = lock
 
@@ -205,12 +203,14 @@ def create_app(engine: Engine, pictures: PictureStore | None = None) -> FastAPI:
     @app.get("/api/current")
     async def current(request: Request) -> JSONResponse:
         """Where the presenter is; in named runs also the guest's own name, for the landing page."""
+        device, _ = read_device(request)
+        tracker.seen(device, request.headers.get("x-ars-ready"))
         body = current_info(engine)
         ahead = next_pictures(engine, store)
         if ahead:
             body["next_pictures"] = ahead
+            body["next_key"] = next_key(ahead)
         if engine.named:
-            device, _ = read_device(request)
             body["me"] = me(engine, device)
         return _json(body)
 
@@ -228,6 +228,7 @@ def create_app(engine: Engine, pictures: PictureStore | None = None) -> FastAPI:
         if q is None:
             return _json({"error": "unknown_question", "ui": ui_strings(engine.qfile.language)}, 404)
         device, from_cookie = read_device(request)
+        tracker.seen(device, request.headers.get("x-ars-ready"))
         new_device = None
         if device is None:
             device = new_device = new_device_id()
@@ -259,6 +260,7 @@ def create_app(engine: Engine, pictures: PictureStore | None = None) -> FastAPI:
         ahead = next_pictures(engine, store)
         if ahead:
             body["next_pictures"] = ahead
+            body["next_key"] = next_key(ahead)
         you = engine.quiz_result(q, device)
         if you is not None:
             body["you"] = you
@@ -345,10 +347,19 @@ def create_app(engine: Engine, pictures: PictureStore | None = None) -> FastAPI:
             return _json({"error": "forbidden"}, 403)
         async with lock:
             engine.check_deadline()
-        etag = f'"{engine.v}"'
+        ahead = next_pictures(engine, store)
+        preload = None
+        if ahead:
+            guests = set(engine.players.guests) if engine.named else None
+            ready, total = tracker.counts(next_key(ahead), guests)
+            preload = {"ready": ready, "total": total}
+        etag = f'"{engine.v}-{preload["ready"]}-{preload["total"]}"' if preload else f'"{engine.v}"'
         if _not_modified(request, etag):
             return Response(status_code=304, headers={**NO_STORE, "ETag": etag})
-        return _json(presenter_payload(engine, store), etag=etag)
+        payload = presenter_payload(engine, store)
+        if preload:
+            payload["preload"] = preload
+        return _json(payload, etag=etag)
 
     @app.post("/api/presenter/action")
     async def presenter_action(request: Request) -> JSONResponse:

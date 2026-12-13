@@ -1,6 +1,7 @@
 # simple_ars 具名課堂小測驗範例繁體中文版：一題微積分（`math: true`）和兩題附電路圖的電學題，
 # 圖取自題目卷。學生要輸入名字，所以每題之後會顯示「最快答對」，最後有排行榜。
-# 電路圖放在 questions/figures/sample-math-ee/，題目附圖用 `image:`。
+# 電路圖放在 questions/figures/sample-math-ee/，題目附圖用 `image:`。最後一題的選項只有圖，
+# 會顯示為 A、B、C，`answer:` 用編號指定。
 # 複製一份、修改、再用你的版本啟動：cp questions/sample-math-ee.zh-TW.yaml questions/my-class-quiz.yaml
 #   uv run simple-ars questions/my-class-quiz.yaml
 # 不啟動、只檢查檔案：uv run simple-ars --check questions/my-file.yaml
@@ -39,10 +40,13 @@ questions:
 
   - id: largest-ammeter
     type: choice
-    title: "下列電路圖中，燈泡、電池皆相同，哪一個電路中安培計的讀數最大？"
-    image: figures/sample-math-ee/q3-circuits.png
-    options: ["甲", "乙", "丙", "甲乙丙皆相同"]
-    answer: 3
+    title: "燈泡、電池皆相同，哪一個電路中安培計的讀數最大？"
+    options:            # 只有圖的選項顯示為 A、B、C；「三個都一樣」是 D
+      - image: figures/sample-math-ee/q3-a.png
+      - image: figures/sample-math-ee/q3-b.png
+      - image: figures/sample-math-ee/q3-c.png
+      - "三個都一樣"
+    answer: 3           # C，兩個燈泡並聯（圖的選項用編號指定答案）
 
   - id: final
     type: scoreboard

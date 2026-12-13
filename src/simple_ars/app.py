@@ -26,6 +26,8 @@ from .theme import theme_css
 STATIC = Path(__file__).parent / "static"
 NO_STORE = {"Cache-Control": "no-store"}
 ECHO_RE = re.compile(r"[A-Za-z0-9]{8,32}")  # /healthz?echo= answers only plain words like this
+NONCE_RE = re.compile(r"[A-Za-z0-9_-]{8,64}")  # POST /api/echo: the nonce a self-test sends
+ECHO_BODY_LIMIT = 256
 VOTE_BODY_LIMIT = 2048
 PRESENTER_COOKIE = "ars_pk"
 LOGO_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
@@ -33,6 +35,16 @@ LOGO_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", 
 SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
 IMMUTABLE = "public, max-age=31536000, immutable"
 STYLESHEET_LINK = re.compile(r'<link rel="stylesheet" href="/static/[a-z]+\.css">')
+
+
+def app_version() -> str:
+    """The installed simple-ars version, e.g. "1.5.0"."""
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return version("simple-ars")
+    except PackageNotFoundError:
+        return "unknown"
 
 
 def me(engine: Engine, device: str | None) -> dict | None:
@@ -168,6 +180,23 @@ def create_app(engine: Engine, pictures: PictureStore | None = None) -> FastAPI:
         # The Quick Tunnel test sends a random word through the tunnel and expects it back (tunnel.echo_test).
         word = echo if ECHO_RE.fullmatch(echo) else "ok"
         return PlainTextResponse(word, headers=NO_STORE)
+
+    # Self-test contract for launchers and tunnels (decisions.md Q45). Nothing about the run: no code, no counts.
+    @app.get("/api/healthz")
+    async def api_healthz() -> JSONResponse:
+        return JSONResponse({"ok": True, "version": app_version()}, headers=NO_STORE)
+
+    @app.post("/api/echo")
+    async def api_echo(request: Request) -> JSONResponse:
+        raw = await request.body()
+        try:
+            data = json.loads(raw) if len(raw) <= ECHO_BODY_LIMIT else None
+        except (ValueError, UnicodeDecodeError):
+            data = None
+        nonce = data.get("nonce") if isinstance(data, dict) else None
+        if not isinstance(nonce, str) or not NONCE_RE.fullmatch(nonce):
+            return JSONResponse({"error": "invalid"}, status_code=400, headers=NO_STORE)
+        return JSONResponse({"nonce": nonce}, headers=NO_STORE)
 
     @app.get("/")
     async def landing() -> Response:

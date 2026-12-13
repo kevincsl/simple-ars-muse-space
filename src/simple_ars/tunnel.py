@@ -118,7 +118,7 @@ async def edge_ip(host: str) -> str | None:
 
 async def echo_test(url: str, timeout: float = ECHO_TIMEOUT_S,
                     transport: httpx.AsyncBaseTransport | None = None) -> bool:
-    """Send a random word through the tunnel to our /healthz and check the same word comes back.
+    """POST a random nonce through the tunnel to our /api/echo and check the same nonce comes back.
 
     The request goes to an edge IP with the tunnel's name as Host and TLS server name (the certificate is
     still checked against that name). Retried until `timeout`.
@@ -133,11 +133,11 @@ async def echo_test(url: str, timeout: float = ECHO_TIMEOUT_S,
                 ip = await edge_ip(host)
             if ip is not None:
                 try:
-                    r = await client.get(f"https://{ip}/healthz", params={"echo": word}, headers={"Host": host},
-                                         extensions={"sni_hostname": host})
-                    if r.status_code == 200 and r.text.strip() == word:
+                    r = await client.post(f"https://{ip}/api/echo", json={"nonce": word}, headers={"Host": host},
+                                          extensions={"sni_hostname": host})
+                    if r.status_code == 200 and r.json().get("nonce") == word:
                         return True
-                except httpx.HTTPError:
+                except (httpx.HTTPError, ValueError, AttributeError):
                     pass
             await asyncio.sleep(1.0)
     return False

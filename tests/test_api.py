@@ -33,6 +33,27 @@ def test_healthz(app):
     assert phone(app).get("/healthz").text == "ok"
 
 
+def test_api_healthz_has_version_and_nothing_about_the_run(app):
+    from simple_ars.app import app_version
+
+    r = phone(app).get("/api/healthz")
+    assert r.status_code == 200 and r.json() == {"ok": True, "version": app_version()}
+    assert r.headers["cache-control"] == "no-store"
+
+
+def test_api_echo_returns_the_nonce(app):
+    c = phone(app)
+    r = c.post("/api/echo", json={"nonce": "Ab3_x-9QzK1m"})
+    assert r.status_code == 200 and r.json() == {"nonce": "Ab3_x-9QzK1m"}
+    assert r.headers["cache-control"] == "no-store"
+    for bad in [{"nonce": "short"}, {"nonce": "a" * 65}, {"nonce": "<b>hello</b>"}, {"nonce": 12345678},
+                {"other": "abcdefgh"}, ["abcdefgh"]]:
+        assert c.post("/api/echo", json=bad).status_code == 400
+    assert c.post("/api/echo", content=b"not json").status_code == 400
+    assert c.post("/api/echo", content=b'{"nonce": "abcdefgh", "pad": "' + b"x" * 300 + b'"}').status_code == 400
+    assert c.get("/api/echo").status_code == 405
+
+
 def test_healthz_echo_only_safe_words(app):
     c = phone(app)
     assert c.get("/healthz", params={"echo": "abc123def456"}).text == "abc123def456"

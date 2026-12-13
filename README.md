@@ -304,6 +304,22 @@ Good to know: phones reach the space through a free Pinggy tunnel (https://pingg
 
 Thanks to Kevin, a math teacher ([@kevincsl](https://github.com/kevincsl)), who first showed that simple-ars can run in Muse.
 
+## For AI agents and launchers: health check and echo
+
+If a script, launcher or AI agent starts simple-ars behind a tunnel (Cloudflare, ngrok, Pinggy, a reverse proxy) and needs to know it works, use these two endpoints instead of reading the pages. They need no key, are never cached, and say nothing about the run (no session code, no counts, no names).
+
+| Request | Answer |
+|---|---|
+| `GET <public-url>/api/healthz` | `200 {"ok": true, "version": "1.5.0"}`: the tunnel reaches a running simple-ars. |
+| `POST <public-url>/api/echo` with JSON `{"nonce": "<random>"}` | `200 {"nonce": "<the same>"}`: POST bodies (like votes) get through the tunnel unchanged. The nonce must be 8 to 64 characters of `A-Z a-z 0-9 _ -`; anything else gets `400 {"error": "invalid"}`. |
+
+```bash
+curl -s https://<public-url>/api/healthz
+curl -s -X POST -H 'Content-Type: application/json' -d '{"nonce":"Xy7_test-42ab"}' https://<public-url>/api/echo
+```
+
+A pass is both: `ok` is `true`, and the same nonce comes back. Use a new random nonce each time. Version 1.5.0 and earlier don't have these; there, `GET <public-url>/healthz` answers `ok`. The Quick Tunnel that simple-ars starts by itself is already checked with the same echo before anything is shown.
+
 ## Development
 
 Want to help, or run simple-ars on another platform? Read [CONTRIBUTING.md](CONTRIBUTING.md): fork, then send a pull request. Versions for other platforms can go in [variants/](variants/README.md) or be your own project. Tests, the changelog and releases: [docs/testing-and-releasing.md](docs/testing-and-releasing.md). Plans and decisions: [docs/](docs/README.md).

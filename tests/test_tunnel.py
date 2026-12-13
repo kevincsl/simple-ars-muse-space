@@ -1,4 +1,5 @@
 import asyncio
+import json
 import socket
 import stat
 
@@ -173,14 +174,18 @@ def test_echo_test_requires_same_word(monkeypatch):
 
     def wrong(request):
         seen.append(request)
-        return httpx.Response(200, text="ok")
+        return httpx.Response(200, text="ok")  # a page that isn't our echo, e.g. an error page as HTML
     assert asyncio.run(tunnel.echo_test(f"https://{host}", timeout=0.2, transport=httpx.MockTransport(wrong))) is False
     r = seen[0]
-    assert r.url.host == "203.0.113.5" and r.url.path == "/healthz"
+    assert r.method == "POST" and r.url.host == "203.0.113.5" and r.url.path == "/api/echo"
     assert r.headers["host"] == host and r.extensions["sni_hostname"] == host
 
+    def other_nonce(request):
+        return httpx.Response(200, json={"nonce": "somethingelse"})
+    assert asyncio.run(tunnel.echo_test(f"https://{host}", timeout=0.2, transport=httpx.MockTransport(other_nonce))) is False
+
     def echo(request):
-        return httpx.Response(200, text=request.url.params["echo"])
+        return httpx.Response(200, json={"nonce": json.loads(request.content)["nonce"]})
     assert asyncio.run(tunnel.echo_test(f"https://{host}", timeout=5, transport=httpx.MockTransport(echo))) is True
 
 

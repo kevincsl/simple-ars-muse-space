@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Pack the /make-ars-questions skill and the fourteen sample question files (with the two party logos and the
-pictures of the two picture samples) into a zip
+"""Pack the /make-ars-questions skill and the twelve sample question files (with the two party logos and the
+pictures of the picture sample) into a zip
 for the website. Standard library only (runs on the Pages runner's python3).
 
     python3 tools/pack_skill.py [--out PATH]
@@ -27,11 +27,9 @@ SAMPLES = (
     "sample-math.zh-TW.yaml",
     "sample-pictures.yaml",
     "sample-pictures.zh-TW.yaml",
-    "sample-math-ee.yaml",
-    "sample-math-ee.zh-TW.yaml",
 )
 LOGOS = ("sample-party.svg", "sample-party.zh-TW.svg")
-FIGURES = ("figures/sample-pictures", "figures/sample-math-ee")  # the samples' pictures, same paths inside examples/
+FIGURES = "figures/sample-pictures"  # the picture sample's pictures, same path inside examples/
 DEFAULT_OUT = ROOT / "site" / "downloads" / f"{NAME}.zip"
 
 
@@ -43,8 +41,7 @@ def main() -> int:
     entries = [(SKILL_DIR / n, f"{NAME}/{n}") for n in SKILL_FILES]
     entries += [(ROOT / "questions" / n, f"{NAME}/examples/{n}") for n in SAMPLES]
     entries += [(ROOT / "questions" / "logos" / n, f"{NAME}/examples/logos/{n}") for n in LOGOS]
-    for folder in FIGURES:
-        entries += [(f, f"{NAME}/examples/{folder}/{f.name}") for f in sorted((ROOT / "questions" / folder).glob("*.png"))]
+    entries += [(f, f"{NAME}/examples/{FIGURES}/{f.name}") for f in sorted((ROOT / "questions" / FIGURES).glob("*.png"))]
     missing = [str(src) for src, _ in entries if not src.is_file()]
     if missing:
         print("pack_skill: missing files:\n  " + "\n  ".join(missing), file=sys.stderr)

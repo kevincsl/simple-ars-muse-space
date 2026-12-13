@@ -111,12 +111,18 @@ def test_failed_echo_restarts_after_3s(tmp_path, monkeypatch, capsys):
     assert "Testing the tunnel (try 2 of 5)" in err
 
 
-def test_five_failures_shared_count(tmp_path, monkeypatch):
+def test_five_failures_shared_count(tmp_path, monkeypatch, capsys):
     patch_echo(monkeypatch, False)
     with pytest.raises(TunnelSetupError) as ei:
         run_tunnel(fake_cloudflared(tmp_path, fails=2), monkeypatch)
     assert "5 tries" in str(ei.value) and "test" in str(ei.value)
     assert starts(tmp_path) == 5
+    lines = [ln for ln in capsys.readouterr().err.splitlines() if "try" in ln]  # one count in every line
+    assert lines[0].startswith("Tunnel attempt 1 failed") and lines[1].startswith("Tunnel attempt 2 failed")
+    assert lines[2].startswith("Testing the tunnel (try 3 of 5)")
+    assert lines[3] == "Tunnel failed its test; starting a new one in 3 s (try 4 of 5)"
+    assert lines[4].startswith("Testing the tunnel (try 4 of 5)")
+    assert lines[-1].startswith("Testing the tunnel (try 5 of 5)")
 
 
 def test_no_retest_after_pass(tmp_path, monkeypatch):

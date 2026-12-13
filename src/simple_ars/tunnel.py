@@ -160,23 +160,24 @@ class QuickTunnel:
         self.last_error: str | None = None
         self.first_url = asyncio.get_event_loop().create_future()
         self._test_failed: str | None = None  # why this run's tunnel failed its startup echo test
-        self._tries = 0  # startup tunnels started so far (for the progress line)
+        self._tries = 0  # startup tunnels started so far: no-address failures and failed echoes share the count
 
     async def run(self) -> None:
         backoff = 2.0
-        tries = 0  # startup only: tunnels that gave no address or failed the echo test
         while not self._stopping:
             started = time.monotonic()
             self._test_failed = None
+            if not self.first_url.done():
+                self._tries += 1  # this tunnel's number, shown in every progress line
             found = await self._run_once()
             if self._stopping or self.fatal:
                 return
             if not self.first_url.done():
-                tries += 1
                 if self._test_failed:
                     reason = f" ({self._test_failed})"
                 else:
                     reason = f" (cloudflared said: {self.last_error})" if self.last_error else ""
+                tries = self._tries
                 if tries >= STARTUP_ATTEMPTS:
                     self._fail_first(f"cloudflared could not create a working tunnel after {tries} tries.{reason}")
                     return
@@ -243,7 +244,6 @@ class QuickTunnel:
 
     async def _test_first(self, url: str, proc: asyncio.subprocess.Process, registered: asyncio.Event) -> None:
         """Startup: prove `url` with an echo through the tunnel; use it if it passes, else kill cloudflared."""
-        self._tries += 1
         with contextlib.suppress(asyncio.TimeoutError):
             await asyncio.wait_for(registered.wait(), REGISTER_TIMEOUT_S)  # the echo test is the real proof
         print(f"Testing the tunnel (try {self._tries} of {STARTUP_ATTEMPTS}), this can take up to a minute…",

@@ -12,6 +12,7 @@ code: "0901"            # session code, shown on every screen
 language: en            # en | zh-TW (Traditional Chinese) | bilingual (both on every screen)
 audience: named         # students type a name; the title page shows who has joined
 name_check: false       # names show at once, without the AI name check
+# Delete the line above or comment it out (put # in front) to turn the name check back on: it is ON by default.
 
 questions:
   - id: plant-food

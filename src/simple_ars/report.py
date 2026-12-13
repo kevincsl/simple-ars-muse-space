@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from .grouping import GroupingError, clean_label, parse_output
-from .mathtext import to_mathml
+from .mathtext import MathError, _split, formula, to_mathml
 from .pictures import data_url, letter
 from .questions import QuestionFileError, load_questions, parse_questions
 from .storage import now_iso
@@ -78,8 +78,10 @@ Return:
 
 Use only numbers that appear in the data. Do not invent answers. You may quote a short answer exactly as written.
 Write in {language_rule}. Plain sentences, no Markdown. Any Chinese is Traditional Chinese as used in Taiwan,
-with full-width punctuation (，。、「」). Never use Simplified Chinese.
+with full-width punctuation (，。、「」). Never use Simplified Chinese.{math_rule}
 """
+MATH_RULE = ("\nFormulas: the data writes them in LaTeX between dollar signs. Write any formula you mention the same "
+             "way, copied exactly (for example $\\frac{4}{3}$), never as plain text like 4/3.")
 
 # Fixed report text: (English, 繁體中文), in the question file's `language`: en, zh-TW, or bilingual (both).
 TEXT = {
@@ -379,7 +381,8 @@ def build_summary_prompt(run: Run) -> str:
         data.append(item)
     rule = LANGUAGE_RULE.get(run.language, LANGUAGE_RULE["en"])
     return SUMMARY_PROMPT.format(title=run.title, language_rule=rule, data=json.dumps(data, ensure_ascii=False),
-                                 overall_max=OVERALL_MAX, question_max=QUESTION_MAX)
+                                 overall_max=OVERALL_MAX, question_max=QUESTION_MAX,
+                                 math_rule=MATH_RULE if run.rich else "")
 
 
 def _clean_text(value: Any, limit: int) -> str:
@@ -565,8 +568,32 @@ def _bars(rows: list[tuple[str, int]], total: int, pct: bool = True, esc: Callab
     return "".join(out)
 
 
-def _summary_block(text: str, by: str) -> str:
-    paras = "".join(f"<p>{E(p)}</p>" for p in text.split("\n") if p.strip())
+def model_math(text: str) -> str:
+    """Escaped HTML for AI-written text in a `math: true` run: its $...$ formulas as MathML.
+
+    The model copies formulas from the data as LaTeX. Model text is not checked like the question file,
+    so anything that doesn't convert (a lone $, bad LaTeX) stays as plain text.
+    """
+    try:
+        parts = _split(text)
+    except MathError:  # an unclosed $ (e.g. a price): it and what follows stay as text
+        cut = max(i for i, c in enumerate(text) if c == "$" and (i == 0 or text[i - 1] != "\\"))
+        return model_math(text[:cut]) + E(text[cut:])
+    out = []
+    for kind, value in parts:
+        if kind == "t":
+            out.append(E(value))
+            continue
+        try:
+            out.append(to_mathml(formula(value)))
+        except MathError:
+            out.append(E(f"${value}$"))
+    return "".join(out)
+
+
+def _summary_block(text: str, by: str, math: bool = False) -> str:
+    esc = model_math if math else E
+    paras = "".join(f"<p>{esc(p)}</p>" for p in text.split("\n") if p.strip())
     return f'<div class="summary">{paras}<p class="by">{E(by)}</p></div>'
 
 
@@ -627,7 +654,7 @@ def render_html(run: Run, summary: dict | None = None, ai_label: str = "") -> st
         f'<div class="tile"><b>{phones}</b><span>{E(tr("phones", lang))}</span></div>'
         "</div>"
         f'<p class="note">{E(when + tr("phones_note", lang, ids=run.device_ids, merged=run.devices_merged))}</p>'
-        + (f'<h2>{E(tr("ai_summary", lang))}</h2>{_summary_block(summary["overall"], by)}'
+        + (f'<h2>{E(tr("ai_summary", lang))}</h2>{_summary_block(summary["overall"], by, bool(run.rich))}'
            if summary.get("overall") else "")
         + f'<h2>{E(tr("per_question", lang))}</h2>{_bars(ov_rows, 0, pct=False, esc=ov_esc)}'
         "</section>"
@@ -647,7 +674,7 @@ def render_html(run: Run, summary: dict | None = None, ai_label: str = "") -> st
             dur = pair("minutes", d=f"{secs // 60}:{secs % 60:02d}")
         h.append(f'<p class="meta">{E(tr("meta", lang, n=r.total, dur=dur or "-", at=_hm(r.started_at)))}</p>')
         if per.get(qid):
-            h.append(_summary_block(per[qid], by))
+            h.append(_summary_block(per[qid], by, bool(run.rich)))
         if r.total == 0:
             h.append(f'<p class="rest">{E(tr("no_answers", lang))}</p>')
         elif r.type == "choice":

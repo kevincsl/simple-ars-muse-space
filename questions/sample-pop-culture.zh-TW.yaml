@@ -1,6 +1,7 @@
 # simple_ars 流行文化派對問答範例（繁體中文版）：1995 到 2005 年華語流行的快樂回憶。`audience: named`
 # 讓賓客先輸入名字；每一題都是快問快答（time_limit: [3, 5]，閱讀 3 秒、作答 5 秒）或搶答
 # （time_limit: [0, 10]，按下「下一題」立刻開放作答），比誰最快。文字雲是 [3, 10]：打字比點選慢。兩個排行榜公布名次。
+# 有圖片的測驗（題目附圖、選項是圖）：questions/sample-pictures.zh-TW.yaml
 # 複製一份、修改、再用你的版本啟動：cp questions/sample-pop-culture.zh-TW.yaml questions/my-quiz-night.yaml
 #   uv run simple-ars questions/my-quiz-night.yaml
 # 不啟動、只檢查檔案：uv run simple-ars --check questions/my-file.yaml

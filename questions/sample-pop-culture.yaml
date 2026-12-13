@@ -2,6 +2,7 @@
 # makes guests type a name; every question is quick-fire (time_limit: [3, 5], 3 s to read, then 5 s
 # to answer) or a speed round (time_limit: [0, 10], voting opens the moment you press Next), so the
 # fastest guests win. The word cloud gets [3, 10]: typing takes longer than tapping. Two scoreboards show the standings.
+# A quiz with pictures (figures, picture options): questions/sample-pictures.yaml
 # Copy it, edit it, run your copy: cp questions/sample-pop-culture.yaml questions/my-quiz-night.yaml
 #   uv run simple-ars questions/my-quiz-night.yaml
 # Check a file without starting anything: uv run simple-ars --check questions/my-file.yaml

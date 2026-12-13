@@ -1,6 +1,7 @@
 # simple_ars sample for a party game (a wedding, a team night). `audience: named` makes guests
 # type a name before they answer; the `scoreboard` items show the standings with a countdown;
 # `answer:` on a choice question makes it a quiz: points count correct answers only.
+# A quiz with pictures (figures, picture options): questions/sample-pictures.yaml
 # Copy it, edit it, run your copy: cp questions/sample-party.yaml questions/my-party.yaml
 #   uv run simple-ars questions/my-party.yaml
 # Check a file without starting anything: uv run simple-ars --check questions/my-file.yaml

@@ -1,5 +1,6 @@
 # simple_ars 派對遊戲範例（婚禮、尾牙、團康）繁體中文版。`audience: named` 讓賓客先輸入名字再作答；
 # `scoreboard` 項目以倒數方式公布名次；選擇題加上 `answer:` 就成為測驗題：只有答對才得分。
+# 有圖片的測驗（題目附圖、選項是圖）：questions/sample-pictures.zh-TW.yaml
 # 複製一份、修改、再用你的版本啟動：cp questions/sample-party.zh-TW.yaml questions/my-party.yaml
 #   uv run simple-ars questions/my-party.yaml
 # 不啟動、只檢查檔案：uv run simple-ars --check questions/my-file.yaml

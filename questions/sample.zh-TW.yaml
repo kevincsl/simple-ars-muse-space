@@ -1,6 +1,7 @@
 # simple_ars 演講用範例題目檔（繁體中文版）。複製一份、修改、再用你的版本啟動：
 #   cp questions/sample.zh-TW.yaml questions/my-talk.yaml
 #   uv run simple-ars questions/my-talk.yaml
+# 有圖片的測驗（題目附圖、選項是圖）：questions/sample-pictures.zh-TW.yaml
 # 不啟動、只檢查檔案：uv run simple-ars --check questions/my-file.yaml
 # 每個設定的說明：https://samsonchen.github.io/simple-ars/zh-tw/question-file.html
 

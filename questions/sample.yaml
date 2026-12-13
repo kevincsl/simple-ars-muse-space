@@ -1,6 +1,7 @@
 # simple_ars sample question file. Copy it, edit it, and run your copy:
 #   cp questions/sample.yaml questions/my-talk.yaml
 #   uv run simple-ars questions/my-talk.yaml
+# A quiz with pictures (figures, picture options): questions/sample-pictures.yaml
 # Check a file without starting anything: uv run simple-ars --check questions/my-file.yaml
 # Every key explained: https://samsonchen.github.io/simple-ars/question-file.html
 

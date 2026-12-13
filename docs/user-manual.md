@@ -78,7 +78,7 @@ Text questions use `claude -p` on the presenter's laptop. It must be logged in:
 
    It should print `OK`. If it says "Not logged in", repeat step 1.
 
-You don't need to trust the simple-ars folder in Claude Code. The app runs `claude -p` from a new temporary folder each time, and `-p` mode doesn't ask about folder trust.
+You don't need to trust the simple-ars folder in Claude Code.
 
 When simple-ars starts, it checks this once. The terminal shows `AI grouping ready` when it works, or a warning with Claude's own message when it doesn't. Run the check above before every talk too.
 
@@ -99,7 +99,7 @@ If you have a Google account (for example a Google AI plan) and no Claude, text 
 
 The default model is `gemini-4-hydrogen-low` (fast) for grouping, and `gemini-4-hydrogen-medium` for `sort_answers`. `agy models` lists the models your account has; pick another with `--ai-model <name>`, which is then used for both.
 
-Safety: unlike `claude -p`, `agy` can't switch its tools off, and by default it reads files and runs commands without asking. simple-ars always runs it locked (deny rules for files, shell, web and MCP, plus `--sandbox`) and, at startup, tests that the lock works by asking `agy` to read a planted file. If the test fails, Antigravity isn't used and text questions show plain word clouds. The terminal says `tools locked` when all is well. Each call's `agy` conversation is deleted right after it, so audience answers don't pile up in your `agy` history.
+simple-ars always runs `agy` with its tools locked and tests the lock at startup. The terminal says `tools locked` when all is well; if the test fails, Antigravity isn't used and text questions show plain word clouds. Each call's `agy` conversation is deleted right after it.
 
 simple-ars never asks for an API key for either CLI; it only uses the login the CLI already has.
 
@@ -110,7 +110,7 @@ If the computer running simple-ars has no Claude Code or Antigravity login, for 
 - `--ai openai`: any API that speaks the OpenAI chat completions format. That includes OpenAI, Gemini's OpenAI-compatible endpoint, OpenRouter, and local servers such as Ollama and vLLM.
 - `--ai anthropic`: the Anthropic API.
 
-Set it up with environment variables. They are read only from the environment, never from the question file or the command line, so the key doesn't end up in a file or your shell history:
+Set it up with environment variables:
 
 | Variable | What it is |
 |---|---|
@@ -134,7 +134,7 @@ The easiest way is a `.env` file. The `simple-ars` folder has a sample, `.env.ex
 
 3. Start simple-ars from that folder: `uv run simple-ars questions/sample.yaml --ai openai`. The terminal first says which settings it read, for example `Read SIMPLE_ARS_AI_BASE_URL, SIMPLE_ARS_AI_MODEL, SIMPLE_ARS_AI_REASONING_EFFORT from .env`.
 
-simple-ars reads `.env` from the folder you run it from, and only its `SIMPLE_ARS_*` lines. `.env` is git-ignored, so your key doesn't get committed or pushed by accident; don't send it to anyone. `simple-ars-report` reads the same file.
+simple-ars reads `.env` from the folder you run it from, and only its `SIMPLE_ARS_*` lines. `.env` is git-ignored; don't send it to anyone. `simple-ars-report` reads the same file.
 
 You can also set the variables in the terminal instead, and they win over `.env`. On macOS / Linux, `export SIMPLE_ARS_AI_MODEL=gpt-oss-120b`; on Windows PowerShell, `$env:SIMPLE_ARS_AI_MODEL = "gpt-oss-120b"`.
 
@@ -143,8 +143,6 @@ The terminal shows `AI grouping ready (OpenAI-compatible API (…) answered)` wh
 Things to know:
 
 - **The audience's answers go to that API.** With a hosted API, they leave your computer and the provider's terms apply. With a local server, they stay on your network.
-- The model answers with text only and has no tools. The server checks every result as it does with the CLIs.
-- simple-ars asks for JSON in the format the API supports best. With servers that can't follow a JSON schema it falls back to plain JSON mode, and then to asking in the prompt.
 - A local model can be slow: a 120B model on one server took about 20 seconds per grouping call. The cloud shows raw answers until the first grouping arrives.
 
 Then get the code:
@@ -226,7 +224,7 @@ If the file has a mistake, the app prints what is wrong and on which line, and d
 uv run simple-ars questions/my-talk.yaml
 ```
 
-With the Quick Tunnel (the default), simple-ars first tests the new tunnel: it sends a random word through Cloudflare to itself and checks that the same word comes back. The terminal says `Waiting for the tunnel to be ready (try 1 of 5); a new tunnel usually needs about 30 s…`; a brand-new tunnel usually needs about 30 seconds before it answers. If a tunnel fails its test, it is replaced: `Tunnel failed its test; starting a new one in 3 s (try 2 of 5)`. Nothing is shown to anyone until a tunnel has passed, so the QR code never points to a broken tunnel. With your own address (`--cloudflare-tunnel-config`, `--public-url`, `--no-tunnel`) there is no such test.
+With the Quick Tunnel (the default), simple-ars first waits until the new tunnel really works: `Waiting for the tunnel to be ready (try 1 of 5); a new tunnel usually needs about 30 s…`. A tunnel that doesn't work is replaced by a new one: `Tunnel failed its test; starting a new one in 3 s (try 2 of 5)`. The addresses and the QR code appear only after that. With your own address (`--cloudflare-tunnel-config`, `--public-url`, `--no-tunnel`) there is no such wait.
 
 When it is ready (with the Quick Tunnel usually within a minute) it prints:
 
@@ -322,16 +320,16 @@ Add `time_limit` (whole seconds, 5 to 600) to a choice or text question, for exa
 
 - Before you press Start Vote, the projector says so under the question: "Time limit: 20 seconds", and each phone shows "Time limit: 20 seconds".
 - When you press Start Vote, the line under the question on the projector becomes "Time left", a large number and a bar that shrinks to zero (both turn amber in the last 5 seconds). Every phone shows a small line under the question ("12 s left", or "1:30 left" from 60 seconds), whether or not the guest has answered. After the vote, the projector still shows "Time limit: 20 seconds".
-- At zero the server stops the vote by itself, exactly as if you had pressed Stop Vote. It waits 1 second after zero, so answers tapped at the last moment on a slow connection still count.
+- One second after zero the server stops the vote by itself, exactly as if you had pressed Stop Vote; answers tapped at the last moment still count.
 - Stop Vote still ends the vote early. Clear Vote, then Start Vote, gives a fresh countdown.
 - `events.jsonl` records who stopped the vote: `by` is `presenter` or `time`.
 - With `--resume`, the deadline is kept: a question whose time ran out while simple_ars was closed is stopped at once.
 
 ### Quick-fire questions
 
-Write `time_limit` with two numbers, `time_limit: [5, 20]`: seconds to read (0 to 60), then seconds to answer (5 to 600). Use it when the room must read the question first, then answer fast. With `[0, 20]` there is no reading time, and the question is a **speed round** (the Chinese screens call it by its Chinese name): the [Next] button reads "Next: Speed round ▶", so the host can announce it before anyone sees the question; pressing it opens voting at once, and the line above the title says "Speed round · Voting". If you reach it with ◀ Previous, both screens say "Speed round: 20 s to answer". Phones need 1 to 3 seconds to follow you to a new question, so with 0 guests lose that much answer time; `simple-ars --check` warns when the answer time is under 10 seconds.
+Write `time_limit` with two numbers, `time_limit: [5, 20]`: seconds to read (0 to 60), then seconds to answer (5 to 600). Use it when the room must read the question first, then answer fast. With `[0, 20]` there is no reading time, and the question is a **speed round** (the Chinese screens call it by its Chinese name): the [Next] button reads "Next: Speed round ▶"; pressing it opens voting at once, and the line above the title says "Speed round · Voting". If you reach it with ◀ Previous, both screens say "Speed round: 20 s to answer". Phones need 1 to 3 seconds to follow you to a new question, so with 0 guests lose that much answer time; `simple-ars --check` warns when the answer time is under 10 seconds.
 
-- The [Next] button before a quick-fire question reads "Next: Quick-fire ▶" (also on the title page and on scoreboards), so you know the next press starts a countdown.
+- The [Next] button before a quick-fire question reads "Next: Quick-fire ▶" (also on the title page and on scoreboards).
 - Pressing it shows the question at once. The projector shows "Voting starts in 5" with a bar (the small line above the title says "Quick-fire"); phones show the options grayed out and "Voting starts in 5 s".
 - When the reading time ends, voting opens by itself and counts down as described under "Timed questions", then stops by itself.
 - During the reading time, the button is labelled [Start now] and opens voting early. Previous and Next are blocked until voting has started.
@@ -371,7 +369,7 @@ Add `answer:` to a choice question and it has a correct answer. Start from `ques
 ```
 
 - **The answer.** A number counts from 1. A text must be exactly one option's text. `answer:` on a text question or a scoreboard is an error ("answer is only for choice questions"), and so is a number outside 1 to the number of options.
-- **While voting.** The projector shows the options (numbered, without bars), the response count and "results after Stop", like `hide_results`, so the room can read the options but nobody can see which one leads.
+- **While voting.** The projector shows the options (numbered, without bars), the response count and "results after Stop", like `hide_results`.
 - **After Stop Vote.** The correct option's bar is green, labeled "Correct". In a named file the "Fastest" panel reads "Fastest correct" and lists only guests who answered correctly.
 - **On phones.** After Stop, each phone shows only its own result: "Correct! 3.1 s", "Not this time. The answer was: …", or "You didn't answer this one. The answer was: …". In a named file it adds "You're #2 · 3 points". Phones never show counts, bars or other guests' names.
 - **Points.** If any question in the file has an `answer:`, points are correct answers only. Ties go to the lower total time over the correct answers, then to the guest who answered more. Text questions and choice questions without `answer:` never score. A file with no `answer:` keeps the old rule: one point per answered question. The scoreboard works as described under "Party games" below, but anonymous quiz files have no scoreboard; the result is on each phone and in the files.
@@ -384,7 +382,7 @@ A choice or text question can have a picture, and options can be pictures (`imag
 - **Zoom on phones.** Tapping a picture opens it full screen inside the page, with pinch zoom; it never counts as a vote. Tap Close to go back. To choose a picture option, people tap its letter or the frame around the picture.
 - **When phones load them.** A phone first loads the pictures of the question you are on, then at once the next question's pictures, while people are still answering. On the title page it loads question 1's. A picture that fails to load is tried again about 2 seconds later. Phones never load further ahead than the next question.
 - **The next question is on the phones early.** During the current vote, the next question's pictures are already on the phones. Phones don't show them, but a determined student could find them in the browser's developer tools. For a graded test, you decide whether that matters.
-- **Preload counter.** When the next question has pictures (on the title page: question 1), the right end of the status line shows a small download icon (an arrow into a tray) and how many phones have all of them. It shows only the icon and numbers, so the audience is not puzzled by it; point at it for the words ("Next pictures: …").
+- **Preload counter.** When the next question has pictures (on the title page: question 1), the right end of the status line shows a small download icon and how many phones have all of them.
   - Named file: `37 / 42`: 37 phones have the pictures, out of 42 guests with a name seen in the last 30 seconds.
   - Anonymous file: `37`: only the phones that have them, since there is no list of who is in the room.
 
@@ -404,9 +402,9 @@ questions:
     subtitle: "Who is ahead so far?"
 ```
 
-- **Names.** A phone asks for a name before anything else. It must be 1 to 20 characters. Two guests can have the same name; the second shows as "Amy (2)". A guest can tap "change" on the phone and pick another name while you are on the title page, and it changes everywhere at once. Once you move to the questions, names stay put, so nobody can switch names in the middle of the game. Guests who join late still type their name once, and a guest whose name was turned down can always pick another one. A phone with no name can't answer.
+- **Names.** A phone asks for a name before anything else. It must be 1 to 20 characters. Two guests can have the same name; the second shows as "Amy (2)". A guest can tap "change" on the phone and pick another name while you are on the title page, and it changes everywhere at once. Once you move to the questions, names stay put. Guests who join late still type their name once, and a guest whose name was turned down can always pick another one. A phone with no name can't answer.
 - **Name check.** The same AI as the word cloud (Claude Code, Antigravity or the AI API you set up) checks new names in batches, with the same standard as answers: abusive, hateful, sexual or person-targeting names are refused. Until a name is checked, and if it is refused, the projector shows "Guest 7" instead; a refused guest sees "Please choose another name" on their phone. There is no button to hide a name by hand. If the AI fails three times in a row or isn't installed, names are shown unchecked and the status line says "Names are not being checked".
-- **Title page.** It lists the guests who have joined ("12 guests", up to 30 names, the newest fading in), so people see their name appear.
+- **Title page.** It lists the guests who have joined ("12 guests", up to 30 names, the newest fading in).
 - **After Stop Vote.** A "Fastest" panel shows the 5 fastest guests, from 5th to 1st, with 1st larger; the QR code gets smaller but stays. Time is measured by the server from Start Vote to the guest's answer. [Show answers] on a text question shows the name beside each answer.
 - **Scoreboard.** An item with `type: scoreboard` (a `title`, an optional `subtitle`, nothing else) shows the top 10 when you arrive on it: places 10 to 4 appear together, then 3, 2 and 1 one at a time, with 1st larger. Put one halfway and one at the end. Scoreboards are allowed only when `audience: named`. Phones show a short waiting message.
 - **Points.** One point for each question a guest answered (in a file with `answer:`, one point for each correct answer; see "Quiz questions"). Ties go to the lower total time. A question counts once: the first round you stop. If you press Clear and run it again, the new round counts instead; going back to a question without Clear gives no new points. [Clear Vote] removes that question's score, so the next stopped round counts (if you leave without stopping a new round, that question scores nobody).
@@ -472,7 +470,7 @@ Enter means no. Type `y` for a report with:
 
 In a run with guest names, the report ends with a table for each question: every guest's name, answer, whether it was right (quiz questions only) and how many seconds they took, fastest first.
 
-The report is written in the question file's `language`: `en` in English, `zh-TW` in Traditional Chinese, `bilingual` in both (headings as "English / 中文", sentences in English with the Chinese below). The AI summary follows the same setting. The run folder keeps the setting in `state.json`, so a report made later uses it even if the question file has moved or changed.
+The report is written in the question file's `language`: `en` in English, `zh-TW` in Traditional Chinese, `bilingual` in both (headings as "English / 中文", sentences in English with the Chinese below). The AI summary follows the same setting, also in a report made later.
 
 The summary is one more AI call over all the answers, with Sonnet (Antigravity, or an AI API: its sort model). It usually takes 10–30 seconds, and with Antigravity up to a minute, including the safety test; a slow local model can take longer. If it fails, the report is made without it. The call is saved in `ai_calls.jsonl` like the others. If AI grouping was unavailable during the talk, the question says `Make a PDF report of this run?` and the report has no summary.
 
@@ -494,7 +492,7 @@ It writes `runs/20261204-140544/ars_report_20261204-140544.pdf` (`--out FILE` to
 
 Text questions call `claude -p` with the Haiku model, using your own Claude login (or `agy -p` with `--ai antigravity`, see §1). While answers arrive, it is called at most once every 5 seconds, plus once after Stop Vote if new answers came in. A busy question uses a few dozen calls; each counts against your Claude plan's usage.
 
-A question with `sort_answers` makes one more call after Stop Vote, with Sonnet instead of Haiku (Antigravity: `gemini-4-hydrogen-medium`), because picking the best answers needs more judgment. It takes about 5–20 seconds.
+A question with `sort_answers` makes one more call after Stop Vote, with Sonnet instead of Haiku (Antigravity: `gemini-4-hydrogen-medium`). It takes about 5–20 seconds.
 
 The terminal prints one line per call, for example:
 
@@ -505,7 +503,7 @@ The terminal prints one line per call, for example:
 
 With Antigravity, calls take about 5–10 seconds and `ai_calls.jsonl` records token usage instead of a cost; usage counts against your Google plan's limits.
 
-With an AI API (`--ai openai` or `--ai anthropic`, see §1), `ai_calls.jsonl` records the tokens each call used. A hosted API bills your account for them; a local model costs nothing per call but is often slower. In testing, Anthropic's Haiku grouped in 1–3 seconds; a local `gpt-oss-120b` on vLLM took about 20 seconds with `SIMPLE_ARS_AI_REASONING_EFFORT=low`, so the cloud showed raw answers a little longer.
+With an AI API (`--ai openai` or `--ai anthropic`, see §1), `ai_calls.jsonl` records the tokens each call used. A hosted API bills your account for them; a local model costs nothing per call but is often slower. Anthropic's Haiku groups in 1–3 seconds; a large local model can take about 20 seconds, and the cloud shows raw answers until then.
 
 If the AI is missing, not logged in, not reachable, or fails 3 times in a row on one round, that round shows answers as typed. Polls are not affected.
 
@@ -534,7 +532,7 @@ More on tunnels and venue networks: [tunnel-setup.md](tunnel-setup.md).
 | "cloudflared not found" | macOS: `brew install cloudflared`. Windows: `winget install --id Cloudflare.cloudflared -e`, then open a new terminal. Linux: download `cloudflared-linux-amd64` (or `cloudflared-linux-arm64` if `uname -m` prints `aarch64`) from https://github.com/cloudflare/cloudflared/releases/latest into `~/.local/bin` and `chmod +x` it. Or start with `--no-tunnel` for same-Wi-Fi only. |
 | Error about `~/.cloudflared/config.yaml` | Quick Tunnels won't start while that file exists. Rename it while presenting. |
 | "Tunnel attempt 1 failed (… status 429 …); retrying" | Cloudflare limits how many Quick Tunnels one network can create in a short time. The app tries up to 5 tunnels in all. If it still fails, wait a few minutes before starting again, or connect the laptop to your phone's hotspot. Avoid restarting the app many times in a row before a talk. |
-| "Tunnel failed its test; starting a new one in 3 s (try 2 of 5)" | A new Quick Tunnel did not pass the startup test, so the app replaces it. Nothing to do; wait. |
+| "Tunnel failed its test; starting a new one in 3 s (try 2 of 5)" | Nothing to do; wait. |
 | "Tunnel failed: cloudflared could not create a working tunnel after 5 tries" | Try again later: Cloudflare may be refusing new tunnels from your network for a while. Or connect the laptop to your phone's hotspot, or use `--public-url` with your own tunnel, or `--no-tunnel` (same Wi-Fi only). |
 | Tunnel never becomes ready | The venue network may block it. Connect the laptop to your phone's hotspot, or use your own tunnel (`--cloudflare-tunnel-config` or `--public-url`). |
 | Presenter page says the key is missing or out of date | The app was restarted as a new run. Open the new Presenter address from the terminal, or restart again and resume (Enter at the question, or `--resume runs/<folder>`). |

@@ -165,6 +165,28 @@ async def stage_ok(page, name, picture=True):
         check(f"projector {name}: question picture right of the title", info["picRight"])
 
 
+STATUS_JS = """() => {
+  const b = (sel) => { const n = document.querySelector(sel); return n && n.getBoundingClientRect(); };
+  const st = document.querySelector("#stage .status"), c = b("#stage .status .credit");
+  const r = b("#stage .status-counter");
+  const all = st ? [...st.querySelectorAll("*")].filter((n) => n.getBoundingClientRect().width) : [];
+  return {
+    counter: st ? ((st.querySelector(".status-counter") || {}).textContent ?? "") : null,
+    creditMid: c ? (c.left + c.right) / 2 : null,
+    outside: all.filter((n) => { const q = n.getBoundingClientRect(); return q.left < -1 || q.right > 1281 || q.bottom > 721; }).length,
+    overlap: !!(c && r && r.width && r.left < c.right),
+  };
+}"""
+
+
+async def status_ok(page, name, counter):
+    """Status line: counter text as given ("" = no counter text), credit centered on the stage, all inside."""
+    info = await page.evaluate(STATUS_JS)
+    check(f"status {name}: counter is {counter!r}", info["counter"] == counter, info["counter"])
+    check(f"status {name}: credit centered within 4 px, all inside the stage, no overlap",
+          abs(info["creditMid"] - STAGE["width"] / 2) <= 4 and not info["outside"] and not info["overlap"], info)
+
+
 async def letters_of(page, sel):
     return [(await t.text_content() or "").strip() for t in await page.locator(sel).all()]
 
@@ -229,6 +251,10 @@ async def main():
         check("title page: later polls carry X-ARS-Ready with Q1's key",
               bool(key1) and polls[-1][1] == key1, (key1, polls[-2:]))
 
+        await pres.wait_for_timeout(4000)
+        await status_ok(pres, "title page (anonymous)", "Next pictures: 1 phones")
+        await pres.screenshot(path=str(SHOTS / "pictures_check_status_anon_title.png"))
+
         # ---- Q1, idle then voting: picture, letters, 2 columns ----
         await act("next")
         await phone.wait_for_timeout(3000)
@@ -242,6 +268,8 @@ async def main():
         await act("start")
         await phone.wait_for_timeout(3000)
         await stage_ok(pres, "voting")
+        await status_ok(pres, "Q1 voting (anonymous)", "Next pictures: 1 phones")
+        await pres.screenshot(path=str(SHOTS / "pictures_check_status_anon_voting.png"))
         got_letters = await letters_of(pres, "#stage .ptile .letter")
         check("projector voting (results hidden): tiles show letters A-D", got_letters == ["A", "B", "C", "D"], got_letters)
         letters = [(await t.text_content() or "").strip() for t in await phone.locator(".tile .letter").all()]
@@ -395,14 +423,39 @@ async def main():
         await act("stop")
         await pres.wait_for_timeout(1500)
         await stage_ok(pres, "crowded-stopped")
+        await status_ok(pres, "last question (no next)", "")
         check("projector crowded: 8 lettered bars", len(await letters_of(pres, "#stage .bar .letter")) == 8)
 
         size = sum((STATIC / n).stat().st_size for n in ("audience.html", "audience.css", "audience.js"))
         check("phone page under 50 KB", size < 51200, f"{size} bytes")
 
-        # ---- a file without pictures looks as before ----
+        # ---- named run: the counter counts guests with a name ----
         server.should_exit = True
         await task
+        npath = tmp / "named.yaml"
+        npath.write_text(QUESTIONS.replace("language: en\n", "language: en\naudience: named\n"), encoding="utf-8")
+        engine_n, server_n, task_n = await serve(npath, PORT)
+        nctx = await browser.new_context(viewport=VIEW, is_mobile=True, has_touch=True)
+        nphone = await nctx.new_page()
+        await nphone.goto(f"{BASE}/join?code=4321")
+        await nphone.wait_for_selector("#nm")
+        await nphone.fill("#nm", "Amy")
+        await nphone.press("#nm", "Enter")
+        await nphone.wait_for_timeout(4000)
+        await pres.goto(f"{BASE}/present?key={engine_n.presenter_key}")
+        await pres.wait_for_timeout(2500)
+        await status_ok(pres, "title page (named)", "Next pictures: 1 / 1")
+        await pres.screenshot(path=str(SHOTS / "pictures_check_status_named_title.png"))
+        await act_on(engine_n, "next")
+        await act_on(engine_n, "start")
+        await pres.wait_for_timeout(6000)
+        await status_ok(pres, "Q1 voting (named)", "Next pictures: 1 / 1")
+        await pres.screenshot(path=str(SHOTS / "pictures_check_status_named_voting.png"))
+        await nctx.close()
+        server_n.should_exit = True
+        await task_n
+
+        # ---- a file without pictures looks as before ----
         plain = ROOT / "tools/site/demo.en.yaml"
         engine2, server2, task2 = await serve(plain, PORT)
         await act_on(engine2, "next")
@@ -415,6 +468,8 @@ async def main():
         await pres.goto(f"{BASE}/present?key={engine2.presenter_key}")
         await pres.wait_for_timeout(1500)
         await stage_ok(pres, "no-pictures", picture=False)
+        check("no pictures: no counter element", await pres.locator("#stage .status-counter").count() == 0)
+        await status_ok(pres, "no pictures", "")
         check("projector no pictures: numbered preview, no letters, no pictures",
               await pres.locator("#stage .preview .num").count() == 4
               and await pres.locator("#stage .letter, #stage .qimg, #stage .ptile").count() == 0)

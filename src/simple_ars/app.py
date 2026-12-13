@@ -206,7 +206,10 @@ def create_app(engine: Engine, pictures: PictureStore | None = None) -> FastAPI:
     @app.get("/api/current")
     async def current(request: Request) -> JSONResponse:
         """Where the presenter is; in named runs also the guest's own name, for the landing page."""
-        device, _ = read_device(request)
+        device, from_cookie = read_device(request)
+        # A phone on the title page only polls here: give it its device cookie now, so the preload count sees it.
+        if device is None:
+            device = new_device_id()
         tracker.seen(device, request.headers.get("x-ars-ready"))
         body = current_info(engine)
         ahead = next_pictures(engine, store)
@@ -215,7 +218,10 @@ def create_app(engine: Engine, pictures: PictureStore | None = None) -> FastAPI:
             body["next_key"] = next_key(ahead)
         if engine.named:
             body["me"] = me(engine, device)
-        return _json(body)
+        resp = _json(body)
+        if not from_cookie:
+            set_device_cookie(request, resp, device)
+        return resp
 
     @app.get("/api/meta")
     async def meta(request: Request) -> JSONResponse:

@@ -155,11 +155,13 @@ h1.title { margin: 12px 0 0; font-size: 40px; line-height: 1.18; font-weight: 80
 .btn.armed { background: var(--terracotta-600); border-color: var(--terracotta-600); color: #ffffff; }  /* fixed: not the theme's accent */
 .btn:disabled { opacity: 0.5; cursor: default; }
 
-.status { margin-top: 10px; font-size: 13px; color: var(--text-muted); display: flex; gap: 18px; }
-.status-items { display: flex; gap: 18px; }
+.status { margin-top: 10px; font-size: 13px; color: var(--text-muted);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 18px; align-items: baseline; }
+.status-items { display: flex; gap: 18px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.status-counter { justify-self: end; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .status .warn { color: var(--amber-text); }
 .status .ok { color: var(--text-muted); }
-.status .credit { margin-left: auto; color: var(--text-faint); white-space: nowrap; }
+.status .credit { color: var(--text-faint); white-space: nowrap; }
 .status .credit a { color: inherit; }
 .status .credit a:hover { color: var(--blue-400); }
 

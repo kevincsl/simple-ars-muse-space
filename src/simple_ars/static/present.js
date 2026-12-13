@@ -578,8 +578,8 @@ function updateBanner() {
   }
 }
 
-// Status line: live items on the left (rebuilt every poll), the credit link on the right (built once,
-// so clicks on it are never lost to a rebuild). The link opens a new tab so this page keeps running.
+// Status line: live items on the left (rebuilt every poll), the credit link in the center (built once,
+// so clicks on it are never lost to a rebuild) and the next-pictures counter on the right. The link opens a new tab so this page keeps running.
 function statusRow() {
   const row = el("div", "status");
   refs.status = el("span", "status-items");
@@ -590,6 +590,7 @@ function statusRow() {
   a.rel = "noopener noreferrer";
   credit.append(a);
   row.append(refs.status, credit);
+  refs.row = row;
   return row;
 }
 
@@ -606,6 +607,15 @@ function updateStatus() {
   else if (ts === "starting") add("Tunnel starting…", "warn");
   else if (ts === "down") add("Tunnel reconnecting…", "warn");
   if (S.named && S.names_unchecked) add(inline("names_unchecked"), "warn");
+  // Next question's pictures on the phones: only while the next question has pictures.
+  const pl = S.preload;
+  if (!pl) {
+    if (refs.counter) { refs.counter.remove(); refs.counter = null; }
+  } else {
+    if (!refs.counter) { refs.counter = el("span", "status-counter"); refs.row.append(refs.counter); }
+    refs.counter.textContent = pl.total == null ? inline("next_pictures_phones", { ready: pl.ready })
+      : inline("next_pictures_total", { ready: pl.ready, total: pl.total });
+  }
   if (S.question && S.question.type === "text") {
     if (S.ai_available === false || (S.session && S.session.ai_failed)) add("AI grouping unavailable — showing raw answers", "warn");
     else if (S.ai_available === null) add("AI: checking…", "ok");

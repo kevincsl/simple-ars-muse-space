@@ -55,7 +55,10 @@ instance (e.g. `ars-test-en-tunnel-request`).
 Worker prompt:
 
 > The teacher pressed the tunnel-session button in the ARS Muse
-> space. Run exactly: `python3 <WORKDIR>/tunnel_session.py`
+> space. Run exactly this command string, with no additions (no
+> `; echo ...`, redirection, or chaining — variants trigger new
+> permission cards and stall the start):
+> `python3 <WORKDIR>/tunnel_session.py`
 > — it reads `<WORKDIR>/tunnel/request.json`, starts
 > or stops the Pinggy tunnel + original simple-ars session (stopping
 > only this instance's previous session, via its recorded PID in

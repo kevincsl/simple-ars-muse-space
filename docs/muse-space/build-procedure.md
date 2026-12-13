@@ -407,6 +407,11 @@ unverified rather than substituting a local-only check silently.
    again **in the main chat**, and the success copy points there.
    Send a no-picture set (arrives as `.yaml`) and a picture set
    (arrives as `.zip` in the upstream layout) via send-to-main-chat;
+   If a Muse permission card appears while a session starts,
+   approve it (widest scope / always allow when offered): free
+   Pinggy tunnels get a new host:port each session, so network
+   permission is asked again, and an unanswered card stalls the
+   start until it times out. The space's starting panel says so.
    each arrives **once**, described as a question set (never as
    class results; `notify.json` carries `bundle`+`kind` only, no
    legacy `export` alias).

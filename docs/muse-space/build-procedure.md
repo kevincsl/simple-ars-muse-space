@@ -50,11 +50,11 @@ cd ~/workspace/ars-muse-space
 git clone https://github.com/samsonchen/simple-ars
 python3 -m venv venv
 ./venv/bin/pip install -e ./simple-ars weasyprint
-./venv/bin/simple-ars --version   # expect 1.5.0
+./venv/bin/simple-ars --version   # expect 1.5.1
 ```
 
-simple-ars must be **1.5.0** (math formulas, picture
-questions/options, zip bundles; includes the 1.2+ `--ai openai`
+simple-ars must be **1.5.1** (math formulas, picture
+questions/options, zip bundles, healthz+echo self-test contract; includes the 1.2+ `--ai openai`
 provider and the 1.2.1 localhost proxy fix). Install from the git
 clone as above. simple-ars is not on PyPI; always install from the
 git clone — never `pip install simple-ars`, which could fetch an
@@ -189,8 +189,8 @@ Create a fullstack space (name it in the UI language, e.g.
   stop, send-files
   button labelled for the main chat (en: "Send to the main chat";
   zh-TW: 「傳到主聊天室」; success copy tells the teacher to check
-  the main chat). A tunnel **self-test failure** shows the error +
-  `self_test` diagnosis and **no links** (links publish only after
+  the main chat). A tunnel **link gate failure** shows the error +
+  `link_gate` diagnosis and **no links** (links publish only after
   the public audience page verifies through the tunnel). Running
   panel shows the latency hint: AI
   grouping/name checks update in ~15–35 s steps, placeholder
@@ -323,24 +323,27 @@ panel data is not an opened presenter lobby. If an approval card times out durin
 (e.g. sending requests to the tunnel URL), report that leg as
 unverified rather than substituting a local-only check silently.
 
-1. **Tunnel start + self-test pass**: from the space, start the
-   sample set. Expect `running` in ~25–60 s (self-test budget ~90 s
+1. **Tunnel start + link gate pass**: from the space, start the
+   sample set. Expect `running` in ~25–60 s (link gate budget ~90 s
    worst case) with a presenter-page button and `ai_ready: true`,
    with no QR/join code in the space panel and clickable
    presenter/student URLs shown only as secondary links. Confirm in
-   `tunnel/session.log`/status that the **self-test passed** (public
-   audience URL fetched through the tunnel: 200 + markers + static
-   script) *before* links were published, and that the log carries
-   no join code/presenter key in self-test lines. If the presenter
+   `tunnel/session.log`/status that the **link gate passed**
+   (`mode: "ok"`, engine `version` recorded, echo round-trip ok —
+   `GET /api/healthz` + `POST /api/echo` through the public tunnel
+   URL, 1.5.1+ contract) *before* links were published, and that the
+   log carries
+   no join code/presenter key in link gate lines. If the presenter
    URL contains `dashboard.pinggy.io`, the URL regex regressed —
    see pitfalls.
-1b. **Self-test simulated failure**: force the self-test to fail
-   (e.g. temporarily point the launcher's audience fetch at a dead
-   URL/port, or block the tunnel after URL creation in a test copy)
+1b. **Link gate simulated failure**: force the link gate to fail
+   (e.g. temporarily point the launcher's link gate at a dead
+   URL/port, or stub `/api/echo` to return a wrong nonce for the
+   `no_post` mode)
    and start a session. Expect retries/rebuilds capped at 3 attempts
-   within ~90 s, then status `error` with the `self_test` diagnosis,
+   within ~90 s, then status `error` with the `link_gate` diagnosis,
    **no presenter/student links** in status or space, and the space
-   showing the self-test error copy. Restore the launcher and
+   showing the link gate error copy. Restore the launcher and
    confirm a normal start passes again. (Pinggy **Pro HTTPS** runs
    the same verification, but without a Pro token that path is
    **untested live** — report it as unverified, never as passed.)
@@ -482,8 +485,8 @@ answer, its sets and skill unchanged).
 | Starting/stopping one instance kills another | Kill patterns not instance-scoped | Scope patterns to launcher path / engine port, or kill by recorded PID (Stage 2 check) |
 | No report PDF, zip only | Empty / no-vote session (normal) | Expected: `report: null` + `report_skipped_reason`; delivery message says no votes plainly. If votes existed, check `tunnel/report.log` |
 | Teacher stays in space and misses joining students | Space duplicated QR/code | Remove QR/code from the space (clickable URLs for sharing are fine); make Open presenter page the primary running-panel action so the original presenter lobby is used |
-| Blank audience page on student phones | Tunnel/page delivery failure (cause unknown) | Self-test should have caught it before publishing links: check `self_test` in status + `tunnel/session.log` (attempts, status, marker/static results); if the self-test passed but phones still blank, record phone/browser details — do not disable the self-test |
-| Session start ends in error, no links | Self-test failed all ≤3 attempts within ~90 s | Expected failure mode, not dead links: read the `self_test` diagnosis, fix tunnel/engine cause, start again |
+| Blank audience page on student phones | Tunnel/page delivery failure (cause unknown) | Link gate should have caught it before publishing links: check `link_gate` in status + `tunnel/session.log` (mode ok/no_post/none, version, echo result); `no_post` = GET reaches the engine but vote POSTs may not — check the tunnel/proxy; if the link gate passed (`ok`) but phones still blank, record phone/browser details — do not disable the link gate |
+| Session start ends in error, no links | Link gate failed all ≤3 attempts within ~90 s | Expected failure mode, not dead links: read the `link_gate` mode (`none` = tunnel unreachable, `no_post` = POST blocked/rewritten), fix tunnel/engine cause, start again |
 | Import error naming missing picture files | Plain `.yaml` imported without its pictures | Import the `.zip` bundle (`<stem>.yaml` + `figures/<stem>/...` + `logos/...`) instead; never silently drop pictures |
 | Zip bundle rejected / pictures missing after import | Wrong layout (extra manifest, YAML not at root or in one wrapping folder, pictures outside `figures/<stem>/`/`logos/`), non-PNG/JPEG picture, oversize file | Re-export in exactly the upstream layout; check the 400 error — it names the problem file |
 | Formulas show as raw `$...$` or `--check` rejects the set | `math: true` missing, or LaTeX in double-quoted YAML mangling backslashes, or broken LaTeX | Set the math toggle / `math: true`; single-quoted/unquoted `$...$` values, `\$` for a literal dollar; fix LaTeX until `--check` is clean — never drop formulas silently |
@@ -519,7 +522,7 @@ on 2026-12-11/12. Treat the pieces as follows:
   gain richer triggers, replace mtime polling; if simple-ars gains
   a native Muse AI provider, retire the bridge. Keep the
   specification contracts so components can be swapped one at a
-  time. (The tunnel self-test is a workaround for blank-page
+  time. (The tunnel link gate is a workaround for blank-page
   reports: if a native ingress ever guarantees delivery, retire the
   rebuild loop but keep publish-only-after-verify.)
 - **Track upstream simple-ars.** The system depends on: `--ai
@@ -529,11 +532,12 @@ on 2026-12-11/12. Treat the pieces as follows:
   schema (incl. `math: true`, picture `image:`/option pictures, and
   the zip-bundle layout `<stem>.yaml` + `figures/<stem>/...` +
   `logos/...`), `--check` behavior (LaTeX validation, `pictures:`
-  line), the audience landing-page markers/static script the tunnel
-  self-test fetches, and `simple-ars-report`. If log wording, flags,
-  schema, bundle layout, or landing markers change, update the
+  line), the fixed self-test contract (`GET /api/healthz` +
+  `POST /api/echo`, `docs/for-ai-agents.md` — stable by design, never
+  scrape audience-page markup), and `simple-ars-report`. If log
+  wording, flags, schema, or bundle layout change, update the
   parser/launcher/relay and re-run Stage 7. Pin the tested version
-  (1.5.0) in your report to the teacher.
+  (1.5.1) in your report to the teacher.
 - **When something breaks after a platform upgrade**, check in
   this order: healthz endpoints → hook enablement/logs → relay
   status files → `tunnel/session.log` → space action errors. Most

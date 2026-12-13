@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Muse reference code for the simple-ars Muse version. Not part of simple-ars; maintained by Muse; runs only on the Muse VM.
 """ARS relay daemon: localhost control API between the Muse space and the
 original simple-ars engine (tunnel edition).
 

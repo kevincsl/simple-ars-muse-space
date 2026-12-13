@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Muse reference code for the simple-ars Muse version. Not part of simple-ars; maintained by Muse; runs only on the Muse VM.
 """Muse AI bridge: a local OpenAI-compatible endpoint for simple-ars.
 
 simple-ars 1.2.0 --ai openai POSTs grouping prompts to

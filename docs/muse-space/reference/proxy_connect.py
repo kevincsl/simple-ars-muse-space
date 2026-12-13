@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Muse reference code for the simple-ars Muse version. Not part of simple-ars; maintained by Muse; runs only on the Muse VM.
 """ssh ProxyCommand: CONNECT through the VM egress proxy (auth from env)."""
 import base64
 import os

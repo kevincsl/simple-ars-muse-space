@@ -1,5 +1,7 @@
 # Reference implementations
 
+> Muse reference code for the simple-ars Muse version. Not part of simple-ars; maintained by Muse; runs only on the Muse VM.
+
 Proven baseline code for Simple-ARS on Muse Space, copied from the
 system built and verified live on 2026-12-11/12. **These are
 starting points to copy and adapt, not frozen requirements.** If the
@@ -18,8 +20,8 @@ and re-verify each assumption with the checklists in
 | `ars-relay.service` | workspace copy + `/etc/systemd/system/` | systemd unit for the relay. Replace `/home/USER` with the real home |
 | `muse_ai_bridge.py` | `~/workspace/ars-muse-space/muse_ai_bridge.py` | OpenAI-compatible AI bridge (8200) queuing prompts for Muse workers; always-answer failure contract + stale-pending sweep (504) per specification.md §5 |
 | `muse-ai-bridge.service` | workspace copy + `/etc/systemd/system/` | systemd unit for the bridge. Replace `/home/USER` |
-| `launch_tunnel.py` | `~/workspace/ars-muse-space/launch_tunnel.py` | Pinggy tunnel (free TCP / Pro HTTPS) + engine launcher with **audience-page self-test** (fetch public audience URL through the tunnel, require 200 + landing markers + static script; retries/rebuilds ≤3 attempts within ~90 s; links published only after a pass; `self_test` diagnosis logged, host only); `--check` mode verifies without opening anything |
-| `tunnel_session.py` | `~/workspace/ars-muse-space/tunnel_session.py` | Worker entry point: start/stop session (instance-scoped process cleanup only), publish links only after the self-test passes (failure → `state:"error"` + `self_test`, no links), parse links/code, final report (simple-ars-report + WeasyPrint; empty/no-vote session → zip only + `report_skipped_reason`), zip + notify |
+| `launch_tunnel.py` | `~/workspace/ars-muse-space/launch_tunnel.py` | Pinggy tunnel (free TCP / Pro HTTPS) + engine launcher with **healthz+echo tunnel link gate** (`GET /api/healthz` ok+version AND `POST /api/echo` fresh-nonce round-trip through the public URL, 1.5.1+ contract; modes ok/no_post/none, ≤1.5.0 plain-`/healthz` fallback; retries/rebuilds ≤3 attempts within ~90 s; links published only after a pass; `link_gate` diagnosis logged, host only); `--check` mode verifies without opening anything |
+| `tunnel_session.py` | `~/workspace/ars-muse-space/tunnel_session.py` | Worker entry point: start/stop session (instance-scoped process cleanup only), publish links only after the link gate passes (failure → `state:"error"` + `link_gate`, no links), parse links/code, final report (simple-ars-report + WeasyPrint; empty/no-vote session → zip only + `report_skipped_reason`), zip + notify |
 | `proxy_connect.py` | `~/workspace/ars-muse-space/proxy_connect.py` | ssh ProxyCommand: HTTP CONNECT through the egress proxy, auth read from env (never in argv) |
 | `hooks/*.sh` | `~/hooks/scripts/` | The five hook polling scripts |
 | `hooks/HOOKS.md` | — | Poll intervals and worker prompt for each hook |
@@ -31,10 +33,10 @@ and re-verify each assumption with the checklists in
   spawning, sheet sync, vote injection) was removed. What remains —
   healthz, tunnel endpoints, AI endpoints, `build_yaml`, plus the
   1.5.0 math/picture/zip-bundle/asset-store surface — is exactly
-  the documented system. Engine target is simple-ars **1.5.0**
+  the documented system. Engine target is simple-ars **1.5.1**
   (simple-ars is not on PyPI; always install from the git clone,
   never `pip install simple-ars`; deps include
-  `latex2mathml`/`Pillow`). The Pinggy Pro HTTPS self-test path is
+  `latex2mathml`/`Pillow`). The Pinggy Pro HTTPS link gate path is
   the same verification as free TCP but is **untested live without
   a Pro token**.
 - Personal data scrubbed: home paths generalized to `/home/USER` in
@@ -94,10 +96,10 @@ Keep these invariants whatever you change:
    secondary links); its running panel sends the teacher to the
    original presenter page, whose first page is the joining/lobby
    screen.
-10. Tunnel links publish only after the audience-page self-test
+10. Tunnel links publish only after the healthz+echo link gate
     passes through the tunnel (≤3 attempts / ~90 s); failure is an
-    error status with the `self_test` diagnosis and no links.
-    Self-test logs carry host/status/timing only — never the join
+    error status with the `link_gate` diagnosis and no links.
+    Link gate logs carry host/status/timing only — never the join
     code or presenter key.
 11. AI proposals carry `proposal_yaml` + `assets: [{path,
     asset_ref}]` covering every `figures/...` path; attachments are

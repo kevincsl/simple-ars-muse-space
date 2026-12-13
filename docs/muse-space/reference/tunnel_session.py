@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
+# Muse reference code for the simple-ars Muse version. Not part of simple-ars; maintained by Muse; runs only on the Muse VM.
 """Start/stop a tunnel simple-ars session on behalf of the space.
 
 Run by a Muse worker (has egress-proxy env) when the space writes a
 tunnel request via the relay. Reports state back through the relay's
 /tunnel/status so the space can direct the teacher to the presenter page.
 
-Links are published only after the launcher's tunnel self-test passes
-("Self-test: OK" in the session log): the public audience page is fetched
-back through the tunnel first, so a blank/dead audience page surfaces as
-state=error with a self_test diagnosis instead of dead links in the space.
-The self_test summary is carried into the running/error status either way.
+Links are published only after the launcher's tunnel link gate passes
+("Link gate: OK" in the session log): GET /api/healthz + POST /api/echo
+(simple-ars 1.5.1+ contract, docs/for-ai-agents.md) must both pass
+through the public tunnel URL first, so a dead tunnel — or one that
+passes GET but not vote POSTs (mode "no_post") — surfaces as
+state=error with a link_gate diagnosis instead of dead links in the space.
+The link_gate summary is carried into the running/error status either way.
 
 Process cleanup is INSTANCE-SCOPED: start() records the launcher PID
 (its own process group, via start_new_session) in tunnel/session.pid,
@@ -47,11 +50,11 @@ def post_status(obj):
     urllib.request.urlopen(req, timeout=10).read()
 
 
-def _parse_self_test(text):
-    """Last SELF_TEST_JSON summary from the launcher log, or None.
+def _parse_link_gate(text):
+    """Last LINK_GATE_JSON summary from the launcher log, or None.
     Contains host/status/timing per fetch attempt — never the presenter
     key or join code (the launcher logs host only)."""
-    found = re.findall(r"SELF_TEST_JSON (\{.*\})", text)
+    found = re.findall(r"LINK_GATE_JSON (\{.*\})", text)
     if not found:
         return None
     try:
@@ -146,15 +149,15 @@ def start(yaml_path, title):
     # session's process group, never another instance's processes.
     PIDFILE.write_text(json.dumps(
         {"pid": proc.pid, "started_at": time.time()}), encoding="utf-8")
-    # 240s: the launcher's self-test/rebuild budget is ~90s on top of
+    # 240s: the launcher's link gate/rebuild budget is ~90s on top of
     # tunnel setup, and the AI grouping check runs in parallel.
     deadline = time.time() + 240
     info = {}
-    self_test = None
+    link_gate = None
     while time.time() < deadline:
         text = LOG.read_text(errors="replace") if LOG.exists() else ""
         # Last match wins (defense in depth: the launcher already buffers
-        # link lines until the self-test passes, so a failed attempt's
+        # link lines until the link gate passes, so a failed attempt's
         # stale links should never be in the log at all).
         for key, pat in (("presenter_url", r"Presenter Remote:\s+(\S+)"),
                          ("audience_url", r"Audience:\s+(\S+)"),
@@ -164,33 +167,35 @@ def start(yaml_path, title):
                 info[key] = found[-1]
         if "AI grouping ready" in text:
             info["ai_ready"] = True
-        self_test = _parse_self_test(text) or self_test
-        if "Self-test: FAILED" in text:
+        link_gate = _parse_link_gate(text) or link_gate
+        if "Link gate: FAILED" in text:
             # Links were never published; clean up the launcher (it exits
             # on its own, this just guarantees no orphan session) and
             # report the diagnosis instead of dead links.
             kill_existing()
+            mode = (link_gate or {}).get("mode", "none")
             post_status({"state": "error", "title": title,
-                         "error": ("學生頁面自我測試失敗（隧道可能無法連通），"
-                                   "未發布連結，請再試一次。/ Audience page "
-                                   "self-test failed through the tunnel; "
-                                   "links were not published. Please try again."),
-                         "self_test": self_test,
+                         "error": (f"連結把關失敗（mode={mode}），"
+                                   "未發布連結，請再試一次。/ Tunnel "
+                                   "link gate (healthz+echo) failed "
+                                   f"(mode={mode}); links were not "
+                                   "published. Please try again."),
+                         "link_gate": link_gate,
                          "log_tail": _redact(text[-800:])})
             return 1
-        self_test_ok = "Self-test: OK" in text or bool(
-            self_test and self_test.get("ok"))
+        link_gate_ok = "Link gate: OK" in text or bool(
+            link_gate and link_gate.get("ok"))
         if (info.get("presenter_url") and info.get("audience_url")
-                and info.get("ai_ready") and self_test_ok):
+                and info.get("ai_ready") and link_gate_ok):
             break
         if "did not produce a URL" in text or "problems above" in text:
             post_status({"state": "error", "title": title,
                          "error": "tunnel launch failed",
-                         "self_test": self_test,
+                         "link_gate": link_gate,
                          "log_tail": _redact(text[-800:])})
             return 1
         time.sleep(2)
-    # Link lines only reach the log after the self-test passes, so their
+    # Link lines only reach the log after the link gate passes, so their
     # presence here means the tunnel verified; publish even if the AI
     # grouping check is still running or unavailable (previous behaviour).
     if not (info.get("presenter_url") and info.get("audience_url")):
@@ -198,13 +203,13 @@ def start(yaml_path, title):
         kill_existing()
         post_status({"state": "error", "title": title,
                      "error": "tunnel launch timed out",
-                     "self_test": _parse_self_test(text) or self_test,
+                     "link_gate": _parse_link_gate(text) or link_gate,
                      "log_tail": _redact(text[-800:])})
         return 1
     status = {"state": "running", "title": title,
               "started_at": time.time(), **info}
-    if self_test:
-        status["self_test"] = self_test
+    if link_gate:
+        status["link_gate"] = link_gate
     # expires_at is internal diagnostics for the free Pinggy tunnel
     # only; Pinggy Pro has no fixed expiry, and it is never displayed.
     if not (Path.home() / ".config" / "pinggy" / "token").exists():

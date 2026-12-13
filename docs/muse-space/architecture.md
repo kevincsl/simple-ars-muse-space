@@ -71,11 +71,11 @@ flowchart TB
 
 | Component | Where it runs | Role |
 |---|---|---|
-| **Muse space** (fullstack web artifact) | Muse space runtime | Question-set CRUD incl. **math toggle** and **picture uploads with thumbnails** (question image, option pictures, theme logo); simple-ars **YAML/zip-bundle** import/export + send-to-main-chat (via relay; no JSON import/export); AI question panel (create/modify prompt + images/PDF, proposal preview with picture thumbnails + math badge, revision rounds, accept/reject); tunnel panel (presenter-page button, AI status, elapsed time, stop, send-files, self-test error display; never QR/join code; clickable presenter/student URLs for sharing). Talks only to the relay. |
+| **Muse space** (fullstack web artifact) | Muse space runtime | Question-set CRUD incl. **math toggle** and **picture uploads with thumbnails** (question image, option pictures, theme logo); simple-ars **YAML/zip-bundle** import/export + send-to-main-chat (via relay; no JSON import/export); AI question panel (create/modify prompt + images/PDF, proposal preview with picture thumbnails + math badge, revision rounds, accept/reject); tunnel panel (presenter-page button, AI status, elapsed time, stop, send-files, link gate error display; never QR/join code; clickable presenter/student URLs for sharing). Talks only to the relay. |
 | **Relay daemon** `relay/relay.py` | systemd `ars-relay`, `127.0.0.1:8100` | Localhost control API. Converts a question set to simple-ars YAML (tunnel sessions and export), parses imported YAML / zip bundles back to the internal set shape, holds the content-addressed **asset store** (`assets/`, question/option pictures + theme logos as `asset:<sha256>.<ext>` refs), materializes `figures/`+`logos/` for tunnel sessions, records tunnel/AI requests as JSON files, and serves status. Stdlib-only Python (PyYAML from the venv). Unauthenticated — loopback only, never tunnelled. |
 | **Hooks** (5) | Muse hook poller | Wake Muse workers: tunnel start/stop, AI grouping, AI question generation, send report files, service health/repair. |
-| **Tunnel worker** `tunnel_session.py` + `launch_tunnel.py` + `proxy_connect.py` | Muse worker process (has proxy env) | Opens Pinggy tunnel through the egress proxy, launches the engine with `--public-url`, **self-tests the public audience page through the tunnel** (200 + landing markers + static script; retries/rebuilds ≤3 attempts within ~90 s; links published only after a pass), parses presenter/audience links + code from the log, reports status (incl. the `self_test` diagnosis) to the relay. On stop: kills tunnel+engine, generates report, zips run files, requests chat delivery. |
-| **simple-ars engine** (1.5.0) | `127.0.0.1:8000`, tunnelled | Original presenter/audience UIs and APIs, incl. `math: true` LaTeX rendering and picture questions/options (engine shrinks pictures and preloads the next question's pictures). The only publicly exposed port; presenter side protected by its presenter key. |
+| **Tunnel worker** `tunnel_session.py` + `launch_tunnel.py` + `proxy_connect.py` | Muse worker process (has proxy env) | Opens Pinggy tunnel through the egress proxy, launches the engine with `--public-url`, **link-gates the tunnel through the public URL** (`GET /api/healthz` ok+version AND `POST /api/echo` fresh-nonce round-trip, 1.5.1+ contract `docs/for-ai-agents.md`; modes ok/no_post/none, ≤1.5.0 fallback plain `/healthz`; retries/rebuilds ≤3 attempts within ~90 s; links published only after a pass), parses presenter/audience links + code from the log, reports status (incl. the `link_gate` diagnosis) to the relay. On stop: kills tunnel+engine, generates report, zips run files, requests chat delivery. |
+| **simple-ars engine** (1.5.1) | `127.0.0.1:8000`, tunnelled | Original presenter/audience UIs and APIs, incl. `math: true` LaTeX rendering and picture questions/options (engine shrinks pictures and preloads the next question's pictures). The only publicly exposed port; presenter side protected by its presenter key. |
 | **Muse AI bridge** `muse_ai_bridge.py` | systemd `muse-ai-bridge`, `127.0.0.1:8200` | OpenAI-compatible `POST /v1/chat/completions`. Queues each prompt as a file, waits up to ~280 s for a Muse worker's answer file, returns chat-completions JSON. |
 | **make-ars-questions skill** | Muse custom skill (or the instance's repo copy) | The repo's own skill (`.claude/skills/make-ars-questions`), adapted so chat requests import after teacher agreement while space AI-panel requests return `--check`-validated proposals only, never importing; the adaptation also carries the 1.5.0 math/picture rules (LaTeX quoting, picture embedding, proposal `assets` mapping — specification.md §1/§4, HOOKS.md hook 3), since an older skill copy may not know them. If a custom skill already exists (another instance's), it is **not overwritten** — merge the adaptation or point the hook at the instance's repo copy. |
 
@@ -125,22 +125,30 @@ Canonical filesystem layout (all components assume it):
 5. Worker kills any previous session, runs `launch_tunnel.py`: Pinggy
    SSH tunnel through the egress proxy → public `http://host:port`;
    engine started with `--public-url <tunnel> --ai openai` and bridge
-   env vars. The launcher then **self-tests** before publishing any
-   link: it fetches the public audience URL back through the tunnel
-   and requires HTTP 200, the landing-page markers, and the key static
-   script. Fetch failures retry a few times (warmup), then the whole
+   env vars. The launcher then **link-gates** before publishing any
+   link, through the public tunnel URL: `GET /api/healthz` must return
+   200 `{"ok": true, "version": ...}` and `POST /api/echo` must return
+   a fresh random nonce unchanged (1.5.1+ fixed contract,
+   `docs/for-ai-agents.md`, Q45 — never scrape the audience page).
+   Failures retry a few times (warmup), then the whole
    tunnel+engine is rebuilt — at most 3 attempts within a ~90 s budget.
-   Link-bearing engine lines are buffered until the self-test passes,
+   Link-bearing engine lines are buffered until the link gate passes,
    so a failed attempt's stale links/presenter key never reach the log;
-   every fetch attempt is logged (host only — never the join code or
-   presenter key) and summarized as a `self_test` diagnosis. The same
+   every check attempt is logged (host, mode ok/no_post/none, version,
+   echo result — never the join code or presenter key) and summarized
+   as a `link_gate` diagnosis. Older engines (≤1.5.0) 404 on
+   `/api/healthz`; the launcher then falls back to plain
+   `GET /healthz` "ok" (GET-only, `post_verified: false`). The engine
+   itself also background-checks `--public-url` and warns on the
+   presenter screen ("Public URL may not pass votes", `no_post`) —
+   warning only; the launcher still gates the links. The same
    verification runs on a Pinggy Pro HTTPS URL. If every attempt
    fails, no links are published: status becomes `{state:"error", …,
-   self_test}` and the space shows the error/diagnosis, not dead links.
+   link_gate}` and the space shows the error/diagnosis, not dead links.
 6. Worker parses `Presenter Remote:`, `Audience:`, `Code:`, and
    `AI grouping ready` from the engine log and POSTs
    `{state:"running", presenter_url, audience_url, code, ai_ready,
-   started_at, expires_at, self_test}` to relay `/tunnel/status`.
+   started_at, expires_at, link_gate}` to relay `/tunnel/status`.
 7. Space polls `/tunnel/status` every ~3 s. When running, it shows a
    prominent **Open presenter page** button, AI-ready indicator, and
    elapsed session time — never an expiry countdown, because a Pinggy
@@ -155,8 +163,8 @@ Canonical filesystem layout (all components assume it):
    members in real time in named sessions (anonymous sessions show
    just the QR and code); duplicating joining information in the space
    lets the teacher linger on the launch panel and miss that lobby.
-   Typical time to running: ~25 s when the self-test passes first try;
-   a rebuild adds time within the ~90 s self-test budget.
+   Typical time to running: ~25 s when the link gate passes first try;
+   a rebuild adds time within the ~90 s link gate budget.
 
 ### Vote + AI grouping
 
@@ -322,19 +330,25 @@ URL parsing pitfall: the Pinggy SSH banner contains a
 produces a broken presenter link. The launcher requires
 `tcp://host:port` or `https://*.pinggy.link|net`.
 
-### Blank audience page reports → tunnel self-test before publishing links
+### Blank audience page reports → tunnel link gate before publishing links
 
 Some users report a blank audience page through the tunnel; the cause
 (tunnel vs space vs phone) is unknown. Rather than publish links and
 let students discover it, the launcher verifies the tunnel end to end
-before any link reaches the space: fetch the public audience URL back
-through the tunnel, require HTTP 200 + landing-page markers + the key
-static script (200, non-trivial size). Retries cover warmup; a failed
-fetch series rebuilds tunnel+engine, at most **3 attempts within a
-~90 s budget**. Links are published only after a pass; total failure
-is `state:"error"` with a `self_test` diagnosis (per-attempt
-host/status/timing in status and `tunnel/session.log`, never the join
-code or presenter key) and **no links** in the space. Rebuilding
+before any link reaches the space, using the engine's fixed self-test contract (1.5.1+, `docs/for-ai-agents.md`, Q45) instead of scraping
+page markup that may change any release: through the public tunnel
+URL, `GET /api/healthz` → 200 `{"ok": true, "version": ...}` proves
+reachability, and `POST /api/echo` with a fresh random nonce → same
+nonce proves vote POST bodies pass unchanged. Diagnosis modes: `ok`,
+`no_post` (healthz ok, echo fails — votes may not get through),
+`none` (no usable answer). Older engines (≤1.5.0) 404 on
+`/api/healthz` and fall back to plain `GET /healthz` "ok" (GET-only,
+POST unverified, recorded as `fallback`). Retries cover warmup; a
+failed check series rebuilds tunnel+engine, at most **3 attempts
+within a ~90 s budget**. Links are published only after a pass; total
+failure is `state:"error"` with a `link_gate` diagnosis (per-attempt
+host/mode/version/echo/timing in status and `tunnel/session.log`,
+never the join code or presenter key) and **no links** in the space. Rebuilding
 restarts the engine, so each attempt creates a fresh `runs/<ts>/`
 folder; only the final published attempt's folder is the session's
 results. Pinggy Pro HTTPS gets exactly the same verification — but
@@ -465,5 +479,5 @@ build; do not improvise isolation by search-and-replace alone.
   size-capped (pictures PNG/JPEG ≤20 MB; logo ≤1 MB, WebP/SVG also
   allowed); zip-bundle import rejects zip-slip paths, caps entry
   count/total size, and leaves no orphan assets on failure. The
-  tunnel self-test logs host/status/timing only — never the join code
+  tunnel link gate logs host/status/timing only — never the join code
   or presenter key — and failed attempts' links are never published.

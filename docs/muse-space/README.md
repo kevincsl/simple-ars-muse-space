@@ -6,7 +6,7 @@ laptop server, no Cloudflare account, and no external AI API key.
 
 A teacher opens one Muse space to:
 
-- **Create question sets** with full simple-ars 1.5.0 coverage: choice /
+- **Create question sets** with full simple-ars 1.5.1 coverage: choice /
   text / scoreboard questions, subtitles, fixed join code, language
   (`en` / `zh-TW` / `bilingual`), named or anonymous audience, theme
   colors, font and logo, `hide_results`, AI `sort_answers`, timed /
@@ -45,13 +45,21 @@ A teacher opens one Muse space to:
   presenter and student URLs (for copying/sharing), AI-grouping
   status, and elapsed session time (not an expiry countdown, since
   Pinggy Pro has no fixed session expiry). Before any link is
-  published, the launcher **self-tests the tunnel**: it fetches the
-  public audience URL back through the tunnel and requires HTTP 200,
-  the landing-page markers, and the key static script — retrying and
-  rebuilding the tunnel up to 3 attempts within ~90 s. If every
-  attempt fails, the space shows an error with the self-test
-  diagnosis instead of dead links (this targets the reported
-  blank-audience-page problem).
+  published, the launcher **link-gates the tunnel** through the public
+  URL using the engine's fixed self-test contract: `GET /api/healthz` → 200
+  `{"ok": true, "version": ...}` plus `POST /api/echo` with a fresh
+  random nonce → the same nonce back (simple-ars 1.5.1+,
+  `docs/for-ai-agents.md`, Q45; healthz proves reachability, echo
+  proves vote POST bodies pass — no audience-page scraping). It
+  retries and rebuilds the tunnel up to 3 attempts within ~90 s;
+  diagnosis modes are `ok`, `no_post` (GET works, POST echo fails),
+  and `none` (no answer). Older engines (≤1.5.0) 404 on
+  `/api/healthz` and fall back to plain `GET /healthz` "ok" (GET-only,
+  POST unverified). If every attempt fails, the space shows an error
+  with the link gate diagnosis instead of dead links.
+
+  The link gate is Muse's code (reference/launch_tunnel.py), not part of simple-ars. It only calls two endpoints that simple-ars provides, GET /api/healthz and POST /api/echo, as described in simple-ars docs/for-ai-agents.md. simple-ars runs its own startup check too: with --public-url it only shows a warning on the presenter screen and never blocks. The link gate is what decides whether the space publishes links.
+
 - **AI word-cloud grouping, name checks, answer sorting, and report
   summaries are done by Muse itself** — simple-ars 1.2+ `--ai openai` is
   pointed at a local bridge that routes each prompt to a Muse worker.
@@ -87,7 +95,7 @@ language of the space UI (and of Muse's conversation with you).
 | Document | What it is | Who reads it |
 |---|---|---|
 | [`architecture.md`](architecture.md) | Components, data flows, and the platform constraints that shaped the design (egress proxy, tunnel screening pages, webview downloads, VM replacement) | Anyone evaluating or debugging the system |
-| [`specification.md`](specification.md) | The contract: space actions, relay HTTP API, JSON hook-file formats, question-set schema, YAML/zip-bundle import/export mapping, asset store, tunnel self-test, security rules | The building agent; anyone changing a component |
+| [`specification.md`](specification.md) | The contract: space actions, relay HTTP API, JSON hook-file formats, question-set schema, YAML/zip-bundle import/export mapping, asset store, tunnel link gate, security rules | The building agent; anyone changing a component |
 | [`build-procedure.md`](build-procedure.md) | Step-by-step build from scratch with a verification checklist per stage, second-instance/test-isolation guidance, pitfalls table, and future-proofing guidance | The building agent |
 | [`reference/`](reference/) | Proven baseline implementations of every script, service unit, and hook | The building agent (copy, then adapt) |
 | [`prompts/`](prompts/) | Paste-ready build prompts (zh-TW / en) | The teacher |
@@ -101,8 +109,8 @@ those files and wake a Muse worker — which does have proxy access — to
 launch the **Pinggy TCP tunnel** and the original **simple-ars engine**
 (port 8000, the only port ever exposed), materializing any question
 pictures/logo next to the session YAML (`tunnel/figures/questions/`,
-`tunnel/logos/`) and self-testing the public audience page through the
-tunnel before publishing links. AI calls from the engine go to a
+`tunnel/logos/`) and link-gating the tunnel (`/api/healthz` + `/api/echo`) through the
+public URL before publishing links. AI calls from the engine go to a
 local **Muse AI bridge** (port 8200, OpenAI-compatible) that queues each
 prompt for a Muse worker and returns its answer. On stop, the worker
 generates the final report and Muse sends report + CSV zip to the
@@ -116,8 +124,8 @@ behind each choice.
   hooks, and fullstack spaces with localhost HTTP access from space
   actions. The build procedure verifies each assumption before relying on
   it.
-- simple-ars **1.5.0** (math formulas, picture questions/options, zip
-  bundles; on top of the 1.2+ `--ai openai` provider and the 1.2.1
+- simple-ars **1.5.1** (math formulas, picture questions/options, zip
+  bundles, healthz+echo self-test contract; on top of the 1.2+ `--ai openai` provider and the 1.2.1
   localhost proxy fix). Install from the git clone
   (`pip install -e ./simple-ars`). simple-ars is not on PyPI;
   always install from the git clone — never `pip install simple-ars`,
@@ -128,7 +136,7 @@ behind each choice.
 - Free Pinggy tunnels last **~60 minutes** and the URL changes each
   session. Pinggy Pro (persistent subdomain, HTTPS, no cap) is supported
   by the launcher if a token file exists, but is not required. The
-  audience-page self-test runs the same verification on the Pro HTTPS
+  healthz+echo link gate runs the same verification on the Pro HTTPS
   URL; that Pro path is **untested live without a token** — see the
   build-procedure verification checklist.
 - The free tunnel is a raw TCP tunnel, so student traffic is plain
@@ -146,7 +154,8 @@ behind each choice.
 ## Provenance
 
 Built and verified live on 2026-12-11/12; synced to simple-ars 1.5.0
-(math, pictures, zip bundles, tunnel self-test). Every constraint in
+(math, pictures, zip bundles) and 1.5.1 (link gate over the healthz+echo
+self-test endpoints). Every constraint in
 architecture.md was discovered by testing on a real Muse VM, not assumed.
 The reference code is the code that ran those tests, with one cleanup: the
 relay reference omits an earlier, abandoned Google Apps Script ingress

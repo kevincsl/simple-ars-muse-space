@@ -1,3 +1,4 @@
+# Muse reference code for the simple-ars Muse version. Not part of simple-ars; maintained by Muse; runs only on the Muse VM.
 [Unit]
 Description=Muse AI bridge for simple-ars (local OpenAI-compatible endpoint)
 After=network.target

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Muse reference code for the simple-ars Muse version. Not part of simple-ars; maintained by Muse; runs only on the Muse VM.
 set -euo pipefail
 source "$HATCH_HOOK_RUNTIME"
 F="$HOME/workspace/ars-muse-space/tunnel/notify.json"

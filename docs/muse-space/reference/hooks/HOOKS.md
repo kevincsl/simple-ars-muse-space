@@ -1,5 +1,7 @@
 # Hooks: scripts, intervals, worker prompts
 
+> Muse reference code for the simple-ars Muse version. Not part of simple-ars; maintained by Muse; runs only on the Muse VM.
+
 Five Muse hooks drive every privileged action in this system
 (architecture.md explains why). For each hook: copy the `.sh` script
 to `~/hooks/scripts/`, create the hook with the poll interval and
@@ -57,15 +59,16 @@ Worker prompt:
 > — it reads `<WORKDIR>/tunnel/request.json`, starts
 > or stops the Pinggy tunnel + original simple-ars session (stopping
 > only this instance's previous session, via its recorded PID in
-> `<WORKDIR>/tunnel/session.pid`), self-tests the public audience
-> page through the tunnel before publishing any links (fetch must
-> return 200 + landing markers + static script; retries/rebuilds up
-> to 3 attempts within ~90 s), and reports links back to the space
+> `<WORKDIR>/tunnel/session.pid`), link-gates the tunnel through the
+> public URL before publishing any links (`GET /api/healthz` ok+version
+> AND `POST /api/echo` fresh-nonce round-trip, 1.5.1+ contract;
+> modes ok/no_post/none; retries/rebuilds up to 3 attempts within
+> ~90 s), and reports links back to the space
 > through the relay. Wait for it to finish (up to ~3 minutes). If it
 > succeeds, do not notify the teacher in chat; the space shows the
-> links. Only report if it fails — including a self-test failure,
-> where the status is `error` with a `self_test` diagnosis and no
-> links were published — with the error/`self_test` summary from
+> links. Only report if it fails — including a link gate failure,
+> where the status is `error` with a `link_gate` diagnosis and no
+> links were published — with the error/`link_gate` summary from
 > the relay `/tunnel/status` or the `tunnel/session.log` tail. Do
 > not invent or relay links from a failed attempt.
 
@@ -273,7 +276,7 @@ Worker prompt:
 > `/etc/systemd/system/`, run `systemctl daemon-reload` and
 > `systemctl enable --now` for each, then verify both healthz
 > endpoints return ok. If the venv or simple-ars install is also
-> missing, reinstall simple-ars **1.5.0** from
+> missing, reinstall simple-ars **1.5.1** from
 > `<WORKDIR>/simple-ars` (git clone; simple-ars is not on PyPI —
 > never `pip install simple-ars`) into `<WORKDIR>/venv`, including its
 > `latex2mathml`/`Pillow` dependencies and `weasyprint`. Report what you found and

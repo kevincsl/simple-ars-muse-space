@@ -102,6 +102,7 @@ Options:
 | `--cloudflare-tunnel-config FILE` | your Cloudflare named tunnel, from its config file: a fixed address, and simple-ars starts and stops `cloudflared` ([setup](docs/tunnel-setup.md#option-a-cloudflare-named-tunnel-free-needs-a-domain-on-cloudflare-dns)) |
 | `--public-url URL` | you run your own tunnel to `http://127.0.0.1:<port>` |
 | `--no-browser` | don't open the presenter page |
+| `--no-update-check` | don't check GitHub for a newer simple-ars at start (also `SIMPLE_ARS_NO_UPDATE_CHECK=1`). The check only prints a line when a newer release exists; it never updates anything |
 | `--runs-dir DIR` | where results go (default `runs/`, inside the folder you run the command from) |
 | `--resume RUN_DIR` | continue an earlier run, e.g. `--resume runs/20261204-140512` (see [If it stops by accident](#if-it-stops-by-accident)) |
 | `--resume-last` | continue the last run of the same question file without asking, as if you pressed Enter (for scripts; a new session if there is none) |

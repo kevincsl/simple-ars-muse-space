@@ -28,6 +28,7 @@ from .pictures import PictureStore
 from .questions import QuestionFileError, load_questions
 from .report import offer_report
 from .state import Engine
+from . import updatecheck
 from .storage import RunStorage, latest_run, read_state
 from .tunnel import NamedTunnel, QuickTunnel, TunnelSetupError, preflight, read_named_config, self_test, NO_POST_WARNING
 
@@ -57,6 +58,21 @@ def lan_ip() -> str:
         return "127.0.0.1"
     finally:
         s.close()
+
+
+def installed_version() -> str:
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return version("simple-ars")
+    except PackageNotFoundError:
+        return ""
+
+
+def update_check_wanted(args: argparse.Namespace) -> bool:
+    """The start-up version check runs unless --no-update-check or SIMPLE_ARS_NO_UPDATE_CHECK is set (not 0/empty)."""
+    off = os.environ.get(updatecheck.ENV_OFF, "").strip().lower()
+    return not args.no_update_check and off in ("", "0", "false", "no")
 
 
 def version_label(changelog: Path | None = None) -> str:
@@ -106,6 +122,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                                       f"and {AGY_SORT_MODEL} to sort answers; list: agy models), openai or anthropic "
                                       f"(instead of {ENV_MODEL})")
     p.add_argument("--check", action="store_true", help="check the question file and exit; starts nothing")
+    p.add_argument("--no-update-check", action="store_true",
+                   help="don't check GitHub for a newer simple-ars at start (also: SIMPLE_ARS_NO_UPDATE_CHECK=1)")
     a = p.parse_args(argv)
     if a.ai_model and a.ai == "claude":
         p.error("--ai-model doesn't apply to --ai claude (Claude Code uses Haiku, and Sonnet to sort answers)")
@@ -505,6 +523,8 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
         print(f"Resumed:          {app.state.resumed}", flush=True)
         print(resume_address_note(engine.resumed_url, engine.public_url), flush=True)
     print("\nPress Ctrl-C to stop. Results are saved when it stops.", flush=True)
+    if update_check_wanted(args):
+        side_tasks.append(asyncio.create_task(updatecheck.check(installed_version(), lambda m: print(m, flush=True))))
     keep_awake()
     if not args.no_browser:
         if sys.platform == "darwin":

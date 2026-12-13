@@ -85,6 +85,7 @@ Python dependencies: `fastapi`, `uvicorn[standard]`, `pyyaml`, `segno`, `httpx` 
    Press Ctrl-C to stop. Results are saved when it stops.
    ```
    Then open the presenter URL in the default browser (unless `--no-browser`).
+8. In the background, unless `--no-update-check` or `SIMPLE_ARS_NO_UPDATE_CHECK=1`: fetch main's `pyproject.toml` from `raw.githubusercontent.com` (3 s timeout, `updatecheck.py`). When its version is newer than the installed one, print `UPDATE_AVAILABLE_JSON {"current": …, "latest": …}` and a plain line with how to update. Any failure is silent; it never updates anything (decisions.md Q47).
 
 ## 4. State model
 

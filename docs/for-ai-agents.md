@@ -152,6 +152,20 @@ Terminal warnings that come from these checks:
 - `warning: <url>/healthz did not answer — is your tunnel running?`
 - `warning: <url> answers, but a POST through it did not come back unchanged — votes may not get through. Check your tunnel or proxy.`
 
+## New version notice
+
+After the ready lines, simple-ars checks once in the background whether a newer release exists (it fetches `https://raw.githubusercontent.com/samsonchen/simple-ars/main/pyproject.toml`, 3 s timeout). When there is one, it prints two lines on stdout:
+
+```
+UPDATE_AVAILABLE_JSON {"current": "1.5.1", "latest": "1.6.0"}
+simple-ars 1.6.0 is available (you have 1.5.1). To update (not during a talk): run `git pull` in the simple-ars folder. What's new: https://github.com/samsonchen/simple-ars/blob/main/CHANGELOG.md
+```
+
+- Nothing is printed when the installed version is the latest, or when the check fails for any reason (offline, blocked, slow). It never updates anything and never delays the start.
+- A launcher can read the `UPDATE_AVAILABLE_JSON` line and tell its user. The line may come a few seconds after the ready lines, or not at all.
+- Turn it off with `--no-update-check` or the environment variable `SIMPLE_ARS_NO_UPDATE_CHECK=1`.
+- Versions 1.5.1 and earlier don't have this check.
+
 ## Other things a launcher should know
 
 - **Presenter key.** The presenter page is `/present?key=<key>`, printed in the terminal on the `Presenter:` and `Presenter Remote:` lines. Treat the key as a secret. The self-test endpoints never need it.
@@ -167,4 +181,5 @@ Terminal warnings that come from these checks:
 - Server: `src/simple_ars/app.py` (`api_healthz`, `api_echo`).
 - simple-ars's own checks: `src/simple_ars/tunnel.py` (`echo_test` for the Quick Tunnel, `self_test` for the others).
 - Tests: `tests/test_api.py` and `tests/test_tunnel.py`.
-- Decisions: `docs/decisions.md` Q43 (Quick Tunnel test) and Q45 (this contract).
+- New version notice: `src/simple_ars/updatecheck.py`, tests in `tests/test_updatecheck.py`.
+- Decisions: `docs/decisions.md` Q43 (Quick Tunnel test), Q45 (this contract) and Q47 (new version notice).

@@ -273,6 +273,7 @@ Press Ctrl-C to stop. Results are saved when it stops.
 | `--cloudflare-tunnel-config FILE` | 你的 Cloudflare named tunnel，從它的設定檔讀取（例如 `~/.cloudflared/my-ars-tunnel.yml`）。固定網址；simple-ars 會啟動、重新啟動和停止 `cloudflared`。見 [tunnel-setup.md](tunnel-setup.md)（英文）§2。 |
 | `--public-url URL` | 你自己執行連到 `http://127.0.0.1:<port>` 的 tunnel；見 [tunnel-setup.md](tunnel-setup.md)（英文）。 |
 | `--no-browser` | 不打開講者畫面。 |
+| `--no-update-check` | 啟動時不檢查有沒有新版 simple-ars（也可以設 `SIMPLE_ARS_NO_UPDATE_CHECK=1`）。平常 simple-ars 會到 GitHub 看一次，有新版時會印出 `simple-ars 1.6.0 is available (you have 1.5.1)` 和更新方法（在 simple-ars 資料夾執行 `git pull`）。它不會自己更新；連不到 GitHub 時什麼都不顯示。 |
 | `--runs-dir DIR` | 結果存放的位置（預設 `runs/`，在你執行指令的資料夾裡）。 |
 | `--resume RUN_DIR` | 接續之前的一次執行，例如 `--resume runs/20261204-140512`。 |
 | `--resume-last` | 不詢問，直接接續同一個題目檔最後一次的執行，就像按了 Enter。如果沒有，就開新場次。給 script 用；用 Quick Tunnel 也可以。 |

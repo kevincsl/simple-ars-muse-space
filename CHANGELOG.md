@@ -6,6 +6,7 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+- At start, simple-ars checks once whether a newer release exists and, if so, prints one line saying how to update (`git pull`). It never updates anything, says nothing when it can't reach GitHub, and `--no-update-check` (or `SIMPLE_ARS_NO_UPDATE_CHECK=1`) turns it off.
 - Named files can turn off the AI name check with `name_check: false`: guest names show on the projector as soon as they are typed. Good for a class you know.
 
 ## 1.5.1 — 2026-12-13

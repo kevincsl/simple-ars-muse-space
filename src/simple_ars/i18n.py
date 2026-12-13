@@ -92,6 +92,7 @@ STRINGS: dict[str, tuple[str, str]] = {
     "col_time": ("Time", "時間"),
     "names_unchecked": ("Names are not being checked", "名字未經檢查"),
     "next_pictures_total": ("Next pictures: {ready} / {total}", "下一題圖片：{ready} / {total}"),
+    "next_pictures_phone": ("Next pictures: 1 phone", "下一題圖片：1 支手機"),
     "next_pictures_phones": ("Next pictures: {ready} phones", "下一題圖片：{ready} 支手機"),
     "correct": ("Correct", "正確"),
     "fastest_correct": ("Fastest correct", "最快答對"),

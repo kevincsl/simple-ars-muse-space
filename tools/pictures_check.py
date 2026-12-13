@@ -252,7 +252,7 @@ async def main():
               bool(key1) and polls[-1][1] == key1, (key1, polls[-2:]))
 
         await pres.wait_for_timeout(4000)
-        await status_ok(pres, "title page (anonymous)", "Next pictures: 1 phones")
+        await status_ok(pres, "title page (anonymous)", "Next pictures: 1 phone")
         await pres.screenshot(path=str(SHOTS / "pictures_check_status_anon_title.png"))
 
         # ---- Q1, idle then voting: picture, letters, 2 columns ----
@@ -268,7 +268,7 @@ async def main():
         await act("start")
         await phone.wait_for_timeout(3000)
         await stage_ok(pres, "voting")
-        await status_ok(pres, "Q1 voting (anonymous)", "Next pictures: 1 phones")
+        await status_ok(pres, "Q1 voting (anonymous)", "Next pictures: 1 phone")
         await pres.screenshot(path=str(SHOTS / "pictures_check_status_anon_voting.png"))
         got_letters = await letters_of(pres, "#stage .ptile .letter")
         check("projector voting (results hidden): tiles show letters A-D", got_letters == ["A", "B", "C", "D"], got_letters)

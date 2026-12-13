@@ -613,7 +613,8 @@ function updateStatus() {
     if (refs.counter) { refs.counter.remove(); refs.counter = null; }
   } else {
     if (!refs.counter) { refs.counter = el("span", "status-counter"); refs.row.append(refs.counter); }
-    refs.counter.textContent = pl.total == null ? inline("next_pictures_phones", { ready: pl.ready })
+    refs.counter.textContent = pl.total == null
+      ? (pl.ready === 1 ? inline("next_pictures_phone") : inline("next_pictures_phones", { ready: pl.ready }))
       : inline("next_pictures_total", { ready: pl.ready, total: pl.total });
   }
   if (S.question && S.question.type === "text") {

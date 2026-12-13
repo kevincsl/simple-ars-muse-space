@@ -13,6 +13,8 @@ subtitle: "共三題"
 code: "0708"
 language: zh-TW
 audience: named
+# 預設會檢查名字（開啟）：AI 檢查過的名字才會出現在投影畫面。
+# 要跳過檢查（例如你認識的班級），加上 name_check: false，見 questions/sample-classroom.zh-TW.yaml
 math: true              # 下方 $...$ 是數學式；含數學式的文字用單引號
 
 theme:

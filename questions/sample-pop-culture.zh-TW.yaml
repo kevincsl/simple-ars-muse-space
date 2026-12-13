@@ -12,6 +12,8 @@ subtitle: "華語流行最快樂的那些年"
 code: "2000"            # 場次代碼，每個畫面都會顯示
 language: zh-TW
 audience: named         # 賓客輸入名字；每題結束後公布最快的賓客
+# 預設會檢查名字（開啟）：AI 檢查過的名字才會出現在投影畫面。
+# 要跳過檢查（例如你認識的班級），加上 name_check: false，見 questions/sample-classroom.zh-TW.yaml
 
 theme:
   accent: "#8a1c5c"        # 深洋紅，像 2000 年代的流行雜誌

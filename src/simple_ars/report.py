@@ -78,10 +78,8 @@ Return:
 
 Use only numbers that appear in the data. Do not invent answers. You may quote a short answer exactly as written.
 Write in {language_rule}. Plain sentences, no Markdown. Any Chinese is Traditional Chinese as used in Taiwan,
-with full-width punctuation (，。、「」). Never use Simplified Chinese.{math_rule}
+with full-width punctuation (，。、「」). Never use Simplified Chinese.
 """
-MATH_RULE = ("\nFormulas: the data writes them in LaTeX between dollar signs. Write any formula you mention the same "
-             "way, copied exactly (for example $\\frac{4}{3}$), never as plain text like 4/3.")
 
 # Fixed report text: (English, 繁體中文), in the question file's `language`: en, zh-TW, or bilingual (both).
 TEXT = {
@@ -381,8 +379,7 @@ def build_summary_prompt(run: Run) -> str:
         data.append(item)
     rule = LANGUAGE_RULE.get(run.language, LANGUAGE_RULE["en"])
     return SUMMARY_PROMPT.format(title=run.title, language_rule=rule, data=json.dumps(data, ensure_ascii=False),
-                                 overall_max=OVERALL_MAX, question_max=QUESTION_MAX,
-                                 math_rule=MATH_RULE if run.rich else "")
+                                 overall_max=OVERALL_MAX, question_max=QUESTION_MAX)
 
 
 def _clean_text(value: Any, limit: int) -> str:

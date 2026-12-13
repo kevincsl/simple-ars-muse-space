@@ -376,7 +376,6 @@ def test_report_without_math_has_no_math(run_dir):
 
 def test_ai_summary_formulas_drawn_in_math_runs(math_run_dir):
     run = report.load_run(math_run_dir)
-    assert "Formulas:" in report.build_summary_prompt(run)  # the model is told to write $...$
     summary = {"overall": "Most chose $\\frac{1}{2}$. Tickets cost NT$100.",
                "questions": {"q1": "One wrote $\\fracc{1}$ and one wrote <b>bold</b>."}}
     doc = report.render_html(run, summary, "Claude")
@@ -390,7 +389,6 @@ def test_ai_summary_formulas_drawn_in_math_runs(math_run_dir):
 
 def test_ai_summary_without_math_stays_plain(run_dir):
     run = report.load_run(run_dir)
-    assert "Formulas:" not in report.build_summary_prompt(run)
     doc = report.render_html(run, {"overall": "Price $5 and $x$.", "questions": {}}, "Claude")
     assert "<math" not in doc and "Price $5 and $x$." in doc
 

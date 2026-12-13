@@ -1,37 +1,64 @@
 import asyncio
+import socket
 import stat
 
+import httpx
 import pytest
 
 from simple_ars import tunnel
 from simple_ars.tunnel import QuickTunnel, TunnelSetupError
 
+# Start n (counted in a file): 429 for n <= fails; otherwise a new address per start, the registered line,
+# then `exec sleep` (so a terminate ends the process and its stderr) for `life` seconds.
 FAKE = """#!/bin/sh
 n=$(cat "{count}" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "{count}"
 if [ $n -le {fails} ]; then
   echo "2026-12-02T07:19:47Z ERR quick tunnel provisioning failed with status 429" >&2; exit 1
 fi
-echo "INF |  https://reviewed-advance-lewis-traveling.trycloudflare.com  |" >&2
-sleep 30
+echo "INF |  https://reviewed-advance-lewis-$n.trycloudflare.com  |" >&2
+echo "2026-12-02T07:19:50Z INF Registered tunnel connection connIndex=0 location=tpe01 protocol=quic" >&2
+if [ $n -le {short} ]; then exec sleep 0.3; fi
+exec sleep 30
 """
 
 
-def fake_cloudflared(tmp_path, fails):
+def url_n(n):
+    return f"https://reviewed-advance-lewis-{n}.trycloudflare.com"
+
+
+def fake_cloudflared(tmp_path, fails, short=0):
     exe = tmp_path / "cloudflared"
-    exe.write_text(FAKE.format(count=tmp_path / "count", fails=fails))
+    exe.write_text(FAKE.format(count=tmp_path / "count", fails=fails, short=short))
     exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
     return str(exe)
 
 
-def run_tunnel(exe, monkeypatch):
+def starts(tmp_path):
+    return int((tmp_path / "count").read_text().strip())
+
+
+def patch_echo(monkeypatch, *answers):
+    """echo_test answers these in turn (the last one repeats); returns the list of tested URLs."""
+    tested = []
+
+    async def fake_echo(url, timeout=tunnel.ECHO_TIMEOUT_S):
+        tested.append(url)
+        return answers[min(len(tested), len(answers)) - 1]
+    monkeypatch.setattr(tunnel, "echo_test", fake_echo)
+    return tested
+
+
+def run_tunnel(exe, monkeypatch, statuses=None, after=None):
     monkeypatch.setattr(tunnel.asyncio, "sleep", _fast_sleep)
 
     async def go():
-        statuses = []
-        t = QuickTunnel(exe, 8000, lambda st, url: statuses.append(st))
+        t = QuickTunnel(exe, 8000, lambda st, url: (statuses if statuses is not None else []).append((st, url)))
         task = asyncio.create_task(t.run())
         try:
-            return await asyncio.wait_for(asyncio.shield(t.first_url), 10)
+            url = await asyncio.wait_for(asyncio.shield(t.first_url), 10)
+            if after:
+                await after(t)
+            return url
         finally:
             await t.stop()
             task.cancel()
@@ -39,22 +66,128 @@ def run_tunnel(exe, monkeypatch):
 
 
 _real_sleep = asyncio.sleep
+SLEEPS = []
 
 
 async def _fast_sleep(s):  # back-off and health-check waits, shortened
+    SLEEPS.append(s)
     await _real_sleep(min(s, 0.01))
 
 
 def test_startup_retries_after_429(tmp_path, monkeypatch):
+    patch_echo(monkeypatch, True)
     url = run_tunnel(fake_cloudflared(tmp_path, fails=2), monkeypatch)
-    assert url == "https://reviewed-advance-lewis-traveling.trycloudflare.com"
-    assert (tmp_path / "count").read_text().strip() == "3"
+    assert url == url_n(3)
+    assert starts(tmp_path) == 3
 
 
 def test_startup_gives_up_with_cloudflared_message(tmp_path, monkeypatch):
+    patch_echo(monkeypatch, True)
     with pytest.raises(TunnelSetupError) as ei:
         run_tunnel(fake_cloudflared(tmp_path, fails=99), monkeypatch)
     assert "429" in str(ei.value) and "5 tries" in str(ei.value)
+
+
+def test_echo_pass_resolves_first_url(tmp_path, monkeypatch, capsys):
+    tested = patch_echo(monkeypatch, True)
+    statuses = []
+    url = run_tunnel(fake_cloudflared(tmp_path, fails=0), monkeypatch, statuses)
+    assert url == url_n(1) and tested == [url_n(1)]
+    assert statuses[-1] == ("ready", url_n(1))
+    assert all(u is None for st, u in statuses[:-1])  # no address before it passed: no QR codes, no prints
+    assert starts(tmp_path) == 1
+    assert "Testing the tunnel (try 1 of 5)" in capsys.readouterr().err
+
+
+def test_failed_echo_restarts_after_3s(tmp_path, monkeypatch, capsys):
+    tested = patch_echo(monkeypatch, False, True)
+    SLEEPS.clear()
+    url = run_tunnel(fake_cloudflared(tmp_path, fails=0), monkeypatch)
+    assert url == url_n(2) and tested == [url_n(1), url_n(2)]
+    assert starts(tmp_path) == 2
+    assert tunnel.ECHO_RETRY_WAIT_S == 3.0 and 3.0 in SLEEPS
+    err = capsys.readouterr().err
+    assert "Tunnel failed its test; starting a new one in 3 s (try 2 of 5)" in err
+    assert "Testing the tunnel (try 2 of 5)" in err
+
+
+def test_five_failures_shared_count(tmp_path, monkeypatch):
+    patch_echo(monkeypatch, False)
+    with pytest.raises(TunnelSetupError) as ei:
+        run_tunnel(fake_cloudflared(tmp_path, fails=2), monkeypatch)
+    assert "5 tries" in str(ei.value) and "test" in str(ei.value)
+    assert starts(tmp_path) == 5
+
+
+def test_no_retest_after_pass(tmp_path, monkeypatch):
+    tested = patch_echo(monkeypatch, True)
+    verified = []
+
+    async def fake_verify(self, url):
+        verified.append(url)
+    monkeypatch.setattr(QuickTunnel, "_verify", fake_verify)
+
+    async def after(t):
+        for _ in range(500):  # the first cloudflared exits after 0.3 s; the restart prints a new address
+            if verified:
+                break
+            await _real_sleep(0.01)
+
+    url = run_tunnel(fake_cloudflared(tmp_path, fails=0, short=1), monkeypatch, after=after)
+    assert url == url_n(1)
+    assert verified == [url_n(2)] and tested == [url_n(1)]
+
+
+def test_edge_ip_falls_back_without_resolving_new_name(monkeypatch):
+    asked = []
+
+    def fake_getaddrinfo(host, *a, **kw):
+        asked.append(host)
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("104.16.230.132", 443))]
+    monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
+
+    def blocked(request):
+        raise httpx.ConnectError("blocked", request=request)
+
+    host = "reviewed-advance-lewis-1.trycloudflare.com"
+    ip = asyncio.run(tunnel.edge_ip(host, transport=httpx.MockTransport(blocked)))
+    assert ip == "104.16.230.132" and asked == ["api.trycloudflare.com"]
+
+
+def test_edge_ip_uses_dns_over_https(monkeypatch):
+    seen = []
+
+    def doh(request):
+        seen.append(request)
+        return httpx.Response(200, json={"Status": 0, "Answer": [
+            {"name": "x", "type": 5, "data": "alias."}, {"name": "x", "type": 1, "data": "104.16.231.132"}]})
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **kw: pytest.fail("no system lookup"))
+    host = "reviewed-advance-lewis-1.trycloudflare.com"
+    assert asyncio.run(tunnel.edge_ip(host, transport=httpx.MockTransport(doh))) == "104.16.231.132"
+    r = seen[0]
+    assert r.url.host == "1.1.1.1" and r.url.params["name"] == host and r.url.params["type"] == "A"
+    assert r.headers["accept"] == "application/dns-json"
+
+
+def test_echo_test_requires_same_word(monkeypatch):
+    async def fake_ip(host, transport=None):
+        return "203.0.113.5"
+    monkeypatch.setattr(tunnel, "edge_ip", fake_ip)
+    monkeypatch.setattr(tunnel.asyncio, "sleep", _fast_sleep)
+    host = "reviewed-advance-lewis-1.trycloudflare.com"
+    seen = []
+
+    def wrong(request):
+        seen.append(request)
+        return httpx.Response(200, text="ok")
+    assert asyncio.run(tunnel.echo_test(f"https://{host}", timeout=0.2, transport=httpx.MockTransport(wrong))) is False
+    r = seen[0]
+    assert r.url.host == "203.0.113.5" and r.url.path == "/healthz"
+    assert r.headers["host"] == host and r.extensions["sni_hostname"] == host
+
+    def echo(request):
+        return httpx.Response(200, text=request.url.params["echo"])
+    assert asyncio.run(tunnel.echo_test(f"https://{host}", timeout=5, transport=httpx.MockTransport(echo))) is True
 
 
 def test_install_hint_per_platform():

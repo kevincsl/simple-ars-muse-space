@@ -33,6 +33,14 @@ def test_healthz(app):
     assert phone(app).get("/healthz").text == "ok"
 
 
+def test_healthz_echo_only_safe_words(app):
+    c = phone(app)
+    assert c.get("/healthz", params={"echo": "abc123def456"}).text == "abc123def456"
+    for bad in ["<b>x</b>", "a" * 100, "", "short"]:
+        assert c.get("/healthz", params={"echo": bad}).text == "ok"
+    assert c.get("/healthz").text == "ok"
+
+
 def test_presenter_needs_key(app):
     c = phone(app)
     r = c.get("/present")

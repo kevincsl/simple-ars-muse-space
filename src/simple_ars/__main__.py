@@ -30,6 +30,8 @@ from .state import Engine
 from .storage import RunStorage, latest_run, read_state
 from .tunnel import NamedTunnel, QuickTunnel, TunnelSetupError, preflight, read_named_config, wait_healthy
 
+QUICK_TUNNEL_STARTUP_S = 600  # fits 5 tunnels with their back-off, registration wait and echo test
+
 
 def lan_ip() -> str:
     """Best-effort LAN address. A UDP connect sends no packets."""
@@ -432,10 +434,10 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
 
         tunnel = QuickTunnel(cloudflared, args.port, on_tunnel)
         side_tasks.append(asyncio.create_task(tunnel.run()))
-        try:
-            await asyncio.wait_for(asyncio.shield(tunnel.first_url), 120)  # includes startup retries
+        try:  # up to 5 tunnels, each proven by an echo through it before anything is printed
+            await asyncio.wait_for(asyncio.shield(tunnel.first_url), QUICK_TUNNEL_STARTUP_S)
         except (TunnelSetupError, asyncio.TimeoutError) as e:
-            msg = str(e) or "cloudflared did not print a public URL within 120s."
+            msg = str(e) or f"cloudflared did not give a working public URL within {QUICK_TUNNEL_STARTUP_S}s."
             print(f"Tunnel failed: {msg}", file=sys.stderr)
             print("Try again, or use --public-url / --no-tunnel.", file=sys.stderr)
             await tunnel.stop()

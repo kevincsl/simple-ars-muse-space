@@ -25,6 +25,7 @@ from .theme import theme_css
 
 STATIC = Path(__file__).parent / "static"
 NO_STORE = {"Cache-Control": "no-store"}
+ECHO_RE = re.compile(r"[A-Za-z0-9]{8,32}")  # /healthz?echo= answers only plain words like this
 VOTE_BODY_LIMIT = 2048
 PRESENTER_COOKIE = "ars_pk"
 LOGO_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
@@ -163,8 +164,10 @@ def create_app(engine: Engine, pictures: PictureStore | None = None) -> FastAPI:
     # ---- pages -----------------------------------------------------------
 
     @app.get("/healthz")
-    async def healthz() -> PlainTextResponse:
-        return PlainTextResponse("ok", headers=NO_STORE)
+    async def healthz(echo: str = "") -> PlainTextResponse:
+        # The Quick Tunnel test sends a random word through the tunnel and expects it back (tunnel.echo_test).
+        word = echo if ECHO_RE.fullmatch(echo) else "ok"
+        return PlainTextResponse(word, headers=NO_STORE)
 
     @app.get("/")
     async def landing() -> Response:

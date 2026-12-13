@@ -16,6 +16,7 @@ simple-ars 可以在演講時進行即時投票和文字雲，適合大約 100 �
 | 演講或課堂 | `questions/sample.zh-TW.yaml` | 匿名投票和文字雲，有 AI 分組和排序過的回答。 |
 | 派對遊戲（婚禮、團隊聚會） | `questions/sample-party.zh-TW.yaml` | 來賓輸入名字；每題結束後公布最快的來賓，排行榜會倒數揭曉。選擇題有正確答案。 |
 | 課堂或訓練的小測驗 | `questions/sample-quiz.zh-TW.yaml` | 匿名。每個選擇題都有正確答案；停止投票後，每支手機顯示自己的結果。 |
+| 你認識的班級 | `questions/sample-classroom.zh-TW.yaml` | 具名，加上 `name_check: false`：名字不經 AI 檢查，馬上顯示。有測驗題、文字雲和排行榜。 |
 | 快節奏的益智之夜 | `questions/sample-pop-culture.zh-TW.yaml` | 具名。1995 到 2005 年的流行文化，每一題都是快問快答或搶答。中文版的內容是台灣。 |
 
 ---

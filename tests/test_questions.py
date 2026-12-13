@@ -196,6 +196,16 @@ def test_quiz_sample_loads(path):
     assert warnings == []
 
 
+@pytest.mark.parametrize("path", ["questions/sample-classroom.yaml", "questions/sample-classroom.zh-TW.yaml"])
+def test_classroom_sample_loads(path):
+    from simple_ars.questions import load_questions
+
+    qf, warnings = load_questions(path)
+    assert qf.named and qf.name_check is False and qf.has_quiz
+    assert any(q.type == "scoreboard" for q in qf.questions)
+    assert warnings == []
+
+
 def test_talk_samples_stay_simple():
     from simple_ars.questions import load_questions
 
@@ -220,7 +230,8 @@ def test_samples_come_in_english_and_traditional_chinese():
 
     from simple_ars.questions import load_questions
 
-    for en in ("sample", "sample-party", "sample-quiz", "sample-pop-culture", "sample-math", "sample-pictures", "sample-math-ee"):
+    for en in ("sample", "sample-party", "sample-quiz", "sample-pop-culture", "sample-math", "sample-pictures", "sample-math-ee",
+               "sample-classroom"):
         assert load_questions(f"questions/{en}.yaml")[0].language == "en"
         assert load_questions(f"questions/{en}.zh-TW.yaml")[0].language == "zh-TW"
 

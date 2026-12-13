@@ -158,7 +158,7 @@ uv run simple-ars questions/sample.zh-TW.yaml
 # 或使用 Google Antigravity
 uv run simple-ars questions/sample.zh-TW.yaml --ai antigravity</code></pre>
         <p class="note">在家用同一個 Wi-Fi 測試？加上 <code>--no-tunnel</code>。按 Ctrl-C 結束。完整說明請看<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.zh-TW.md">使用手冊</a>。</p></li>
-      <li><b>寫自己的題目。</b>最簡單的方法是請 Claude 幫你寫，請看下一節<a href="#make-ars-questions">用 Claude 出題</a>。想自己動手的話，挑一個合適的範例，複製、修改後，再用同樣的方式執行你的檔案：演講或課堂用 <code>questions/sample.zh-TW.yaml</code>，<a href="#party">派對遊戲</a>用 <code>questions/sample-party.zh-TW.yaml</code>，匿名測驗用 <code>questions/sample-quiz.zh-TW.yaml</code>，全部快問快答和搶答的流行文化問答之夜用 <code>questions/sample-pop-culture.zh-TW.yaml</code>（這四個是繁體中文版；去掉 <code>.zh-TW</code> 就是英文版）。
+      <li><b>寫自己的題目。</b>最簡單的方法是請 Claude 幫你寫，請看下一節<a href="#make-ars-questions">用 Claude 出題</a>。想自己動手的話，挑一個合適的範例，複製、修改後，再用同樣的方式執行你的檔案：演講或課堂用 <code>questions/sample.zh-TW.yaml</code>，<a href="#party">派對遊戲</a>用 <code>questions/sample-party.zh-TW.yaml</code>，匿名測驗用 <code>questions/sample-quiz.zh-TW.yaml</code>，全部快問快答和搶答的流行文化問答之夜用 <code>questions/sample-pop-culture.zh-TW.yaml</code>，你認識的班級（名字馬上顯示）用 <code>questions/sample-classroom.zh-TW.yaml</code>（這五個是繁體中文版；去掉 <code>.zh-TW</code> 就是英文版）。
 <pre><code>cp questions/sample.zh-TW.yaml questions/my-talk.yaml
 uv run simple-ars questions/my-talk.yaml</code></pre>
         題目檔長這樣：

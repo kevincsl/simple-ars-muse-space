@@ -60,6 +60,7 @@ Start with a sample: there is a sample question file for each kind of event. Eac
 | A talk, class or meetup | `questions/sample.yaml` | Anonymous polls and word clouds, with AI grouping and sorted answers. Nobody gives a name. |
 | A party game (wedding, year-end party, team night) | `questions/sample-party.yaml` | Guests type a name; the title page lists who joined, the fastest guests appear after each question, and scoreboards count down to first place. Choice questions have a correct answer. |
 | A quiz for a class or a training session | `questions/sample-quiz.yaml` | Anonymous. Each choice question has a correct answer; after Stop, each phone shows its own result. |
+| A class you know | `questions/sample-classroom.yaml` | Named, with `name_check: false`: student names show on the projector as soon as they are typed. Quiz questions, a word cloud and a scoreboard. |
 | A fast quiz night (pop culture, 1995–2005) | `questions/sample-pop-culture.yaml` | Named. Every question is quick-fire or a speed round, so the fastest guests win; a word cloud and two scoreboards. The Chinese version is about Taiwan. |
 
 Run it:
@@ -70,6 +71,7 @@ uv run simple-ars questions/sample.yaml --ai antigravity   # or by Google Antigr
 uv run simple-ars questions/sample-party.yaml              # the party game
 uv run simple-ars questions/sample-quiz.yaml               # the quiz
 uv run simple-ars questions/sample-pop-culture.yaml        # the fast quiz night
+uv run simple-ars questions/sample-classroom.yaml          # a class you know: names show at once
 ```
 
 For your own event, the easiest way is to [ask Claude](#make-your-own-questions-with-claude). To do it by hand, copy the sample that fits and run your copy, for example `cp questions/sample-party.yaml questions/my-party.yaml`, then `uv run simple-ars questions/my-party.yaml`. Your copies in `questions/` are not committed to git.

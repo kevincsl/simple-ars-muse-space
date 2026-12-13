@@ -6,6 +6,8 @@
 #   uv run simple-ars questions/my-class-quiz.yaml
 # Check a file without starting anything: uv run simple-ars --check questions/my-file.yaml
 # Every key explained: https://samsonchen.github.io/simple-ars/question-file.html
+# Sources: the math question is from Lungteng's 龍騰「SUPER 習作簿」 workbook; the electricity questions
+# and their circuit figures are from https://www.phyworld.idv.tw/
 
 title: "Math and Electricity Quick Quiz"
 subtitle: "Three questions"

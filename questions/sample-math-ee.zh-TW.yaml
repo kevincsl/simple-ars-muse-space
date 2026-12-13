@@ -5,6 +5,7 @@
 #   uv run simple-ars questions/my-class-quiz.yaml
 # 不啟動、只檢查檔案：uv run simple-ars --check questions/my-file.yaml
 # 每個設定的說明：https://samsonchen.github.io/simple-ars/zh-tw/question-file.html
+# 出處：數學題取自龍騰「SUPER 習作簿」；電學題與電路圖取自 https://www.phyworld.idv.tw/
 
 title: "數學與電學小測驗"
 subtitle: "共三題"

@@ -370,7 +370,7 @@ def test_pictures_sample_loads(path):
     assert warnings == []
     assert qf.has_quiz and not qf.named
     assert all(q.answer is not None for q in qf.questions)
-    assert any(q.image for q in qf.questions)  # a question picture
+    assert qf.questions[0].image  # question 1 has a picture, so the title page shows the preload counter
     assert any(q.option_images and len(q.picture_only) == len(q.options) for q in qf.questions)  # pictures only
     assert any(p and j not in q.picture_only for q in qf.questions for j, p in enumerate(q.option_images))
     pics = [p for q in qf.questions for p in (q.image, *q.option_images) if p]
@@ -387,7 +387,7 @@ def test_math_ee_sample_loads(path):
     assert qf.math and qf.has_quiz and qf.named
     assert qf.questions[-1].type == "scoreboard"
     assert all(q.answer is not None for q in qf.questions if q.type == "choice")
-    assert any(q.image for q in qf.questions)  # a question picture
+    assert qf.questions[0].image  # question 1 has a picture, so the title page shows the preload counter
     pics = [p for q in qf.questions for p in (q.image, *q.option_images) if p]
     assert all(p.size <= 150 * 1024 for p in pics)  # sent as they are
 

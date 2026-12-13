@@ -22,6 +22,13 @@ theme:
   font: sans
 
 questions:
+  - id: parallel-cells-current
+    type: choice
+    title: "In the figure, each cell is 1.5 V and the bulb is 50 Ω. A milliammeter is placed at gh. What does it read?"
+    image: figures/sample-math-ee/q2-cells.png
+    options: ["30 mA", "75 mA", "90 mA", "225 mA"]
+    answer: 1
+
   - id: integral-split
     type: choice
     title: 'Given $\int_{-4}^{3} 2f(x)\,dx = 28$ and $\int_{0}^{3} f(x)\,dx = 2$, find $\int_{-4}^{0} f(x)\,dx$.'
@@ -31,13 +38,6 @@ questions:
       - '$16$'
       - '$-12$'
     answer: 2
-
-  - id: parallel-cells-current
-    type: choice
-    title: "In the figure, each cell is 1.5 V and the bulb is 50 Ω. A milliammeter is placed at gh. What does it read?"
-    image: figures/sample-math-ee/q2-cells.png
-    options: ["30 mA", "75 mA", "90 mA", "225 mA"]
-    answer: 1
 
   - id: largest-ammeter
     type: choice

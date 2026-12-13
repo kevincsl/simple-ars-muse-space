@@ -20,6 +20,13 @@ theme:
   font: sans
 
 questions:
+  - id: parallel-cells-current
+    type: choice
+    title: "如圖，每個電池電壓為 1.5V，燈泡的電阻為 50Ω。若將毫安培計裝在 gh 位置，測得的電流是多少？"
+    image: figures/sample-math-ee/q2-cells.png
+    options: ["30mA", "75mA", "90mA", "225mA"]
+    answer: 1
+
   - id: integral-split
     type: choice
     title: '已知 $\int_{-4}^{3} 2f(x)\,dx = 28$ 且 $\int_{0}^{3} f(x)\,dx = 2$，求 $\int_{-4}^{0} f(x)\,dx$ 的值。'
@@ -29,13 +36,6 @@ questions:
       - '$16$'
       - '$-12$'
     answer: 2
-
-  - id: parallel-cells-current
-    type: choice
-    title: "如圖，每個電池電壓為 1.5V，燈泡的電阻為 50Ω。若將毫安培計裝在 gh 位置，測得的電流是多少？"
-    image: figures/sample-math-ee/q2-cells.png
-    options: ["30mA", "75mA", "90mA", "225mA"]
-    answer: 1
 
   - id: largest-ammeter
     type: choice

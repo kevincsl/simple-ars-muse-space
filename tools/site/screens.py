@@ -391,9 +391,6 @@ async def run_pictures(lang: str) -> None:
         await phone.wait_for_timeout(1500)
         await phone.locator(".tile .opt").nth(1).tap()  # choose B by its letter area, not the picture
         await shot(phone, "pictures-phone")
-        await phone.locator(".tile .pic").nth(1).tap()  # a tap on the picture opens the zoom view
-        await shot(phone, "pictures-zoom")
-        await phone.locator(".zoom .close").tap()
         for i in CHOICE_VOTES:
             await vote(client, token, engine.session.id, option=(1, 0, 2, 3)[i])
         await act("stop")  # a quiz question shows its bars and the correct answer after Stop

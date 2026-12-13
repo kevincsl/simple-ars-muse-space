@@ -97,8 +97,6 @@ figcaption b { color: var(--ink); }
 .prompt-file { margin: 10px 0; }
 .phone-cell { display: flex; flex-direction: column; align-items: center; }
 .phone-cell .phone { width: 46%; min-width: 180px; }
-.phone-pair { display: flex; gap: 16px; justify-content: center; }
-.phone-pair .phone { width: 46%; min-width: 0; }
 
 .phones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px 24px; }
 @media (max-width: 760px) { .phones { grid-template-columns: repeat(2, 1fr); gap: 20px 12px; } }

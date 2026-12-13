@@ -381,6 +381,7 @@ Add `answer:` to a choice question and it has a correct answer. Start from `ques
 
 A choice or text question can have a picture, and options can be pictures (`image:`; see the [question-file reference](https://samsonchen.github.io/simple-ars/question-file.html#pictures) and `questions/sample-pictures.yaml`).
 
+- **Zoom on phones.** Tapping a picture opens it full screen inside the page, with pinch zoom; it never counts as a vote. Tap Close to go back. To choose a picture option, people tap its letter or the frame around the picture.
 - **When phones load them.** A phone first loads the pictures of the question you are on, then at once the next question's pictures, while people are still answering. On the title page it loads question 1's. A picture that fails to load is tried again about 2 seconds later. Phones never load further ahead than the next question.
 - **The next question is on the phones early.** During the current vote, the next question's pictures are already on the phones. Phones don't show them, but a determined student could find them in the browser's developer tools. For a graded test, you decide whether that matters.
 - **Preload counter.** When the next question has pictures (on the title page: question 1), the right end of the status line shows a small download icon (an arrow into a tray) and how many phones have all of them. It shows only the icon and numbers, so the audience is not puzzled by it; point at it for the words ("Next pictures: …").

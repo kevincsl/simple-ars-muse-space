@@ -30,6 +30,18 @@ def test_window_drops_gone_phones():
     assert t.counts(K, {"d1"}, now=WINDOW_S + 1) == (0, 0)
 
 
+def test_prune_at_most_once_per_second_but_counts_stay_right():
+    t = PreloadTracker()
+    t.seen("a", K, now=0)
+    t.seen("b", K, now=WINDOW_S - 0.5)  # prunes at 29.5 s: "a" is still in the window
+    # 0.7 s later: no prune yet, so "a" (now past the window) is still kept but not counted.
+    assert t.counts(K, None, now=WINDOW_S + 0.2) == (1, None)
+    assert t.counts(K, {"a", "b"}, now=WINDOW_S + 0.2) == (1, 1)
+    assert "a" in t._seen
+    t.counts(K, None, now=WINDOW_S + 0.6)  # a second after the last prune: "a" is dropped
+    assert "a" not in t._seen
+
+
 def test_old_key_not_ready():
     t = PreloadTracker()
     t.seen("d1", K, now=0)

@@ -386,7 +386,7 @@ A choice or text question can have a picture, and options can be pictures (`imag
 - **The next question is on the phones early.** During the current vote, the next question's pictures are already on the phones. Phones don't show them, but a determined student could find them in the browser's developer tools. For a graded test, you decide whether that matters.
 - **Preload counter.** When the next question has pictures (on the title page: question 1), the right end of the status line shows a small download icon and how many phones have all of them.
   - Named file: `37 / 42`: 37 phones have the pictures, out of 42 guests with a name seen in the last 30 seconds.
-  - Anonymous file: `37`: only the phones that have them, since there is no list of who is in the room.
+  - Anonymous file: `37`: only the phones that have them.
 
   When the first number reaches the second, every phone has the next question's pictures, and you can press Next. A phone that leaves (closes the page or loses its connection) drops out of both numbers after 30 seconds. A slow phone that is still loading stays in the total, so you can see someone is not ready yet. The counter is shown only to you, never on phones, and only when the next question has pictures.
 

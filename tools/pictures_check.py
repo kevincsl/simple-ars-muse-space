@@ -175,6 +175,8 @@ STATUS_JS = """() => {
     creditMid: c ? (c.left + c.right) / 2 : null,
     outside: all.filter((n) => { const q = n.getBoundingClientRect(); return q.left < -1 || q.right > 1281 || q.bottom > 721; }).length,
     overlap: !!(c && r && r.width && r.left < c.right),
+    icon: !!document.querySelector("#stage .status-counter svg.status-icon"),
+    tip: (document.querySelector("#stage .status-counter") || {}).title || "",
   };
 }"""
 
@@ -183,6 +185,9 @@ async def status_ok(page, name, counter):
     """Status line: counter text as given ("" = no counter text), credit centered on the stage, all inside."""
     info = await page.evaluate(STATUS_JS)
     check(f"status {name}: counter is {counter!r}", info["counter"] == counter, info["counter"])
+    if counter:
+        check(f"status {name}: icon before the numbers, words only in the tooltip",
+              info["icon"] and info["tip"].startswith("Next pictures:"), info)
     check(f"status {name}: credit centered within 4 px, all inside the stage, no overlap",
           abs(info["creditMid"] - STAGE["width"] / 2) <= 4 and not info["outside"] and not info["overlap"], info)
 
@@ -252,7 +257,7 @@ async def main():
               bool(key1) and polls[-1][1] == key1, (key1, polls[-2:]))
 
         await pres.wait_for_timeout(4000)
-        await status_ok(pres, "title page (anonymous)", "Next pictures: 1 phone")
+        await status_ok(pres, "title page (anonymous)", "1")
         await pres.screenshot(path=str(SHOTS / "pictures_check_status_anon_title.png"))
 
         # ---- Q1, idle then voting: picture, letters, 2 columns ----
@@ -268,7 +273,7 @@ async def main():
         await act("start")
         await phone.wait_for_timeout(3000)
         await stage_ok(pres, "voting")
-        await status_ok(pres, "Q1 voting (anonymous)", "Next pictures: 1 phone")
+        await status_ok(pres, "Q1 voting (anonymous)", "1")
         await pres.screenshot(path=str(SHOTS / "pictures_check_status_anon_voting.png"))
         got_letters = await letters_of(pres, "#stage .ptile .letter")
         check("projector voting (results hidden): tiles show letters A-D", got_letters == ["A", "B", "C", "D"], got_letters)
@@ -444,12 +449,12 @@ async def main():
         await nphone.wait_for_timeout(4000)
         await pres.goto(f"{BASE}/present?key={engine_n.presenter_key}")
         await pres.wait_for_timeout(2500)
-        await status_ok(pres, "title page (named)", "Next pictures: 1 / 1")
+        await status_ok(pres, "title page (named)", "1 / 1")
         await pres.screenshot(path=str(SHOTS / "pictures_check_status_named_title.png"))
         await act_on(engine_n, "next")
         await act_on(engine_n, "start")
         await pres.wait_for_timeout(6000)
-        await status_ok(pres, "Q1 voting (named)", "Next pictures: 1 / 1")
+        await status_ok(pres, "Q1 voting (named)", "1 / 1")
         await pres.screenshot(path=str(SHOTS / "pictures_check_status_named_voting.png"))
         await nctx.close()
         server_n.should_exit = True

@@ -594,6 +594,21 @@ function statusRow() {
   return row;
 }
 
+// The one icon on the presenter screen (decisions.md Q30, Q44): an arrow into a tray, drawn in the text color.
+const SVGNS = "http://www.w3.org/2000/svg";
+function preloadIcon() {
+  const svg = document.createElementNS(SVGNS, "svg");
+  svg.setAttribute("class", "status-icon");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("aria-hidden", "true");
+  for (const d of ["M8 2v8", "M4.5 6.5 8 10l3.5-3.5", "M2.5 10.5v3h11v-3"]) {
+    const p = document.createElementNS(SVGNS, "path");
+    p.setAttribute("d", d);
+    svg.append(p);
+  }
+  return svg;
+}
+
 function updateStatus() {
   updateBanner();
   if (!refs.status || !S) return;
@@ -612,8 +627,16 @@ function updateStatus() {
   if (!pl) {
     if (refs.counter) { refs.counter.remove(); refs.counter = null; }
   } else {
-    if (!refs.counter) { refs.counter = el("span", "status-counter"); refs.row.append(refs.counter); }
-    refs.counter.textContent = pl.total == null
+    if (!refs.counter) {
+      refs.counter = el("span", "status-counter");
+      refs.counterNum = el("span");
+      refs.counter.append(preloadIcon(), refs.counterNum);
+      refs.row.append(refs.counter);
+    }
+    // On the projector only an icon and the numbers, so the audience doesn't wonder what "next pictures" means;
+    // the words are in the tooltip and the manual (decisions.md Q44).
+    refs.counterNum.textContent = pl.total == null ? String(pl.ready) : `${pl.ready} / ${pl.total}`;
+    refs.counter.title = pl.total == null
       ? (pl.ready === 1 ? inline("next_pictures_phone") : inline("next_pictures_phones", { ready: pl.ready }))
       : inline("next_pictures_total", { ready: pl.ready, total: pl.total });
   }

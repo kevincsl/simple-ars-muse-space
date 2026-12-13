@@ -158,7 +158,10 @@ h1.title { margin: 12px 0 0; font-size: 40px; line-height: 1.18; font-weight: 80
 .status { margin-top: 10px; font-size: 13px; color: var(--text-muted);
   display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 18px; align-items: baseline; }
 .status-items { display: flex; gap: 18px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.status-counter { justify-self: end; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.status-counter { justify-self: end; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.status-icon { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6;
+  stroke-linecap: round; stroke-linejoin: round; }
 .status .warn { color: var(--amber-text); }
 .status .ok { color: var(--text-muted); }
 .status .credit { color: var(--text-faint); white-space: nowrap; }

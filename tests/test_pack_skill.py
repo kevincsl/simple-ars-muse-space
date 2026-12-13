@@ -19,6 +19,8 @@ SAMPLES = (
     "sample-math.zh-TW.yaml",
     "sample-pictures.yaml",
     "sample-pictures.zh-TW.yaml",
+    "sample-classroom.yaml",
+    "sample-classroom.zh-TW.yaml",
 )
 LOGOS = ("sample-party.svg", "sample-party.zh-TW.svg")
 FIGURES = sorted((ROOT / "questions" / "figures" / "sample-pictures").glob("*.png"))

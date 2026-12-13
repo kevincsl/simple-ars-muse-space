@@ -52,7 +52,7 @@ Other facts the presenter may ask about:
 
 - **Talk**: anonymous, no `answer`. Choice polls and text questions (word clouds). Sample: `sample.yaml`.
 - **Party**: `audience: named`. Guests give a name; choice questions with `answer`, text questions, and `scoreboard` items. Put one scoreboard about halfway and one at the end. Sample: `sample-party.yaml`.
-- **Quiz**: anonymous, choice questions with `answer`. A class or a training check. Sample: `sample-quiz.yaml`. For a math or science class with formulas, add `math: true` (sample: `sample-math.yaml`). With figures or picture options, see "Pictures" (sample: `sample-pictures.yaml`).
+- **Quiz**: anonymous, choice questions with `answer`. A class or a training check. Sample: `sample-quiz.yaml`. For a math or science class with formulas, add `math: true` (sample: `sample-math.yaml`). With figures or picture options, see "Pictures" (sample: `sample-pictures.yaml`). A class that wants students' names and a scoreboard is named instead (sample: `sample-classroom.yaml`).
 
 A named file without any `answer` is also fine (points for answering), and a talk may have a few `answer` questions.
 
@@ -167,7 +167,7 @@ questions:
 
 ## The samples
 
-Six samples, each in English and in Traditional Chinese (Taiwan), so twelve files in all. Start from the one that matches the event and the language. They are in `examples/` next to SKILL.md (the downloaded skill), or in `questions/` of the simple-ars folder.
+Seven samples, each in English and in Traditional Chinese (Taiwan), so fourteen files in all. Start from the one that matches the event and the language. They are in `examples/` next to SKILL.md (the downloaded skill), or in `questions/` of the simple-ars folder.
 
 | File | For |
 |---|---|
@@ -183,6 +183,8 @@ Six samples, each in English and in Traditional Chinese (Taiwan), so twelve file
 | `sample-math.zh-TW.yaml` | The same math quiz in Traditional Chinese. |
 | `sample-pictures.yaml` | An anonymous quiz with pictures: a question picture with text options, four picture-only options (`answer` by number), and text-with-picture options next to a text-only one. Its pictures are in `figures/sample-pictures/` next to it. |
 | `sample-pictures.zh-TW.yaml` | The same picture quiz in Traditional Chinese, using the same pictures. |
+| `sample-classroom.yaml` | A class the teacher knows: `audience: named` with `name_check: false` (names show at once), three choice questions with `answer`, timed and quick-fire, a word cloud and a scoreboard at the end. |
+| `sample-classroom.zh-TW.yaml` | The same class review in Traditional Chinese. |
 
 Never write over a sample; save a new file. Only `sample-pictures.yaml` uses pictures; the "Pictures" section above has the rules.
 

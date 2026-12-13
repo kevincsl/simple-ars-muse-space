@@ -27,6 +27,8 @@ SAMPLES = (
     "sample-math.zh-TW.yaml",
     "sample-pictures.yaml",
     "sample-pictures.zh-TW.yaml",
+    "sample-classroom.yaml",
+    "sample-classroom.zh-TW.yaml",
 )
 LOGOS = ("sample-party.svg", "sample-party.zh-TW.svg")
 FIGURES = "figures/sample-pictures"  # the picture sample's pictures, same path inside examples/

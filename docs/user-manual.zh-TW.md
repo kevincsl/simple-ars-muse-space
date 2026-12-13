@@ -168,6 +168,7 @@ cd simple-ars
 
 - **Claude Code，或 Claude Desktop 的 Code 分頁：** `git clone` 時就已經有這個 skill。打開 `simple-ars` 資料夾，輸入 `/make-ars-questions`，或直接說，例如「幫我的婚禮遊戲出題」。它會存成 `questions/<name>.yaml` 並檢查。
 - **Claude Desktop 的對話、claude.ai 或 Cowork：** 下載 [make-ars-questions.zip](https://samsonchen.github.io/simple-ars/downloads/make-ars-questions.zip)。在 Claude 裡打開 Settings > Capabilities > Code execution and file creation（新版叫「Create and edit files」），然後到 Customize > Skills，按 +、Create skill、Upload a skill，選這個 zip；確認它的開關是打開的。Team 或 Enterprise 方案可能要先由擁有者允許使用 skill。在對話裡，Claude 會給你檔案下載：請把它放進 simple-ars 的 `questions/` 資料夾。在 Cowork 裡打開 simple-ars 資料夾時，Claude 會直接幫你存到 `questions/`。（步驟取自 Claude 說明頁面 [Use skills in Claude](https://support.claude.com/en/articles/12512180-use-skills-in-claude)。）
+- **在另一台沒有 simple-ars 的電腦上出題**（例如在家出題，到教室的電腦上執行）：用同一個 zip 安裝 skill。Claude Desktop、claude.ai 或 Cowork 照上面的步驟上傳。Claude Code 則把它解壓縮到你的 skills 資料夾：`unzip make-ars-questions.zip -d ~/.claude/skills/`（Windows 是 `%USERPROFILE%\.claude\skills\`）。Claude 會把 `questions/<名稱>.yaml` 存在你工作的資料夾裡；如果題目組有圖片或 logo，也會做一個 `questions/<名稱>.zip`。把檔案或 zip 帶到執行 simple-ars 的電腦，放進（或解壓縮到）那裡的 `questions/` 資料夾，上課前先執行一次 `uv run simple-ars --check questions/<名稱>.yaml`。
 
 **檢查檔案。** 不管是手寫還是用任何工具寫好或改過檔案，都可以不啟動就先檢查：
 

@@ -75,7 +75,7 @@ Never invent a correct answer about a real person (a couple, a colleague, a team
 Start from the sample that matches the kind of event and the language (the English one, or the `.zh-TW` one):
 
 - In `examples/` next to this SKILL.md, if it exists (the downloaded skill in Claude Desktop or Cowork).
-- Otherwise in `questions/` of the simple-ars folder: `questions/sample.yaml`, `questions/sample-party.yaml`, `questions/sample-quiz.yaml`, `questions/sample-pop-culture.yaml` (a fast quiz night), `questions/sample-math.yaml` (a quiz with formulas), `questions/sample-pictures.yaml` (a quiz with pictures), and their `.zh-TW.yaml` versions.
+- Otherwise in `questions/` of the simple-ars folder: `questions/sample.yaml`, `questions/sample-party.yaml`, `questions/sample-quiz.yaml`, `questions/sample-pop-culture.yaml` (a fast quiz night), `questions/sample-math.yaml` (a quiz with formulas), `questions/sample-pictures.yaml` (a quiz with pictures), `questions/sample-classroom.yaml` (a named class quiz without the name check), and their `.zh-TW.yaml` versions.
 
 rules.md lists what each sample is for. If you can read neither, the complete examples in rules.md are enough.
 
@@ -113,7 +113,8 @@ Save only after they agree.
 
 ## Saving
 
-- Where you can write files (Claude Code, the Desktop Code tab, Cowork with the simple-ars folder): save `questions/<name>.yaml` in the simple-ars folder. Make the name from the title: lowercase English words with hyphens (`amy-ben-wedding.yaml`). If the presenter names the file, use their name.
+- Where you can write files (Claude Code, the Desktop Code tab, Cowork with the simple-ars folder): save `questions/<name>.yaml` in the simple-ars folder.
+- Where you can write files but the folder is not a simple-ars folder (it has no `src/simple_ars/`; for example the skill is installed on a home computer and simple-ars runs on a classroom computer): save in a `questions/` folder inside the current folder, with the same layout (`questions/<name>.yaml`, `questions/figures/<name>/`, `questions/logos/`), and say where it is. The file will be run on another computer, so with pictures or a logo make the zip (see "Offer a zip") without asking; with only the YAML, tell them to copy `<name>.yaml` into the `questions/` folder of simple-ars on the computer that runs it. Make the name from the title: lowercase English words with hyphens (`amy-ben-wedding.yaml`). If the presenter names the file, use their name.
 - Never overwrite an existing file without asking. Never write over a sample (`questions/sample*.yaml`); pick another name.
 - Where you cannot write files (Claude Desktop or claude.ai chat): give the file for download, and tell them to put it in the `questions/` folder of simple-ars. If the file has pictures or a logo, give one zip instead, with `<name>.yaml` and `figures/<name>/...` (and `logos/...`), to unzip into the `questions/` folder.
 - Write double-quoted text values, and a short comment only where it helps a later hand edit.
@@ -135,7 +136,7 @@ Where you cannot run commands, check the file against rules.md yourself, line by
 
 ## Offer a zip (pictures or a logo)
 
-Where you can write files and run commands (Claude Code, the Desktop Code tab, Cowork or another agent working in the simple-ars folder), and the file uses pictures or a logo, the question set is more than one file. After `--check` passes, ask once: "Do you want a zip of this question set, to send by email or upload to the simple-ars space in Muse?" If the file is only the YAML (no `image:`, no `logo:`), do not ask.
+Where you can write files and run commands (Claude Code, the Desktop Code tab, Cowork or another agent), and the file uses pictures or a logo, the question set is more than one file. After `--check` passes (or your own check against rules.md, where `simple-ars` is not installed), ask once: "Do you want a zip of this question set, to send by email or upload to the simple-ars space in Muse?" If the file is only the YAML (no `image:`, no `logo:`), do not ask.
 
 If they say yes, make `questions/<name>.zip` (never over an existing file without asking). Paths inside the zip are relative to `questions/`, the layout simple-ars and its Muse space both read:
 
@@ -143,7 +144,7 @@ If they say yes, make `questions/<name>.zip` (never over an existing file withou
 - `figures/<name>/...`: every picture the file uses
 - `logos/<logo file>`: only the logo the file uses, if any
 
-Make it with Python, so it works the same on every system. Run it from the simple-ars folder with `uv run python -c "..."` or save it to a temporary script; fill in `name` and `logo` (`None` without a logo):
+Make it with Python, so it works the same on every system. Run it from the folder that holds `questions/` with `uv run python -c "..."` or save it to a temporary script; fill in `name` and `logo` (`None` without a logo):
 
 ```python
 import pathlib, zipfile

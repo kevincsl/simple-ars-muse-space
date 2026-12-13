@@ -131,6 +131,26 @@ def test_audience_invalid():
     assert "audience: must be one of anonymous, named" in errs(BASE_FILE.replace("questions:", "audience: secret\nquestions:"))
 
 
+def test_name_check_default_on():
+    qf, warnings = parse_questions(NAMED_FILE)
+    assert qf.name_check is True and warnings == []
+
+
+def test_name_check_off_in_named_file():
+    qf, warnings = parse_questions(NAMED_FILE.replace("questions:", "name_check: false\nquestions:"))
+    assert qf.name_check is False and warnings == []
+
+
+@pytest.mark.parametrize("value", ["true", "false"])
+def test_name_check_without_named_is_a_warning(value):
+    qf, warnings = parse_questions(BASE_FILE.replace("questions:", f"name_check: {value}\nquestions:"))
+    assert "name_check only matters with `audience: named`; it is ignored here" in warnings
+
+
+def test_name_check_must_be_bool():
+    assert "name_check: must be true or false" in errs(NAMED_FILE.replace("questions:", "name_check: maybe\nquestions:"))
+
+
 def test_scoreboard_item_in_named_file():
     qf, _ = parse_questions(NAMED_FILE + "  - id: halftime\n    type: scoreboard\n    title: Top guests so far\n")
     assert qf.questions[-1].type == "scoreboard" and qf.questions[-1].options == ()

@@ -352,7 +352,7 @@ questions:
         <figcaption><b>自己的結果。</b>題目有正確答案時，停止投票後每支手機只顯示自己的結果。</figcaption>
       </figure>
     </div>
-    <p>在題目檔加上 <code>audience: named</code>，並在想顯示名次的地方加入 <code>type: scoreboard</code>。在選擇題加上 <code>answer:</code> 就有正確答案：停止投票後，投影畫面會標出正確選項，每支手機只顯示自己的結果，不會看到票數或別人的名字。分數是答對的題數（檔案裡沒有 <code>answer:</code> 時，則是作答的題數）；同分時，總時間較短的排前面。每個名字都會由文字雲用的同一個 AI 檢查，不雅的名字不會出現在投影畫面上。名字只存在你筆電上的 <code>runs/</code> 資料夾。可以先用 <code>questions/sample-party.zh-TW.yaml</code> 試試看：</p>
+    <p>在題目檔加上 <code>audience: named</code>，並在想顯示名次的地方加入 <code>type: scoreboard</code>。在選擇題加上 <code>answer:</code> 就有正確答案：停止投票後，投影畫面會標出正確選項，每支手機只顯示自己的結果，不會看到票數或別人的名字。分數是答對的題數（檔案裡沒有 <code>answer:</code> 時，則是作答的題數）；同分時，總時間較短的排前面。每個名字都會由文字雲用的同一個 AI 檢查，不雅的名字不會出現在投影畫面上；如果是你認識的班級，可以加上 <code>name_check: false</code> 跳過檢查，名字會馬上出現。名字只存在你筆電上的 <code>runs/</code> 資料夾。可以先用 <code>questions/sample-party.zh-TW.yaml</code> 試試看：</p>
 <pre><code>title: "新人小遊戲"
 code: "0520"
 language: zh-TW

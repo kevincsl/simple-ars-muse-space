@@ -19,7 +19,7 @@ TYPES = ("choice", "text", "scoreboard")
 ID_RE = re.compile(r"^[a-z0-9-]{1,40}$")
 CODE_RE = re.compile(r"^[0-9]{4}$")
 
-TOP_KEYS = {"title", "subtitle", "code", "language", "audience", "questions", "theme", "math"}
+TOP_KEYS = {"title", "subtitle", "code", "language", "audience", "name_check", "questions", "theme", "math"}
 QUESTION_KEYS = {"id", "type", "title", "subtitle", "options", "hide_results", "sort_answers", "answer", "time_limit", "image"}
 RETIRED_KEYS = {"cloud_language": "cloud_language is no longer used: AI theme labels follow the top-level `language`"}
 # Per-question codes were dropped on 2026-12-02: phones follow the presenter, so one session code is enough.
@@ -82,6 +82,7 @@ class QuestionFile:
     subtitle: str = ""        # shown on the title page
     code: str | None = None   # session code, shown on every screen; None → the engine makes one up at start
     audience: str = "anonymous"  # "named" = guests give a name (party games)
+    name_check: bool = True      # named runs: False shows names at once, with no AI check
     theme: Theme | None = None   # optional colors, font style and logo; None = today's look
     math: bool = False           # `math: true`: $...$ in titles, subtitles and options are LaTeX formulas
     rich: dict[str, list[Segment]] = field(default_factory=dict, compare=False)  # text -> segments, math files only
@@ -178,6 +179,13 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
     if audience not in AUDIENCES:
         errors.append(f"audience: must be one of {', '.join(AUDIENCES)} (got {audience!r})")
         audience = "anonymous"
+
+    name_check = data.get("name_check", True)
+    if not isinstance(name_check, bool):
+        errors.append("name_check: must be true or false")
+        name_check = True
+    elif "name_check" in data and audience != "named":
+        warnings.append("name_check only matters with `audience: named`; it is ignored here")
 
     math = data.get("math", False)
     if not isinstance(math, bool):
@@ -397,6 +405,6 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
     qf = QuestionFile(
         title=title.strip(), language=language, questions=tuple(questions),
         subtitle=file_subtitle.strip(), code=session_code, audience=audience,
-        theme=theme, math=math, rich=rich_map,
+        name_check=name_check, theme=theme, math=math, rich=rich_map,
     )
     return qf, warnings

@@ -64,6 +64,8 @@ questions:
       <dd>手機與講者畫面上固定文字的語言，以及 AI 文字雲標籤的語言：<code>en</code> | <code>zh-TW</code> | <code>bilingual</code>（預設，中英並列）。它不會翻譯你的題目。</dd>
       <dt id="audience">audience:</dt>
       <dd><code>anonymous</code>（預設，匿名）| <code>named</code>（具名）。具名時，每位來賓作答前要輸入名字（1 到 20 字），而且只有在標題頁時才能修改（晚到的人加入時再輸入）。AI 會檢查每個名字，不通過的會顯示成「來賓 7」。標題頁會列出已加入的人，停止投票後會公布最快作答的 5 位。</dd>
+      <dt id="name_check">name_check:</dt>
+      <dd>只用於具名檔案：<code>true</code>（預設）| <code>false</code>。設成 false 就不用 AI 檢查名字，來賓一輸入，名字就馬上出現在投影畫面，不用等待。適合你認識的班級學生。匿名檔案會忽略它，並顯示警告。</dd>
       <dt id="theme">theme:</dt>
       <dd>選填。自訂顏色、字體風格和標誌；以下每一項都是選填，沒有 <code>theme:</code> 就是標準外觀。版面配置不會改變。更多說明見<a href="#theme-details">主題外觀細節</a>。
         <dl class="keys sub">

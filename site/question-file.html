@@ -64,6 +64,8 @@ questions:
       <dd>the fixed text on phones and the presenter screen, and the language of AI word-cloud labels: <code>en</code> | <code>zh-TW</code> | <code>bilingual</code> (the default: English and Chinese together). It does not translate your questions.</dd>
       <dt id="audience">audience:</dt>
       <dd><code>anonymous</code> (the default) | <code>named</code>. Named: each guest types a name (1 to 20 characters) before answering, and can change it only while the title page is up (latecomers type theirs when they join). The AI checks each name; one that fails shows as "Guest 7". The title page lists who has joined, and after Stop the 5 fastest guests are shown.</dd>
+      <dt id="name_check">name_check:</dt>
+      <dd>named files only: <code>true</code> (the default) | <code>false</code>. False skips the AI name check, so each name shows on the projector the moment it is typed, with no wait. Good for a class of students you know. In an anonymous file it is ignored, with a warning.</dd>
       <dt id="theme">theme:</dt>
       <dd>optional. Your own colors, font style and logo; every key below is optional, and a file without <code>theme:</code> keeps the standard look. The layout never changes. More in <a href="#theme-details">Theme details</a>.
         <dl class="keys sub">

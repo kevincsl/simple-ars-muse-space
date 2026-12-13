@@ -508,7 +508,7 @@ def presenter_payload(engine: Engine, store: PictureStore) -> dict:
             "question": None,
             "session": None,
             "lobby": ({"count": len(engine.players.guests),
-                       "names": engine.players.lobby(engine.names_unchecked)} if engine.named else None),
+                       "names": engine.players.lobby(engine.show_unchecked_names)} if engine.named else None),
         }
     token = engine.token_for(q.id)
     session: dict | None = None

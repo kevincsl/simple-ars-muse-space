@@ -67,6 +67,17 @@ NAMED = SAMPLE.replace("language: en\n", "language: en\naudience: named\n") + ""
 
 
 @pytest.fixture
+def engine_no_check(sink):
+    """A named run with `name_check: false`, standing on q1."""
+    qf = parse_questions(NAMED.replace("audience: named\n", "audience: named\nname_check: false\n"))[0]
+    e = Engine(qf, run_secret=b"s" * 32, presenter_key="k" * 24, sink=sink)
+    e.public_url = "http://test.local"
+    e.start()
+    e.action("next", None)
+    return e
+
+
+@pytest.fixture
 def engine_named(sink):
     """A named run (guest names, scoreboard as the 4th item), standing on q1."""
     e = Engine(parse_questions(NAMED)[0], run_secret=b"s" * 32, presenter_key="k" * 24, sink=sink)

@@ -492,6 +492,16 @@ def test_names_check_failures_make_names_unchecked(engine_named):
     assert not e.names_unchecked
 
 
+def test_name_check_off_shows_names_at_once_without_warning(engine_no_check):
+    e = engine_no_check
+    e.ai_available = True
+    e.set_name("d1", "Amy")
+    assert e.display("d1") == "Amy" and e.players.lobby(e.show_unchecked_names) == ["Amy"]
+    assert not e.names_unchecked  # the presenter chose this: no "Names are not being checked" warning
+    e.ai_available = False
+    assert not e.names_unchecked and e.display("d1") == "Amy"
+
+
 def test_ranking_cached_per_version(engine_named):
     e = engine_named
     e.set_name("d1", "Amy")
@@ -820,3 +830,11 @@ def test_unknown_action_in_reading_is_invalid(engine_quick):
     with pytest.raises(ActionError) as err:
         act(engine_quick, "bogus")
     assert err.value.code == "invalid"
+
+
+def test_names_csv_says_off_with_name_check_off(engine_no_check, sink):
+    e = engine_no_check
+    e.set_name("d1", "Amy")
+    e.shutdown()
+    header, *rows = sink.files["names.csv"]
+    assert [(r[2], r[3]) for r in rows] == [("Amy", "off")]

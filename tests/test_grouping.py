@@ -498,6 +498,15 @@ def test_no_name_calls_in_anonymous_runs(engine):
     assert g.wanted_names() is None and fake.calls == []
 
 
+def test_no_name_calls_with_name_check_off(engine_no_check):
+    fake = FakeClaude()
+    g = make(engine_no_check, fake)
+    engine_no_check.set_name("d1", "Amy")
+    g.last_start = -1e9
+    run_steps(g)
+    assert g.wanted_names() is None and fake.calls == []
+
+
 def test_names_wait_the_gap_after_a_sort_call(engine_named):
     g = make(engine_named, FakeClaude())
     engine_named.set_name("d1", "Amy")

@@ -156,6 +156,7 @@ Rules:
 title: "Software's 1811 — NDHU CSIE"   # optional, shown on landing page
 language: en                           # en | zh-TW | bilingual (default bilingual)
 audience: anonymous                    # optional: anonymous (default) | named (guests type a name)
+name_check: true                       # optional, named only: false = no AI name check, names show at once
 questions:
   - id: ai-dividend                    # required, unique, [a-z0-9-]{1,40}
     type: text                         # choice | text
@@ -183,7 +184,7 @@ questions:
 - `code` (top level only): if present, a string matching `^[0-9]{4}$`. An unquoted YAML number such as `0123` is rejected with the hint "quote the code". Without it, the engine makes up a random 4-digit code at start (`Engine.join_code`). Questions have no `code` (decisions.md Q6); an old per-question `code` is ignored with one warning.
 - `type: choice` requires 2–8 non-empty `options`. `type: text` must not have `options`.
 - `title` is 1–200 characters. `subtitle` is 0–200. Options are 1–80 characters each.
-- `audience` is `anonymous` or `named`; any other value is an error, like `language`. `type: scoreboard` is allowed only when `audience: named`, and takes no `options`, `hide_results` or `sort_answers`.
+- `audience` is `anonymous` or `named`; any other value is an error, like `language`. `name_check` is true or false (default true); in an anonymous file it is ignored with a warning. `type: scoreboard` is allowed only when `audience: named`, and takes no `options`, `hide_results` or `sort_answers`.
 - `answer` (choice only) is an integer from 1 to the number of options, or a string equal to one option's exact text; it is stored as a 0-based index. Anything else is an error ("answer must be 1–N or one of the options"); on a text question or a scoreboard, "answer is only for choice questions". A file with any `answer` is a quiz (`QuestionFile.has_quiz`).
 - Unknown keys produce a warning, not an error, so a future file still loads on an older build.
 - Error messages name the question `id` (or index) and the field.
@@ -267,7 +268,7 @@ All JSON. Audience endpoints set the device cookie ([§7](#7-device-identity)). 
 
 `POST /api/q/{token}/vote` also replies `409 {"error": "name_required"}` when the device has no name. The phone's question state (and `/api/meta`) adds `named` and `me` (`{name, rejected}`, or `null` before a name is set); the audience page asks for a name first, and a rejected guest sees "Please choose another name".
 
-The presenter state adds `named`, `names_unchecked` (true when the name check has given up), `lobby` on the title page (`{count, names}`, up to 30 names), `session.fastest` (top 5 of a stopped choice or text round, `{name, seconds}`) and, on a scoreboard item, `scoreboard` (top 10: place, name, points, seconds). Names shown on the projector are the checked ones; pending and rejected names come out as "Guest N".
+The presenter state adds `named`, `names_unchecked` (true when the name check is wanted but has given up; never with `name_check: false`), `lobby` on the title page (`{count, names}`, up to 30 names), `session.fastest` (top 5 of a stopped choice or text round, `{name, seconds}`) and, on a scoreboard item, `scoreboard` (top 10: place, name, points, seconds). Names shown on the projector are the checked ones; pending and rejected names come out as "Guest N". With `name_check: false` no name calls are made, names show as typed, and names.csv says `off` in the check column.
 
 ## 7. Device identity
 

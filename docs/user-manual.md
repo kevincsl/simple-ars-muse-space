@@ -383,9 +383,9 @@ A choice or text question can have a picture, and options can be pictures (`imag
 
 - **When phones load them.** A phone first loads the pictures of the question you are on, then at once the next question's pictures, while people are still answering. On the title page it loads question 1's. A picture that fails to load is tried again about 2 seconds later. Phones never load further ahead than the next question.
 - **The next question is on the phones early.** During the current vote, the next question's pictures are already on the phones. Phones don't show them, but a determined student could find them in the browser's developer tools. For a graded test, you decide whether that matters.
-- **Next pictures counter.** When the next question has pictures, the right end of the status line shows how many phones have all of them:
-  - Named file: `Next pictures: 37 / 42`: 37 phones have the pictures, out of 42 guests with a name seen in the last 30 seconds.
-  - Anonymous file: `Next pictures: 37 phones`: only the phones that have them, since there is no list of who is in the room.
+- **Preload counter.** When the next question has pictures (on the title page: question 1), the right end of the status line shows a small download icon (an arrow into a tray) and how many phones have all of them. It shows only the icon and numbers, so the audience is not puzzled by it; point at it for the words ("Next pictures: …").
+  - Named file: `37 / 42`: 37 phones have the pictures, out of 42 guests with a name seen in the last 30 seconds.
+  - Anonymous file: `37`: only the phones that have them, since there is no list of who is in the room.
 
   When the first number reaches the second, every phone has the next question's pictures, and you can press Next. A phone that leaves (closes the page or loses its connection) drops out of both numbers after 30 seconds. A slow phone that is still loading stays in the total, so you can see someone is not ready yet. The counter is shown only to you, never on phones, and only when the next question has pictures.
 
@@ -413,12 +413,12 @@ questions:
 
 ### Status line
 
-The bottom line of the presenter screen: the tunnel status on the left, the credit line in the center, and the Next pictures counter on the right when the next question has pictures.
+The bottom line of the presenter screen: the tunnel status on the left, the credit line in the center, and the preload counter (download icon and numbers) on the right when the next question has pictures.
 
 | Text | Meaning |
 |---|---|
 | Public URL ready | Phones anywhere can reach you. |
-| Next pictures: 37 / 42 (right end) | How many phones have the next question's pictures; see "Pictures" above. |
+| Download icon 37 / 42 (right end) | How many phones have the next question's pictures; see "Pictures" above. |
 | Tunnel starting… / Tunnel reconnecting… | Wait; phones may not reach you right now. |
 | Public URL not reachable from this laptop yet | Usually a slow address lookup on the laptop itself; phones are normally fine. It clears within about a minute. |
 | Same Wi-Fi only (--no-tunnel) | Only phones on the same network can join. |

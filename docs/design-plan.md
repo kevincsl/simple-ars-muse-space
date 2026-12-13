@@ -514,7 +514,7 @@ Every fixed string exists in `en` and `zh-TW`. `bilingual` shows `English` with 
 
 ## 11. Visual design (Course Deck)
 
-Taken from the Course Deck design system (Samson's default): one background, hairlines instead of shadows, accents with fixed meanings, no icons, no emoji.
+Taken from the Course Deck design system (Samson's default): one background, hairlines instead of shadows, accents with fixed meanings, no icons (one exception: the preload counter's download icon, decisions.md Q44), no emoji.
 
 > **2026-12-02 (Samson): light theme.** The dark tokens below are the original. The app now uses their inverse (background `#f7f6f3`, text `#111111`, accents darkened, e.g. blue-400 `#2c5ea8`, white text on primary buttons). `src/simple_ars/static/app.css` is the source of truth. See decisions.md Q30.
 

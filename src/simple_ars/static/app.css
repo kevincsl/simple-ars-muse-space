@@ -297,7 +297,7 @@ body.fatal #turn { display: none; }
 .sb-row.first .nm { font-weight: 800; }
 .sb-empty { margin-top: 40px; font-size: 24px; font-weight: 600; color: var(--text-secondary); }
 /* Info pages (type: page). Text page: lines at a readable size, `- ` lines with an accent dot, empty lines
-   keep their height. Picture page: the picture fills the stage on plain background; the code, logo, QR code,
+   keep their height. Picture page: the picture fills the stage on plain background; only the
    buttons and status line sit in one overlay that fades (pointer events off while hidden). */
 .page-text { flex: 1; min-width: 0; min-height: 0; overflow: hidden;
   font-size: 30px; line-height: 1.35; font-weight: 600; color: var(--text-primary); }

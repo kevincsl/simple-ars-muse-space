@@ -6,7 +6,7 @@ laptop server, no Cloudflare account, and no external AI API key.
 
 A teacher opens one Muse space to:
 
-- **Create question sets** with full simple-ars 1.6.0 coverage: choice /
+- **Create question sets** with full simple-ars 1.7.1 coverage: choice /
   text / scoreboard questions, subtitles, fixed join code, language
   (`en` / `zh-TW` / `bilingual`), named or anonymous audience, theme
   colors, font and logo, `hide_results`, AI `sort_answers`, timed /
@@ -124,7 +124,7 @@ behind each choice.
   hooks, and fullstack spaces with localhost HTTP access from space
   actions. The build procedure verifies each assumption before relying on
   it.
-- simple-ars **1.6.0** (math formulas, picture questions/options, zip
+- simple-ars **1.7.1** (presenter page on a phone held sideways, Presenter Remote QR, math formulas, picture questions/options, zip
   bundles, healthz+echo self-test contract; on top of the 1.2+ `--ai openai` provider and the 1.2.1
   localhost proxy fix). Install from the git clone
   (`pip install -e ./simple-ars`). simple-ars is not on PyPI;
@@ -146,10 +146,11 @@ behind each choice.
   once when name check is off (the space default for school
   classes). Live word clouds update in bigger steps; the final pass
   on Stop still covers everything.
-- Building takes a while and Muse may ask approval cards along the
-  way (running the cloned code, tunnel requests) — stay present
-  during the build and end-to-end test so a card doesn't time out
-  unattended.
+- Building takes a while. Approval cards (running the cloned code,
+  tunnel requests) are batched into one short window at the start —
+  stay present for that window and choose "always allow" / the
+  widest scope offered; after that Muse builds and self-tests the
+  whole system and asks for at most one phone test at the end.
 
 ## Provenance
 

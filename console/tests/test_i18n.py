@@ -100,3 +100,39 @@ def test_page_loads_its_parts(tmp_path):
         assert c.get("/" + rel).status_code == 200, rel
         text = path.read_text(encoding="utf-8")
         assert "innerHTML" not in text and "insertAdjacentHTML" not in text, rel
+
+
+CJK = "㐀-鿿　-〿＀-￯"
+HALF_WIDTH_NEXT_TO_CJK = re.compile(rf"[{CJK}][,:?()]|[,:?()][{CJK}]")
+
+
+def test_taiwan_punctuation():
+    texts = list(load("zh-TW.json").items()) + [(part, line) for part, line in load("engine.zh-TW.json")]
+    bad = [(key, text) for key, text in texts if HALF_WIDTH_NEXT_TO_CJK.search(text)]
+    assert not bad, bad
+
+
+def test_engine_table_matches_real_engine_messages():
+    """Every part the table looks for is in the engine's (or the console's) own message code."""
+    import simple_ars
+    from simple_ars_console import sets
+    core = Path(simple_ars.__file__).parent
+    source = "".join(p.read_text(encoding="utf-8") for p in
+                     [core / "questions.py", core / "theme.py", core / "pictures.py", core / "mathtext.py",
+                      Path(sets.__file__)])
+    source = re.sub(r'"\s*\n\s*f?"', "", source)  # f-strings split over lines
+    source += "".join(source.replace("{key}", k) for k in ("accent", "background", "text"))  # theme colors
+    missing = [part for part, _ in load("engine.zh-TW.json") if part not in source]
+    assert not missing, missing
+
+
+def test_pictures_line_has_a_chinese_line(tmp_path):
+    from PIL import Image
+    from simple_ars_console.sets import check_text
+    (tmp_path / "figures").mkdir()
+    Image.new("RGB", (40, 30), (10, 20, 30)).save(tmp_path / "figures" / "a.png")
+    text = ('title: T\nlanguage: en\nquestions:\n  - id: q1\n    type: choice\n    title: Q\n'
+            '    image: figures/a.png\n    options: ["A", "B"]\n')
+    result = check_text(text, tmp_path)
+    assert result.ok and result.pictures, result
+    assert any(part in result.pictures for part, _ in load("engine.zh-TW.json"))

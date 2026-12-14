@@ -1,6 +1,6 @@
 // The AI area: which AI is used, Check again, how to add an AI, and writing a set with AI as a proposal the
 // teacher accepts or rejects.
-import {S, t, el, clear, put, post, errorText, message, fileToBase64, checkBox, select, field, aiName,
+import {S, t, el, clear, put, post, message, note, failed, fileToBase64, checkBox, select, field, aiName,
         setTitle} from "./core.js";
 import {openEditor} from "./sets.js";
 
@@ -77,7 +77,7 @@ function drawStatus(box, st) {
   if (!choices.some(([v]) => v === wanted)) choices.push([wanted, t("ai.not_available", {name: aiName(wanted)})]);
   const menu = select(choices, wanted, async (v) => {
     const r = await post("/api/settings", {ai: v === AUTO ? null : v});
-    if (!r.ok) say(errorText(r.data), "error");
+    if (!r.ok) say(failed(r.data), "error");
     await S.refresh();
   }, {id: "ai-choice", disabled: ai.state === "checking"});
   put(box, 
@@ -98,8 +98,8 @@ function drawStatus(box, st) {
 
 async function checkAgain() {
   const r = await post("/api/ai/check");
-  if (!r.ok) say(errorText(r.data), "error");
-  else say("", "");
+  if (!r.ok) say(failed(r.data), "error");
+  else say(null, "");
   await S.refresh();
 }
 
@@ -225,16 +225,16 @@ function startForm(st) {
       : el("span", {class: "hint"}, t("ai.no_sets"))) : null;
   return el("form", {class: "stack", onsubmit: async (e) => {
     e.preventDefault();
-    if (!A.prompt.trim()) return say(t("ai.prompt_empty"), "error");
+    if (!A.prompt.trim()) return say(note("ai.prompt_empty"), "error");
     A.sending = true;
     redraw();
     const body = {mode: A.mode, prompt: A.prompt, target: A.mode === "modify" ? A.target : null,
                   attachments: await attachments(A.files)};
     const r = await post("/api/ai/propose", body);
     A.sending = false;
-    if (!r.ok) say(errorText(r.data), "error");
+    if (!r.ok) say(failed(r.data), "error");
     else {
-      say("", "");
+      say(null, "");
       A.files = [];
     }
     await S.refresh();
@@ -253,14 +253,14 @@ function reviseForm(st) {
   prompt.addEventListener("input", () => { A.revise = prompt.value; });
   return el("form", {class: "stack revise", onsubmit: async (e) => {
     e.preventDefault();
-    if (!A.revise.trim()) return say(t("ai.prompt_empty"), "error");
+    if (!A.revise.trim()) return say(note("ai.prompt_empty"), "error");
     A.sending = true;
     redraw();
     const r = await post("/api/ai/revise", {prompt: A.revise, attachments: await attachments(A.reviseFiles)});
     A.sending = false;
-    if (!r.ok) say(errorText(r.data), "error");
+    if (!r.ok) say(failed(r.data), "error");
     else {
-      say("", "");
+      say(null, "");
       A.revise = "";
       A.reviseFiles = [];
     }
@@ -279,9 +279,9 @@ async function accept() {
   redraw();
   const r = await post("/api/ai/accept");
   A.sending = false;
-  if (!r.ok) say(errorText(r.data), "error");
+  if (!r.ok) say(failed(r.data), "error");
   else {
-    say("", "");
+    say(null, "");
     A.accepted = r.data.stem;
     A.prompt = "";
   }
@@ -291,8 +291,8 @@ async function accept() {
 
 async function reject() {
   const r = await post("/api/ai/discard");
-  if (!r.ok) say(errorText(r.data), "error");
-  else say(t("ai.rejected"), "info");
+  if (!r.ok) say(failed(r.data), "error");
+  else say(note("ai.rejected"), "info");
   await S.refresh();
   redraw();
 }

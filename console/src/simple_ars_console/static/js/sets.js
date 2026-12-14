@@ -1,11 +1,11 @@
 // The Sets area: the list of question sets, new set, import, export, duplicate, delete; the editor opens here.
-import {S, t, el, clear, put, post, errorText, message, fileToBase64, checkBox, confirmInline, formatDate,
+import {S, t, el, clear, put, post, errorText, message, note, failed, noteText, fileToBase64, checkBox, confirmInline, formatDate,
         select, field} from "./core.js";
 import * as editor from "./editor.js";
 
 const LANGS = ["bilingual", "en", "zh-TW"];
 let listSignature = "";
-let lastMessage = null;  // {text, kind, check, note} shown above the list after an action
+let lastMessage = null;  // {text, kind, check, extra} shown above the list after an action (notes, not text)
 
 export function build(main, st) {
   if (editor.isOpen()) {
@@ -56,7 +56,7 @@ function showMessage() {
     return;
   }
   message(slot, lastMessage.text, lastMessage.kind);
-  if (lastMessage.note) put(slot, el("p", {class: "message info"}, lastMessage.note));
+  if (lastMessage.extra) put(slot, el("p", {class: "message info"}, noteText(lastMessage.extra)));
   if (lastMessage.check) put(slot, checkBox(lastMessage.check));
 }
 
@@ -122,10 +122,10 @@ function importForm() {
     const r = await post("/api/import", {filename: file.name, data: await fileToBase64(file)});
     input.value = "";
     clear(slot);
-    if (!r.ok) return say(errorText(r.data), "error");
+    if (!r.ok) return say(failed(r.data), "error");
     await S.refresh();
-    say(t("sets.imported", {title: S.state.sets.find((s) => s.stem === r.data.stem)?.title || r.data.stem}), "ok",
-        {note: r.data.had_comments ? t("sets.comments_note") : null, check: r.data.check});
+    say(note("sets.imported", {title: S.state.sets.find((s) => s.stem === r.data.stem)?.title || r.data.stem}), "ok",
+        {extra: r.data.had_comments ? note("sets.comments_note") : null, check: r.data.check});
   });
   return el("div", {}, field(t("sets.import_label"), input), el("p", {class: "hint"}, t("sets.import_hint")), slot,
     el("p", {}, el("button", {class: "small", onclick: openExports}, t("sets.open_exports"))));
@@ -133,27 +133,27 @@ function importForm() {
 
 async function openExports() {
   const r = await post("/api/open", {what: "exports"});
-  if (!r.ok) say(errorText(r.data), "error");
+  if (!r.ok) say(failed(r.data), "error");
 }
 
 async function saveExport(stem) {
   const r = await post("/api/export/save", {stem});
-  if (!r.ok) return say(errorText(r.data), "error");
-  say(t("sets.saved_export", {name: r.data.name}), "ok");
+  if (!r.ok) return say(failed(r.data), "error");
+  say(note("sets.saved_export", {name: r.data.name}), "ok");
 }
 
 async function duplicate(stem) {
   const r = await post("/api/sets/duplicate", {stem});
-  if (!r.ok) return say(errorText(r.data), "error");
+  if (!r.ok) return say(failed(r.data), "error");
   await S.refresh();
-  say(t("sets.duplicated"), "ok");
+  say(note("sets.duplicated"), "ok");
 }
 
 async function remove(stem) {
   const r = await post("/api/sets/delete", {stem});
-  if (!r.ok) return say(errorText(r.data), "error");
+  if (!r.ok) return say(failed(r.data), "error");
   await S.refresh();
-  say(t("sets.deleted"), "ok");
+  say(note("sets.deleted"), "ok");
 }
 
 function startClassFor(stem) {

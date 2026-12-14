@@ -1,6 +1,6 @@
 // The Class area: start a class with a set, follow its start, open the presenter page, copy the links, stop it,
 // and open the results. Also: a class from before (reconnect, or make its report) and downloading cloudflared.
-import {S, t, el, clear, put, post, errorText, message, select, field, aiName, setTitle, confirmInline,
+import {S, t, el, clear, put, post, message, failed, select, field, aiName, setTitle, confirmInline,
         formatTime} from "./core.js";
 
 const ATTEMPTS = 3;
@@ -14,7 +14,6 @@ export function build(main, st) {
     el("section", {class: "card", id: "class-cloudflared", hidden: true}),
     el("section", {class: "card", id: "class-main"}));
   update(main, st);
-  if (!C.ticker) C.ticker = setInterval(tick, 1000);
 }
 
 export function update(main, st) {
@@ -29,6 +28,7 @@ export function update(main, st) {
   }
   showMessage();
   tick();
+  if (!C.ticker && document.getElementById("class-elapsed")) C.ticker = setInterval(tick, 1000);
 }
 
 function say(text, kind) {
@@ -43,16 +43,22 @@ function showMessage() {
 
 async function act(path, body) {
   const r = await post(path, body);
-  if (!r.ok) say(errorText(r.data), "error");
-  else say("", "");
+  if (!r.ok) say(failed(r.data), "error");
+  else say(null, "");
   await S.refresh();
   return r;
 }
 
+// The time since start, every second while it is on screen; the timer ends when it is not.
 function tick() {
   const node = document.getElementById("class-elapsed");
   const st = S.state;
-  if (!node || !st || !st.class.started_at) return;
+  if (!node || document.hidden) {
+    clearInterval(C.ticker);
+    C.ticker = null;
+    return;
+  }
+  if (!st || !st.class.started_at) return;
   const started = new Date(st.class.started_at).getTime();
   if (!Number.isNaN(started)) node.textContent = formatTime((Date.now() - started) / 1000);
 }
@@ -227,7 +233,7 @@ function runningPart(c) {
 
 async function openPath(what, path) {
   const r = await post("/api/open", {what, path});
-  if (!r.ok) say(errorText(r.data), "error");
+  if (!r.ok) say(failed(r.data), "error");
 }
 
 function resultsPart(c) {

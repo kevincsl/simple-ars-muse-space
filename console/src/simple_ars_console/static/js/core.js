@@ -113,9 +113,21 @@ export function errorText(data) {
   return detail && detail !== main ? `${main} (${detail})` : main;
 }
 
-// A message line inside an area: kind is "ok", "error" or "info".
+// A message kept by an area: note("key", vars) or failed(error answer). It is turned into text when drawn,
+// so it follows the language menu.
+export const note = (key, vars) => ({key, vars});
+export const failed = (data) => ({error: data});
+
+export function noteText(n) {
+  if (!n) return "";
+  if (typeof n === "string") return n;
+  return n.error ? errorText(n.error) : t(n.key, n.vars);
+}
+
+// A message line inside an area: kind is "ok", "error" or "info"; text is a string or a note.
 export function message(slot, text, kind) {
   clear(slot);
+  text = noteText(text);
   if (!text) return;
   slot.append(el("p", {class: `message ${kind || "info"}`, role: kind === "error" ? "alert" : "status"}, text));
 }
@@ -158,7 +170,11 @@ export function checkBox(check) {
     box.append(el("p", {class: "check-title warn"}, t("check.warnings", {n: check.warnings.length})),
                checkList(check.warnings, "warnings"));
   }
-  if (check.pictures) box.append(el("p", {class: "hint"}, t("check.pictures"), " ", check.pictures));
+  if (check.pictures) {
+    const line = engineLine(check.pictures);
+    box.append(el("div", {class: "check-pictures"}, el("p", {class: "check-title"}, t("check.pictures")),
+      el("p", {class: "engine-text pre"}, check.pictures), line ? el("p", {class: "engine-zh"}, line) : null));
+  }
   return box;
 }
 

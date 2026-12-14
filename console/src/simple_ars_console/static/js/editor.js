@@ -1,6 +1,6 @@
 // The set editor: a form over the set's YAML data. Keys the form doesn't know are shown as "set in the file"
 // and kept as they are. Every change is checked by the console (the engine's own rules) after a short pause.
-import {S, t, el, clear, put, api, post, errorText, message, fileToBase64, checkBox, confirmInline, select,
+import {S, t, el, clear, put, api, post, errorText, message, note, failed, fileToBase64, checkBox, confirmInline, select,
         field} from "./core.js";
 
 const TOP_KEYS = ["title", "subtitle", "code", "language", "audience", "name_check", "math", "theme", "questions"];
@@ -56,7 +56,8 @@ export function build(main, st) {
 export function update(main, st) {
   const info = st.sets.find((s) => s.stem === E.stem);
   if (!info) {
-    E.msg = {text: t("editor.gone"), kind: "error"};
+    E.msg = {text: note("editor.gone"), kind: "error"};
+    showMessage();
     return;
   }
   if (info.locked !== E.locked) {
@@ -130,7 +131,7 @@ async function runCheck() {
   const r = await post("/api/sets/check", {stem: E.stem, data: E.model});
   if (seq !== E.seq || !isOpen()) return;
   if (r.ok) E.check = r.data;
-  else E.msg = {text: errorText(r.data), kind: "error"};
+  else E.msg = {text: failed(r.data), kind: "error"};
   showCheck();
   showMessage();
 }
@@ -139,14 +140,14 @@ async function save() {
   clearTimeout(E.timer);
   const r = await post("/api/sets/save", {stem: E.stem, data: E.model});
   if (!r.ok) {
-    E.msg = {text: errorText(r.data), kind: "error"};
+    E.msg = {text: failed(r.data), kind: "error"};
     showMessage();
     return;
   }
   E.seq++;
   E.check = r.data.check;
   E.dirty = false;
-  E.msg = {text: r.data.check.ok ? t("editor.saved") : t("editor.saved_with_errors"), kind: r.data.check.ok ? "ok" : "error"};
+  E.msg = {text: note(r.data.check.ok ? "editor.saved" : "editor.saved_with_errors"), kind: r.data.check.ok ? "ok" : "error"};
   draw();
   S.refresh();
 }
@@ -496,8 +497,10 @@ function optionRow(q, opts, opt, j, letters) {
     el("span", {class: "option-label"}, label),
     el("div", {class: "grow"}, input,
       pictureField(holder, "image", t("q.option_picture"), (path) => write(optionText(opts[j]), path), true)),
-    el("button", {type: "button", class: "small", disabled: j === 0, onclick: () => {
+    el("button", {type: "button", class: "small", "data-act": "option-up", disabled: j === 0, onclick: () => {
       [opts[j - 1], opts[j]] = [opts[j], opts[j - 1]];
+      if (q.answer === j + 1) q.answer = j;  // the correct answer moves with its option
+      else if (q.answer === j) q.answer = j + 1;
       changed(true);
     }}, t("btn.up")),
     el("button", {type: "button", class: "small", disabled: opts.length <= 2, onclick: () => {

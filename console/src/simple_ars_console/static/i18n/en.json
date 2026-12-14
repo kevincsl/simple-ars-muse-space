@@ -31,7 +31,7 @@
   "check.ok": "No errors. This set is ready for class.",
   "check.errors": "{n} error(s): fix these before class",
   "check.warnings": "{n} warning(s)",
-  "check.pictures": "Pictures:",
+  "check.pictures": "Pictures",
   "sets.title": "Question sets",
   "sets.empty": "No question sets yet. Make a new one below, import a file, or write one with AI.",
   "sets.col_title": "Title",

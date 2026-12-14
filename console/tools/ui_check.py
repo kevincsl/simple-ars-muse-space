@@ -145,6 +145,21 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context) -> No
     expect(page.locator("#editor-check .check-title.ok")).to_be_visible()
     steps.ok("add a choice question with a picture and a correct answer; saved and checked")
 
+    card = page.locator(".question").last
+    card.locator('[data-option="1"] [data-act="option-up"]').click()
+    card = page.locator(".question").last
+    expect(card.locator('select[data-key="answer"]')).to_have_value("2")
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    q = store.get(stem)["questions"][-1]
+    assert q["options"] == ["Mars", "Jupiter"] and q["answer"] == 2, q
+    page.locator(".question").last.locator('[data-option="1"] [data-act="option-up"]').click()
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    q = store.get(stem)["questions"][-1]
+    assert q["options"] == ["Jupiter", "Mars"] and q["answer"] == 1, q
+    steps.ok("moving an option up keeps the correct answer on the same option")
+
     # -- a check error, in both languages ----------------------------------------------------------------
     page.locator('#set-fields [data-key="code"]').fill("12")
     errors = page.locator("#editor-check .check-list.errors")
@@ -163,6 +178,11 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context) -> No
     expect(page.locator("#editor-status")).to_have_text("All changes saved")
     assert store.get(stem)["code"] == "1234"
     steps.ok("error fixed: check is clean again and the code is saved as text")
+    expect(page.locator("#editor-check .check-pictures")).to_contain_text("every phone downloads these")
+    lang("zh-TW")
+    expect(page.locator("#editor-check .check-pictures .engine-zh")).to_contain_text("每支手機上課時都會下載")
+    lang("en")
+    steps.ok("the pictures line of the check has a Traditional Chinese line")
     page.click("#editor-back")
     expect(page.locator("#sets-list table")).to_be_visible()
 
@@ -187,6 +207,12 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context) -> No
     page.set_input_files("#import-file", str(hand))
     expect(page.locator("#sets-message")).to_contain_text('Imported "Hand made"')
     expect(page.locator("#sets-message")).to_contain_text("not kept once you edit")
+    lang("zh-TW")
+    expect(page.locator("#sets-message")).to_contain_text("已匯入「Hand made」")
+    expect(page.locator("#sets-message")).to_contain_text("註解不會保留")
+    lang("en")
+    expect(page.locator("#sets-message")).to_contain_text('Imported "Hand made"')
+    steps.ok("the import notice follows the language menu")
     page.set_input_files("#import-file", str(exported))
     expect(page.locator("#sets-message")).to_contain_text('Imported "Week 1 review"')
     expect(page.locator("#sets-list tbody tr")).to_have_count(3)

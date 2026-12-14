@@ -1,7 +1,7 @@
 [
  [
   "title: is required",
-  "題組標題必填,1 到 200 字。"
+  "題組標題必填，1 到 200 字。"
  ],
  [
   "code: must be a quoted 4-digit string",
@@ -25,11 +25,11 @@
  ],
  [
   ": duplicate id",
-  "題目代號重複了,每題的代號要不一樣。"
+  "題目代號重複了，每題的代號要不一樣。"
  ],
  [
   ": id must match",
-  "題目代號只能用小寫英文字母、數字和連字號,最多 40 字。"
+  "題目代號只能用小寫英文字母、數字和連字號，最多 40 字。"
  ],
  [
   ": type must be",
@@ -37,7 +37,7 @@
  ],
  [
   ": title is required",
-  "題目必填,1 到 200 字。"
+  "題目必填，1 到 200 字。"
  ],
  [
   ": choice questions need 2–8 options",
@@ -49,7 +49,7 @@
  ],
  [
   "needs `image:`",
-  "這個選項要有圖片,或直接寫文字。"
+  "這個選項要有圖片，或直接寫文字。"
  ],
  [
   ": text questions must not have options",
@@ -77,7 +77,7 @@
  ],
  [
   ": time_limit must be one number",
-  "時間限制:作答秒數 5 到 600;搶答的閱讀秒數 0 到 60。"
+  "時間限制：作答秒數 5 到 600;搶答的閱讀秒數 0 到 60。"
  ],
  [
   ": time_limit must be a whole number",
@@ -85,7 +85,7 @@
  ],
  [
   "opens voting the moment you press",
-  "快速搶答的作答時間少於 10 秒,手機可能晚 1 到 3 秒才收到題目。"
+  "快速搶答的作答時間少於 10 秒，手機可能晚 1 到 3 秒才收到題目。"
  ],
  [
   ": answer is only for choice questions",
@@ -97,19 +97,19 @@
  ],
  [
   ": answer must be 1–",
-  "正確答案必須是選項編號,或和某個選項的文字完全相同。"
+  "正確答案必須是選項編號，或和某個選項的文字完全相同。"
  ],
  [
   "name_check only matters with `audience: named`",
-  "只有記名時才會檢查名字,這裡的設定不會用到。"
+  "只有記名時才會檢查名字，這裡的設定不會用到。"
  ],
  [
   "has $; add `math: true`",
-  "這裡有 $ 符號;要顯示公式,請開啟「數學公式」。"
+  "這裡有 $ 符號;要顯示公式，請開啟「數學公式」。"
  ],
  [
   "unknown key",
-  "檔案裡有不認得的設定,會被忽略。"
+  "檔案裡有不認得的設定，會被忽略。"
  ],
  [
   "theme: accent must be a quoted hex color",
@@ -129,11 +129,11 @@
  ],
  [
   "hard to read (aim for 4.5:1)",
-  "顏色對比太低,不容易閱讀。"
+  "顏色對比太低，不容易閱讀。"
  ],
  [
   "bars and buttons fade (aim for 3:1)",
-  "主色和背景的對比太低,長條圖和按鈕會不明顯。"
+  "主色和背景的對比太低，長條圖和按鈕會不明顯。"
  ],
  [
   "looks like the correct-answer green",
@@ -145,7 +145,7 @@
  ],
  [
   "dark backgrounds are not fully supported",
-  "深色背景還沒有完全支援,有些地方會維持淺色。"
+  "深色背景還沒有完全支援，有些地方會維持淺色。"
  ],
  [
   "picture paths must be inside the set's folder",
@@ -153,7 +153,7 @@
  ],
  [
   "YAML syntax error",
-  "檔案格式(YAML)有誤。"
+  "檔案格式（YAML）有誤。"
  ],
  [
   "file not found",
@@ -165,6 +165,18 @@
  ],
  [
   "cannot open the picture",
-  "圖片無法開啟,可能不是 PNG 或 JPEG 檔。"
+  "圖片無法開啟，可能不是 PNG 或 JPEG 檔。"
+ ],
+ [
+  "every phone downloads these during the quiz",
+  "上面是所有圖片傳給手機時的總大小;每支手機上課時都會下載這些圖片。"
+ ],
+ [
+  "the pictures add up to",
+  "圖片加起來超過 10 MB;每支手機都要全部下載，網路慢時會很慢。"
+ ],
+ [
+  "after shrinking; phones will be slow to load it",
+  "這張圖片縮小後還是很大，手機載入會比較慢。"
  ]
 ]

@@ -47,7 +47,11 @@ def test_pdf_of_two_pages_gives_two_pages_with_sizes_and_text():
     pages = prepare([att(pdf(2), "quiz.pdf")])
     assert [p.number for p in pages] == [1, 2]
     for n, p in enumerate(pages, 1):
-        assert max(p.width, p.height) == 1600 and p.height > p.width
+        # the sharp copy is 200 dpi (A4: 1654 x 2339); the AI's copy fits what the AI reads without shrinking
+        assert abs(p.full_width - 1654) <= 1 and p.full_height == 2339
+        assert Image.open(io.BytesIO(p.full)).size == (p.full_width, p.full_height)
+        assert -(-p.width // 28) * -(-p.height // 28) <= sources.MAX_VISUAL_TOKENS
+        assert p.height > p.width and p.height > 2000 and abs(p.width / p.height - 1654 / 2339) < 0.01
         assert p.origin == f"file 1, page {n}" and p.file_name == "quiz.pdf"
         assert f"Question {n}" in p.text
         im = Image.open(io.BytesIO(p.raw))
@@ -98,8 +102,25 @@ def test_big_picture_shrunk_to_2000_and_within_model_limit():
     (page,) = prepare([att(picture("PNG", size=(4000, 3000)), "big.png")])
     assert max(page.width, page.height) <= 2000
     assert -(-page.width // 28) * -(-page.height // 28) <= sources.MAX_VISUAL_TOKENS
+    assert (page.full_width, page.full_height) == (2000, 1500)
     (sq,) = prepare([att(picture("PNG", size=(2400, 2400)), "square.png")])
     assert -(-sq.width // 28) * -(-sq.height // 28) <= sources.MAX_VISUAL_TOKENS
+    assert (sq.full_width, sq.full_height) == (2000, 2000) and sq.width < 2000
+    assert Image.open(io.BytesIO(crop(sq, None))).size == (2000, 2000)
+
+
+def test_crop_is_cut_from_the_sharp_copy():
+    im = Image.new("RGB", (2400, 2400), "white")
+    ImageDraw.Draw(im).rectangle((1200, 1200, 1599, 1599), fill="blue")
+    b = io.BytesIO()
+    im.save(b, format="PNG")
+    (page,) = prepare([att(b.getvalue(), "sq.png")])
+    f = page.width / 2000  # sharp copy 2000 x 2000, AI copy smaller
+    box = [1000 * f, 1000 * f, 1333.33 * f, 1333.33 * f]  # the square, in the AI's pixels
+    out = Image.open(io.BytesIO(crop(page, box))).convert("RGB")
+    m = sources.margin(page.width, page.height) / f
+    assert abs(out.width - (333.33 + 2 * m)) <= 4 and abs(out.height - out.width) <= 1
+    assert out.getpixel((out.width // 2, out.height // 2)) == (0, 0, 255)
 
 
 def test_transparent_png_on_white():
@@ -202,3 +223,33 @@ def test_listing_gives_sizes_origin_and_text():
     text = sources.listing(pages)
     assert "Page 1: file 1, page 1 (quiz.pdf)" in text and f"{pages[0].width} x {pages[0].height} pixels" in text
     assert "Question 1" in text
+
+
+def test_margin_stops_before_nearby_ink():
+    """A figure with question text just above and an answer mark just right: the margin does not reach them."""
+    im = Image.new("RGB", (1000, 800), "white")
+    d = ImageDraw.Draw(im)
+    d.rectangle((300, 300, 499, 499), outline="black", width=3)  # the figure
+    d.rectangle((300, 280, 600, 288), fill="black")  # a line of text 12 px above it
+    d.ellipse((510, 380, 530, 400), outline="green", width=3)  # an answer mark 11 px to the right
+    b = io.BytesIO()
+    im.save(b, format="PNG")
+    (page,) = prepare([att(b.getvalue(), "p.png")])
+    out = Image.open(io.BytesIO(crop(page, [298, 298, 502, 502]))).convert("L")
+    # the margin (20 px) stops short above and to the right, and is whole below and to the left
+    assert out.point(lambda v: 255 if v < 100 else 0).getbbox() is not None
+    w, h = out.size
+    # box 204 px; above: 9 clear rows, 3 kept clear of the text -> 6; right: 8 clear columns -> 5
+    assert (w, h) == (204 + 20 + 5, 204 + 6 + 20), out.size
+    top = out.crop((0, 0, w, 3))
+    assert top.getextrema()[0] > 200  # no text line in the top rows
+
+
+def test_margin_kept_when_the_figure_goes_past_the_box():
+    im = Image.new("RGB", (1000, 800), "white")
+    ImageDraw.Draw(im).rectangle((300, 300, 520, 499), fill="blue")
+    b = io.BytesIO()
+    im.save(b, format="PNG")
+    (page,) = prepare([att(b.getvalue(), "p.png")])
+    out = Image.open(io.BytesIO(crop(page, [300, 300, 500, 500])))
+    assert out.size == (240, 240)

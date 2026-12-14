@@ -1,8 +1,9 @@
 """Attachments for Write with AI and Change with AI, turned into numbered source pages before the AI call.
 
-Every PDF page is rendered to a PNG picture (pypdfium2) and keeps its text; every picture (PNG, JPEG, WebP,
-GIF, BMP, TIFF, HEIC/HEIF) is turned upright and made a PNG, or kept a JPEG when it is a photo. The AI sees
-these pages, not the original files, and cuts figures out of them with a box in page pixels (`crop`).
+Every PDF page is rendered at about 200 dpi (pypdfium2) and keeps its text; every picture (PNG, JPEG, WebP,
+GIF, BMP, TIFF, HEIC/HEIF) is turned upright and made a PNG, or kept a JPEG when it is a photo. Each page has
+two copies: the sharp one crops are cut from, and the one the AI sees, made small enough that the AI reads it
+without shrinking it. The AI names a box in pixels of its copy; `crop` cuts the same part from the sharp copy.
 The format is sniffed from the content; the file name does not count.
 """
 from __future__ import annotations
@@ -16,12 +17,13 @@ from PIL import Image, ImageOps
 
 MAX_PDF_PAGES = 20
 MAX_TOTAL_PAGES = 30
-PDF_LONG_SIDE = 1600
-PICTURE_LONG_SIDE = 2000
+PDF_DPI = 200
+PDF_LONG_SIDE = 2400  # the sharp copy of a PDF page: 200 dpi, but at most this long
+PICTURE_LONG_SIDE = 2000  # the sharp copy of a picture
 MAX_SOURCE_PIXELS = 80_000_000  # a bigger picture is refused rather than decoded
 MAX_TEXT_CHARS = 4000  # of each PDF page's text, in the listing
 # The size Claude reads an image at without shrinking it first (Claude 4.7 and later: long side 2576 px, at
-# most 4784 tiles of 28 x 28 px). Pages are made to fit, so the pixels the AI names are the page's own pixels.
+# most 4784 tiles of 28 x 28 px). The AI's copy is made to fit, so the pixels the AI names are that copy's own.
 MAX_MODEL_SIDE = 2576
 MAX_VISUAL_TOKENS = 4784
 MIN_BOX = 24
@@ -47,11 +49,14 @@ class SourcePage:
     file: int         # which attachment, from 1
     file_name: str
     page: int | None  # the page of a PDF, from 1; None for a picture
-    width: int
+    width: int        # the AI's copy, in pixels: boxes are in these pixels
     height: int
-    raw: bytes        # PNG, or JPEG for a photo
+    raw: bytes        # the AI's copy: PNG, or JPEG for a photo
     photo: bool = False
     text: str = ""    # a PDF page's own text
+    full: bytes = b""  # the sharp copy crops are cut from (same format); empty when it is `raw`
+    full_width: int = 0
+    full_height: int = 0
 
     @property
     def mime(self) -> str:
@@ -105,6 +110,18 @@ def fit_size(w: int, h: int, long_side: int) -> tuple[int, int]:
     return nw, nh
 
 
+def _page(number: int, file: int, name: str, page: int | None, im: Image.Image, photo: bool,
+          text: str = "") -> SourcePage:
+    """A source page from its sharp copy: the AI's copy is made from it when the sharp one is too big."""
+    size = fit_size(*im.size, MAX_MODEL_SIDE)
+    full = _encode(im, photo)
+    if size == im.size:
+        return SourcePage(number, file, name, page, im.width, im.height, full, photo, text, b"", im.width, im.height)
+    small = im.resize(size, Image.LANCZOS)
+    return SourcePage(number, file, name, page, small.width, small.height, _encode(small, photo), photo, text,
+                      full, im.width, im.height)
+
+
 def _encode(im: Image.Image, photo: bool) -> bytes:
     b = io.BytesIO()
     if photo:
@@ -140,12 +157,8 @@ def _pdf_pages(doc, file: int, name: str, first: int) -> list[SourcePage]:
         for i in range(len(doc)):
             page = doc[i]
             pw, ph = page.get_size()
-            scale = PDF_LONG_SIDE / max(pw, ph, 1)
-            im = page.render(scale=scale).to_pil()
-            im = _rgb(im)
-            size = fit_size(*im.size, PDF_LONG_SIDE)
-            if size != im.size:
-                im = im.resize(size, Image.LANCZOS)
+            scale = min(PDF_DPI / 72, PDF_LONG_SIDE / max(pw, ph, 1))
+            im = _rgb(page.render(scale=scale).to_pil())
             try:
                 tp = page.get_textpage()
                 text = tp.get_text_bounded().replace("\r\n", "\n").replace("\r", "\n").strip()
@@ -153,8 +166,7 @@ def _pdf_pages(doc, file: int, name: str, first: int) -> list[SourcePage]:
             except Exception:
                 text = ""
             page.close()
-            pages.append(SourcePage(first + len(pages), file, name, i + 1, im.width, im.height,
-                                    _encode(im, False), photo=False, text=text))
+            pages.append(_page(first + len(pages), file, name, i + 1, im, False, text))
     except SourceError:
         raise
     except Exception as e:
@@ -176,10 +188,11 @@ def _picture_page(im: Image.Image, file: int, name: str, number: int) -> SourceP
         im = _rgb(im)
     except Exception as e:
         raise SourceError("bad_attachment", f"{name}: the picture cannot be read") from e
-    size = fit_size(*im.size, PICTURE_LONG_SIDE)
-    if size != im.size:
-        im = im.resize(size, Image.LANCZOS)
-    return SourcePage(number, file, name, None, im.width, im.height, _encode(im, photo), photo=photo)
+    long = max(im.size)
+    if long > PICTURE_LONG_SIDE:
+        im = im.resize((max(1, round(im.width * PICTURE_LONG_SIDE / long)),
+                        max(1, round(im.height * PICTURE_LONG_SIDE / long))), Image.LANCZOS)
+    return _page(number, file, name, None, im, photo)
 
 
 def prepare(attachments: Sequence, first: int = 1, file_offset: int = 0, already: int = 0) -> list[SourcePage]:
@@ -254,10 +267,10 @@ def crop_box(box: Sequence[float], w: int, h: int) -> tuple[int, int, int, int] 
 
 
 def crop(page: SourcePage, box) -> bytes:
-    """The picture cut from a page (PNG, or JPEG for a photo page); box None is the whole page. A ValueError
-    says what is wrong with the box, in words the AI can fix."""
+    """The picture cut from a page's sharp copy (PNG, or JPEG for a photo page); box None is the whole page.
+    The box is in pixels of the AI's copy. A ValueError says what is wrong with the box, in words the AI can fix."""
     if box is None:
-        return page.raw
+        return page.full or page.raw
     if (not isinstance(box, (list, tuple)) or len(box) != 4
             or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in box)):
         raise ValueError(f"box must be four numbers [x0, y0, x1, y1] in pixels of page {page.number}, or null")
@@ -270,5 +283,54 @@ def crop(page: SourcePage, box) -> bytes:
     if cut is None:
         raise ValueError(f"box {list(box)} on page {page.number} is too small; a figure box must be at least "
                          f"{MIN_BOX} pixels wide and high")
-    with Image.open(io.BytesIO(page.raw)) as im:
-        return _encode(_rgb(im.crop(cut)), page.photo)
+    fx = (page.full_width / page.width) if page.full else 1.0
+    fy = (page.full_height / page.height) if page.full else 1.0
+    with Image.open(io.BytesIO(page.full or page.raw)) as im:
+        im = _rgb(im)
+        bx0, bx1 = sorted((min(max(box[0], 0), page.width), min(max(box[2], 0), page.width)))
+        by0, by1 = sorted((min(max(box[1], 0), page.height), min(max(box[3], 0), page.height)))
+        inner = (math.floor(bx0 * fx), math.floor(by0 * fy), math.ceil(bx1 * fx), math.ceil(by1 * fy))
+        outer = (max(0, math.floor(cut[0] * fx)), max(0, math.floor(cut[1] * fy)),
+                 min(im.width, math.ceil(cut[2] * fx)), min(im.height, math.ceil(cut[3] * fy)))
+        return _encode(im.crop(trim_margin(im, inner, outer)), page.photo)
+
+
+INK = 40  # how far from the paper's shade a pixel must be to count as ink
+GAP = 3   # pixels kept clear of other ink
+
+
+def trim_margin(im: Image.Image, inner: tuple[int, int, int, int], outer: tuple[int, int, int, int]):
+    """The cut with a margin that does not reach other ink. On each side the margin (inner -> outer) stops a few
+    pixels before ink it meets: text of a nearby question, an answer mark. When the box's own edge has ink, the
+    figure goes on past the box, and the whole margin is kept."""
+    gray = im.convert("L")
+    hist = gray.histogram()
+    paper = max(range(256), key=lambda v: hist[v])
+    mask = gray.point(lambda v: 255 if abs(v - paper) > INK else 0)
+
+    def ink(x0, y0, x1, y1) -> bool:
+        if x1 <= x0 or y1 <= y0:
+            return False
+        return mask.crop((x0, y0, x1, y1)).getbbox() is not None
+
+    ix0, iy0, ix1, iy1 = inner
+    ox0, oy0, ox1, oy1 = outer
+    ix0, iy0 = max(ix0, ox0), max(iy0, oy0)
+    ix1, iy1 = min(max(ix1, ix0 + 1), ox1), min(max(iy1, iy0 + 1), oy1)
+
+    def reach(edge_has_ink: bool, strips) -> int:
+        """How many of the margin's pixels to keep on one side; strips(k) is the k-th strip outward."""
+        if edge_has_ink:
+            return len(strips)
+        for k, strip in enumerate(strips):
+            if ink(*strip):
+                return max(0, k - GAP)
+        return len(strips)
+
+    # top and bottom strips span the whole margin width, so ink in the corners counts too
+    top = reach(ink(ix0, iy0, ix1, iy0 + 1), [(ox0, iy0 - k - 1, ox1, iy0 - k) for k in range(iy0 - oy0)])
+    bottom = reach(ink(ix0, iy1 - 1, ix1, iy1), [(ox0, iy1 + k, ox1, iy1 + k + 1) for k in range(oy1 - iy1)])
+    y0, y1 = iy0 - top, iy1 + bottom
+    left = reach(ink(ix0, iy0, ix0 + 1, iy1), [(ix0 - k - 1, y0, ix0 - k, y1) for k in range(ix0 - ox0)])
+    right = reach(ink(ix1 - 1, iy0, ix1, iy1), [(ix1 + k, y0, ix1 + k + 1, y1) for k in range(ox1 - ix1)])
+    return (ix0 - left, y0, ix1 + right, y1)

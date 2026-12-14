@@ -27,7 +27,8 @@ from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 
 from simple_ars_console.aidetect import AiStatus
-from simple_ars_console.aiq import Proposals
+from simple_ars_console import sources
+from simple_ars_console.aiq import Attachment, Proposals
 from simple_ars_console.app import create_app
 from simple_ars_console.sets import SetStore
 
@@ -397,9 +398,9 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     saved = store.get(stem)
     folder = store.yaml_path(stem).parent
     q1 = Image.open(folder / saved["questions"][0]["image"])
-    scale = 1600 / 842
-    side = round(200 * scale) + 2 * max(8, round(0.02 * 1600))
-    assert abs(q1.width - side) <= 2 and abs(q1.height - side) <= 2, q1.size
+    (src,) = sources.prepare([Attachment("quiz-sheet.pdf", "application/pdf", sheet.read_bytes())])
+    side = (200 * src.height / 842 + 2 * sources.margin(src.width, src.height)) * src.full_width / src.width
+    assert abs(q1.width - side) <= 4 and abs(q1.height - side) <= 4, (q1.size, side)
     for opt in saved["questions"][1]["options"]:
         assert (folder / opt["image"]).is_file() and opt["image"].startswith(f"figures/{stem}/")
     assert store.check(stem).ok

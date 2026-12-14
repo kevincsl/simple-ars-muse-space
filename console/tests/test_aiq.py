@@ -410,7 +410,7 @@ def test_quiz_sheet_crops_saved_with_right_sizes(store):
     st = run(p, "create", "Convert this quiz sheet", None, [Attachment("sheet.pdf", "application/pdf", sheet_pdf())])
     assert st["state"] == "ready", st["error"]
     assert st["pictures"] == ["figures/sheet/q1.png", "figures/sheet/q2-a.png", "figures/sheet/q2-b.png"]
-    assert "Page 1: file 1, page 1 (sheet.pdf); PDF page, 1131 x 1600 pixels." in fake.prompts[0]
+    assert f"Page 1: file 1, page 1 (sheet.pdf); PDF page, {page.width} x {page.height} pixels." in fake.prompts[0]
     assert fake.sent[0][0].mime == "image/png"
     preview = Image.open(io.BytesIO(p.picture("figures/sheet/q1.png")))
     assert p.picture("figures/other.png") is None and p.picture("../x") is None
@@ -418,9 +418,9 @@ def test_quiz_sheet_crops_saved_with_right_sizes(store):
     data = store.get(stem)
     folder = store.yaml_path(stem).parent
     q1 = Image.open(folder / data["questions"][0]["image"]).convert("RGB")
-    m = sources.margin(page.width, page.height)
-    side = round(200 * s)
-    assert abs(q1.width - (side + 2 * m)) <= 2 and abs(q1.height - (side + 2 * m)) <= 2
+    full = page.full_width / page.width  # crops come from the sharp copy (200 dpi: 1654 x 2339)
+    side = (200 * s + 2 * sources.margin(page.width, page.height)) * full
+    assert abs(q1.width - side) <= 4 and abs(q1.height - side) <= 4
     assert q1.size == preview.size
     r, g, b = q1.getpixel((q1.width // 2, q1.height // 2))
     assert b > 240 and r < 20 and g < 20

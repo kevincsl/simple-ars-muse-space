@@ -12,3 +12,15 @@ questions:
     type: text
     title: "What do you mostly use AI for?"
     subtitle: "A few words."
+  - id: part-2
+    type: page
+    title: "Part 2: Tools"
+    text: |
+      - Which tools people use
+      - How long they take to learn
+      - Questions from the room
+  - id: which-tools
+    type: choice
+    title: "Which AI tools have you tried?"
+    select: many
+    options: ["ChatGPT", "Claude", "Gemini", "Microsoft Copilot", "Something else"]

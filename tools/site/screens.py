@@ -181,6 +181,27 @@ async def run(lang: str) -> None:
         await pres.wait_for_timeout(2500)
         await shot(pres, "presenter-text-cloud")
 
+        # Info page (type: page): the projector shows the text; phones keep the waiting card
+        await act("next")
+        await pres.wait_for_timeout(1000)
+        await shot(pres, "presenter-page")
+
+        # Select-all question: the phone ticks two options, then the presenter shows share of voters
+        await act("next")
+        await act("start")
+        token = engine.token_for(engine.current.id)
+        await phone.wait_for_timeout(3000)
+        await phone.locator("button.opt").nth(0).click()
+        await phone.locator("button.opt").nth(1).click()
+        await shot(phone, "phone-select-all")
+        await phone.locator("button.btn").click()
+        for n, i in enumerate(CHOICE_VOTES[1:]):
+            ticks = sorted({i, (i + 1 + n % 3) % 5} if n % 2 else {i})
+            await vote(client, token, engine.session.id, options=ticks)
+        await act("stop")
+        await pres.wait_for_timeout(2000)
+        await shot(pres, "presenter-select-all")
+
         await browser.close()
 
     await stop()

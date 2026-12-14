@@ -54,7 +54,7 @@
     <ul class="points four">
       <li><b>Multiple-choice polls</b>2–8 options, with a live bar chart on the projector.</li>
       <li><b>Word clouds</b>Open answers in English or Chinese, grouped by AI into circled terms and themes.</li>
-      <li><b>Quizzes</b>Mark the correct option. After Stop, each phone shows whether it got it right.</li>
+      <li><b>Quizzes</b>Mark the correct option, or several. After Stop, each phone shows whether it got it right.</li>
       <li><b>Party games</b>Guests type a name. The fastest guests and a scoreboard count down to first place.</li>
       <li><b>Phones follow you</b>Move to the next question and every phone moves with you.</li>
       <li><b>Questions by Claude</b>Describe your event, and <code>/make-ars-questions</code> writes the question file.</li>
@@ -91,12 +91,14 @@
 
   <section id="types">
     <h2>Question types</h2>
-    <p class="sub">Each question in your file is one of four types. A few optional settings change how a question runs. <a href="#make-ars-questions">Claude</a> can set all of them for you.</p>
-    <ul class="points four">
+    <p class="sub">Each item in your file is one of these: a question, a scoreboard or an info page. A few optional settings change how a question runs. <a href="#make-ars-questions">Claude</a> can set all of them for you.</p>
+    <ul class="points three">
       <li><b>Multiple choice</b><code>type: choice</code>, 2–8 options. The projector shows a live bar chart as votes come in.</li>
       <li><b>Open answer</b><code>type: text</code>. Short answers in English or Chinese become a word cloud, grouped by AI. Add <code>sort_answers</code> and the AI picks or ranks the answers after Stop.</li>
       <li><b>Quiz question</b>A multiple-choice question with <code>answer:</code>. The options stay on the projector, the results wait until Stop, and each phone then shows whether it was right.</li>
+      <li><b>Select all that apply</b>A multiple-choice question with <code>select: many</code>, or more than one answer (<code>answer: [1, 3]</code>). Each person ticks every option that applies; in a quiz, a point only for exactly the right set.</li>
       <li><b>Scoreboard</b><code>type: scoreboard</code>, in party games with guest names. A slide with the ranking so far, counting down to first place.</li>
+      <li><b>Info page</b><code>type: page</code>. A break, a section title or a slide on the projector between questions, with text or a full-screen picture. Phones just wait.</li>
     </ul>
     <h3>Ways to run a question</h3>
     <ul class="points four">
@@ -130,6 +132,36 @@
         <div class="phone"><img src="img/en/pictures-phone.png" width="780" height="1360" loading="lazy" alt="Phone showing four circuit drawings in two columns, lettered A to D, with B selected."></div>
         <figcaption><b>On the phone.</b> Picture options with letters.</figcaption>
       </figure>
+    </div>
+    <h3>Select all that apply</h3>
+    <p>Add <code>select: many</code> to a choice question for a poll such as "Which of these tools have you tried?", or give a quiz question more than one answer, <code>answer: [1, 3]</code>. Phones show "Select all that apply"; each person ticks every option that applies and presses Send vote. Each bar is the share of voters who ticked that option, so the bars can add up to more than 100%. See <a href="question-file.html#select">select</a> in the reference.</p>
+    <div class="grid2">
+      <figure>
+        <img class="shot" src="img/en/presenter-select-all.png" width="1920" height="1080" loading="lazy"
+             alt="Presenter screen after Stop: 'Which AI tools have you tried?' with 'Select all that apply' under it, 37 responses, and five bars with percentages that add up to more than 100%.">
+        <figcaption><b>Projector, after Stop.</b> Each bar is the share of the 37 people who answered.</figcaption>
+      </figure>
+      <figure class="phone-cell">
+        <div class="phone"><img src="img/en/phone-select-all.png" width="780" height="1360" loading="lazy" alt="Phone showing the same question with 'Select all that apply', two of five options ticked, and a Send vote button."></div>
+        <figcaption><b>On the phone.</b> Tick every option that applies, then Send vote.</figcaption>
+      </figure>
+    </div>
+    <h3>Info pages</h3>
+    <div class="grid2">
+      <figure>
+        <img class="shot" src="img/en/presenter-page.png" width="1920" height="1080" loading="lazy"
+             alt="Presenter screen showing an info page titled 'Part 2: Tools' with three bullet points, the QR code, and Previous and Next buttons.">
+        <figcaption><b>A text page.</b> A section title with a few bullet points; the QR code stays on screen.</figcaption>
+      </figure>
+      <div>
+        <p>An item <code>type: page</code> shows a break, a section title or a slide on the projector, between questions. Give it a <code>title</code> and either <code>text</code> (lines starting with <code>- </code> are bullets) or an <code>image</code>.</p>
+        <p>A picture page fills the screen with your picture, as it is, never shrunk, with no QR code. Previous, Next and two small status boxes show when you move the mouse. Phones keep the waiting card and never download the picture. "Question n of m" counts only the questions. See <a href="question-file.html#info-pages">Info pages</a> in the reference.</p>
+<pre><code>  - id: break
+    type: page
+    title: "Break · back at 10:30"
+    text: |
+      - Coffee is in room 204</code></pre>
+      </div>
     </div>
   </section>
 
@@ -190,7 +222,7 @@ uv run simple-ars questions/sample.yaml --ai antigravity</code></pre>
 uv run simple-ars questions/my-talk.yaml</code></pre>
         A question file looks like this:
 <pre><code>title: "My talk"
-code: "2000"              # one code for the whole talk, on every screen
+code: "2000"              # one code for the whole talk, shown with the QR code
 language: en              # en | zh-TW | bilingual
 questions:
   - id: how-often
@@ -241,7 +273,7 @@ Claude: Title: Amy and Ben's Wedding Game
         Save as questions/amy-ben-wedding.yaml?
 You:    Yes
 Claude: Saved and checked:
-        OK: questions/amy-ben-wedding.yaml: 6 questions (party, quiz), language en
+        OK: questions/amy-ben-wedding.yaml: 4 questions, 2 scoreboards (party, quiz), language en
         Try it on your laptop and phone on the same Wi-Fi:
         uv run simple-ars questions/amy-ben-wedding.yaml --no-tunnel</code></pre>
     <div class="callout">
@@ -311,7 +343,7 @@ questions:
       <figure>
         <img class="shot" src="img/en/presenter-choice-idle.png" width="1920" height="1080" loading="lazy"
              alt="A choice question before voting, showing a QR code, the options and a Start Vote button.">
-        <figcaption><b>Question, before voting.</b> The same QR code and session code are on every screen, so latecomers land on this question. Press Start Vote.</figcaption>
+        <figcaption><b>Question, before voting.</b> The same QR code and session code are on every question, so latecomers land on this question. Press Start Vote.</figcaption>
       </figure>
       <figure>
         <img class="shot" src="img/en/presenter-choice-voting.png" width="1920" height="1080" loading="lazy"

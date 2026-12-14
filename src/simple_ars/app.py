@@ -229,11 +229,10 @@ def create_app(engine: Engine, pictures: PictureStore | None = None) -> FastAPI:
         """A page for the laptop only: a QR code of the Presenter Remote link, to scan with a phone."""
         if not check_key(request):
             return HTMLResponse(PRESENTER_FORBIDDEN, status_code=403)
-        if request.query_params.get("key"):  # keep the key out of the address bar, as /present does
-            resp = RedirectResponse("/present/qr", status_code=303)
-            resp.set_cookie(PRESENTER_COOKIE, engine.presenter_key, path="/", httponly=True, samesite="strict",
-                            secure=is_https(request))
-            return resp
+        # Key in the address: show the page at once, set the cookie for a reload, and take the key out of the
+        # address bar in the page, as /present does. No redirect: a reload started from another site (a launcher
+        # page, Muse) would not carry the Strict cookie (decisions.md Q49).
+        key_in_address = bool(request.query_params.get("key"))
         qf_lang = engine.qfile.language
         ui = ui_strings(qf_lang)
         lang = "zh-Hant-TW" if qf_lang == "zh-TW" else "en"
@@ -248,7 +247,13 @@ def create_app(engine: Engine, pictures: PictureStore | None = None) -> FastAPI:
             body = (f'<div class="qr">{qr_svg(remote_presenter_url(engine))}</div>' + lines("remote_qr_scan"))
         else:
             body = lines("remote_qr_none")
-        return HTMLResponse(REMOTE_QR_PAGE.format(lang=lang, body=body), headers={"Cache-Control": "no-store"})
+        if key_in_address:
+            body += REMOTE_QR_HIDE_KEY
+        resp = HTMLResponse(REMOTE_QR_PAGE.format(lang=lang, body=body), headers={"Cache-Control": "no-store"})
+        if key_in_address:
+            resp.set_cookie(PRESENTER_COOKIE, engine.presenter_key, path="/", httponly=True, samesite="strict",
+                            secure=is_https(request))
+        return resp
 
     @app.get("/qr/home.svg")
     async def qr_home() -> Response:
@@ -490,6 +495,9 @@ font:20px/1.5 system-ui,sans-serif}}main{{max-width:40em;padding:24px;text-align
 .qr svg{{display:block;width:100%;height:auto}}p{{color:#5c5c5c;margin:8px 0}}</style></head><body><main>
 {body}
 </main></body></html>"""
+
+
+REMOTE_QR_HIDE_KEY = '<script>history.replaceState(null, "", "/present/qr")</script>'
 
 
 def remote_presenter_url(engine: Engine) -> str:

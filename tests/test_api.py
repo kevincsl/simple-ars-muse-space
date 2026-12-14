@@ -978,15 +978,23 @@ def test_link_lines(engine):
     assert remote_link_lines(engine, 8000) == []
 
 
-def test_remote_qr_key_in_address_is_moved_to_cookie(app):
+def test_remote_qr_key_in_address_shows_page_at_once(app):
+    # No redirect: a reload started from another site (a launcher page, Muse) would not get the Strict cookie.
     c = phone(app)
     r = c.get(f"/present/qr?key={KEY}", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/present/qr"
-    assert "ars_presenter" in r.headers["set-cookie"] or "httponly" in r.headers["set-cookie"].lower()
-    r2 = c.get(r.headers["location"])
-    assert r2.status_code == 200 and "<svg" in r2.text
+    assert r.status_code == 200 and "<svg" in r.text
+    cookie = r.headers["set-cookie"].lower()
+    from simple_ars.app import PRESENTER_COOKIE
+    assert f"{PRESENTER_COOKIE}=" in cookie and "httponly" in cookie and "samesite=strict" in cookie
+    # one line of script takes the key out of the address bar, as /present does
+    assert r.text.count("<script") == 1 and 'history.replaceState(null, "", "/present/qr")' in r.text
+    assert c.get("/present/qr").status_code == 200  # a reload works with the cookie
     assert phone(app).get("/present/qr?key=wrong", follow_redirects=False).status_code == 403
-    assert presenter(app).get("/present/qr", follow_redirects=False).status_code == 200  # header: no redirect
+
+
+def test_remote_qr_without_key_in_address_has_no_script(app):
+    r = presenter(app).get("/present/qr", follow_redirects=False)  # header: nothing to take out of the address bar
+    assert r.status_code == 200 and "<script" not in r.text
 
 
 def test_remote_qr_bilingual_marks_chinese_line(app, engine, sink):

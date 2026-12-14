@@ -106,6 +106,8 @@ simple-ars reads the hostname from the config (the first `ingress` rule with a `
 
 **Another computer.** The tunnel lives in your Cloudflare account, so another computer needs no login: install `cloudflared`, copy the tunnel's `<tunnel-id>.json` and your config file (`my-ars-tunnel.yml`) into its `~/.cloudflared/`, and fix the `credentials-file:` path if the user name differs. `cert.pem` is only for creating or changing tunnels; it can stay on the first computer. **Run the tunnel on one computer at a time:** if two run it, Cloudflare splits the phones between them.
 
+**Keep Bot Fight Mode off for this domain.** In a classroom, many phones often reach the internet through one shared address, so to Cloudflare they can look like one very busy visitor. With Bot Fight Mode on (the domain → Security → Bots; the menu name may differ in your dashboard), Cloudflare may show phones a "checking your browser" page or block their votes. It is off by default on a new domain; leave it off, and don't add rate limiting rules to the domain either. The setting is per domain, so on a shared domain ([shared-domain.md](shared-domain.md)) it covers every presenter at once.
+
 **Running the tunnel yourself instead.** If you'd rather keep `cloudflared` running on its own (for example so it survives simple-ars restarts), run it in another terminal and pass the address:
 
 ```bash

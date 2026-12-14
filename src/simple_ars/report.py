@@ -74,7 +74,7 @@ Return:
    patterns, where the room agreed or split, and anything surprising. At most {overall_max} characters.
 2. "questions": one item per question id above: {{"id": "<id>", "summary": "..."}}. The summary is 2-4
    sentences on what the answers say, including notable minority views; for a choice question, what the
-   counts show. At most {question_max} characters each.
+   counts show. At most {question_max} characters each.{select_all_note}
 
 Use only numbers that appear in the data. Do not invent answers. You may quote a short answer exactly as written.
 Write in {language_rule}. Plain sentences, no Markdown. Any Chinese is Traditional Chinese as used in Taiwan,
@@ -115,6 +115,7 @@ TEXT = {
     "hidden_ai": ("Hidden from the screen by the AI", "被 AI 從畫面上隱藏"),
     "hidden_presenter": ("Hidden from the screen by the presenter", "被講者從畫面上隱藏"),
     "no_answers": ("No responses.", "沒有回應。"),
+    "select_all": ("Select all that apply", "可複選"),
     "option": ("Option {n}", "選項 {n}"),
     "minutes": ("{d} min", "{d} 分鐘"),
     "by_name": ("Answers by name", "各來賓的回答"),
@@ -182,6 +183,7 @@ class Round:
     image: str = ""  # data: URL of the question picture
     option_images: list[str] = field(default_factory=list)  # one data: URL ("" if none) per option
     option_letters: list[str] = field(default_factory=list)  # "B" before a text option of a lettered question
+    multi: bool = False  # select-all question: counts are per option, and `total` is the number of voters
 
 
 @dataclass
@@ -315,6 +317,7 @@ def load_run(run_dir: str | Path) -> Run:
         nth[sid] = asked[qid]
         if q is not None:
             r.image = data_url(q.image) or ""
+            r.multi = q.multi
         results = (ended.get(sid) or {}).get("results") or {}
         if r.type == "choice":
             r.counts = list(results.get("counts") or [])
@@ -373,12 +376,16 @@ def build_summary_prompt(run: Run) -> str:
                                 "question": r.title + (f" {r.subtitle}" if r.subtitle else ""), "responses": r.total}
         if r.type == "choice":
             item["results"] = [{"option": o, "votes": n} for o, n in zip(r.options, r.counts)]
+            if r.multi:
+                item["select_all"] = True
         else:
             item["themes"] = [{"term": t["label"], "count": t["count"]} for t in r.terms if not t["hidden"]]
             item["answers"] = [a["text"][:ANSWER_MAX] for a in r.answers if not a["hidden"]]
         data.append(item)
     rule = LANGUAGE_RULE.get(run.language, LANGUAGE_RULE["en"])
-    return SUMMARY_PROMPT.format(title=run.title, language_rule=rule, data=json.dumps(data, ensure_ascii=False),
+    note = (" For a select-all question (select_all: true), the counts are per option and can add up to more than "
+            "the number of voters." if any(r.multi for r in run.rounds) else "")
+    return SUMMARY_PROMPT.format(title=run.title, language_rule=rule, select_all_note=note, data=json.dumps(data, ensure_ascii=False),
                                  overall_max=OVERALL_MAX, question_max=QUESTION_MAX)
 
 
@@ -662,6 +669,8 @@ def render_html(run: Run, summary: dict | None = None, ai_label: str = "") -> st
              f"<h2>{R(run, r.title)}</h2>"]
         if r.subtitle:
             h.append(f'<p class="zh">{R(run, r.subtitle)}</p>')
+        if r.multi:
+            h.append(f'<p class="meta">{E(tr("select_all", lang))}</p>')
         if r.image:
             h.append(f'<p><img class="qpic" src="{r.image}" alt=""></p>')
         start, stop = _t(r.started_at), _t(r.stopped_at)

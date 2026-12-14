@@ -456,3 +456,48 @@ def test_report_still_builds_when_the_picture_files_are_gone(picture_run_dir, tm
     shutil.rmtree(tmp_path / "figs")
     doc = report.render_html(report.load_run(picture_run_dir))
     assert "<img" not in doc and ">A</td>" in doc
+
+
+@pytest.fixture
+def multi_run_dir(tmp_path):
+    qpath = tmp_path / "multi.yaml"
+    qpath.write_text("title: Multi talk\nlanguage: en\nquestions:\n  - id: m\n    type: choice\n    select: many\n"
+                     "    title: Which?\n    options: [A, B, C]\n", encoding="utf-8")
+    qfile, _ = load_questions(qpath)
+    d = tmp_path / "runs" / "20261214-100000"
+    storage = RunStorage(d)
+    e = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=storage, question_file=str(qpath))
+    e.public_url = "http://test.local"
+    e.start()
+    e.action("next", None)
+    sid = e.session.id
+    e.action("start", sid)
+    for dev, opts in (("d1", [2, 0]), ("d2", [2]), ("d3", [0, 1, 2])):
+        e.vote(qfile.questions[0], device_id=dev, session_id=sid, options=opts, ip="10.0.0.1")
+    e.action("stop", sid)
+    e.shutdown()
+    storage.close()
+    return d
+
+
+def test_report_select_all_line(multi_run_dir):
+    html = report.render_html(report.load_run(multi_run_dir))
+    assert "Select all that apply" in html
+    for pct in ("67%", "33%", "100%"):
+        assert pct in html
+
+
+def test_report_select_all_line_zh_tw(multi_run_dir):
+    run = report.load_run(multi_run_dir)
+    run.language = "zh-TW"
+    assert "可複選" in report.render_html(run)
+
+
+def test_report_summary_marks_select_all(multi_run_dir, run_dir):
+    run = report.load_run(multi_run_dir)
+    prompt = report.build_summary_prompt(run)
+    assert '"select_all": true' in prompt
+    assert "more than the number of voters" in prompt
+    single = report.build_summary_prompt(report.load_run(run_dir))
+    assert "select_all" not in single
+    assert "more than the number of voters" not in single

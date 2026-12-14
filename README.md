@@ -313,7 +313,7 @@ Thanks to Kevin, a math teacher ([@kevincsl](https://github.com/kevincsl)), who 
 
 ## For AI agents and launchers
 
-If a script, launcher or AI agent starts simple-ars behind a tunnel or proxy, read [docs/for-ai-agents.md](docs/for-ai-agents.md). It describes the self-test endpoints (`GET /api/healthz`, `POST /api/echo`) and how to tell that votes get through.
+If a script, launcher or AI agent starts simple-ars behind a tunnel or proxy, read [docs/for-ai-agents.md](docs/for-ai-agents.md). It describes the self-test endpoints (`GET /api/healthz`, `POST /api/echo`), the machine-readable `READY_JSON` start line and how to tell that votes get through.
 
 ## Development
 

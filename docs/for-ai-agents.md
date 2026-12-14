@@ -152,6 +152,20 @@ Terminal warnings that come from these checks:
 - `warning: <url>/healthz did not answer — is your tunnel running?`
 - `warning: <url> answers, but a POST through it did not come back unchanged — votes may not get through. Check your tunnel or proxy.`
 
+## Start information
+
+Once the server is up (with the Quick Tunnel: after the tunnel passed its test), simple-ars prints one machine-readable line on stdout, right after the human `Results:` / `Resumed:` lines:
+
+```
+READY_JSON {"version": "1.6.0", "port": 8000, "presenter_url": "http://localhost:8000/present?key=...", "presenter_remote_url": "https://example.trycloudflare.com/present?key=...", "audience_url": "https://example.trycloudflare.com/join?code=...", "public_url": "https://example.trycloudflare.com", "run_dir": "/home/me/simple-ars/runs/20261213-090000"}
+```
+
+- `presenter_url` is the local presenter page and always has the key. `presenter_remote_url`, `audience_url` and `public_url` are `null` without a public address (`--no-tunnel`). `run_dir` is an absolute path.
+- The line has no field for the session code. `audience_url` is the link the audience opens, and it carries the code as before.
+- When a Quick Tunnel restarts and its address changes, the same line is printed again with `"changed": true`.
+- Read this line instead of the human lines (`Presenter:`, `Audience:` ...), whose wording can change. The `presenter_url` key is a secret, as before.
+- Versions 1.6.0 and earlier don't print it.
+
 ## New version notice
 
 After the ready lines, simple-ars checks once in the background whether a newer release exists (it fetches `https://raw.githubusercontent.com/samsonchen/simple-ars/main/pyproject.toml`, 3 s timeout). When there is one, it prints two lines on stdout:

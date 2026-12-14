@@ -147,3 +147,30 @@ def test_check_broken_picture_is_an_error(tmp_path, capsys):
     assert _run_check(["--check", str(f)]) == 2
     err = capsys.readouterr().err
     assert "has errors" in err and ": picture a.png: cannot open the picture" in err
+
+
+def test_ready_info_fields(qfile, sink, tmp_path):
+    import json
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from simple_ars.__main__ import ready_info
+    from simple_ars.state import Engine
+
+    engine = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=sink)
+    args = SimpleNamespace(port=8123)
+    info = ready_info(engine, args, tmp_path / "runs" / "x")
+    assert set(info) == {"version", "port", "presenter_url", "presenter_remote_url",
+                         "audience_url", "public_url", "run_dir"}
+    assert info["port"] == 8123
+    assert info["presenter_url"] == f"http://localhost:8123/present?key={'k' * 24}"
+    assert "key=" in info["presenter_url"]
+    assert Path(info["run_dir"]).is_absolute()
+    assert info["presenter_remote_url"] is None and info["audience_url"] is None and info["public_url"] is None
+    json.dumps(info)
+
+    engine.set_tunnel("ready", "https://x.example")
+    info = ready_info(engine, args, tmp_path)
+    assert info["public_url"] == "https://x.example"
+    assert info["presenter_remote_url"] == f"https://x.example/present?key={'k' * 24}"
+    assert info["audience_url"].startswith("https://x.example/join")

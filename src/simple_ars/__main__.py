@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import json
 import os
 import re
 import secrets
@@ -353,6 +354,20 @@ def remote_presenter(engine: Engine) -> str:
     return f"{engine.public_url}/present?key={engine.presenter_key}"
 
 
+def ready_info(engine: Engine, args: argparse.Namespace, run_dir: Path) -> dict:
+    """The addresses for launchers and scripts, printed as the `READY_JSON` line. No session code of its own."""
+    public = engine.public_url
+    return {
+        "version": installed_version(),
+        "port": args.port,
+        "presenter_url": f"http://localhost:{args.port}/present?key={engine.presenter_key}",
+        "presenter_remote_url": remote_presenter(engine) if public else None,
+        "audience_url": title_join_url(engine) if public else None,
+        "public_url": public or None,
+        "run_dir": str(Path(run_dir).resolve()),
+    }
+
+
 def keep_awake() -> None:
     """Keep the laptop (and its display) awake while the server runs."""
     if sys.platform == "darwin":
@@ -484,6 +499,7 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
             if old and url and url != old:  # restart: the remote presenter link changed too
                 print(f"Tunnel address changed. Audience: {title_join_url(engine)}", flush=True)
                 print(f"Presenter Remote: {remote_presenter(engine)}", flush=True)
+                print(f"READY_JSON {json.dumps({**ready_info(engine, args, run_dir), 'changed': True})}", flush=True)
 
         tunnel = QuickTunnel(cloudflared, args.port, on_tunnel)
         side_tasks.append(asyncio.create_task(tunnel.run()))
@@ -522,6 +538,7 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
     if getattr(app.state, "resumed", None):
         print(f"Resumed:          {app.state.resumed}", flush=True)
         print(resume_address_note(engine.resumed_url, engine.public_url), flush=True)
+    print(f"READY_JSON {json.dumps(ready_info(engine, args, run_dir))}", flush=True)
     print("\nPress Ctrl-C to stop. Results are saved when it stops.", flush=True)
     if update_check_wanted(args):
         side_tasks.append(asyncio.create_task(updatecheck.check(installed_version(), lambda m: print(m, flush=True))))

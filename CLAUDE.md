@@ -62,17 +62,20 @@ Tests, changelog and releases: `docs/testing-and-releasing.md`. Releases: `uv ru
 
 A separate, independent project for teachers who don't use a terminal. Its design, plan and decisions are in `console/docs/`. Rules (design §3):
 
-- The console depends on the core, never the other way round. Nothing in `src/simple_ars/`, `tests/`, `docs/` (outside `console/`), `site/`, `tools/` or the root `pyproject.toml` may import, mention or depend on `console/`. One exception only: the core release script leaving out commits that only touch `console/`. The core's `pyproject.toml` and `uv.lock` never change because of the console.
+- The console depends on the core, never the other way round. Nothing in `src/simple_ars/`, `tests/`, `docs/` (outside `console/`), `site/`, `tools/` or the root `pyproject.toml` may import, mention or depend on `console/`. Exceptions: the core release script leaving out commits that only touch `console/`, the core `CHANGELOG.md` (history), and the console's own web pages `site/console.html`, `site/console-quick-start.html` and their `site/zh-tw/` versions (screenshots `site/img/*/console-*.png` from `console/tools/site_screens.py`); the list is in `console/tests/test_separation.py`. The core's `pyproject.toml` and `uv.lock` never change because of the console.
 - Deleting `console/` leaves the core building, installing (`pip install -e .`, `uv sync`), passing `pytest`, and releasing exactly as before.
 - All console specs, plans, decisions, manuals and tests live under `console/`. Core decisions (`docs/decisions.md`) apply to the core only; console decisions go in `console/docs/decisions.md`.
 - The console is its own project: own `pyproject.toml`, own `uv.lock`, own environment. It may refer to the core (a path dependency, public core functions, the engine as a child process), only where that is necessary or makes the design simpler. Anything new it needs from the core is a separate core commit first, written for any launcher (not naming the console), never in the same commit as console code.
 - The console has its own version, changelog and release script, and states the lowest core version it needs.
+- Console 1.0.0 was released on 2026-12-14 (GitHub release `console-v1.0.0`, zip `simple-ars-console-X.Y.Z.zip`); it needs core 1.7.2 or newer (`MIN_CORE_VERSION` in `console/src/simple_ars_console/__init__.py`). Raise that value, and the console README's "Needs simple-ars" line, only after a core release that the console needs.
 - The Muse build (`docs/muse-space/`) keeps working unchanged with `console/` present. Nothing under `docs/muse-space/` is edited.
 - No CDNs and no front-end build step; user text rendered with `textContent` only; English or Traditional Chinese (Taiwan) only.
 
 ```bash
 uv run --project console simple-ars-console
 uv run --directory console pytest
+uv run --directory console --with playwright python tools/ui_check.py   # console browser check
+uv run --directory console python tools/release.py [patch|minor|major]   # console release (Samson runs it)
 ```
 
 ## Contributors

@@ -7,7 +7,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 ALLOWED = {"tools/release.py", "tests/test_release.py", "CLAUDE.md", "CHANGELOG.md",
-           # the console's own web pages: new files that no other page links to yet
+           # the console's own web pages
            "site/console.html", "site/console-quick-start.html",
            "site/zh-tw/console.html", "site/zh-tw/console-quick-start.html"}
 

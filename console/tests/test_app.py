@@ -152,7 +152,13 @@ def test_open_refuses_paths_outside_data(client, data, monkeypatch, tmp_path):
         assert r.status_code == 400 and r.json()["error"] == "outside_data", body
     (run / "tool.sh").write_text("echo hi\n")
     assert post(client, "/api/open", {"what": "report", "path": str(run / "tool.sh")}).json()["error"] == "outside_data"
-    link = data / "runs" / "link"
+    nested = run / "20261214-110000"
+    nested.mkdir()
+    other = data / "runs" / "notes"
+    other.mkdir()
+    for folder in (nested, other):
+        assert post(client, "/api/open", {"what": "results", "path": str(folder)}).json()["error"] == "outside_data"
+    link = data / "runs" / "20261214-120000"
     link.symlink_to(outside)
     assert post(client, "/api/open", {"what": "results", "path": str(link)}).json()["error"] == "outside_data"
     assert opened == []
@@ -212,6 +218,7 @@ def test_settings_saved_and_validated(client, data):
     s = client.get("/api/state").json()["settings"]
     assert s["ui_language"] == "zh-TW" and s["tunnel"] == "public_url"
     assert '"zh-TW"' in (data / "settings.json").read_text(encoding="utf-8")
+    assert post(client, "/api/sets/create", {"title": "A", "language": "zh-CN"}).json()["error"] == "bad_request"
     for bad in ({"ui_language": "zh-CN"}, {"tunnel": "ngrok"}, {"ai": "gpt"}, {"update_check": "yes"},
                 {"nonsense": 1}):
         r = post(client, "/api/settings", bad)
@@ -443,3 +450,56 @@ def test_cloudflared_download_error_shown(client, monkeypatch):
     post(client, "/api/cloudflared/download")
     cf = wait(lambda: (x := client.get("/api/state").json()["cloudflared"])["state"] == "error" and x)
     assert "brew install cloudflared" in cf["error"]
+
+
+# ---- review fixes ------------------------------------------------------------------------------------------
+
+def test_ai_can_be_switched_off(data):
+    async def claude(env):
+        return AiStatus(chosen="claude", available=["claude"])
+
+    store = SetStore(data)
+    stem = store.create("Week 1", "en")
+    fake = FakePopen()
+    cr = ClassRun(data, store, popen=fake, **FAST)
+    c = TestClient(app_module.create_app(data, detect=claude, classrun=cr), base_url=BASE)
+    try:
+        wait(lambda: c.get("/api/state").json()["ai"]["state"] == "done")
+        assert c.get("/api/state").json()["ai"]["picked"] == "claude"
+        assert post(c, "/api/settings", {"ai": "none", "tunnel": "none"}).status_code == 200
+        assert c.get("/api/state").json()["ai"]["picked"] == "none"
+        assert post(c, "/api/ai/propose", {"mode": "create", "prompt": "x"}).json()["error"] == "no_ai"
+        assert post(c, "/api/class/start", {"stem": stem}).status_code == 200
+        wait(lambda: c.get("/api/state").json()["class"]["state"] == "running")
+        cmd = fake.engine_calls()[0][0]
+        assert cmd[cmd.index("--ai") + 1] == "none"
+        post(c, "/api/class/stop")
+        wait(lambda: c.get("/api/state").json()["class"]["state"] == "finished")
+    finally:
+        for p in fake.procs:
+            if p.poll() is None:
+                p.kill()
+
+
+def test_unexpected_error_answers_internal(data):
+    (data / ".env").write_text("SIMPLE_ARS_AI_API_KEY=sk-SECRET\n", encoding="utf-8")
+    app = app_module.create_app(data, detect=no_ai)
+    c = TestClient(app, base_url=BASE, raise_server_exceptions=False)
+    con = app.state.console
+    stem = post(c, "/api/sets/create", {"title": "A", "language": "en"}).json()["stem"]
+
+    def broken_list():
+        raise RuntimeError("boom sk-SECRET")
+
+    def broken_save(stem, data):
+        raise KeyError("inside save")
+
+    con.store.list = broken_list
+    con.store.save = broken_save
+    r = c.get("/api/state")
+    assert r.status_code == 500 and r.json()["error"] == "internal"
+    assert "boom" in r.json()["detail"] and "sk-SECRET" not in r.text
+    r = post(c, "/api/sets/save", {"stem": stem, "data": {"title": "A"}})
+    assert r.status_code == 500 and r.json()["error"] == "internal"  # not set_not_found
+    logged = (data / "console.log").read_text(encoding="utf-8")
+    assert "Traceback" in logged and "RuntimeError" in logged and "sk-SECRET" not in logged

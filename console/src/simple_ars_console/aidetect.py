@@ -151,4 +151,7 @@ def engine_args(status: AiStatus) -> list[str]:
 
 
 def pick(status: AiStatus, wanted: str | None) -> str:
+    """The AI to use: the teacher's choice when it is available ("none", AI switched off, always is)."""
+    if wanted == "none":
+        return "none"
     return wanted if wanted in status.available else status.chosen

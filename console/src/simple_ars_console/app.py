@@ -15,6 +15,7 @@ import re
 import subprocess
 import sys
 import threading
+import traceback
 from collections.abc import Callable
 from dataclasses import asdict, is_dataclass
 from importlib.metadata import PackageNotFoundError, version
@@ -22,6 +23,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import simple_ars
+from simple_ars.questions import LANGUAGES as QUESTION_LANGUAGES
 from simple_ars.apirunners import (
     ENV_API_KEY, ENV_BASE_URL, ENV_MODEL, ENV_REASONING, ENV_SORT_MODEL, ENV_TIMEOUT,
 )
@@ -37,12 +39,13 @@ from .aidetect import AiStatus
 from .bundle import ImportRefused, export_set, import_file
 from .classrun import BUSY, ClassRun, ClassRunError
 from .sets import SetLocked, SetStore, check_text, set_yaml
-from .settings import ENV_KEYS, LANGUAGES, TUNNELS, Settings, log, read_env, write_env
+from .settings import ENV_KEYS, LANGUAGES, TUNNELS, Settings, log, mask, read_env, write_env
 
 MAX_BODY = 120 * 1024 * 1024
 MAX_PICTURE_BYTES = 20 * 1024 * 1024
 STATIC = Path(__file__).parent / "static"
 SAFE_METHODS = ("GET", "HEAD")
+RUN_FOLDER = re.compile(r"^\d{8}-\d{6}")  # the engine names each run folder %Y%m%d-%H%M%S
 REPORT_SUFFIXES = (".pdf", ".html", ".zip", ".csv")  # never a program: the system would run it
 
 ERROR_CODES = (
@@ -52,7 +55,7 @@ ERROR_CODES = (
     "ai_checking", "no_ai", "busy", "attachments_need_claude", "bad_attachment", "no_proposal", "unsupported",
     "proposal_error",
     "class_running", "set_has_errors", "no_public_url", "nothing_to_reconnect", "no_pending_report", "no_class",
-    "report_busy", "download_busy",
+    "report_busy", "download_busy", "internal",
 )
 
 # The AI settings form's fields, and the .env keys they are kept under.
@@ -136,7 +139,7 @@ class _Body(BaseModel):
 
 class CreateBody(_Body):
     title: str
-    language: str = "bilingual"
+    language: Literal["en", "zh-TW", "bilingual"] = "bilingual"
 
 
 class StemBody(_Body):
@@ -189,7 +192,7 @@ class ReviseBody(_Body):
 
 class SettingsBody(_Body):
     ui_language: Literal["en", "zh-TW"] | None = None
-    ai: Literal["claude", "antigravity", "openai", "anthropic"] | None = None
+    ai: Literal["claude", "antigravity", "openai", "anthropic", "none"] | None = None  # None: choose by itself
     tunnel: Literal["quick", "public_url", "none"] | None = None
     public_url: str | None = None
     update_check: StrictBool | None = None
@@ -207,6 +210,7 @@ class AiEnvBody(_Body):
 # The literals above must stay the same as the settings module's lists and the detection order.
 assert set(LANGUAGES) == {"en", "zh-TW"} and set(TUNNELS) == {"quick", "public_url", "none"}
 assert set(aidetect.ORDER) == {"claude", "antigravity", "openai", "anthropic"}
+assert set(QUESTION_LANGUAGES) == {"en", "zh-TW", "bilingual"}
 
 
 def _b64(text: str, limit: int) -> bytes:
@@ -440,11 +444,10 @@ class Console:
 # ---- the app ----------------------------------------------------------------------------------------------------
 
 def _set_call(fn, *args, **kwargs):
-    """Run a set-store call, turning its exceptions into API errors."""
+    """Run a call that changes a set, answering `set_locked` while a class uses it. Whether the set exists is
+    checked before (`_need`), so any other error is a real fault and answers `internal`."""
     try:
         return fn(*args, **kwargs)
-    except (KeyError, FileNotFoundError):
-        raise ApiError(404, "set_not_found", "There is no such question set.") from None
     except SetLocked:
         raise ApiError(409, "set_locked", "This set is in use by the running class.") from None
 
@@ -473,6 +476,13 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
     async def _proposal_error(request: Request, e: aiq.ProposalError):
         code = "proposal_error" if e.code == "error" else e.code
         return _error(409, code, str(e))
+
+    @api.exception_handler(Exception)
+    async def _internal(request: Request, e: Exception):
+        secrets = [read_env(data).get(ENV_API_KEY, "")]
+        log(data, f"error in {request.method} {request.url.path}:\n"
+                  + "".join(traceback.format_exception(e)).rstrip())
+        return _error(500, "internal", mask(f"{type(e).__name__}: {e}", secrets)[:300])
 
     @api.exception_handler(RequestValidationError)
     async def _bad_request(request: Request, e: RequestValidationError):
@@ -539,12 +549,14 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.get("/api/sets/{stem}")
     def get_set(stem: str):
-        return {"stem": stem, "data": _set_call(con.store.get, stem), "check": asdict(_set_call(con.store.check, stem)),
+        _need(con, stem)
+        return {"stem": stem, "data": con.store.get(stem), "check": asdict(con.store.check(stem)),
                 "locked": con.store.locked(stem)}
 
     @api.get("/api/sets/{stem}/picture")
     def get_picture(stem: str, path: str):
-        folder = _set_call(con.store.yaml_path, stem).parent
+        _need(con, stem)
+        folder = con.store.yaml_path(stem).parent
         target = folder / path
         if (not _inside(target, folder) or not target.is_file()
                 or target.suffix.lower() not in (".png", ".jpg", ".jpeg")):
@@ -558,25 +570,23 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.post("/api/sets/save")
     def save_set(body: SaveBody):
-        if not _exists(con, body.stem):
-            _missing()
+        _need(con, body.stem)
         return {"stem": body.stem, "check": asdict(_set_call(con.store.save, body.stem, body.data))}
 
     @api.post("/api/sets/duplicate")
     def duplicate_set(body: StemBody):
+        _need(con, body.stem)
         return {"stem": _set_call(con.store.duplicate, body.stem)}
 
     @api.post("/api/sets/delete")
     def delete_set(body: StemBody):
-        if not _exists(con, body.stem):
-            _missing()
+        _need(con, body.stem)
         _set_call(con.store.delete, body.stem)
         return {"ok": True}
 
     @api.post("/api/sets/check")
     def check_set(body: CheckBody):
-        if not _exists(con, body.stem):
-            _missing()
+        _need(con, body.stem)
         if body.data is None:
             return asdict(con.store.check(body.stem))
         return asdict(check_text(set_yaml(body.data), con.store.yaml_path(body.stem).parent))
@@ -584,8 +594,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
     @api.post("/api/sets/picture")
     def add_picture(body: PictureBody):
         raw = _b64(body.data, MAX_PICTURE_BYTES)
-        if not _exists(con, body.stem):
-            _missing()
+        _need(con, body.stem)
         try:
             return {"path": _set_call(con.store.add_picture, body.stem, body.name, raw)}
         except ValueError as e:
@@ -605,17 +614,15 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.get("/api/export/{stem}")
     def export(stem: str):
-        if not _exists(con, stem):
-            _missing()
-        name, raw = _set_call(export_set, con.store, stem)
+        _need(con, stem)
+        name, raw = export_set(con.store, stem)
         mime = "application/zip" if name.endswith(".zip") else "application/x-yaml"
         return Response(raw, media_type=mime, headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
     @api.post("/api/export/save")
     def export_save(body: StemBody):
-        if not _exists(con, body.stem):
-            _missing()
-        name, raw = _set_call(export_set, con.store, body.stem)
+        _need(con, body.stem)
+        name, raw = export_set(con.store, body.stem)
         folder = data / "exports"
         folder.mkdir(parents=True, exist_ok=True)
         base, dot, ext = name.rpartition(".")
@@ -630,8 +637,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.post("/api/class/start")
     def class_start(body: StemBody):
-        if not _exists(con, body.stem):
-            _missing()
+        _need(con, body.stem)
         picked = con.picked()
         if picked is None:
             raise ApiError(409, "ai_checking", "the console is still looking for an AI")
@@ -670,9 +676,12 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         runs = data / "runs"
         if body.what in ("results", "report"):
             target = Path(body.path or "")
-            is_kind = (target.is_dir() if body.what == "results"
-                       else target.is_file() and target.suffix.lower() in REPORT_SUFFIXES)
-            if not body.path or not _inside(target, runs) or target.resolve() == runs.resolve() or not is_kind:
+            real = target.resolve()
+            if body.what == "results":  # a run folder the engine made, right inside runs/
+                is_kind = real.is_dir() and real.parent == runs.resolve() and bool(RUN_FOLDER.match(real.name))
+            else:
+                is_kind = real.is_file() and real.suffix.lower() in REPORT_SUFFIXES
+            if not body.path or not _inside(target, runs) or not is_kind:
                 raise ApiError(400, "outside_data", "only files in the console's results folder can be opened")
         else:
             target = data / "exports" if body.what == "exports" else data
@@ -694,8 +703,8 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
     def ai_propose(body: ProposeBody):
         attachments = _attachments(body.attachments)
         con.ready_proposals()
-        if body.mode == "modify" and body.target and not _exists(con, body.target):
-            _missing()
+        if body.mode == "modify" and body.target:
+            _need(con, body.target)
         _set_call(con.proposals.start, body.mode, body.prompt, target=body.target, attachments=attachments)
         return {"ok": True}
 
@@ -736,5 +745,6 @@ def _exists(con: Console, stem: str) -> bool:
         return False
 
 
-def _missing():
-    raise ApiError(404, "set_not_found", "There is no such question set.")
+def _need(con: Console, stem: str) -> None:
+    if not _exists(con, stem):
+        raise ApiError(404, "set_not_found", "There is no such question set.")

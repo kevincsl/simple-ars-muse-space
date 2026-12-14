@@ -125,3 +125,8 @@ def test_real_detection_if_claude_present():
         pytest.skip("claude not on PATH")
     st = asyncio.run(detect({}))
     assert st.chosen in ("claude", "antigravity", "anthropic", "none")
+
+
+def test_pick_none_switches_ai_off():
+    st = AiStatus(chosen="claude", available=["claude"])
+    assert pick(st, "none") == "none"

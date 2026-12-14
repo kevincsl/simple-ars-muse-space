@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 1.0.2 (2026-12-14)
+
+### New
+- The Console now downloads cloudflared by itself the first time you start it, when students join over the internet. If the download fails, the Download cloudflared button is still there so you can do it yourself.
+
+<details>
+<summary>All commits (1)</summary>
+
+- Console downloads cloudflared by itself at the first start when students join over the internet; the Download cloudflared button stays for when that fails (115cadc)
+
+</details>
+
 ## 1.0.1 (2026-12-14)
 
 ### New

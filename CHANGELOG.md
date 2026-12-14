@@ -6,6 +6,41 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+## 1.7.2 — 2026-12-14
+
+### New
+- `--ai none` runs simple-ars without any AI. Word clouds are raw, names stay as typed, nothing is sorted, and no AI calls are made.
+- The Muse version can use your own Cloudflare named tunnel instead of Pinggy. You get a fixed HTTPS address and no time limit, and the permission card appears only once. The website and README explain how to set it up and what to give Muse.
+- simple-ars prints a `READY_JSON` line with its addresses when it is ready, for launchers and scripts.
+- When you make questions from a quiz sheet, PDF or photo, the question-making skill crops each figure into its own picture and leaves out the answer. It shows you the crops before saving.
+
+### Changed
+- With `--ai none`, `names.csv` says the name check was off instead of pending.
+
+### Fixed
+- simple-ars now saves its results when another program stops it. This also works on Windows (Ctrl-Break) and when its terminal window closes.
+
+<details>
+<summary>All commits (15)</summary>
+
+- simple-ars-console: an empty project in console/ and the rules that keep it separate from simple-ars (8ed5fd8)
+- simple-ars prints a READY_JSON line with its addresses when it is ready, for launchers and scripts (d709f52)
+- simple-ars saves its results when another program stops it, also on Windows (Ctrl-Break) and when its terminal window closes (de8dd65)
+- New --ai none: run without any AI (raw word clouds, names as typed, no sorting, no AI calls) (18a7dfb)
+- Release script: the simple-ars changelog leaves out commits that only change console/ (e795916)
+- With --ai none, names.csv says the name check was off instead of pending (17c48a1)
+- Tests: the Windows stop-signal test also runs on Windows itself (d0b3eeb)
+- Docs for launchers: the start line has addresses with --no-tunnel too, Windows also stops on Ctrl-C, and where the start line, stop signals and --ai none are defined (f4982df)
+- Muse version docs follow simple-ars 1.7.1: the running panel shows the presenter phone QR link, the launcher holds back the QR line, and the build tests the phone presenter page (29323d3)
+- Question-making skill: when questions come from a quiz sheet, PDF or photo, the AI crops each figure into its own picture, leaves out the answer, and shows the crops before saving (611f44e)
+- Console: a script that takes the website's console screenshots in English and Traditional Chinese, with made-up sets and presenter keys hidden (73ff704)
+- Website: pages for the simple-ars console in English and Traditional Chinese, with a quick start using the start files (66754f2)
+- Website and README: the Muse version can also use your own Cloudflare named tunnel instead of Pinggy Pro; how to set it up and what to give Muse (0ee4488)
+- Muse version can use the teacher's own Cloudflare named tunnel instead of Pinggy: fixed HTTPS address, no time limit, permission card only once (bc9df31)
+- Website: shorter console pages with only what is needed: what it does, two pictures, what it needs and the download; the quick start keeps the start-file steps (0baa4cd)
+
+</details>
+
 ## 1.7.1 — 2026-12-14
 
 ### Fixed

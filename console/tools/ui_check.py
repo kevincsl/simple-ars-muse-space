@@ -294,12 +294,12 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context) -> No
     expect(page.locator("#no-ai")).to_contain_text(not_ready)
     lang("zh-TW")
     expect(page.locator("#ai-in-use")).to_have_text("已選擇 Gemini（Antigravity），但這台電腦上還不能使用。在它可以使用之前，AI 出題會關閉。")
-    expect(page.locator("#ai-change")).to_have_text("到設定變更 AI")
+    expect(page.locator("#ai-status button")).to_have_count(0)
     lang("en")
-    page.click("#ai-change")
+    area("settings")
     expect(page.locator("#settings-ai")).to_be_visible()
     steps.shot_of(page.locator("#settings-ai"), "settings-ai-not-ready-en")
-    steps.ok("a chosen AI that is not ready is not replaced: the note on Settings and the AI area; Change the AI in Settings")
+    steps.ok("a chosen AI that is not ready is not replaced: the note on Settings and the AI area (no buttons there)")
 
     page.locator('#settings-ai input[data-ai="claude"]').check()
     page.click("#ai-save")
@@ -312,13 +312,17 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context) -> No
     area("ai")
 
     AI["available"] = []
-    page.click("#ai-check")
+    area("settings")
+    page.click("#settings-ai-check")
+    page.click("#settings-ai-help")
+    expect(page.locator("#settings-help")).to_contain_text("Claude Code (recommended)")
+    area("ai")
     expect(page.locator("#no-ai")).to_contain_text("AI question writing needs an AI on this computer.", timeout=20000)
+    expect(page.locator("#no-ai")).to_contain_text("Choose or set up an AI under AI in Settings.")
     expect(page.locator("#no-ai")).to_contain_text("make-ars-questions skill in claude.ai")
-    page.locator("#no-ai button").first.click()
-    expect(page.locator("#ai-help")).to_contain_text("Claude Code (recommended)")
+    expect(page.locator("#no-ai button")).to_have_count(0)
     steps.shot(page, "ai-none-en")
-    steps.ok("no AI: the note, How to add an AI and Check again are shown")
+    steps.ok("no AI: Check again and How to add an AI in Settings; the AI area shows the note without buttons")
 
     # -- class: same Wi-Fi, no AI --------------------------------------------------------------------------
     area("settings")

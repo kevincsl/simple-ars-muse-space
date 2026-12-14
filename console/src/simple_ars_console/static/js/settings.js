@@ -1,17 +1,18 @@
 // The Settings area: how students join (tunnel), which AI to use (API settings go in .env in the data folder),
 // the update check, the data folder and versions. Everything is saved by the console in its data folder.
 import {S, t, el, clear, put, post, errorText, message, field, aiName} from "./core.js";
-import {showHelp} from "./ai.js";
 
 const ENV_FIELDS = ["base_url", "model", "sort_model", "timeout", "reasoning_effort"];
-const G = {sig: "", aiSig: "", tunnel: null, ai: null, key: "", aiMsg: null};
+const G = {sig: "", aiSig: "", tunnel: null, ai: null, key: "", aiMsg: null, help: false};
 
 export function build(main, st) {
   G.sig = G.aiSig = "";
   put(main, 
     el("section", {class: "card", id: "settings-tunnel"}),
     el("section", {class: "card", id: "settings-ai"}),
+    el("section", {class: "card", id: "settings-help", hidden: !G.help}),
     el("section", {class: "card", id: "settings-other"}));
+  drawHelp(main.querySelector("#settings-help"));
   update(main, st, true);
 }
 
@@ -140,7 +141,7 @@ function drawAi(box, st) {
           if (!r.ok) aiSay(errorText(r.data), "error");
           await S.refresh();
         }}, t("ai.check_again")),
-        el("button", {type: "button", id: "settings-ai-help", onclick: showHelp}, t("ai.how_to_add")))),
+        el("button", {type: "button", id: "settings-ai-help", onclick: toggleHelp}, t("ai.how_to_add")))),
     el("div", {id: "ai-settings-message"}));
   aiSay(G.aiMsg?.text, G.aiMsg?.kind);
 }
@@ -242,4 +243,32 @@ function drawOther(box, st) {
     el("p", {class: "hint"}, t("settings.data_hint")),
     el("p", {class: "hint"}, t("settings.versions", {console: v.version, core: v.core_version})),
     el("div", {id: "other-message"}));
+}
+
+// ---- how to add an AI --------------------------------------------------------------------------------------
+
+function toggleHelp() {
+  G.help = !G.help;
+  const box = document.getElementById("settings-help");
+  if (!box) return;
+  box.hidden = !G.help;
+  if (G.help) box.scrollIntoView({block: "start"});
+}
+
+function drawHelp(box) {
+  clear(box);
+  const link = (href, text) => el("a", {href, target: "_blank", rel: "noopener"}, text);
+  put(box,
+    el("h2", {}, t("help.title")),
+    el("p", {}, t("help.intro")),
+    el("h3", {}, t("help.claude_title")),
+    el("p", {}, t("help.claude_text")),
+    el("p", {}, link("https://claude.com/product/claude-code", t("help.claude_link"))),
+    el("h3", {}, t("help.agy_title")),
+    el("p", {}, t("help.agy_text")),
+    el("p", {}, link("https://antigravity.google", t("help.agy_link"))),
+    el("h3", {}, t("help.api_title")),
+    el("p", {}, t("help.api_text")),
+    el("p", {class: "hint"}, t("help.after")),
+    el("p", {class: "hint"}, t("ai.skill_line")));
 }

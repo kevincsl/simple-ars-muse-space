@@ -1,5 +1,5 @@
-// The AI area: which AI is used (chosen in Settings), Check again, how to add an AI, and writing a set with AI
-// as a proposal the teacher accepts or rejects.
+// The AI area: which AI is used (it is chosen, checked and added in Settings), and writing a set with AI as a
+// proposal the teacher accepts or rejects.
 import {S, t, el, clear, put, post, message, note, failed, fileToBase64, checkBox, select, field, aiName,
         setTitle} from "./core.js";
 import {openEditor} from "./sets.js";
@@ -10,7 +10,7 @@ const MAX_ATTACHMENTS = 4;
 const A = {
   prompt: "", mode: "create", target: "", files: [],
   revise: "", reviseFiles: [],
-  sending: false, msg: null, accepted: null, help: false,
+  sending: false, msg: null, accepted: null,
   statusSig: "", proposalSig: "",
 };
 
@@ -18,7 +18,6 @@ export function build(main, st) {
   A.statusSig = A.proposalSig = "";
   put(main, 
     el("section", {class: "card", id: "ai-status"}),
-    el("section", {class: "card", id: "ai-help", hidden: !A.help}),
     el("div", {id: "ai-message"}),
     el("section", {class: "card", id: "ai-proposal"}));
   update(main, st);
@@ -29,7 +28,6 @@ export function update(main, st) {
   if (statusSig !== A.statusSig) {
     A.statusSig = statusSig;
     drawStatus(main.querySelector("#ai-status"), st);
-    drawHelp(main.querySelector("#ai-help"));
   }
   const proposalSig = JSON.stringify([st.proposal, st.ai.state, st.ai.picked, st.ai.available, st.settings.ai, st.sets.map((s) => [s.stem, s.title, s.locked]),
                                       S.lang, A.sending, A.accepted]);
@@ -74,57 +72,7 @@ function drawStatus(box, st) {
   } else {
     put(box, el("p", {class: "status-line", id: "ai-in-use"}, t("ai.none_found")));
   }
-  put(box,
-    el("div", {class: "row"},
-      el("button", {id: "ai-change", onclick: () => S.show("settings")}, t("ai.change_in_settings")),
-      el("button", {id: "ai-check", disabled: ai.state === "checking", onclick: checkAgain}, t("ai.check_again")),
-      el("button", {id: "ai-help-button", onclick: () => {
-        A.help = !A.help;
-        document.getElementById("ai-help").hidden = !A.help;
-      }}, t("ai.how_to_add"))),
-    el("p", {class: "hint"}, t("ai.class_note")));
-  const reasons = Object.entries(ai.details || {});
-  if (ai.state === "done" && reasons.length) {
-    put(box, el("details", {}, el("summary", {}, t("ai.details")),
-      el("ul", {}, reasons.map(([name, why]) => el("li", {}, el("strong", {}, aiName(name)), ": ", why)))));
-  }
-}
-
-// Opens the AI area with "How to add an AI" shown (from Settings).
-export function showHelp() {
-  A.help = true;
-  S.show("ai");
-  const box = document.getElementById("ai-help");
-  if (box) {
-    box.hidden = false;
-    box.scrollIntoView({block: "start"});
-  }
-}
-
-async function checkAgain() {
-  const r = await post("/api/ai/check");
-  if (!r.ok) say(failed(r.data), "error");
-  else say(null, "");
-  await S.refresh();
-}
-
-function drawHelp(box) {
-  clear(box);
-  const link = (href, text) => el("a", {href, target: "_blank", rel: "noopener"}, text);
-  put(box, 
-    el("h2", {}, t("help.title")),
-    el("p", {}, t("help.intro")),
-    el("h3", {}, t("help.claude_title")),
-    el("p", {}, t("help.claude_text")),
-    el("p", {}, link("https://claude.com/product/claude-code", t("help.claude_link"))),
-    el("h3", {}, t("help.agy_title")),
-    el("p", {}, t("help.agy_text")),
-    el("p", {}, link("https://antigravity.google", t("help.agy_link"))),
-    el("h3", {}, t("help.api_title")),
-    el("p", {}, t("help.api_text")),
-    el("p", {}, el("button", {class: "small", onclick: () => S.show("settings")}, t("help.api_button"))),
-    el("p", {class: "hint"}, t("help.after")),
-    el("p", {class: "hint"}, t("ai.skill_line")));
+  put(box, el("p", {class: "hint"}, t("ai.settings_hint")), el("p", {class: "hint"}, t("ai.class_note")));
 }
 
 // ---- proposals ---------------------------------------------------------------------------------------------
@@ -185,13 +133,7 @@ function noAiNote(st) {
     : st.settings.ai === "none" ? t("ai.off_note") : t("ai.no_ai_note");
   return el("div", {class: "no-ai", id: "no-ai"},
     el("p", {class: "strong"}, text),
-    el("div", {class: "row"},
-      el("button", {onclick: () => {
-        A.help = true;
-        document.getElementById("ai-help").hidden = false;
-        document.getElementById("ai-help").scrollIntoView({block: "start"});
-      }}, t("ai.how_to_add")),
-      el("button", {onclick: checkAgain, disabled: st.ai.state === "checking"}, t("ai.check_again"))),
+    el("p", {}, t("ai.set_up_in_settings")),
     el("p", {class: "hint"}, t("ai.skill_line")));
 }
 

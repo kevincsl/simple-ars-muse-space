@@ -296,5 +296,27 @@ body.fatal #turn { display: none; }
 .sb-row.first .pl { color: var(--blue-400); }
 .sb-row.first .nm { font-weight: 800; }
 .sb-empty { margin-top: 40px; font-size: 24px; font-weight: 600; color: var(--text-secondary); }
+/* Info pages (type: page). Text page: lines at a readable size, `- ` lines with an accent dot, empty lines
+   keep their height. Picture page: the picture fills the stage on plain background; the code, logo, QR code,
+   buttons and status line sit in one overlay that fades (pointer events off while hidden). */
+.page-text { flex: 1; min-width: 0; min-height: 0; overflow: hidden;
+  font-size: 30px; line-height: 1.35; font-weight: 600; color: var(--text-primary); }
+.page-text .pt-lines { display: flex; flex-direction: column; gap: 10px; }
+.page-text .pt-line { min-height: 1.35em; overflow-wrap: anywhere; }
+.page-text .pt-line.bullet { position: relative; padding-left: 40px; }
+.page-text .pt-line.bullet::before { content: ""; position: absolute; left: 8px; top: 0.5em; width: 14px; height: 14px;
+  border-radius: 50%; background: var(--blue-400); }
+#stage.picture-page { background-image: none; }
+.page-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block;
+  background: var(--surface-slide); }
+.overlay-fade { position: absolute; inset: 0; display: flex; flex-direction: column;
+  padding: var(--slide-pad-y) var(--slide-pad-x) 28px; opacity: 1; transition: opacity 300ms ease-out; }
+.overlay-fade.hidden { opacity: 0; pointer-events: none; }
+.overlay-fade .ov-mid { flex: 1; min-height: 0; display: flex; justify-content: flex-end; align-items: flex-end; }
+.ov-qr { width: 200px; background: var(--surface-card); border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md); padding: 10px; }
+.ov-qr .qrbox { width: 178px; height: 178px; padding: 10px; }
+.ov-qr .joinline { font-size: 13px; margin-top: 6px; }
+.overlay-fade .status { background: var(--surface-card); border-radius: var(--radius-sm); padding: 4px 10px; }
 /* Formulas (`math: true`, decisions.md Q41): math fonts run small next to the sans text. */
 math { font-size: 1.1em; }

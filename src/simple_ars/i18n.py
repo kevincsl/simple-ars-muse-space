@@ -92,6 +92,7 @@ STRINGS: dict[str, tuple[str, str]] = {
     "guest_1": ("1 guest", "1 位來賓"),
     "fastest": ("Fastest", "最快"),
     "top_guests": ("Top guests", "排行榜"),
+    "scoreboard": ("Scoreboard", "排行榜"),
     "col_place": ("Place", "名次"),
     "col_name": ("Name", "名字"),
     "col_points": ("Points", "分數"),

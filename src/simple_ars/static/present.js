@@ -95,10 +95,10 @@ function phoneNodes() {
   document.body.append(sideL, sideR, turnMsg);
 }
 let foot = null, footParts = null, placedMode = null;
-// Builders call this instead of appending the footer themselves.
-function mountFoot(l, c, r) {
+// Builders call this instead of appending the footer themselves (a picture page puts it in its overlay).
+function mountFoot(l, c, r, parent = stage) {
   foot = el("div", "foot");
-  stage.append(foot);
+  parent.append(foot);
   footParts = [l, c, r];
   placeFoot();
 }
@@ -119,7 +119,7 @@ function refreshTurn() {
   const q = S && S.question, s = S && S.session, tp = S && S.title_page;
   const state = s ? s.state : "idle";
   const sig = !ready ? "" : q
-    ? [q.id, q.type, state, q.read_time, q.title, !!q.title_rich, S.current_index, S.questions.length, S.language].join("|")
+    ? [q.id, q.type, state, q.read_time, q.title, !!q.title_rich, S.current_index, S.questions.map((x) => x.type).join(","), S.language].join("|")
     : ["tp", tp && tp.title, !!(tp && tp.title_rich), S.language].join("|");
   if (sig === turnSig) return;
   turnSig = sig;
@@ -127,7 +127,8 @@ function refreshTurn() {
   if (!ready) return;
   const box = el("div", "turn-body");
   if (q) {
-    box.append(eyebrowNode(q, state));
+    const eb = eyebrowNode(q, state);
+    if (eb) box.append(eb);
     box.append(q.title ? rich("div", "turn-title", q.title, q.title_rich) : el("div", "turn-title", q.type === "scoreboard" ? inline("top_guests") : ""));
   } else if (tp) {
     box.append(rich("div", "turn-title", tp.title, tp.title_rich));
@@ -334,19 +335,21 @@ function render() {
   if (!S.question) {
     const tp = S.title_page;
     const k = ["title", tp.title, tp.subtitle, !!tp.title_rich, S.code, S.public_url, S.questions.length, !!S.lobby].join("|");
-    if (k !== layoutKey) { layoutKey = k; buildTitlePage(); }
+    if (k !== layoutKey) { layoutKey = k; stopOverlay(); buildTitlePage(); }
     update();
     return;
   }
   const q = S.question, s = S.session;
   const hideNow = (q.hide_results || q.quiz) && s && s.state === "voting";
   const k = [q.id, q.type, s && s.id, s && s.state, hideNow, S.public_url, S.current_index,
-    S.questions.length, q.title, q.subtitle, q.options.join("\u0001"), !!q.title_rich, S.code, S.language,
+    S.questions.map((x) => x.type).join(","), q.title, q.subtitle, (q.options || []).join("\u0001"), !!q.title_rich, S.code, S.language,
     q.image && q.image.url, (q.option_images || []).map((p) => p && p.url).join(","),
-    !!S.named, q.answer, !!q.multi, (q.answers || []).join(","), !!(s && s.fastest && s.fastest.length), q.time_limit, q.read_time].join("|");
+    !!S.named, q.answer, !!q.multi, (q.answers || []).join(","), !!(s && s.fastest && s.fastest.length), q.time_limit, q.read_time,
+    JSON.stringify(q.text_lines || null), q.page_image && q.page_image.url].join("|");
   if (k !== layoutKey) {
     layoutKey = k;
-    if (q.type === "scoreboard") buildScoreboard(); else build();
+    stopOverlay();
+    if (q.type === "scoreboard") buildScoreboard(); else if (q.type === "page") buildInfoPage(); else build();
   }
   update();
 }
@@ -430,11 +433,25 @@ function buildTitlePage() {
   stage.append(statusRow());
 }
 
+// "Question n of m" counts only choice and text questions (the same rule as QuestionFile.number_of);
+// null for a scoreboard or an info page, which get no number.
+const isQuestion = (x) => x && (x.type === "choice" || x.type === "text");
+function questionNumber(index) {
+  const qs = S.questions || [];
+  if (!isQuestion(qs[index])) return null;
+  let n = 0, m = 0;
+  qs.forEach((x, i) => { if (isQuestion(x)) { m++; if (i <= index) n++; } });
+  return { n, m };
+}
+
 // The question line above a title (stage and the phone's turn message): "Question 2 of 5 · Voting".
+// A scoreboard's reads "Scoreboard"; an info page has none (null).
 function eyebrowNode(q, state) {
+  if (q.type === "page") return null;
   const eb = el("div", "eyebrow");
-  eb.append(document.createTextNode(inline("question_n_of_m", { n: S.current_index + 1, m: S.questions.length })));
-  if (q.type === "scoreboard") return eb;
+  if (q.type === "scoreboard") { eb.textContent = inline("scoreboard"); return eb; }
+  const num = questionNumber(S.current_index);
+  if (num) eb.append(document.createTextNode(inline("question_n_of_m", num)));
   const add = (cls, k) => { eb.append(document.createTextNode(" · ")); eb.append(el("span", cls, inline(k))); };
   if (state === "reading") add("live", "quick_fire");
   if (state === "voting" && q.read_time === 0) add("live", "speed_round");
@@ -850,6 +867,112 @@ function buildScoreboard() {
   mountFoot(l, c, r);
   stage.append(statusRow());
 }
+
+// ---------- info pages (type: page) ----------
+
+// Previous (the title page is before every item) and Next unless this is the last item; no middle button.
+function pageFoot(parent) {
+  const l = el("div", "l"), c = el("div", "c"), r = el("div", "r");
+  const prev = stacked(el("button", "btn"), "previous");
+  prev.type = "button";
+  prev.onclick = () => act("prev");
+  l.append(prev);
+  if (S.current_index < S.questions.length - 1) r.append(nextButton(() => act("next")));
+  mountFoot(l, c, r, parent);
+}
+
+// Text page: the usual top area without the question line, the title, the subtitle and the text block
+// (one line per div, `- ` lines as bullets), with the QR code beside it. A title-only page is the same
+// without the text block. Picture page: the picture fills the stage, everything else in a fading overlay.
+function buildInfoPage() {
+  clearTimeout(clearTimer);
+  refs = {};
+  cloudSig = null;
+  const q = S.question;
+  stage.textContent = "";
+  refs.banner = el("div", "banner");
+  refs.banner.hidden = true;
+  if (q.page_image) { buildPicturePage(q); return; }
+  stage.append(refs.banner);
+
+  const head = el("div", "head");
+  head.append(el("div"));
+  const logo = logoImg("logo-corner");
+  if (logo) head.append(logo);
+  head.append(codeChip("chip"));
+  stage.append(head);
+  stage.append(rich("h1", "title", q.title, q.title_rich));
+  if (q.subtitle) stage.append(rich("div", "subtitle", q.subtitle, q.subtitle_rich));
+
+  const body = el("div", "body");
+  const text = el("div", "page-text"), list = el("div", "pt-lines");
+  for (const line of q.text_lines || []) list.append(rich("div", line.bullet ? "pt-line bullet" : "pt-line", line.text, line.rich));
+  text.append(list);
+  body.append(text, qrBlock("qrcol"));
+  stage.append(body);
+  pageFoot(stage);
+  stage.append(statusRow());
+  fitList(list, text);  // a long text block shrinks, down to 60%
+}
+
+// The picture as is, fitted into the 1280x720 stage (object-fit only: the server's w/h are before any EXIF
+// rotation). The code, logo, QR code, buttons and status line sit on top and fade after 3 s; any pointer
+// move, tap or click on the stage brings them back for 3 s.
+const OVERLAY_MS = 3000;
+function buildPicturePage(q) {
+  stage.classList.add("picture-page");
+  const img = el("img", "page-pic");
+  img.alt = "";
+  img.src = q.page_image.url;
+  stage.append(img, refs.banner);
+
+  const ov = el("div", "overlay-fade");
+  const head = el("div", "head");
+  head.append(el("div"));
+  const logo = logoImg("logo-corner");
+  if (logo) head.append(logo);
+  head.append(codeChip("chip"));
+  const mid = el("div", "ov-mid");
+  mid.append(qrBlock("ov-qr"));
+  ov.append(head, mid);
+  stage.append(ov);
+  refs.overlay = ov;
+  pageFoot(ov);
+  ov.append(statusRow());
+  showOverlay();
+}
+
+// Fading overlay. While it is hidden it takes no pointer events, and the pointerdown that brings it back
+// (or one right after a pointer move brought it back) is swallowed with its click, so a button that was
+// not visible is never pressed.
+let overlayTimer = null, overlayShownAt = 0, swallowClick = false;
+const OVERLAY_GRACE_MS = 350;
+function showOverlay() {
+  const ov = refs.overlay;
+  if (!ov) return;
+  if (ov.classList.contains("hidden")) { ov.classList.remove("hidden"); overlayShownAt = performance.now(); }
+  clearTimeout(overlayTimer);
+  overlayTimer = setTimeout(() => { if (refs.overlay === ov) ov.classList.add("hidden"); }, OVERLAY_MS);
+}
+function stopOverlay() {
+  clearTimeout(overlayTimer);
+  overlayTimer = null;
+  swallowClick = false;
+  stage.classList.remove("picture-page");
+}
+stage.addEventListener("pointermove", () => showOverlay(), true);
+stage.addEventListener("pointerdown", (e) => {
+  const ov = refs.overlay;
+  if (!ov) return;
+  swallowClick = ov.classList.contains("hidden") || performance.now() - overlayShownAt < OVERLAY_GRACE_MS;
+  if (swallowClick) { e.preventDefault(); e.stopPropagation(); }
+  showOverlay();
+}, true);
+stage.addEventListener("click", (e) => {
+  if (!refs.overlay) return;
+  if (swallowClick) { swallowClick = false; e.preventDefault(); e.stopPropagation(); }
+  showOverlay();
+}, true);
 
 function drawBoardRows(animate) {
   const rows = S.scoreboard || [];

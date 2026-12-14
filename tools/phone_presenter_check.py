@@ -310,7 +310,7 @@ async def main():
             return ok, (await layout(u))["turnText"]
 
         await u.set_viewport_size({"width": 390, "height": 844})
-        ok, t = await turn_has(["Question 3 of 3", "Last question", "Turn your device sideways to present"])
+        ok, t = await turn_has(["Question 2 of 2", "Last question", "Turn your device sideways to present"])
         check("8b upright q3 idle: number, title and turn line", ok, t)
         await pact("start")
         ok, t = await turn_has(["Voting"])
@@ -320,8 +320,8 @@ async def main():
         ok, t = await turn_has(["Voting closed"])
         check("8b upright after Stop: Voting closed", ok, t)
         await pact("prev")
-        ok, t = await turn_has(["Question 2 of 3", "Halftime"])
-        check("8b upright scoreboard: number and title", ok, t)
+        ok, t = await turn_has(["Scoreboard", "Halftime"])
+        check("8b upright scoreboard: top line and title", ok, t)
         await pact("prev")
         await pact("prev")
         ok, t = await turn_has(["Phone presenter check", "Turn your device sideways to present"])

@@ -1218,3 +1218,10 @@ def test_phone_json_for_questions_and_title_page_unchanged(app, engine):
                                                                 "state": "idle"}
     s = a.get(f"/api/q/{tok(engine, 'q2')}/state").json()
     assert s["question"]["title"] == "Second?" and s["current"]["title"] == "First?"
+
+
+def test_ui_has_scoreboard_string():
+    from simple_ars import i18n
+
+    assert i18n.ui_strings("en")["scoreboard"][0] == "Scoreboard"
+    assert i18n.ui_strings("zh-TW")["scoreboard"][0] == "排行榜"

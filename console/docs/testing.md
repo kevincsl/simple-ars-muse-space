@@ -1,0 +1,54 @@
+# simple-ars-console: Testing
+
+## Automated tests
+
+```bash
+uv run pytest                                   # core (repository root)
+uv run --directory console pytest               # console, including the slow marker
+uv run --directory console pytest -m "not slow" # console, without the slow tests
+uv run --directory console --with playwright python tools/ui_check.py   # drives the page in a real browser
+```
+
+The core test `test_stop_signals_windows` (in `tests/test_cli.py`) checks that the engine stops cleanly on
+`SIGBREAK` too.
+
+## Live checks (macOS, outside the Claude Code sandbox)
+
+These need the network (Quick Tunnel, real `claude -p`), so pytest never runs them.
+
+1. AI proposals with real Claude Code: `uv run --directory console python console/tools/ai_live_check.py`
+   (text, picture, modify and PDF attachments; every step prints PASS or FAIL).
+2. A class through a Quick Tunnel: start the console with a temporary `--data-dir`, make or import a set, start
+   a class, open the audience link, vote on a choice question from a phone or a script, Stop, and confirm that
+   `runs/<time>/sessions.csv` and `answers.csv` exist and the PDF report (or HTML where there is no browser)
+   is made.
+
+## Windows checklist (Samson)
+
+Use a clean Windows user account or machine without uv.
+
+- [ ] Unzip `simple-ars-console-X.Y.Z.zip` with Extract All, into a folder outside OneDrive.
+- [ ] Double-click the `.bat`: SmartScreen shows "Windows protected your PC"; More info, Run anyway.
+- [ ] First run installs uv, Python and the packages; the browser opens the console page.
+- [ ] Language menu: switch English and 繁體中文; reload the page and the choice stays; the other browser sees it too.
+- [ ] AI detection without Claude Code installed: the page says no AI and the non-AI features work.
+- [ ] AI detection with Claude Code installed and signed in: detected; a proposal with a PDF attachment works.
+- [ ] Cloudflared missing: the Download cloudflared button works and the version check passes.
+- [ ] Start a class, join from a real phone through the public link, vote, see the answers on the presenter page.
+- [ ] Close the console window during a class: the engine stops, results are saved (`sessions.csv` and
+      `answers.csv` in the run folder), and the next start offers to make the report.
+- [ ] Press Ctrl-C in the console window during a class: same result.
+- [ ] Stop the engine with SIGBREAK or by closing the engine's own console window (run `simple-ars` by hand
+      for this): results are saved in `sessions.csv`.
+- [ ] Stop a class from the page, then open the results folder and the report.
+- [ ] A Windows user name with Chinese characters (user folder such as `C:\Users\王小明`): the console starts,
+      saves sets and results, and makes the report.
+- [ ] `uv run pytest tests/test_cli.py::test_stop_signals_windows` passes on Windows (and the rest of
+      `tests/test_cli.py`).
+- [ ] Start the file a second time while the console runs: it only opens the browser page.
+- [ ] Try the same checks once with a standard (non-admin) user.
+
+## Before releasing
+
+- Before console 1.0.0: set `MIN_CORE_VERSION` in `console/src/simple_ars_console/__init__.py` to the released
+  core version (after the core patch release that adds `--ai none`).

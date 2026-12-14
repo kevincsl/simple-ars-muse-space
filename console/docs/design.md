@@ -162,7 +162,8 @@ images; the console says so instead of failing. The proposal language follows th
 
 ### 6.4 Class run (`classrun.py`)
 
-- Start: write the set to a run-time copy, start the engine as a child process:
+- Start: lock the set and start the engine as a child process on the set's own YAML file (no copy; the set
+  stays locked while the class runs):
   `simple-ars <yaml> --port <free port> --new-session --runs-dir <data>/runs --ai <chosen> --no-update-check`
   (the console does its own update check), with Quick Tunnel by default. A settings page allows
   `--public-url URL` or `--no-tunnel` instead.
@@ -194,7 +195,7 @@ separate from a set's `language:`.
 ### 6.6 Look
 
 Same design tokens as the core presenter (light theme, Course Deck variables), never a copy: the console
-serves the core's `app.css`, read from the installed `simple_ars` package, at `/core/app.css`, and its own
+serves the core's design tokens, read from the installed `simple_ars` package, at `/core/tokens.css`, and its own
 `console.css` uses those variables for its layout. If the core restyles, the console follows. Plain admin
 page; no icons or emoji.
 
@@ -216,7 +217,7 @@ passes its folder on PATH to the engine. Manual fallback shown: `winget install 
 
 ### 6.9 Launcher and teacher zip
 
-`console/tools/release.py` builds `simple-ars-console-<version>.zip`:
+`console/tools/release.py` builds `simple-ars-console-<version>.zip` into `console/dist/`:
 
 ```
 simple-ars-console-1.0.0/
@@ -227,7 +228,7 @@ simple-ars-console-1.0.0/
 ```
 
 First run of a start file: if `uv` is missing, install it for the current user with Astral's official
-installer (no admin), then `uv run --package simple-ars-console simple-ars-console` inside `app/` (uv fetches
+installer (no admin), then `uv run --project app/console simple-ars-console` from the unzipped folder (uv fetches
 Python 3.12 and the packages; a few minutes, needs internet), then open the browser. Later runs: a few
 seconds. If the console is already running, just open the browser. The window that stays open says in both
 languages "Keep this window open during class; close it to quit".

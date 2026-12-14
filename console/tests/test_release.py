@@ -162,6 +162,19 @@ def test_refuses_off_main_or_dirty(repo, capsys):
     assert "switch to main" in capsys.readouterr().err
 
 
+def test_changed_lock_is_not_in_the_way(repo, capsys):
+    # After a simple-ars release the console's lock names the new core version; the release locks it again.
+    (repo / "console").mkdir()
+    (repo / "console" / "pyproject.toml").write_text('[project]\nname = "c"\nversion = "1.0.0.dev0"\n')
+    (repo / "console" / "CHANGELOG.md").write_text("# Changelog\n\n## Unreleased\n\n- First release.\n")
+    (repo / "console" / "uv.lock").write_text("simple-ars 1.7.1\n")
+    sh(repo, "git", "add", ".")
+    sh(repo, "git", "commit", "-q", "-m", "Console: start")
+    (repo / "console" / "uv.lock").write_text("simple-ars 1.7.2\n")
+    release.main(["--dry-run", "--no-ai"], root=repo)
+    assert "Console release 1.0.0.dev0 -> 1.0.0" in capsys.readouterr().out
+
+
 def test_refuses_when_github_has_more():
     def git_fn(*args):
         return "abc1234 Merged pull request" if args[0] == "log" else ""

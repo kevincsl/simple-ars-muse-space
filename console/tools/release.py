@@ -16,7 +16,8 @@ release commits left out, oldest first, and anything written by hand under "## U
 "New", "Changed" and "Fixed"; the full commit list follows it, folded in a <details> block. With
 --no-ai, or if the call fails, the section is the notes, then "### Commits".
 
-Everything except console/CHANGELOG.md must be committed, you must be on main, and main must have every
+Everything except console/CHANGELOG.md and console/uv.lock (it changes after each simple-ars release, and the
+release locks it again) must be committed, you must be on main, and main must have every
 commit GitHub's main has. The script shows the new section and asks before it changes anything (--yes
 skips the question). It then:
 1. sets the version in console/pyproject.toml and console/uv.lock (`uv lock --project console`),
@@ -389,9 +390,9 @@ def main(argv: list[str] | None = None, root: Path = ROOT, *,
         fail(f"you are on {branch!r}; switch to main first.")
     status = subprocess.run(["git", "status", "--porcelain"], cwd=root, check=True, capture_output=True,
                             text=True).stdout  # not stripped: each line starts with a two-letter code
-    dirty = [line[3:] for line in status.splitlines() if line[3:] != "console/CHANGELOG.md"]
+    dirty = [line[3:] for line in status.splitlines() if line[3:] not in ("console/CHANGELOG.md", "console/uv.lock")]
     if dirty:
-        fail("commit or stash these first (only console/CHANGELOG.md may have uncommitted edits):\n  "
+        fail("commit or stash these first (only console/CHANGELOG.md and console/uv.lock may have uncommitted edits):\n  "
              + "\n  ".join(dirty))
     missing = check_github(g)
     if missing is None:

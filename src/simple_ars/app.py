@@ -229,12 +229,20 @@ def create_app(engine: Engine, pictures: PictureStore | None = None) -> FastAPI:
         """A page for the laptop only: a QR code of the Presenter Remote link, to scan with a phone."""
         if not check_key(request):
             return HTMLResponse(PRESENTER_FORBIDDEN, status_code=403)
+        if request.query_params.get("key"):  # keep the key out of the address bar, as /present does
+            resp = RedirectResponse("/present/qr", status_code=303)
+            resp.set_cookie(PRESENTER_COOKIE, engine.presenter_key, path="/", httponly=True, samesite="strict",
+                            secure=is_https(request))
+            return resp
         qf_lang = engine.qfile.language
         ui = ui_strings(qf_lang)
         lang = "zh-Hant-TW" if qf_lang == "zh-TW" else "en"
 
         def lines(key: str) -> str:
-            return "".join(f"<p>{html.escape(t, quote=False)}</p>" for t in ui[key])
+            attr = ' lang="zh-Hant-TW"' if qf_lang == "bilingual" else ""
+            return "".join(
+                f"<p{attr if qf_lang == 'bilingual' and i == 1 else ''}>{html.escape(t, quote=False)}</p>"
+                for i, t in enumerate(ui[key]))
 
         if engine.public_url:
             body = (f'<div class="qr">{qr_svg(remote_presenter_url(engine))}</div>' + lines("remote_qr_scan"))

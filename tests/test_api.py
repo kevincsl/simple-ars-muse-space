@@ -976,3 +976,32 @@ def test_link_lines(engine):
     ]
     engine.public_url = None
     assert remote_link_lines(engine, 8000) == []
+
+
+def test_remote_qr_key_in_address_is_moved_to_cookie(app):
+    c = phone(app)
+    r = c.get(f"/present/qr?key={KEY}", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/present/qr"
+    assert "ars_presenter" in r.headers["set-cookie"] or "httponly" in r.headers["set-cookie"].lower()
+    r2 = c.get(r.headers["location"])
+    assert r2.status_code == 200 and "<svg" in r2.text
+    assert phone(app).get("/present/qr?key=wrong", follow_redirects=False).status_code == 403
+    assert presenter(app).get("/present/qr", follow_redirects=False).status_code == 200  # header: no redirect
+
+
+def test_remote_qr_bilingual_marks_chinese_line(app, engine, sink):
+    from simple_ars.questions import parse_questions
+    from simple_ars.state import Engine
+    from conftest import SAMPLE
+
+    def page_for(lang):
+        qf = parse_questions(SAMPLE.replace("language: en", f"language: {lang}"))[0]
+        e = Engine(qf, run_secret=b"s" * 32, presenter_key=KEY, sink=sink)
+        e.public_url = "http://test.local"
+        e.start()
+        return presenter(create_app(e)).get("/present/qr").text
+
+    assert '<p lang="zh-Hant-TW">' in page_for("bilingual")
+    assert '<html lang="en">' in page_for("bilingual")
+    assert '<html lang="zh-Hant-TW">' in page_for("zh-TW")
+    assert "zh-Hant-TW" not in presenter(app).get("/present/qr").text

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 1.0.1 (2026-12-14)
+
+### New
+
+- The console quick start now explains how to install and sign in to Claude Code or Gemini (Antigravity) on Windows and macOS. It also explains how to get cloudflared, which the start file does not install.
+
+<details>
+<summary>All commits (2)</summary>
+
+- Project notes: console 1.0.0 is released, which files outside console/ may mention it, and the console check and release commands (07a95d8)
+- Console quick start: how to install and sign in to Claude Code or Gemini (Antigravity) on Windows and macOS, and how to get cloudflared, which the start file does not install (bcd4f4e)
+
+</details>
+
 ## 1.0.0 (2026-12-14)
 
 ### New

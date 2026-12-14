@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>simple-ars console — simple-ars</title>
+<meta name="description" content="Make question sets, write them with AI and run simple-ars classes from a page in your browser, with no terminal.">
+<link rel="alternate" hreflang="zh-Hant-TW" href="zh-tw/console.html">
+<link rel="alternate" hreflang="en" href="console.html">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="console.css">
+<script data-goatcounter="https://simple-ars.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./">simple-ars</a>
+    <nav>
+      <a class="sec" href="#sets">Question sets</a>
+      <a class="sec" href="#ai">Write with AI</a>
+      <a class="sec" href="#class">Class</a>
+      <a class="sec" href="#settings">Settings</a>
+      <a class="sec" href="#download">Download</a>
+      <a href="console-quick-start.html">Quick start</a>
+      <a class="gh" href="https://github.com/samsonchen/simple-ars">GitHub</a>
+    </nav>
+    <a class="lang" href="zh-tw/console.html" hreflang="zh-Hant-TW" lang="zh-Hant-TW">中文</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <p class="badge"><b>Free</b> · <b>Open source</b> · Windows and macOS</p>
+    <h1>simple-ars console: run your classes from a browser page.</h1>
+    <p class="lead">The console is <a href="./">simple-ars</a> with a page instead of a terminal. Make question sets, write or change them with AI, and run a class with one button. Students answer on their phones, as always: they scan a QR code, with no app and no account.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/samsonchen/simple-ars/releases">Download</a>
+      <a class="btn" href="console-quick-start.html">Quick start</a>
+      <a class="btn" href="./">simple-ars website</a>
+    </div>
+    <img class="shot" src="img/en/console-sets.png" width="1280" height="760"
+         alt="The console page with the tabs Question sets, Write with AI, Class, Settings and About, and a list of three question sets.">
+  </div>
+
+  <section id="what">
+    <h2>What you can do</h2>
+    <p class="sub">Everything happens on one page in your browser. Double-click a start file, and the page opens.</p>
+    <ul class="points four">
+      <li><b>Make question sets</b>Multiple choice, word clouds, quizzes and party games, with pictures, time limits and your own colors.</li>
+      <li><b>Write them with AI</b>Say what you want, check the preview, accept. Or turn a quiz sheet PDF or photo into a set.</li>
+      <li><b>Run a class</b>Choose a set, press Start class, and open the presenter page on the projector or on your phone.</li>
+      <li><b>Keep the results</b>Each class has its own results folder, a CSV file and a report.</li>
+    </ul>
+  </section>
+
+  <section id="sets">
+    <h2>Question sets and the editor</h2>
+    <p class="sub">The <b>Question sets</b> tab lists your sets. Make a new one, import a question file, or open one in the editor.</p>
+    <div class="part">
+      <p>Each set has buttons for <b>Edit</b>, <b>Change with AI</b>, <b>Use in class</b>, <b>Export</b>, <b>Duplicate</b> and <b>Delete</b>. <b>Import a set</b> takes a question file (.yaml) or a zip with pictures, such as one written with the <a href="./#make-ars-questions">make-ars-questions skill</a> in claude.ai.</p>
+      <p>In the editor you fill in fields instead of writing YAML: the question, the options, a picture, the correct answer, a time limit. The <b>Check</b> box at the top says at once if something needs fixing, and <b>Save</b> keeps the set. Every key a set can use is in the <a href="question-file.html">question file reference</a>.</p>
+    </div>
+    <figure class="one">
+      <img class="shot narrow" src="img/en/console-editor.png" width="1018" height="1030" loading="lazy"
+           alt="The editor with question 1: type Multiple choice, the question text, a picture of planets, four options, the correct answer and a 20-second time limit.">
+      <figcaption><b>The editor.</b> A multiple-choice question with a picture, a correct answer and a time limit.</figcaption>
+    </figure>
+  </section>
+
+  <section id="ai">
+    <h2>Write with AI and Change with AI</h2>
+    <p class="sub">With an AI on your computer, the console writes a set for you. Nothing is saved until you accept it.</p>
+    <div class="part">
+      <p>Open <b>Write with AI</b> and say what the set should be: the topic, how many questions, anything else. Press <b>Write the proposal</b>. The preview shows every question, the correct answers and the result of the check. Press <b>Accept: save as a new set</b>, or write what should change under <b>Change the proposal</b> and press <b>Send</b>.</p>
+      <p><b>A quiz sheet you already have:</b> attach it as a PDF or a photo (up to 4 files) and write "Convert this quiz sheet into a question set." The AI types each question and its options and cuts out each figure a question needs, such as a circuit, a chart or a photo. The preview shows every picture, so you can check them before you accept. This needs Claude Code.</p>
+      <p>To change a set you have, press <b>Change with AI</b> next to it in <b>Question sets</b>. The set stays as it is until you accept the proposal, and the earlier version is kept in the backups folder.</p>
+    </div>
+    <div class="shots">
+      <figure>
+        <img class="shot" src="img/en/console-ai-sheet.png" width="1084" height="1278" loading="lazy"
+             alt="A proposal made from a quiz sheet PDF: question 1 with a cut-out circuit picture, question 2 with two cut-out bar pictures as options, and the Accept and Reject buttons.">
+        <figcaption><b>From a quiz sheet.</b> The circuit and the two bars were cut out of the PDF.</figcaption>
+      </figure>
+      <figure>
+        <img class="shot" src="img/en/console-ai-change.png" width="1280" height="847" loading="lazy"
+             alt="Change with AI: the AI says it added a question about roots, and the preview shows the changed set with an Accept button that saves over it.">
+        <figcaption><b>Change with AI.</b> The preview shows the whole set as it will be.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="class">
+    <h2>Class</h2>
+    <p class="sub">Choose a set, press <b>Start class</b>, and the console starts simple-ars for you.</p>
+    <div class="part">
+      <p>When the class is running, press <b>Open presenter page</b> and put that page on the projector. Students scan the QR code on its first page, or open the student link. To run the class from your phone instead, press <b>Run the class from my phone</b>: a QR code opens on your computer; scan it with your phone and hold the phone sideways. Don't show that QR code on the projector.</p>
+      <p>Press <b>Stop class</b> at the end. The console shows <b>Open results folder</b>, <b>Open report</b> and <b>Open results file (CSV zip)</b>.</p>
+    </div>
+    <div class="shots">
+      <figure>
+        <img class="shot" src="img/en/console-class-running.png" width="1052" height="501" loading="lazy"
+             alt="A running class with the buttons Open presenter page and Run the class from my phone, the presenter and student links, the AI in use and the time since start.">
+        <figcaption><b>A class running.</b> Links to copy, and Stop class.</figcaption>
+      </figure>
+      <figure>
+        <img class="shot" src="img/en/presenter-choice-voting.png" width="1920" height="1080" loading="lazy"
+             alt="The presenter page with a live bar chart of the answers.">
+        <figcaption><b>The presenter page</b>, on the projector.</figcaption>
+      </figure>
+      <figure>
+        <img class="shot" src="img/en/console-phone-qr.png" width="850" height="758" loading="lazy"
+             alt="A page with a QR code and the line: Scan with your phone to run the presenter screen. Don't show this on the projector.">
+        <figcaption><b>Run the class from my phone.</b> Scan this QR code with your phone.</figcaption>
+      </figure>
+      <figure>
+        <img class="shot" src="img/en/console-class-results.png" width="1052" height="439" loading="lazy"
+             alt="The results of a class, with the buttons Open results folder, Open report and Open results file (CSV zip), and the form to start the next class.">
+        <figcaption><b>After Stop class.</b> The results folder, the report and the CSV file.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="settings">
+    <h2>Settings</h2>
+    <p class="sub">Set these once; they are kept for every class.</p>
+    <div class="part">
+      <p><b>How students join.</b> <b>Quick Tunnel (internet)</b> works on any network and is the default; the first time, the console offers a <b>Download cloudflared</b> button for it. <b>Same Wi-Fi only</b> works without the internet when the students' phones are on the same Wi-Fi as your computer. <b>My own address</b> is for a fixed address you set up yourself.</p>
+      <p><b>AI.</b> Choose <b>Claude Code (recommended)</b>, <b>Gemini (Antigravity)</b>, an <b>API key</b>, or <b>No AI</b>. The same AI writes questions, groups word clouds and checks guest names. Without an AI, everything else works: word clouds show the answers as typed.</p>
+      <p><b>Other.</b> <b>Open data folder</b> shows where your sets, results and settings are kept. If something goes wrong, <b>Save logs for support</b> makes one zip file to send with your question. It holds no API keys, sets or students' answers.</p>
+    </div>
+    <div class="shots">
+      <figure>
+        <img class="shot" src="img/en/console-settings-join.png" width="1052" height="399" loading="lazy"
+             alt="How students join: Quick Tunnel (internet), My own address, and Same Wi-Fi only.">
+        <figcaption><b>How students join.</b></figcaption>
+      </figure>
+      <figure>
+        <img class="shot" src="img/en/console-settings-ai.png" width="1052" height="381" loading="lazy"
+             alt="AI: Claude Code (recommended) is ready, Gemini (Antigravity) is not found, API key is not set up, and No AI.">
+        <figcaption><b>AI.</b> Each choice shows whether it is ready on this computer.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="about">
+    <h2>About</h2>
+    <p>The <b>About</b> tab shows the console and simple-ars versions, the license and links to the source code, this website and the issues page. When a newer console is out, the page tells you, with a link to download it.</p>
+    <figure class="one">
+      <img class="shot narrow" src="img/en/console-about.png" width="1052" height="409" loading="lazy"
+           alt="The About tab: what simple-ars and the console are, both versions, the author, the MIT license and links.">
+    </figure>
+  </section>
+
+  <section id="needs">
+    <h2>What it needs</h2>
+    <ul class="needs">
+      <li><b>Windows or macOS</b>Windows 10 or 11, or a recent macOS, with a browser.</li>
+      <li><b>The internet, at first</b>The first start installs uv, Python and the packages for your user account. It takes a few minutes.</li>
+      <li><b>The internet, for Quick Tunnel classes</b>A class on the same Wi-Fi works without it.</li>
+      <li><b>An AI, if you want one</b>Claude Code, Gemini (Antigravity) or an API key. Everything except AI writing and word-cloud grouping works without one.</li>
+    </ul>
+    <div class="dl" id="download">
+      <h3>Download</h3>
+      <p>Get the newest console from the Releases page on GitHub: the file is named <code>simple-ars-console-X.Y.Z.zip</code>, where X.Y.Z is the version. Unzip it and double-click the start file; the <a href="console-quick-start.html">quick start</a> shows each step.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/samsonchen/simple-ars/releases">Download from Releases</a>
+        <a class="btn" href="console-quick-start.html">Quick start</a>
+      </div>
+    </div>
+    <p class="note">Prefer a terminal? simple-ars itself runs from the command line: see the <a href="./#start">simple-ars quick start</a> and the <a href="question-file.html">question file reference</a>.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">simple-ars by Samson Chen · Free and open source, MIT License · <a href="https://github.com/samsonchen/simple-ars">github.com/samsonchen/simple-ars</a></div>
+</footer>
+</body>
+</html>

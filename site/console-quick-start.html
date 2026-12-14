@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Console quick start — simple-ars</title>
+<meta name="description" content="Download the simple-ars console, start it with the start file on Windows or macOS, make a question set and run your first class.">
+<link rel="alternate" hreflang="zh-Hant-TW" href="zh-tw/console-quick-start.html">
+<link rel="alternate" hreflang="en" href="console-quick-start.html">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="console.css">
+<script data-goatcounter="https://simple-ars.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./">simple-ars</a>
+    <nav>
+      <a class="sec" href="#install">Download and start</a>
+      <a class="sec" href="#first-steps">First steps</a>
+      <a class="sec" href="#make">Make a set</a>
+      <a class="sec" href="#run">Run a class</a>
+      <a class="sec" href="#update">Update</a>
+      <a href="console.html">Console</a>
+      <a class="gh" href="https://github.com/samsonchen/simple-ars">GitHub</a>
+    </nav>
+    <a class="lang" href="zh-tw/console-quick-start.html" hreflang="zh-Hant-TW" lang="zh-Hant-TW">中文</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <h1>Console quick start</h1>
+    <p class="lead">From the download to your first class, on Windows or macOS. The <a href="console.html">console</a> runs on your computer and opens in your browser; students answer on their phones.</p>
+  </div>
+
+  <section id="install">
+    <h2>Download and start</h2>
+    <p class="sub">The first start takes a few minutes and needs the internet. Later starts take a few seconds.</p>
+    <ol class="steps">
+      <li><b>Download the zip.</b> Open the <a href="https://github.com/samsonchen/simple-ars/releases">simple-ars Releases page</a> on GitHub, find the newest release named "Simple-ARS Console" and download <code>simple-ars-console-X.Y.Z.zip</code> (X.Y.Z is the version).</li>
+      <li><b>Unzip it.</b>
+        <div class="os-cols">
+          <div>
+            <div class="os">Windows</div>
+            <ol>
+              <li>Right-click the zip, choose <b>Extract All</b>, then <b>Extract</b>.</li>
+              <li>Don't open the files inside the zip without extracting first.</li>
+              <li>Put the folder somewhere OneDrive does not sync, for example <code>C:\simple-ars-console</code>.</li>
+            </ol>
+          </div>
+          <div>
+            <div class="os">macOS</div>
+            <ol>
+              <li>Double-click the zip. A folder appears next to it.</li>
+            </ol>
+          </div>
+        </div>
+        <p>The folder has two start files, the quick start, and a folder named <code>app</code>.</p></li>
+      <li><b>Double-click the start file.</b>
+        <div class="os-cols">
+          <div>
+            <div class="os">Windows</div>
+            <ol>
+              <li>Double-click <b>Start Simple-ARS Console.bat</b>.</li>
+              <li>The first time, Windows may show "Windows protected your PC". Click <b>More info</b>, then <b>Run anyway</b>.</li>
+            </ol>
+          </div>
+          <div>
+            <div class="os">macOS</div>
+            <ol>
+              <li>The first time, right-click <b>Start Simple-ARS Console.command</b>, choose <b>Open</b>, then <b>Open</b> again.</li>
+              <li>If macOS still refuses, open <b>System Settings</b> → <b>Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>.</li>
+              <li>Later, a double-click is enough.</li>
+            </ol>
+          </div>
+        </div></li>
+      <li><b>Wait for the first start.</b> A window with text opens (on macOS, a Terminal window). The first time, it installs uv, Python and the packages for your user account. When the console is ready, its page opens in your browser.
+<pre class="window"><code>Simple-ARS Console
+
+Installing uv for this user. This happens only once and needs the internet.
+Starting the console. The first start installs Python and the packages and takes a few minutes.
+
+http://127.0.0.1:8300/
+Keep this window open during class; close it to quit.</code></pre>
+        <p class="note">The messages follow your computer's language: Traditional Chinese if it is set to Chinese, otherwise English.</p></li>
+      <li><b>Keep the window open.</b>
+        <ul>
+          <li>Keep it open during class. Close it to quit the console.</li>
+          <li>During a class, simple-ars's own messages show there too; they start with <code>[simple-ars]</code>.</li>
+          <li>Closed the browser tab? Double-click the start file again. While the console is running, this only opens its page.</li>
+          <li>If the window says <code>Port 8300 is already used by another program</code>, another program is using the console's address. Close that program and start again, or ask for help (see <a href="#help">If something goes wrong</a>).</li>
+          <li>If it says <code>The console stopped with an error</code>, read the lines above it. Without the internet on the first start, uv and Python cannot be installed: connect and start again.</li>
+        </ul></li>
+    </ol>
+  </section>
+
+  <section id="first-steps">
+    <h2>First steps in the console</h2>
+    <p class="sub">Set these once. They are kept for every class, even in another browser.</p>
+    <ol class="steps">
+      <li><b>Choose the language.</b> Use the <b>Language</b> menu at the top right: <b>English</b> or <b>繁體中文</b>.</li>
+      <li><b>Choose the AI (optional).</b> Open <b>Settings</b> → <b>AI</b>. Choose one and press <b>Save</b>:
+        <ul>
+          <li><b>Claude Code (recommended)</b>: install <a href="https://claude.com/product/claude-code">Claude Code</a> and sign in once. It can also read pictures and PDFs.</li>
+          <li><b>Gemini (Antigravity)</b>: install Google's <a href="https://antigravity.google">Antigravity</a> and sign in once.</li>
+          <li><b>API key</b>: an API key from Anthropic or an OpenAI-compatible service; fill in its fields. The key is kept only on this computer.</li>
+          <li><b>No AI</b>: you make and edit sets yourself, import question files and run classes. Word clouds show the answers as typed, and guest names are shown as typed.</li>
+        </ul>
+        <p>Until you choose, the console uses Claude Code if it works, then Gemini, then the API key. After installing an AI, press <b>Check again</b>. <b>How to add an AI</b> shows the install links.</p>
+        <figure><img class="shot narrow" src="img/en/console-settings-ai.png" width="1052" height="381" loading="lazy"
+             alt="Settings, AI: Claude Code (recommended) is ready; Gemini (Antigravity), API key and No AI are the other choices."></figure></li>
+      <li><b>Choose how students join.</b> Open <b>Settings</b> → <b>How students join</b>, choose one and press <b>Save</b>:
+        <ul>
+          <li><b>Quick Tunnel (internet)</b>, the default: works on any network, with a new address for every class. It needs Cloudflare's <code>cloudflared</code>; if it is not on your computer, the <b>Class</b> tab shows a <b>Download cloudflared</b> button. Click it once.</li>
+          <li><b>Same Wi-Fi only</b>: the students' phones must be on the same Wi-Fi as your computer. Needs no internet.</li>
+          <li><b>My own address</b>: a fixed address you set up yourself, for example a named Cloudflare tunnel.</li>
+        </ul>
+        <figure><img class="shot narrow" src="img/en/console-settings-join.png" width="1052" height="399" loading="lazy"
+             alt="Settings, How students join: Quick Tunnel (internet) is chosen; My own address and Same Wi-Fi only are the other choices."></figure></li>
+    </ol>
+  </section>
+
+  <section id="make">
+    <h2>Make a question set</h2>
+    <p class="sub">Use one of these ways, or all of them.</p>
+    <ol class="steps">
+      <li><b>By hand.</b> In <b>Question sets</b>, under <b>New set</b>, type a title and press <b>Create</b>. The editor opens: add questions with <b>Add multiple choice</b> or <b>Add free text</b>, fill in the fields and press <b>Save</b>. The <b>Check</b> box says when the set is ready for class.</li>
+      <li><b>From a file.</b> Under <b>Import a set</b>, choose a question file (.yaml) or a zip with pictures, for example one written with the <a href="./#make-ars-questions">make-ars-questions skill</a> in claude.ai.</li>
+      <li><b>With AI.</b> Open <b>Write with AI</b>, say the topic, how many questions and anything else, and press <b>Write the proposal</b>. It can take a few minutes.
+        <ul>
+          <li>To convert a quiz sheet, attach it as a PDF or a photo (PNG, JPEG, HEIC and other pictures; up to 4 files) and write "Convert this quiz sheet into a question set." The AI cuts out each figure a question needs. Word and PowerPoint files: save them as PDF first. This needs Claude Code.</li>
+          <li>Check every question and picture in the preview. To fix something, write it under <b>Change the proposal</b> (for example "the picture for question 2 cuts off the battery") and press <b>Send</b>, without attaching the sheet again.</li>
+          <li>Press <b>Accept: save as a new set</b>, or <b>Reject</b>.</li>
+        </ul>
+        <figure><img class="shot" src="img/en/console-ai-write.png" width="1280" height="760" loading="lazy"
+             alt="Write with AI: Claude Code is in use, the request reads Convert this quiz sheet into a question set, and a PDF is attached."></figure></li>
+      <li><b>Change a set with AI.</b> In <b>Question sets</b>, press <b>Change with AI</b> next to the set, write what should change, and accept the proposal. The earlier version is kept in the backups folder.</li>
+    </ol>
+  </section>
+
+  <section id="run">
+    <h2>Run a class</h2>
+    <ol class="steps">
+      <li><b>Start.</b> Open the <b>Class</b> tab, choose the <b>Question set</b> and press <b>Start class</b>. The console checks the student link; this takes a few seconds.
+        <figure><img class="shot narrow" src="img/en/console-class-start.png" width="1052" height="266" loading="lazy"
+             alt="The Class tab with a question set chosen and the Start class button."></figure></li>
+      <li><b>Open the presenter page.</b>
+        <ul>
+          <li>On the projector: press <b>Open presenter page</b> and show that page.</li>
+          <li>From your phone: press <b>Run the class from my phone</b>, scan the QR code on your computer with your phone, and hold the phone sideways. Don't show this QR code on the projector.</li>
+        </ul>
+        <figure><img class="shot narrow" src="img/en/console-class-running.png" width="1052" height="501" loading="lazy"
+             alt="A running class: Open presenter page, Run the class from my phone, the links, and Stop class."></figure></li>
+      <li><b>Students join.</b> They scan the QR code on the presenter page's first page, or open the student link. Then go through the questions on the presenter page: <b>Next</b>, <b>Start Vote</b>, <b>Stop Vote</b>. The <a href="./#presenter">presenter screen</a> section of the simple-ars website shows each screen.</li>
+      <li><b>Stop.</b> Press <b>Stop class</b>, then <b>Yes</b>. The console makes the report, then shows <b>Open results folder</b>, <b>Open report</b> and <b>Open results file (CSV zip)</b>.</li>
+    </ol>
+  </section>
+
+  <section id="update">
+    <h2>Update</h2>
+    <p>When a newer console is out, the page says "A newer version of the console (X.Y.Z) is available." with a <b>Download it</b> link.</p>
+    <ol class="steps">
+      <li>Quit the console (close its window).</li>
+      <li>Download the newer zip from the <a href="https://github.com/samsonchen/simple-ars/releases">Releases page</a> and unzip it.</li>
+      <li>Delete the old folder and use the new one. The first start of a new version takes a little longer.</li>
+    </ol>
+    <p>Your sets, results and settings are kept, because they are in your user folder, not in the console folder:</p>
+    <ul>
+      <li>Windows: <code>%APPDATA%\simple-ars-console</code></li>
+      <li>macOS: <code>~/Library/Application Support/simple-ars-console</code></li>
+    </ul>
+    <p class="note"><b>Settings</b> → <b>Other</b> → <b>Open data folder</b> opens it.</p>
+  </section>
+
+  <section id="help">
+    <h2>If something goes wrong</h2>
+    <ol class="steps">
+      <li>Open <b>Settings</b>, find <b>Other</b>, and press <b>Save logs for support</b>. The console makes one zip file and shows where it is; <b>Open folder</b> opens it. It holds no API keys, sets or students' answers.</li>
+      <li>Open a new issue at <a href="https://github.com/samsonchen/simple-ars/issues">github.com/samsonchen/simple-ars/issues</a>, say what happened, and attach the zip.</li>
+    </ol>
+    <figure><img class="shot narrow" src="img/en/console-settings-other.png" width="1052" height="278" loading="lazy"
+         alt="Settings, Other: Tell me when a newer console is available, Open data folder, and Save logs for support."></figure>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">simple-ars by Samson Chen · Free and open source, MIT License · <a href="https://github.com/samsonchen/simple-ars">github.com/samsonchen/simple-ars</a></div>
+</footer>
+</body>
+</html>

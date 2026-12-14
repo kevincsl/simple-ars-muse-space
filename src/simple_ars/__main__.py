@@ -20,7 +20,7 @@ from pathlib import Path
 
 import uvicorn
 
-from .app import create_app, title_join_url
+from .app import create_app, remote_link_lines, remote_presenter_url, title_join_url
 from .antigravity import DEFAULT_MODEL as AGY_DEFAULT_MODEL, SORT_MODEL as AGY_SORT_MODEL
 from .antigravity import AgyRunner, tools_locked
 from .apirunners import ENV_MODEL, ApiSettings, load_env_file, make_api_runner
@@ -359,19 +359,16 @@ def resume_address_note(old_url: str | None, new_url: str | None) -> str:
     return "                  The audience address is new: ask the audience to scan the QR code again."
 
 
-def remote_presenter(engine: Engine) -> str:
-    """The presenter page through the public address, for driving the screen from another device."""
-    return f"{engine.public_url}/present?key={engine.presenter_key}"
-
-
 def ready_info(engine: Engine, args: argparse.Namespace, run_dir: Path) -> dict:
     """The addresses for launchers and scripts, printed as the `READY_JSON` line. No session code of its own."""
     public = engine.public_url
+    local = f"http://localhost:{args.port}"
     return {
         "version": installed_version(),
         "port": args.port,
-        "presenter_url": f"http://localhost:{args.port}/present?key={engine.presenter_key}",
-        "presenter_remote_url": remote_presenter(engine) if public else None,
+        "presenter_url": f"{local}/present?key={engine.presenter_key}",
+        "presenter_remote_url": remote_presenter_url(engine) if public else None,
+        "presenter_remote_qr_url": f"{local}/present/qr?key={engine.presenter_key}" if public else None,
         "audience_url": title_join_url(engine) if public else None,
         "public_url": public or None,
         "run_dir": str(Path(run_dir).resolve()),
@@ -518,7 +515,8 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
             engine.set_tunnel(status, url)
             if old and url and url != old:  # restart: the remote presenter link changed too
                 print(f"Tunnel address changed. Audience: {title_join_url(engine)}", flush=True)
-                print(f"Presenter Remote: {remote_presenter(engine)}", flush=True)
+                for line in remote_link_lines(engine, args.port):
+                    print(line, flush=True)
                 print(f"READY_JSON {json.dumps({**ready_info(engine, args, run_dir), 'changed': True})}", flush=True)
 
         tunnel = QuickTunnel(cloudflared, args.port, on_tunnel)
@@ -549,8 +547,8 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
 
     print(f"simple-ars {version_label()} ready", flush=True)
     print(f"Presenter:        {presenter}")
-    if engine.public_url:
-        print(f"Presenter Remote: {remote_presenter(engine)}")
+    for line in remote_link_lines(engine, args.port):
+        print(line)
     print(f"Audience:         {title_join_url(engine) if engine.public_url else None}")
     made_up = "" if engine.qfile.code else "  (made up at start: set a top-level `code` in the file to fix it)"
     print(f"Code:             {engine.join_code}{made_up}")

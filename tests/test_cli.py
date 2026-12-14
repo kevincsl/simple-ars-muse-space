@@ -174,12 +174,13 @@ def test_ready_info_fields(qfile, sink, tmp_path):
     args = SimpleNamespace(port=8123)
     info = ready_info(engine, args, tmp_path / "runs" / "x")
     assert set(info) == {"version", "port", "presenter_url", "presenter_remote_url",
-                         "audience_url", "public_url", "run_dir"}
+                         "presenter_remote_qr_url", "audience_url", "public_url", "run_dir"}
     assert info["port"] == 8123
     assert info["presenter_url"] == f"http://localhost:8123/present?key={'k' * 24}"
     assert "key=" in info["presenter_url"]
     assert Path(info["run_dir"]).is_absolute()
     assert info["presenter_remote_url"] is None and info["audience_url"] is None and info["public_url"] is None
+    assert info["presenter_remote_qr_url"] is None
     json.dumps(info)
 
     engine.set_tunnel("ready", "https://x.example")
@@ -187,6 +188,7 @@ def test_ready_info_fields(qfile, sink, tmp_path):
     assert info["public_url"] == "https://x.example"
     assert info["presenter_remote_url"] == f"https://x.example/present?key={'k' * 24}"
     assert info["audience_url"].startswith("https://x.example/join")
+    assert info["presenter_remote_qr_url"] == f"http://localhost:8123/present/qr?key={'k' * 24}"
 
 
 def test_stop_signals_posix():

@@ -67,12 +67,92 @@ function stacked(node, k, vars) {
   return node;
 }
 
+// Phones (decisions.md Q48): held sideways, the footer buttons move into touch-sized columns beside the stage;
+// held upright, the page asks to turn the phone. Every other screen keeps the stage exactly as before.
+const PHONE_SMALL = 0.79;  // below this scale the 56 px buttons are under 44 px
+const PHONE_GUTTER = 100;  // at least this much room for the buttons on each side
+const coarse = matchMedia("(pointer: coarse)");
+// The window size. A phone browser widens its layout viewport (and innerWidth) to fit content wider than the
+// screen, such as the unscaled stage; the root element's client size stays the screen's. Same as
+// innerWidth/innerHeight on other screens (the page never scrolls, so there are no scroll bars).
+const viewW = () => document.documentElement.clientWidth || innerWidth;
+const viewH = () => document.documentElement.clientHeight || innerHeight;
+function phoneMode() {
+  const w = viewW(), h = viewH();
+  if (!coarse.matches || Math.min(w / 1280, h / 720) >= PHONE_SMALL) return "";
+  return h > w ? "upright" : "side";
+}
+// The button columns and the turn message are made the first time a phone mode is entered, so other screens
+// get no extra nodes.
+let sideL = null, sideR = null, turnMsg = null;
+function phoneNodes() {
+  if (turnMsg) return;
+  const box = (id) => { const n = el("div", "phone-col"); n.id = id; return n; };
+  sideL = box("side-l");
+  sideR = box("side-r");
+  turnMsg = el("div");
+  turnMsg.id = "turn";
+  document.body.append(sideL, sideR, turnMsg);
+}
+let foot = null, footParts = null, placedMode = null;
+// Builders call this instead of appending the footer themselves.
+function mountFoot(l, c, r) {
+  foot = el("div", "foot");
+  stage.append(foot);
+  footParts = [l, c, r];
+  placeFoot();
+}
+// The same nodes move (never copies), so handlers and the Clear second tap stay as they are.
+function placeFoot() {
+  if (footParts && document.body.dataset.phone === "side") {
+    sideL.replaceChildren(footParts[0]);
+    sideR.replaceChildren(footParts[1], footParts[2]);
+    return;
+  }
+  if (footParts) foot.append(...footParts);
+  if (sideL) { sideL.textContent = ""; sideR.textContent = ""; }
+}
+let turnSig = null;
+function refreshTurn() {
+  if (!turnMsg) return;
+  const ready = !!(S && S.ui);
+  const q = S && S.question, s = S && S.session, tp = S && S.title_page;
+  const state = s ? s.state : "idle";
+  const sig = !ready ? "" : q
+    ? [q.id, q.type, state, q.read_time, q.title, !!q.title_rich, S.current_index, S.questions.length, S.language].join("|")
+    : ["tp", tp && tp.title, !!(tp && tp.title_rich), S.language].join("|");
+  if (sig === turnSig) return;
+  turnSig = sig;
+  turnMsg.textContent = "";
+  if (!ready) return;
+  const box = el("div", "turn-body");
+  if (q) {
+    box.append(eyebrowNode(q, state));
+    box.append(q.title ? rich("div", "turn-title", q.title, q.title_rich) : el("div", "turn-title", q.type === "scoreboard" ? inline("top_guests") : ""));
+  } else if (tp) {
+    box.append(rich("div", "turn-title", tp.title, tp.title_rich));
+  }
+  box.append(el("div", "turn-line", inline("turn_sideways")));
+  turnMsg.append(box);
+}
+
 let stageScale = 1;
 let cloudSig = null; // redraw the cloud only when the visible terms (or the stage size) change
 function fit() {
-  const s = Math.min(innerWidth / 1280, innerHeight / 720);
+  const mode = phoneMode(), w = viewW(), h = viewH();
+  document.body.dataset.phone = mode;
+  if (mode) phoneNodes();
+  const s = mode === "side" ? Math.min((w - 2 * PHONE_GUTTER) / 1280, h / 720) : Math.min(w / 1280, h / 720);
   if (s !== stageScale) { stageScale = s; cloudSig = null; }
-  stage.style.transform = `translate(${(innerWidth - 1280 * s) / 2}px, ${(innerHeight - 720 * s) / 2}px) scale(${s})`;
+  stage.style.transform = `translate(${(w - 1280 * s) / 2}px, ${(h - 720 * s) / 2}px) scale(${s})`;
+  if (turnMsg) document.body.style.setProperty("--gutter", `${Math.max(PHONE_GUTTER, (w - 1280 * s) / 2)}px`);
+  refreshTurn();
+  if (mode !== placedMode) {
+    placedMode = mode;
+    placeFoot();
+    // Rebuild for the new mode: list fitting and thumbnail heights run once per build. An armed Clear is lost.
+    if (S && !document.body.classList.contains("fatal")) { layoutKey = null; render(); }
+  }
 }
 addEventListener("resize", () => { fit(); if (S) update(); });
 fit();
@@ -179,7 +259,7 @@ async function act(action, extra = {}) {
 }
 
 function setButtonsDisabled(d) {
-  stage.querySelectorAll(".foot .btn").forEach((b) => (b.disabled = d));
+  document.querySelectorAll(".foot .btn, .phone-col .btn").forEach((b) => (b.disabled = d));
 }
 
 function loop() {
@@ -188,6 +268,9 @@ function loop() {
 }
 
 function showFatal(msg) {
+  document.body.classList.add("fatal");  // shown even on a phone held upright
+  footParts = null;
+  placeFoot();  // no buttons left at the sides
   stage.textContent = "";
   const h = el("h1", "title", msg);
   stage.append(h);
@@ -247,6 +330,7 @@ function optionTiles(q) {
 // ---------- rendering ----------
 
 function render() {
+  refreshTurn();  // the UI text arrives with the first state
   if (!S.question) {
     const tp = S.title_page;
     const k = ["title", tp.title, tp.subtitle, !!tp.title_rich, S.code, S.public_url, S.questions.length, !!S.lobby].join("|");
@@ -340,12 +424,23 @@ function buildTitlePage() {
   page.append(text, qrImage());
   stage.append(page);
 
-  const foot = el("div", "foot");
   const l = el("div", "l"), c = el("div", "c"), r = el("div", "r");
   r.append(nextButton(() => act("next")));
-  foot.append(l, c, r);
-  stage.append(foot);
+  mountFoot(l, c, r);
   stage.append(statusRow());
+}
+
+// The question line above a title (stage and the phone's turn message): "Question 2 of 5 · Voting".
+function eyebrowNode(q, state) {
+  const eb = el("div", "eyebrow");
+  eb.append(document.createTextNode(inline("question_n_of_m", { n: S.current_index + 1, m: S.questions.length })));
+  if (q.type === "scoreboard") return eb;
+  const add = (cls, k) => { eb.append(document.createTextNode(" · ")); eb.append(el("span", cls, inline(k))); };
+  if (state === "reading") add("live", "quick_fire");
+  if (state === "voting" && q.read_time === 0) add("live", "speed_round");
+  if (state === "voting") add("live", "voting");
+  if (state === "stopped") add("closed", "voting_closed");
+  return eb;
 }
 
 let buttonsReadyAt = 0, lastBuiltState = null;
@@ -367,12 +462,7 @@ function build() {
   // Head
   const head = el("div", "head");
   const left = el("div");
-  const eb = el("div", "eyebrow");
-  eb.append(document.createTextNode(inline("question_n_of_m", { n: S.current_index + 1, m: S.questions.length })));
-  if (state === "reading") { eb.append(document.createTextNode(" · ")); eb.append(el("span", "live", inline("quick_fire"))); }
-  if (state === "voting" && q.read_time === 0) { eb.append(document.createTextNode(" · ")); eb.append(el("span", "live", inline("speed_round"))); }
-  if (state === "voting") { eb.append(document.createTextNode(" · ")); eb.append(el("span", "live", inline("voting"))); }
-  if (state === "stopped") { eb.append(document.createTextNode(" · ")); eb.append(el("span", "closed", inline("voting_closed"))); }
+  const eb = eyebrowNode(q, state);
   left.append(eb);
   head.append(left);
   const logo = logoImg("logo-corner");
@@ -488,7 +578,6 @@ function build() {
   stage.append(body);
 
   // Footer: only the buttons allowed in this state are rendered at all.
-  const foot = el("div", "foot");
   const l = el("div", "l"), c = el("div", "c"), r = el("div", "r");
   const last = S.current_index === S.questions.length - 1;
   const btn = (k, cls, fn) => { const b = stacked(el("button", "btn " + (cls || "")), k); b.type = "button"; b.onclick = fn; return b; };
@@ -512,8 +601,7 @@ function build() {
     });
     c.append(b);
   }
-  foot.append(l, c, r);
-  stage.append(foot);
+  mountFoot(l, c, r);
 
   stage.append(statusRow());
   // Options or bars too tall for the stage (8 options with fractions, decisions.md Q41): shrink the list.
@@ -725,7 +813,7 @@ function buildScoreboard() {
 
   const head = el("div", "head");
   const left = el("div");
-  left.append(el("div", "eyebrow", inline("question_n_of_m", { n: S.current_index + 1, m: S.questions.length })));
+  left.append(eyebrowNode(q, "idle"));
   const logo = logoImg("logo-corner");
   head.append(left);
   if (logo) head.append(logo);
@@ -747,15 +835,13 @@ function buildScoreboard() {
   if (s) boardShown = s.id;
   drawBoardRows(animate);
 
-  const foot = el("div", "foot");
   const l = el("div", "l"), c = el("div", "c"), r = el("div", "r");
   const prev = stacked(el("button", "btn"), "previous");
   prev.type = "button";
   prev.onclick = () => act("prev");
   l.append(prev);
   if (S.current_index < S.questions.length - 1) r.append(nextButton(() => act("next")));
-  foot.append(l, c, r);
-  stage.append(foot);
+  mountFoot(l, c, r);
   stage.append(statusRow());
 }
 

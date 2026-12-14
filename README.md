@@ -82,6 +82,7 @@ Running a file prints a presenter URL and opens it in your browser:
 simple-ars 0.2.0 (2026-12-03) ready
 Presenter:        http://localhost:8000/present?key=Xa9…
 Presenter Remote: https://lamp-ocean-river-mint.trycloudflare.com/present?key=Xa9…
+Presenter Remote QR: http://localhost:8000/present/qr?key=Xa9…
 Audience:         https://lamp-ocean-river-mint.trycloudflare.com/join?code=1810
 Code:             1810
 Results:          runs/20261204-140512/
@@ -91,7 +92,7 @@ Press Ctrl-C to stop. Results are saved when it stops.
 
 Put the presenter page on the projector. It opens on a title page with a QR code and the session code. The same QR code and code stay on every screen, so latecomers can join any time. The `Audience` address in the terminal is the QR code's address, with the session code in it, so you can also paste it into a chat. After that, phones follow you: when you go to a question, every phone with the page open moves there by itself and waits for **Start Vote**.
 
-`Presenter Remote` is the same presenter page through the public address. Open it on another device to run the screen from there, for example when simple-ars runs on a computer with a better connection than the venue's. Anyone with this link controls the screen, so send it privately. If the Quick Tunnel restarts, the address changes and the terminal prints the new `Presenter Remote` link; a stable address (`--cloudflare-tunnel-config` or `--public-url`) avoids that.
+`Presenter Remote` is the same presenter page through the public address. Open it on another device to run the screen from there, for example when simple-ars runs on a computer with a better connection than the venue's. Anyone with this link controls the screen, so send it privately. If the Quick Tunnel restarts, the address changes and the terminal prints the new `Presenter Remote` link; a stable address (`--cloudflare-tunnel-config` or `--public-url`) avoids that. You can also open it on a phone held sideways; the buttons then sit at the sides of the screen. To get the presenter page onto your phone without typing the link, open the `Presenter Remote QR` link on the laptop and scan the QR code with your phone. Don't show that page on the projector.
 
 Options:
 

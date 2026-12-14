@@ -901,3 +901,107 @@ def test_current_gives_cookie_without_counting_the_first_poll(app):
     assert "set-cookie" not in r2.headers
     assert "device" not in r2.json()
     assert len(tracker._seen) == 1
+
+
+def test_turn_sideways_string():
+    from simple_ars import i18n
+
+    assert i18n.ui_strings("en")["turn_sideways"] == ["Turn your device sideways to present"]
+    assert i18n.ui_strings("zh-TW")["turn_sideways"] == ["請將裝置轉為橫向來簡報"]
+
+
+def test_remote_qr_shows_current_link(app, engine):
+    from simple_ars.app import remote_presenter_url
+    from simple_ars.qr import qr_svg
+    r = presenter(app).get("/present/qr")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    assert qr_svg(remote_presenter_url(engine)) in r.text
+    assert remote_presenter_url(engine) == f"http://test.local/present?key={KEY}"
+    assert "Don't show this on the projector." in r.text and "<script" not in r.text
+    assert KEY not in r.text  # only inside the QR code, never as readable text
+
+
+def test_remote_qr_needs_key(app):
+    assert phone(app).get("/present/qr").status_code == 403
+    assert phone(app).get("/present/qr?key=wrong").status_code == 403
+    assert phone(app).get(f"/present/qr?key={KEY}").status_code == 200
+
+
+def test_remote_qr_with_presenter_cookie(app):
+    c = phone(app)
+    c.get(f"/present?key={KEY}")  # sets the presenter cookie
+    assert c.get("/present/qr").status_code == 200
+
+
+def test_remote_qr_without_public_address(app, engine):
+    engine.public_url = None
+    r = presenter(app).get("/present/qr")
+    assert r.status_code == 200 and "<svg" not in r.text
+    assert "No public address yet" in r.text
+
+
+def test_remote_qr_follows_new_address(app, engine):
+    from simple_ars.qr import qr_svg
+    engine.set_tunnel("ready", "https://new.example")
+    assert qr_svg(f"https://new.example/present?key={KEY}") in presenter(app).get("/present/qr").text
+
+
+def test_remote_qr_language(app, engine, sink):
+    from simple_ars.questions import parse_questions
+    from simple_ars.state import Engine
+    from conftest import SAMPLE
+
+    en = "Don't show this on the projector."
+    zh = "請勿投影"
+    assert zh not in presenter(app).get("/present/qr").text
+
+    def page_for(lang):
+        qf = parse_questions(SAMPLE.replace("language: en", f"language: {lang}"))[0]
+        e = Engine(qf, run_secret=b"s" * 32, presenter_key=KEY, sink=sink)
+        e.public_url = "http://test.local"
+        e.start()
+        return presenter(create_app(e)).get("/present/qr").text
+
+    t = page_for("zh-TW")
+    assert zh in t and en not in t
+    t = page_for("bilingual")
+    assert zh in t and en in t
+
+
+def test_link_lines(engine):
+    from simple_ars.app import remote_link_lines
+    assert remote_link_lines(engine, 8000) == [
+        f"Presenter Remote: http://test.local/present?key={KEY}",
+        f"Presenter Remote QR: http://localhost:8000/present/qr?key={KEY}",
+    ]
+    engine.public_url = None
+    assert remote_link_lines(engine, 8000) == []
+
+
+def test_remote_qr_key_in_address_is_moved_to_cookie(app):
+    c = phone(app)
+    r = c.get(f"/present/qr?key={KEY}", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/present/qr"
+    assert "ars_presenter" in r.headers["set-cookie"] or "httponly" in r.headers["set-cookie"].lower()
+    r2 = c.get(r.headers["location"])
+    assert r2.status_code == 200 and "<svg" in r2.text
+    assert phone(app).get("/present/qr?key=wrong", follow_redirects=False).status_code == 403
+    assert presenter(app).get("/present/qr", follow_redirects=False).status_code == 200  # header: no redirect
+
+
+def test_remote_qr_bilingual_marks_chinese_line(app, engine, sink):
+    from simple_ars.questions import parse_questions
+    from simple_ars.state import Engine
+    from conftest import SAMPLE
+
+    def page_for(lang):
+        qf = parse_questions(SAMPLE.replace("language: en", f"language: {lang}"))[0]
+        e = Engine(qf, run_secret=b"s" * 32, presenter_key=KEY, sink=sink)
+        e.public_url = "http://test.local"
+        e.start()
+        return presenter(create_app(e)).get("/present/qr").text
+
+    assert '<p lang="zh-Hant-TW">' in page_for("bilingual")
+    assert '<html lang="en">' in page_for("bilingual")
+    assert '<html lang="zh-Hant-TW">' in page_for("zh-TW")
+    assert "zh-Hant-TW" not in presenter(app).get("/present/qr").text

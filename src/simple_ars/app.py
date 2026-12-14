@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import hmac
+import html
 import json
 import re
 from pathlib import Path
@@ -222,6 +223,32 @@ def create_app(engine: Engine, pictures: PictureStore | None = None) -> FastAPI:
         resp.set_cookie(PRESENTER_COOKIE, engine.presenter_key, path="/", httponly=True, samesite="strict",
                         secure=is_https(request))
         return resp
+
+    @app.get("/present/qr")
+    async def present_qr(request: Request) -> Response:
+        """A page for the laptop only: a QR code of the Presenter Remote link, to scan with a phone."""
+        if not check_key(request):
+            return HTMLResponse(PRESENTER_FORBIDDEN, status_code=403)
+        if request.query_params.get("key"):  # keep the key out of the address bar, as /present does
+            resp = RedirectResponse("/present/qr", status_code=303)
+            resp.set_cookie(PRESENTER_COOKIE, engine.presenter_key, path="/", httponly=True, samesite="strict",
+                            secure=is_https(request))
+            return resp
+        qf_lang = engine.qfile.language
+        ui = ui_strings(qf_lang)
+        lang = "zh-Hant-TW" if qf_lang == "zh-TW" else "en"
+
+        def lines(key: str) -> str:
+            attr = ' lang="zh-Hant-TW"' if qf_lang == "bilingual" else ""
+            return "".join(
+                f"<p{attr if qf_lang == 'bilingual' and i == 1 else ''}>{html.escape(t, quote=False)}</p>"
+                for i, t in enumerate(ui[key]))
+
+        if engine.public_url:
+            body = (f'<div class="qr">{qr_svg(remote_presenter_url(engine))}</div>' + lines("remote_qr_scan"))
+        else:
+            body = lines("remote_qr_none")
+        return HTMLResponse(REMOTE_QR_PAGE.format(lang=lang, body=body), headers={"Cache-Control": "no-store"})
 
     @app.get("/qr/home.svg")
     async def qr_home() -> Response:
@@ -452,6 +479,30 @@ p{color:#5c5c5c;margin:8px 0}</style></head><body><main>
 <p>Open the <b>Presenter</b> URL printed in the terminal (the one with <code>?key=</code>).</p>
 <p lang="zh-Hant-TW">講者金鑰缺少或已過期。每次啟動 simple-ars 都會產生新的金鑰，請開啟終端機顯示的 Presenter 網址。</p>
 </main></body></html>"""
+
+
+REMOTE_QR_PAGE = """<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>simple_ars — Presenter Remote</title>
+<style>body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#f7f6f3;color:#111;
+font:20px/1.5 system-ui,sans-serif}}main{{max-width:40em;padding:24px;text-align:center}}
+.qr{{width:min(80vw,80vh);margin:0 auto 16px;background:#fff;padding:4vmin;box-sizing:border-box}}
+.qr svg{{display:block;width:100%;height:auto}}p{{color:#5c5c5c;margin:8px 0}}</style></head><body><main>
+{body}
+</main></body></html>"""
+
+
+def remote_presenter_url(engine: Engine) -> str:
+    """The presenter page through the public address, for driving the screen from another device."""
+    return f"{engine.public_url}/present?key={engine.presenter_key}"
+
+
+def remote_link_lines(engine: Engine, port: int) -> list[str]:
+    """The terminal lines for the Presenter Remote link and its QR page (none without a public address)."""
+    if not engine.public_url:
+        return []
+    return [f"Presenter Remote: {remote_presenter_url(engine)}",
+            f"Presenter Remote QR: http://localhost:{port}/present/qr?key={engine.presenter_key}"]
 
 
 def title_join_url(engine: Engine) -> str:

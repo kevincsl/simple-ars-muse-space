@@ -401,6 +401,7 @@ A choice question can let each guest tick every option that applies. Write more 
 - **On phones.** "Select all that apply" shows above the options. Guests tick one or more boxes and press [Send vote]; the vote cannot be changed after that. After Stop, a guest's own result lists all the right answers.
 - **On the projector.** The same line shows under the title. Each bar shows what share of the people who answered ticked that option, so the bars can add up to more than 100%. The count is the number of people who answered. After Stop every correct option is green.
 - **Points.** A point only for exactly the right set: a missing or an extra tick scores nothing.
+- **"None of these".** Guests must tick at least one option, so "none of them" can't be answered by ticking nothing: add an option such as "None of these" and make it the answer.
 - **Files.** In `answers.csv` the `answer` column lists the ticked options joined with `; ` and `option` their numbers, such as `1;3`.
 
 ### Pictures

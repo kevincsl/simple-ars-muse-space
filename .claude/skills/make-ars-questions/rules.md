@@ -47,7 +47,7 @@ Other facts the presenter may ask about:
 
 - Audience text answers are up to 140 characters. The word cloud groups them with AI.
 - A quiz question hides its results while voting; after the vote stops the correct option is shown green.
-- A select-all question (`select: many` or more than one `answer`): phones show "Select all that apply" (in Chinese in zh-TW files) above tick boxes and a "Send vote" button; the vote is final once sent. On the screen each bar is the share of voters who ticked that option, so the bars can add up to more than 100%. After Stop every correct option is shown green. A point only when a guest ticked exactly the right set: no part points.
+- A select-all question (`select: many` or more than one `answer`): phones show "Select all that apply" (in Chinese in zh-TW files) above tick boxes and a "Send vote" button; the vote is final once sent. On the screen each bar is the share of voters who ticked that option, so the bars can add up to more than 100%. After Stop every correct option is shown green. A point only when a guest ticked exactly the right set: no part points. Guests must tick at least one option, so "none of them" can't be answered by ticking nothing: add an option such as "None of these" and make it the answer.
 - Points: if any question has an `answer`, points are correct answers only (ties: less total time). Otherwise one point per answered question. Text questions never score.
 - Anonymous files have no scoreboard; each phone shows only its own quiz result.
 - "Question n of m" on the screen counts only `choice` and `text` questions. Scoreboards and info pages get no number: a scoreboard's top line reads "Scoreboard", an info page has none.

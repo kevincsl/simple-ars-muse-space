@@ -170,6 +170,9 @@ images; the console says so instead of failing. The proposal language follows th
 
 ### 6.4 Class run (`classrun.py`)
 
+- The engine's terminal lines go to `<data>/runs/console-<time>-<pid>.log` (keys and codes masked) and are also
+  shown in the console's own window, each starting with `[simple-ars] `, as the engine prints them (the
+  `READY_JSON` line is not shown). Added 2026-12-14 (Samson).
 - Start: lock the set and start the engine as a child process on the set's own YAML file (no copy; the set
   stays locked while the class runs):
   `simple-ars <yaml> --port <free port> --new-session --runs-dir <data>/runs --ai <chosen> --no-update-check`

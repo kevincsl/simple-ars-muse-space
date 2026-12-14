@@ -481,3 +481,40 @@ def test_engine_job_is_closed_when_the_engine_ends(env, monkeypatch):
     wait_state(cr, "error")
     assert [j.pid for j in made] == [fake.procs[0].pid]
     assert made[0].closed == [True]
+
+
+def test_engine_lines_are_shown_in_the_console_window(env):
+    import io
+    data, store, stem, fake, make = env
+    cr = make()
+    window = io.StringIO()
+    cr.echo = window
+    cr.start(stem, ["--ai", "none"], Settings())
+    wait_state(cr, "running")
+    cr.stop()
+    wait_state(cr, "finished")
+    shown = window.getvalue()
+    assert "[simple-ars] simple-ars 9.9.9 ready" in shown
+    assert "[simple-ars] Presenter: http://localhost:" in shown and "key=SECRETKEY" in shown  # as the engine prints it
+    assert "READY_JSON" not in shown
+
+
+def test_a_broken_window_never_stops_the_class(env):
+    data, store, stem, fake, make = env
+    cr = make()
+
+    class Gone:
+        encoding = "utf-8"
+
+        def write(self, _):
+            raise OSError("window closed")
+
+        def flush(self):
+            raise OSError("window closed")
+
+    cr.echo = Gone()
+    cr.start(stem, ["--ai", "none"], Settings())
+    st = wait_state(cr, "running")
+    assert st["presenter_url"]
+    cr.stop()
+    wait_state(cr, "finished")

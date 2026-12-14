@@ -1,5 +1,6 @@
 """Running a class: the simple-ars engine as a child process, the link check, and the results when it stops."""
 
+import contextlib
 import json
 import os
 import secrets
@@ -122,6 +123,7 @@ class ClassRun:
         self.gate_interval_s = gate_interval_s
         self.stop_wait_s = stop_wait_s
         self.report_timeout_s = report_timeout_s
+        self.echo = None  # a text stream (the console's window) that also gets the engine's lines, as printed
         self._lock = threading.RLock()
         self._cancel = threading.Event()
         self._proc = None
@@ -303,6 +305,23 @@ class ClassRun:
         log(self.data, f"class: running on port {port}")
         return ""
 
+    def _echo(self, line: str) -> None:
+        """Show an engine line in the console's window, as the engine would print it in its own terminal."""
+        stream = self.echo
+        if stream is None:
+            return
+        text = "[simple-ars] " + line.rstrip("\r\n") + "\n"
+        try:
+            stream.write(text)
+        except UnicodeEncodeError:  # a Windows window without UTF-8: keep what it can show
+            enc = getattr(stream, "encoding", None) or "ascii"
+            with contextlib.suppress(Exception):
+                stream.write(text.encode(enc, "replace").decode(enc))
+        except Exception:
+            return  # never stop draining the engine because the window went away
+        with contextlib.suppress(Exception):
+            stream.flush()
+
     def _read(self, proc, ready: threading.Event, holder: dict) -> None:
         """Drain the engine's output into the run log (masked) and pick up its READY_JSON lines."""
         name = f"console-{datetime.now().strftime('%Y%m%d-%H%M%S')}-{proc.pid}.log"
@@ -319,6 +338,7 @@ class ClassRun:
                     except OSError:
                         pass  # keep draining: a full pipe would freeze the engine
                 if not line.startswith("READY_JSON "):
+                    self._echo(line)
                     continue
                 try:
                     info = json.loads(line[len("READY_JSON "):])

@@ -130,6 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     data = data_dir(args.data_dir)
     found: list[str] = []
     app = create_app(data, update_notice=lambda: found[0] if found else None, port=args.port)
+    app.state.console.classrun.echo = sys.stdout  # the engine's messages also show in this window
     _start_update_check(found, data)
     server = ConsoleServer(uvicorn.Config(app, host=HOST, port=args.port, log_level="warning"))
 

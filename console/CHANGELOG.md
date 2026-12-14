@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+## 1.1.0 (2026-12-15)
+
+### New
+- Set editor and AI preview now support select-all questions and info pages.
+- Select-all questions loaded from files stay select-all while you edit their answers.
+- The demo sets now include a select-all question and an info page. The Console web pages and screenshots show them, with a new set editor picture.
+
+### Changed
+- The Console now needs simple-ars 1.8.0.
+- Set checks now read pictures on info pages. They also count questions the same way the engine does.
+- Docs and website: a Cloudflare named tunnel was much faster than the Quick Tunnel and Pinggy in our tests. This is now stated wherever named tunnels come up.
+
+<details>
+<summary>All commits (6)</summary>
+
+- Docs and website: a Cloudflare named tunnel was much faster than the Quick Tunnel and Pinggy in our tests, said wherever named tunnels come up (1842125)
+- Console needs simple-ars 1.8.0; set checks read info-page pictures and count questions as the engine does (cf3e466)
+- Set editor and AI preview: select-all questions and info pages (b2346bb)
+- Set editor: select-all questions from files stay select-all while you edit their answers (7e7c537)
+- Console screenshots: a select-all question and an info page in the demo sets, and a new set editor picture (6df8c2c)
+- Console web pages: select-all questions and info pages in the set editor, with the editor picture (79d4e7e)
+
+</details>
+
 ## 1.0.2 (2026-12-14)
 
 ### New

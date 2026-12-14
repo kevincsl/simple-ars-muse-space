@@ -157,7 +157,7 @@ Terminal warnings that come from these checks:
 Once the server is up (with the Quick Tunnel: after the tunnel passed its test), simple-ars prints one machine-readable line on stdout, right after the human `Results:` / `Resumed:` lines:
 
 ```
-READY_JSON {"version": "1.6.0", "port": 8000, "presenter_url": "http://localhost:8000/present?key=...", "presenter_remote_url": "https://example.trycloudflare.com/present?key=...", "presenter_remote_qr_url": "http://localhost:8000/present/qr?key=...", "audience_url": "https://example.trycloudflare.com/join?code=...", "public_url": "https://example.trycloudflare.com", "run_dir": "/home/me/simple-ars/runs/20261213-090000"}
+READY_JSON {"version": "1.8.0", "port": 8000, "presenter_url": "http://localhost:8000/present?key=...", "presenter_remote_url": "https://example.trycloudflare.com/present?key=...", "presenter_remote_qr_url": "http://localhost:8000/present/qr?key=...", "audience_url": "https://example.trycloudflare.com/join?code=...", "public_url": "https://example.trycloudflare.com", "run_dir": "/home/me/simple-ars/runs/20261213-090000"}
 ```
 
 - `presenter_url` is the local presenter page and always has the key. `presenter_remote_qr_url` is a local page (laptop only) with a QR code of `presenter_remote_url`, to scan with a phone; it is filled whenever `presenter_remote_url` is. `presenter_remote_url`, `audience_url` and `public_url` are filled in every mode: with `--no-tunnel` they use the laptop's address on the local network (`http://<LAN IP>:<port>`). A launcher should still accept `null` there (the line has room for a run with no address). `run_dir` is an absolute path.

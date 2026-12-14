@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from simple_ars.pictures import PictureStore, sniff
+from simple_ars.pictures import PagePictures, PictureStore, sniff
 from simple_ars.questions import QuestionFileError, parse_questions
 
 KEEP_BACKUPS = 20
@@ -32,10 +32,19 @@ class CheckResult:
 class SetSummary:
     stem: str
     title: str
-    questions: int
+    questions: int  # choice and text items only, as the core counts them
     language: str
     audience: str
     modified: float
+    scoreboards: int = 0
+    pages: int = 0
+
+
+def item_counts(questions) -> tuple[int, int, int]:
+    """(questions, scoreboards, info pages) in a set's raw `questions` list; like the core's --check line,
+    only choice and text items are questions."""
+    types = [q.get("type") for q in questions if isinstance(q, dict)] if isinstance(questions, list) else []
+    return (sum(t in ("choice", "text") for t in types), types.count("scoreboard"), types.count("page"))
 
 
 def slugify(title: str, taken: set[str]) -> str:
@@ -114,10 +123,13 @@ def check_text(text: str, base_dir: Path) -> CheckResult:
     except QuestionFileError as e:
         return CheckResult(False, errors=list(e.errors))
     pictures, picture_warnings = PictureStore.load(qfile.questions, base_dir)
-    if pictures.errors:
-        return CheckResult(False, errors=list(pictures.errors))
+    page_pictures, page_picture_warnings = PagePictures.load(qfile.questions, base_dir)
+    if pictures.errors or page_pictures.errors:
+        return CheckResult(False, errors=[*pictures.errors, *page_pictures.errors])
     line, total_warnings = pictures.summary(base_dir)
-    return CheckResult(True, warnings=[*warnings, *picture_warnings, *total_warnings], pictures=line or None)
+    lines = "\n".join(x for x in (line, page_pictures.summary()) if x)
+    return CheckResult(True, warnings=[*warnings, *picture_warnings, *total_warnings, *page_picture_warnings],
+                       pictures=lines or None)
 
 
 def set_yaml(data: dict) -> str:
@@ -172,10 +184,10 @@ class SetStore:
                 data = {}
             if not isinstance(data, dict):
                 data = {}
-            qs = data.get("questions")
-            out.append(SetSummary(stem, str(data.get("title") or stem), len(qs) if isinstance(qs, list) else 0,
+            n_questions, n_scoreboards, n_pages = item_counts(data.get("questions"))
+            out.append(SetSummary(stem, str(data.get("title") or stem), n_questions,
                                   str(data.get("language", "bilingual")), str(data.get("audience", "anonymous")),
-                                  path.stat().st_mtime))
+                                  path.stat().st_mtime, n_scoreboards, n_pages))
         return out
 
     def get(self, stem: str) -> dict:

@@ -4,7 +4,7 @@ A separate project for teachers who don't use a terminal. It runs simple-ars for
 (by hand, imported, or written by an AI), run a class from a page in your browser, and get the results and a
 PDF report. Students join on their phones.
 
-Needs simple-ars 1.7.2 or newer (the release that prints the start line, `READY_JSON`).
+Needs simple-ars 1.8.0 or newer (the release with select-all questions and info pages).
 
 ## Run it
 

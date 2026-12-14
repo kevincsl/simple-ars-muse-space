@@ -33,7 +33,7 @@
  ],
  [
   ": type must be",
-  "題型必須是選擇題、文字回答或排行榜。"
+  "題型必須是選擇題、文字回答、排行榜或資訊頁。"
  ],
  [
   ": title is required",
@@ -98,6 +98,58 @@
  [
   ": answer must be 1–",
   "正確答案必須是選項編號，或和某個選項的文字完全相同。"
+ ],
+ [
+  ": select is only for choice questions",
+  "複選只能用在選擇題。"
+ ],
+ [
+  ": select must be 'many'",
+  "複選的設定必須是 many。"
+ ],
+ [
+  ": answer list must not be empty",
+  "正確答案的清單不能是空的。"
+ ],
+ [
+  ": answer lists an option twice",
+  "正確答案的清單裡有重複的選項。"
+ ],
+ [
+  ": text is only for pages",
+  "頁面文字只能用在資訊頁。"
+ ],
+ [
+  ": a page has text or image, not both",
+  "資訊頁只能有文字或圖片其中一種，不能兩種都有。"
+ ],
+ [
+  ": text must be 1–1000 characters",
+  "資訊頁的文字要 1 到 1000 字。"
+ ],
+ [
+  "info page text has",
+  "資訊頁的文字超過 14 行，畫面可能放不下。"
+ ],
+ [
+  ": picture pages have no subtitle",
+  "圖片資訊頁不能有副標題。"
+ ],
+ [
+  ": pages have no",
+  "資訊頁只能有代號、題型、標題、副標題，以及文字或圖片。"
+ ],
+ [
+  "about 1920×1080 is enough",
+  "這張資訊頁圖片很大，會原樣傳送，簡報畫面載入會比較慢；大約 1920×1080 就夠了。"
+ ],
+ [
+  "not a PNG or JPEG file",
+  "圖片不是 PNG 或 JPEG 檔。"
+ ],
+ [
+  "Info-page pictures:",
+  "資訊頁圖片只在簡報畫面顯示，不會縮小，也不會傳到手機。"
  ],
  [
   "name_check only matters with `audience: named`",

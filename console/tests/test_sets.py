@@ -185,3 +185,56 @@ def test_new_set_does_not_land_in_a_stray_folder(store, tmp_path):
     (tmp_path / "sets" / "Quiz").mkdir()
     stem = store.create("Quiz", "en")
     assert stem == "quiz-2" and (tmp_path / "sets" / "Quiz").is_dir() and not any((tmp_path / "sets" / "Quiz").iterdir())
+
+
+def test_list_counts_only_choice_and_text_as_questions(store):
+    stem = store.create("Party", "en")
+    data = store.get(stem)
+    data["audience"] = "named"
+    data["questions"] += [
+        {"id": "q2", "type": "text", "title": "One word?"},
+        {"id": "board", "type": "scoreboard", "title": "Top guests"},
+        {"id": "break", "type": "page", "title": "Break", "text": "Back at 10:30\n- get a coffee"},
+        {"id": "end", "type": "page", "title": "Thanks"},
+    ]
+    assert store.save(stem, data).ok
+    [s] = store.list()
+    assert (s.questions, s.scoreboards, s.pages) == (2, 1, 2)
+
+
+def test_check_select_all_and_info_pages(store):
+    stem = store.create("Quiz", "en")
+    png = (REPO / "questions" / "figures" / "sample-pictures" / "clock.png").read_bytes()
+    rel = store.add_picture(stem, "break.png", png)
+    data = store.get(stem)
+    data["questions"] = [
+        {"id": "q1", "type": "choice", "title": "Which are prime?", "options": ["2", "4", "5"], "answer": [1, 3]},
+        {"id": "q2", "type": "choice", "title": "Pick all you like", "options": ["A", "B"], "select": "many",
+         "answer": 1},
+        {"id": "p1", "type": "page", "title": "Break", "text": "- coffee\n- tea"},
+        {"id": "p2", "type": "page", "title": "Photo", "image": rel},
+    ]
+    res = store.save(stem, data)
+    assert res.ok, res.errors
+    out = subprocess.run([sys.executable, "-m", "simple_ars", "--check", str(store.yaml_path(stem))],
+                         capture_output=True, text=True, check=True).stdout
+    assert "2 questions, 2 info pages" in out and "2 select-all" in out, out
+    assert res.pictures and "Info-page pictures: 1" in res.pictures and res.pictures in out
+
+    data["questions"][3]["subtitle"] = "no subtitles on picture pages"
+    data["questions"][2]["image"] = rel
+    res = store.save(stem, data)
+    assert not res.ok
+    assert any("picture pages have no subtitle" in e for e in res.errors), res.errors
+    assert any("a page has text or image, not both" in e for e in res.errors), res.errors
+
+
+def test_check_reports_an_unreadable_page_picture(store):
+    stem = store.create("T", "en")
+    folder = store.yaml_path(stem).parent
+    (folder / "figures").mkdir()
+    (folder / "figures" / "fake.png").write_bytes(b"not a picture at all")
+    data = store.get(stem)
+    data["questions"].append({"id": "p1", "type": "page", "title": "Photo", "image": "figures/fake.png"})
+    res = store.save(stem, data)
+    assert not res.ok and res.errors, res

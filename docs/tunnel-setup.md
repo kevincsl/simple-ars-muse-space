@@ -5,7 +5,7 @@ How phones reach the server on your laptop. simple-ars has no server or domain o
 | Mode | Command | Account / domain | URL | Use when |
 |---|---|---|---|---|
 | **Quick Tunnel** (default) | `uv run simple-ars q.yaml` | none | random `*.trycloudflare.com`, new on every start | almost always |
-| **Your Cloudflare named tunnel** | `uv run simple-ars q.yaml --cloudflare-tunnel-config ~/.cloudflared/my-ars-tunnel.yml` | free Cloudflare account + your own domain | stable | big rooms, or a short, typeable URL |
+| **Your Cloudflare named tunnel** | `uv run simple-ars q.yaml --cloudflare-tunnel-config ~/.cloudflared/my-ars-tunnel.yml` | free Cloudflare account + your own domain | stable, much faster than the Quick Tunnel in our tests | big rooms, or a short, typeable URL |
 | **Your own public URL** | `uv run simple-ars q.yaml --public-url https://vote.example.com` | depends on the tunnel you run | stable | any other tunnel you run yourself |
 | **Same Wi-Fi only** | `uv run simple-ars q.yaml --no-tunnel` | none | `http://<laptop LAN IP>:8000` | testing at home |
 
@@ -50,6 +50,8 @@ uv run simple-ars q.yaml --public-url https://vote.example.com
 The app starts no tunnel of its own. At startup it checks that `<public-url>/healthz` answers and that a POST (like a vote) comes back unchanged through it; if not, it prints a warning and keeps running.
 
 ### Option A: Cloudflare named tunnel (free, needs a domain on Cloudflare DNS)
+
+It was very fast in our tests: much faster than the Quick Tunnel on a laptop, and much faster than Pinggy in Muse, which was very slow.
 
 The setup below is done once. After that, `--cloudflare-tunnel-config` runs the tunnel for you.
 

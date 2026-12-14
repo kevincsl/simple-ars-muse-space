@@ -273,7 +273,7 @@ Press Ctrl-C to stop. Results are saved when it stops.
 |---|---|
 | `--port 8000` | 本機的連接埠。 |
 | `--no-tunnel` | 只限同一個 Wi-Fi（`http://<筆電 IP>:8000`）。在家測試用。 |
-| `--cloudflare-tunnel-config FILE` | 你的 Cloudflare named tunnel，從它的設定檔讀取（例如 `~/.cloudflared/my-ars-tunnel.yml`）。固定網址；simple-ars 會啟動、重新啟動和停止 `cloudflared`。見 [tunnel-setup.md](tunnel-setup.md)（英文）§2。 |
+| `--cloudflare-tunnel-config FILE` | 你的 Cloudflare named tunnel，從它的設定檔讀取（例如 `~/.cloudflared/my-ars-tunnel.yml`）。固定網址，實測比 Quick Tunnel 快很多；simple-ars 會啟動、重新啟動和停止 `cloudflared`。見 [tunnel-setup.md](tunnel-setup.md)（英文）§2。 |
 | `--public-url URL` | 你自己執行連到 `http://127.0.0.1:<port>` 的 tunnel；見 [tunnel-setup.md](tunnel-setup.md)（英文）。 |
 | `--no-browser` | 不打開講者畫面。 |
 | `--no-update-check` | 啟動時不檢查有沒有新版 simple-ars（也可以設 `SIMPLE_ARS_NO_UPDATE_CHECK=1`）。平常 simple-ars 會到 GitHub 看一次，有新版時會印出 `simple-ars 1.6.0 is available (you have 1.5.1)` 和更新方法（在 simple-ars 資料夾執行 `git pull`）。它不會自己更新；連不到 GitHub 時什麼都不顯示。 |

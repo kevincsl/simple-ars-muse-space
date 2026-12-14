@@ -411,7 +411,7 @@ questions:
 Do you want to [r]esume the previous session, start a [n]ew session, or [q]uit? [r/n/q, Enter to resume]</code></pre>
     <p>按 Enter 就回到原本的地方：同一題、同一輪和已經收到的票、同一個講者網址和場次代碼。聽眾不會察覺：開著的手機頁面會自己重新連上。按 <code>n</code> 則重新開始（另一場演講，或測試完想從頭開始），按 <code>q</code> 則直接離開、什麼都不啟動。沒有時間限制，所以可以在幾天前測試，上課前再接續。要接續的不是最後一次，請用 <code>--resume runs/&lt;資料夾&gt;</code>。如果不想被詢問（例如寫在 script 裡），可以加上 <code>--resume-last</code>（一律接續最後一次）或 <code>--new-session</code>（一律開新場次）。</p>
     <p><b>用 Quick Tunnel</b>（沒有加 tunnel 選項）：每次啟動都是新的場次，不會詢問。網址每次都會變，大家本來就得重新掃 QR code。如果想接續上一次的票數和進度，請用 <code>--resume runs/&lt;資料夾&gt;</code> 啟動，終端機會顯示資料夾名稱。重新掃描的手機會被當成新手機，所以接續的那一輪，有人可能會回答兩次。</p>
-    <p class="note">擔心中途重新啟動的話，請改用 Cloudflare named tunnel（<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel 說明</a>）：重新啟動只要幾秒，也不用重新掃描。</p>
+    <p class="note">擔心中途重新啟動的話，請改用 Cloudflare named tunnel（<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel 說明</a>）：重新啟動只要幾秒，也不用重新掃描。實測也比 Quick Tunnel 快很多。</p>
   </section>
 
   <section id="bigger">
@@ -422,7 +422,7 @@ Do you want to [r]esume the previous session, start a [n]ew session, or [q]uit? 
       <ul>
         <li><b>講者的筆電。</b>所有手機都由同一個程式回應。每支開著頁面的手機每 2 秒問一次「有沒有新狀態？」，100 支手機大約每秒 50 個 request，500 支大約每秒 250 個。大部分回覆是「沒有變」，負擔很小。筆電記得插電、不要闔上螢幕，並關掉其他用不到的程式，把電腦資源留給 simple-ars。</li>
         <li><b>執行 simple-ars 那台電腦的網路。</b>所有手機的流量都經過它，請用你能找到最快的網路。會場的 Wi-Fi 常常是最慢的一環。</li>
-        <li><b>Quick Tunnel。</b>免費，Cloudflare 對它沒有任何保證。同時最多只能有 200 個還沒收到回應的 HTTP request，超過的會直接被拒絕，不會排隊，手機就會看到錯誤。大場地請改用自己的 Cloudflare named tunnel（<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel 說明</a>）。</li>
+        <li><b>Quick Tunnel。</b>免費，Cloudflare 對它沒有任何保證。同時最多只能有 200 個還沒收到回應的 HTTP request，超過的會直接被拒絕，不會排隊，手機就會看到錯誤。大場地請改用自己的 Cloudflare named tunnel（<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel 說明</a>），實測也比 Quick Tunnel 快很多。</li>
         <li><b>文字雲。</b>每次 AI 呼叫都會讀目前所有的回答，回答上百筆時文字雲更新會變慢；字放不下時，最小的字會被省略。選擇題沒有這個問題：800 票的長條圖跟 80 票的看起來一樣。</li>
       </ul>
       <p><b>不一定要在會場執行。</b>如果會場網路慢或不確定，可以在網路比較好的電腦上執行 simple-ars，例如家裡或辦公室的電腦，只把連結帶去會場：</p>
@@ -453,7 +453,7 @@ Do you want to [r]esume the previous session, start a [n]ew session, or [q]uit? 
         <p class="note">注意：手機是經由免費的 Pinggy tunnel（<a href="https://pinggy.io/">https://pinggy.io/</a>）連到空間，所以一堂課大約只能用一小時，每次開課的網址都不一樣，作答資料也沒有加密（請不要問私人資料）。如果需要沒有時間限制的課程，請購買 Pinggy Pro，它也會提供固定且加密的網址；買好後再問 Muse 怎麼讓你的空間改用它。也可以改用自己的 Cloudflare named tunnel（見下方）。想知道怎麼運作的：<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/muse-space/README.md">docs/muse-space</a>（英文）。</p>
         <p class="note"><b>Pinggy Pro 與權限卡。</b>使用免費的 Pinggy 時，每次開課都會拿到新的 tunnel 位址（主機和連接埠），所以每次開課 Muse 都會再跳出網路權限卡。請馬上核准，選擇「一律允許」或範圍最大的選項，否則開課會卡住，最後逾時失敗。</p>
         <p class="note">使用 Pinggy Pro 時，你的上課網址是 Pinggy 網域下的固定子網域（不用另外買網域；要用自己的網域也可以）。對這個網域選一次「一律允許」，之後開課就不會再跳出 tunnel 權限卡。</p>
-        <p class="note"><b>用自己的 Cloudflare named tunnel。</b>如果你有放在 Cloudflare DNS 上的網域，也可以不用 Pinggy Pro，改用 Cloudflare named tunnel：免費、沒有時間限制，網址固定且有加密，只要選一次「一律允許」。先在自己的電腦上照 <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md#option-a-cloudflare-named-tunnel-free-needs-a-domain-on-cloudflare-dns">tunnel 說明</a>（英文）（Option A）設定一次，tunnel 指向 <code>http://127.0.0.1:8000</code>。請另外建一個只給 Muse 用的 tunnel 和網址：同一個 tunnel 如果同時在另一台電腦上執行，手機會被分到兩邊。然後請 Muse 幫你接上，依 Muse 要求的方式把設定檔（例如 <code>simple-ars.yml</code>）和它指定的憑證檔（<code>&lt;tunnel id&gt;.json</code>）交給它，不要直接貼在對話裡。不要把 <code>cert.pem</code> 交給 Muse。</p>
+        <p class="note"><b>用自己的 Cloudflare named tunnel。</b>如果你有放在 Cloudflare DNS 上的網域，也可以不用 Pinggy Pro，改用 Cloudflare named tunnel：免費、沒有時間限制，網址固定且有加密，實測比 Pinggy 快很多（Pinggy 實測非常慢），只要選一次「一律允許」。先在自己的電腦上照 <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md#option-a-cloudflare-named-tunnel-free-needs-a-domain-on-cloudflare-dns">tunnel 說明</a>（英文）（Option A）設定一次，tunnel 指向 <code>http://127.0.0.1:8000</code>。請另外建一個只給 Muse 用的 tunnel 和網址：同一個 tunnel 如果同時在另一台電腦上執行，手機會被分到兩邊。然後請 Muse 幫你接上，依 Muse 要求的方式把設定檔（例如 <code>simple-ars.yml</code>）和它指定的憑證檔（<code>&lt;tunnel id&gt;.json</code>）交給它，不要直接貼在對話裡。不要把 <code>cert.pem</code> 交給 Muse。</p>
         <p class="note">感謝數學老師 Kevin（<a href="https://github.com/kevincsl">@kevincsl</a>）最先證明 simple-ars 可以在 Muse 裡執行。</p>
       </div>
       <figure>

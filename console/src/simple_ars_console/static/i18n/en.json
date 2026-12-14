@@ -272,7 +272,7 @@
   "settings.tunnel_quick": "Quick Tunnel (internet)",
   "settings.tunnel_quick_hint": "Works on any network. A new address for every class.",
   "settings.tunnel_public": "My own address",
-  "settings.tunnel_public_hint": "A fixed address you set up yourself, for example a named Cloudflare tunnel.",
+  "settings.tunnel_public_hint": "A fixed address you set up yourself, for example a named Cloudflare tunnel (much faster than the Quick Tunnel in our tests).",
   "settings.public_url": "Address",
   "settings.tunnel_none": "Same Wi-Fi only",
   "settings.tunnel_none_hint": "Students' phones must be on the same Wi-Fi as this computer. Needs no internet.",

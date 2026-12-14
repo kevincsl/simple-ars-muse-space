@@ -267,7 +267,7 @@ Options:
 |---|---|
 | `--port 8000` | Local port. |
 | `--no-tunnel` | Same Wi-Fi only (`http://<laptop IP>:8000`). For testing at home. |
-| `--cloudflare-tunnel-config FILE` | Your Cloudflare named tunnel, from its config file (e.g. `~/.cloudflared/my-ars-tunnel.yml`). Fixed address; simple-ars starts, restarts and stops `cloudflared`. See [tunnel-setup.md](tunnel-setup.md) §2. |
+| `--cloudflare-tunnel-config FILE` | Your Cloudflare named tunnel, from its config file (e.g. `~/.cloudflared/my-ars-tunnel.yml`). Fixed address, much faster than the Quick Tunnel in our tests; simple-ars starts, restarts and stops `cloudflared`. See [tunnel-setup.md](tunnel-setup.md) §2. |
 | `--public-url URL` | You run your own tunnel to `http://127.0.0.1:<port>`; see [tunnel-setup.md](tunnel-setup.md). |
 | `--no-browser` | Don't open the presenter page. |
 | `--no-update-check` | Don't check for a newer simple-ars at start (also `SIMPLE_ARS_NO_UPDATE_CHECK=1`). Normally simple-ars looks once at GitHub and, when a newer release exists, prints `simple-ars 1.6.0 is available (you have 1.5.1)` with how to update (`git pull` in the simple-ars folder). It never updates anything itself, and if GitHub can't be reached it says nothing. |

@@ -1,6 +1,6 @@
 # Sharing one domain with a group
 
-How a group of people (a team, a department, a school) can share one domain for simple-ars: how it works, what the domain owner and each presenter do, and the risks. For one person with their own domain, [tunnel-setup.md §2](tunnel-setup.md#2-your-own-public-url-optional-later) is enough. For a one-off talk, the Quick Tunnel needs none of this.
+How a group of people (a team, a department, a school) can share one domain for simple-ars: how it works, what the domain owner and each presenter do, and the risks. For one person with their own domain, [tunnel-setup.md §2](tunnel-setup.md#2-your-own-public-url-optional-later) is enough. Named tunnels were much faster than the Quick Tunnel in our tests. For a one-off talk, the Quick Tunnel needs none of this.
 
 Nothing here is checked by simple-ars. The app only needs a working `--public-url`. The command-line steps in §3 are the same ones as in tunnel-setup.md. The dashboard steps (§3.7) follow Cloudflare's docs and haven't been tried end to end here; check the menu names against your own dashboard.
 

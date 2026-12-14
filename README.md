@@ -100,7 +100,7 @@ Options:
 |---|---|
 | `--port 8000` | local port |
 | `--no-tunnel` | same Wi-Fi only (`http://<LAN IP>:8000`), for testing at home |
-| `--cloudflare-tunnel-config FILE` | your Cloudflare named tunnel, from its config file: a fixed address, and simple-ars starts and stops `cloudflared` ([setup](docs/tunnel-setup.md#option-a-cloudflare-named-tunnel-free-needs-a-domain-on-cloudflare-dns)) |
+| `--cloudflare-tunnel-config FILE` | your Cloudflare named tunnel, from its config file: a fixed address, much faster than the Quick Tunnel in our tests, and simple-ars starts and stops `cloudflared` ([setup](docs/tunnel-setup.md#option-a-cloudflare-named-tunnel-free-needs-a-domain-on-cloudflare-dns)) |
 | `--public-url URL` | you run your own tunnel to `http://127.0.0.1:<port>` |
 | `--no-browser` | don't open the presenter page |
 | `--no-update-check` | don't check GitHub for a newer simple-ars at start (also `SIMPLE_ARS_NO_UPDATE_CHECK=1`). The check only prints a line when a newer release exists; it never updates anything |
@@ -238,7 +238,7 @@ There is no time limit, so you can test days before the talk and still resume ri
 
 **With the Quick Tunnel (no tunnel option):** every start is a new session, and nothing is asked. A Quick Tunnel gets a new address on every start, so the audience has to scan the new QR code either way. If you really want to continue the earlier run (its votes and position), start with `--resume runs/<folder>`; the terminal prints the folder. Phones that rescan count as new phones, so in the resumed round someone could answer twice.
 
-If restarts worry you, use a Cloudflare named tunnel ([docs/tunnel-setup.md](docs/tunnel-setup.md) §2): then a restart costs a few seconds and nobody rescans.
+If restarts worry you, use a Cloudflare named tunnel ([docs/tunnel-setup.md](docs/tunnel-setup.md) §2): then a restart costs a few seconds and nobody rescans. It was also much faster than the Quick Tunnel in our tests.
 
 ### Resume or new session?
 
@@ -275,7 +275,7 @@ What actually decides how many people it can handle:
 
 - **The presenter's laptop.** One Python process answers every phone. Each open phone page asks "anything new?" every 2 seconds, so 100 phones make about 50 requests a second and 500 phones about 250. Most replies are "nothing changed", which is cheap. Keep the laptop on power, keep the lid open, and close other programs you don't need, so simple-ars has the computer to itself.
 - **The internet connection of the computer running simple-ars.** Every phone's traffic goes through it, so give it the fastest connection you can. Venue Wi-Fi is often the slowest part. The phones use their own connection (often mobile data).
-- **The Quick Tunnel.** It's free, and Cloudflare promises nothing about it. A Quick Tunnel allows at most 200 HTTP requests waiting for a response at the same moment. Requests beyond that are refused (HTTP 429), not queued, so phones see errors. For a big room, set up your own Cloudflare named tunnel and start with `--cloudflare-tunnel-config` ([docs/tunnel-setup.md](docs/tunnel-setup.md)).
+- **The Quick Tunnel.** It's free, and Cloudflare promises nothing about it. A Quick Tunnel allows at most 200 HTTP requests waiting for a response at the same moment. Requests beyond that are refused (HTTP 429), not queued, so phones see errors. For a big room, set up your own Cloudflare named tunnel and start with `--cloudflare-tunnel-config` ([docs/tunnel-setup.md](docs/tunnel-setup.md)); it was also much faster than the Quick Tunnel in our tests.
 - **The word cloud.** Each AI call reads all the answers so far, so with hundreds of answers each call takes longer and the cloud updates less often. The screen also has room for only so many words; when they don't all fit, the smallest ones are left out. Polls don't have this problem: a bar chart of 800 votes looks the same as one of 80.
 
 **You don't have to run it at the venue.** If the venue's network is slow or unknown, run simple-ars on a computer with a better connection, for example your home or office computer, and only take the links to the talk:
@@ -310,7 +310,7 @@ Good to know: phones reach the space through a free Pinggy tunnel (https://pingg
 
 With Pinggy Pro, your class address is a fixed subdomain under Pinggy's domain (no domain purchase needed; a custom domain is optional). Grant that domain "always allow" once, and the tunnel permission card will not come back on later sessions.
 
-**Your own Cloudflare named tunnel.** Instead of Pinggy Pro, you can use a Cloudflare named tunnel if you have a domain on Cloudflare DNS. It is free, has no time limit, and gives a fixed, encrypted address; grant it "always allow" once. Set it up once on your own computer as in the [tunnel guide](docs/tunnel-setup.md#option-a-cloudflare-named-tunnel-free-needs-a-domain-on-cloudflare-dns) (Option A), with the tunnel pointing to `http://127.0.0.1:8000`. Make a tunnel and hostname just for Muse: if the same tunnel also runs on another computer at the same time, the phones are split between the two. Then ask Muse to hook it up, and give it the config file (for example `simple-ars.yml`) and the credentials file it names (`<tunnel id>.json`) the way Muse asks for them, not pasted into the chat. Never give Muse your `cert.pem`.
+**Your own Cloudflare named tunnel.** Instead of Pinggy Pro, you can use a Cloudflare named tunnel if you have a domain on Cloudflare DNS. It is free, has no time limit, gives a fixed, encrypted address, and was much faster than Pinggy in our tests (Pinggy was very slow); grant it "always allow" once. Set it up once on your own computer as in the [tunnel guide](docs/tunnel-setup.md#option-a-cloudflare-named-tunnel-free-needs-a-domain-on-cloudflare-dns) (Option A), with the tunnel pointing to `http://127.0.0.1:8000`. Make a tunnel and hostname just for Muse: if the same tunnel also runs on another computer at the same time, the phones are split between the two. Then ask Muse to hook it up, and give it the config file (for example `simple-ars.yml`) and the credentials file it names (`<tunnel id>.json`) the way Muse asks for them, not pasted into the chat. Never give Muse your `cert.pem`.
 
 Thanks to Kevin, a math teacher ([@kevincsl](https://github.com/kevincsl)), who first showed that simple-ars can run in Muse.
 

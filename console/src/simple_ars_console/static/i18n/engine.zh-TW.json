@@ -1,0 +1,170 @@
+[
+ [
+  "title: is required",
+  "題組標題必填,1 到 200 字。"
+ ],
+ [
+  "code: must be a quoted 4-digit string",
+  "加入代碼必須是加上引號的 4 位數字。"
+ ],
+ [
+  "code: must be exactly 4 digits",
+  "加入代碼必須剛好是 4 位數字。"
+ ],
+ [
+  "subtitle: must be a string",
+  "副標題最多 200 字。"
+ ],
+ [
+  "questions: must be a list with 1 to 200 items",
+  "題組要有 1 到 200 題。"
+ ],
+ [
+  "questions: at most 200 items",
+  "題組最多 200 題。"
+ ],
+ [
+  ": duplicate id",
+  "題目代號重複了,每題的代號要不一樣。"
+ ],
+ [
+  ": id must match",
+  "題目代號只能用小寫英文字母、數字和連字號,最多 40 字。"
+ ],
+ [
+  ": type must be",
+  "題型必須是選擇題、文字回答或排行榜。"
+ ],
+ [
+  ": title is required",
+  "題目必填,1 到 200 字。"
+ ],
+ [
+  ": choice questions need 2–8 options",
+  "選擇題要有 2 到 8 個選項。"
+ ],
+ [
+  "must be 1–80 characters",
+  "選項文字要 1 到 80 字。"
+ ],
+ [
+  "needs `image:`",
+  "這個選項要有圖片,或直接寫文字。"
+ ],
+ [
+  ": text questions must not have options",
+  "文字回答題不能有選項。"
+ ],
+ [
+  "scoreboard items have no",
+  "排行榜只能有代號、題型、題目和副標題。"
+ ],
+ [
+  "scoreboard items need `audience: named`",
+  "排行榜需要把參加者設為記名。"
+ ],
+ [
+  ": sort_answers is only for text questions",
+  "答案排序只能用在文字回答題。"
+ ],
+ [
+  ": sort_answers must be text of 1–200 characters",
+  "答案排序的說明要 1 到 200 字。"
+ ],
+ [
+  ": time_limit is not allowed on a scoreboard",
+  "排行榜不能設定時間限制。"
+ ],
+ [
+  ": time_limit must be one number",
+  "時間限制:作答秒數 5 到 600;搶答的閱讀秒數 0 到 60。"
+ ],
+ [
+  ": time_limit must be a whole number",
+  "作答秒數必須是 5 到 600 的整數。"
+ ],
+ [
+  "opens voting the moment you press",
+  "快速搶答的作答時間少於 10 秒,手機可能晚 1 到 3 秒才收到題目。"
+ ],
+ [
+  ": answer is only for choice questions",
+  "正確答案只能用在選擇題。"
+ ],
+ [
+  "picture options are given by number",
+  "正確答案超出選項範圍;只有圖片的選項請用編號。"
+ ],
+ [
+  ": answer must be 1–",
+  "正確答案必須是選項編號,或和某個選項的文字完全相同。"
+ ],
+ [
+  "name_check only matters with `audience: named`",
+  "只有記名時才會檢查名字,這裡的設定不會用到。"
+ ],
+ [
+  "has $; add `math: true`",
+  "這裡有 $ 符號;要顯示公式,請開啟「數學公式」。"
+ ],
+ [
+  "unknown key",
+  "檔案裡有不認得的設定,會被忽略。"
+ ],
+ [
+  "theme: accent must be a quoted hex color",
+  "主色必須是 #rrggbb 格式的顏色。"
+ ],
+ [
+  "theme: background must be a quoted hex color",
+  "背景色必須是 #rrggbb 格式的顏色。"
+ ],
+ [
+  "theme: text must be a quoted hex color",
+  "文字顏色必須是 #rrggbb 格式的顏色。"
+ ],
+ [
+  "theme: font must be one of",
+  "字體風格必須是標準、有襯線或圓體。"
+ ],
+ [
+  "hard to read (aim for 4.5:1)",
+  "顏色對比太低,不容易閱讀。"
+ ],
+ [
+  "bars and buttons fade (aim for 3:1)",
+  "主色和背景的對比太低,長條圖和按鈕會不明顯。"
+ ],
+ [
+  "looks like the correct-answer green",
+  "主色太像正確答案的綠色。"
+ ],
+ [
+  "looks like the error red",
+  "主色太像錯誤的紅色。"
+ ],
+ [
+  "dark backgrounds are not fully supported",
+  "深色背景還沒有完全支援,有些地方會維持淺色。"
+ ],
+ [
+  "picture paths must be inside the set's folder",
+  "圖片必須放在題組自己的資料夾裡。"
+ ],
+ [
+  "YAML syntax error",
+  "檔案格式(YAML)有誤。"
+ ],
+ [
+  "file not found",
+  "找不到圖片檔。"
+ ],
+ [
+  "cannot read it",
+  "無法讀取圖片檔。"
+ ],
+ [
+  "cannot open the picture",
+  "圖片無法開啟,可能不是 PNG 或 JPEG 檔。"
+ ]
+]

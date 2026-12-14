@@ -7,7 +7,8 @@ the letter area, loading one question ahead (during the vote too) and sending X-
 picture is loaded (never while one failed), page size, and that a file without pictures
 looks as before. A 1280x720 presenter page
 checks the projector: nothing outside the stage, QR code visible, question picture right of the title,
-letters on tiles and bars, a small picture in each picture option's bar, every picture loaded at start.
+letters on tiles and bars, a small picture in each picture option's bar, every picture loaded at start, and
+a long title with a subtitle, a picture and 8 options showing all 8 (the picture gets smaller).
 Screenshots of the projector go to $TMPDIR/pictures_check_*.png.
 
     uv run --with playwright python tools/pictures_check.py
@@ -64,6 +65,13 @@ questions:
     title: A wide strip
     image: figs/wide.png
     options: [Yes, No]
+  - id: q4b
+    type: choice
+    title: A long title that takes two full lines on the projector stage, with eight plain options below it
+    subtitle: A subtitle too
+    select: many
+    image: figs/shared figure.png
+    options: [Option one, Option two, Option three, Option four, Option five, Option six, Option seven, Option eight]
   - id: q5
     type: choice
     title: The most crowded screen, with a long title that takes two full lines on the projector stage
@@ -163,6 +171,22 @@ async def stage_ok(page, name, picture=True):
     check(f"projector {name}: QR code visible", info["qr"])
     if picture:
         check(f"projector {name}: question picture right of the title", info["picRight"])
+
+
+# The last option row (idle list or bar), the footer top and the bottom of the body box; the title's line count;
+# the question picture's height.
+EIGHT_JS = """() => {
+  const rows = document.querySelectorAll("#stage .body .preview .opt, #stage .body .bar");
+  const t = document.querySelector("#stage h1.title");
+  return {
+    n: rows.length,
+    last: rows.length ? Math.round(rows[rows.length - 1].getBoundingClientRect().bottom) : null,
+    foot: Math.round(document.querySelector("#stage .foot").getBoundingClientRect().top),
+    body: Math.round(document.querySelector("#stage .body").getBoundingClientRect().bottom),  // clips what is below
+    titleLines: Math.round(t.getBoundingClientRect().height / parseFloat(getComputedStyle(t).lineHeight)),
+    picH: Math.round(document.querySelector("#stage .qimg").getBoundingClientRect().height),
+  };
+}"""
 
 
 STATUS_JS = """() => {
@@ -420,6 +444,17 @@ async def main():
         check("projector Q4: options without pictures keep their numbers", await pres.locator("#stage .letter").count() == 0)
         check("Q4: options without pictures have no letters", await phone.locator(".letter").count() == 0)
         await act("start"); await act("stop"); await act("next")
+        await pres.wait_for_timeout(1500)
+        for st in ("idle", "voting", "stopped"):  # long title, subtitle, picture and 8 options: all 8 shown
+            if st != "idle":
+                await act("start" if st == "voting" else "stop")
+                await pres.wait_for_timeout(1500)
+            await stage_ok(pres, f"eight-{st}")
+            info = await pres.evaluate(EIGHT_JS)
+            check(f"projector eight options {st}: all 8 above the footer, title on 2 whole lines, picture smaller",
+                  info["n"] == 8 and info["last"] <= min(info["foot"], info["body"] + 1, 720) and info["titleLines"] == 2
+                  and info["picH"] < 200, info)
+        await act("next")
         await pres.wait_for_timeout(1500)
         await stage_ok(pres, "crowded-idle")
         await act("start")

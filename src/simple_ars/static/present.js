@@ -630,18 +630,35 @@ function build() {
   // Options or bars too tall for the stage (8 options with fractions, decisions.md Q41): shrink the list.
   // Bars with pictures: thumbnails share the free height (26 to 52 px) before the list is shrunk.
   const lettered = stage.querySelector(".body .bars.lettered");
-  if (lettered) {
+  const sizeThumbs = () => {
+    if (!lettered) return;
     const res = lettered.closest(".results"), n = lettered.children.length;
     const free = res.clientHeight - (lettered.offsetTop - res.offsetTop) - (n - 1) * 8;
     lettered.style.setProperty("--thumb-h", `${Math.max(26, Math.min(52, Math.floor(free / n)))}px`);
+  };
+  sizeThumbs();
+  const lists = [...stage.querySelectorAll(".body .preview, .body .bars")].map((l) => [l, l.closest(".results") || l]);
+  // A question picture taller than the title column gives way first (keeping its shape, never shorter than
+  // the column or 100 px), so a long title, a subtitle and 8 options still fit before the list is shrunk.
+  const pic = stage.querySelector(".qhead .qimg"), bodyEl = stage.querySelector(".body");
+  const over = () => bodyEl.scrollHeight > bodyEl.clientHeight + 1 || lists.some(([, b]) => b.scrollHeight > b.clientHeight + 1);
+  if (pic && over()) {
+    const w = pic.offsetWidth, h = pic.offsetHeight;
+    const min = Math.min(h, Math.max(100, pic.previousElementSibling.offsetHeight - 12));  // title column less the picture's top margin
+    for (let nh = h - 10; over() && nh > min - 10; nh -= 10) {
+      const hh = Math.max(min, nh);
+      pic.style.height = `${hh}px`;
+      pic.style.width = `${Math.round((w * hh) / h)}px`;
+      sizeThumbs();
+    }
   }
-  for (const list of stage.querySelectorAll(".body .preview, .body .bars")) fitList(list, list.closest(".results") || list);
+  for (const [list, box] of lists) fitList(list, box);
 }
 
 // Zoom a list out in steps, down to 60%, until its box no longer overflows. Runs once per rebuild.
 function fitList(list, box) {
   list.style.zoom = "";
-  for (let z = 0.95; box.scrollHeight > box.clientHeight + 1 && z >= 0.6; z -= 0.05) list.style.zoom = z.toFixed(2);
+  for (let k = 19; box.scrollHeight > box.clientHeight + 1 && k >= 12; k--) list.style.zoom = (k / 20).toFixed(2);
 }
 
 function update() {

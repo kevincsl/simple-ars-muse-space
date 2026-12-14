@@ -518,6 +518,15 @@ def test_ai_off_no_sort(engine_sorting):
     assert e.sort_status(e.session, e.current) is None  # nothing to wait for, nothing to start
 
 
+def test_ai_off_names_csv_says_off(engine_named, sink):
+    e = engine_named  # name_check is on in the file, but --ai none
+    e.ai_off, e.ai_available = True, False
+    e.set_name("d1", "Amy")
+    e.shutdown()
+    header, *rows = sink.files["names.csv"]
+    assert [(r[2], r[3]) for r in rows] == [("Amy", "off")]
+
+
 def test_ranking_cached_per_version(engine_named):
     e = engine_named
     e.set_name("d1", "Amy")

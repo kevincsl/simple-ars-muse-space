@@ -351,7 +351,7 @@ class Engine:
         for g in self.players.guests.values():
             last = len(g.history) - 1
             for i, h in enumerate(g.history):
-                check = "off" if h["check"] == "pending" and not self.qfile.name_check else h["check"]
+                check = "off" if h["check"] == "pending" and (not self.qfile.name_check or self.ai_off) else h["check"]
                 rows.append([g.device_id, g.number, h["name"], check, g.reason if i == last else "",
                              h["at"], "yes" if i == last else ""])
         self.sink.write_csv("names.csv", ["device_id", "guest_number", "name", "check", "reason", "set_at", "current"], rows)

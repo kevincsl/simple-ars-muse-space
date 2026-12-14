@@ -134,14 +134,15 @@ h1.title { margin: 12px 0 0; font-size: 40px; line-height: 1.18; font-weight: 80
 .foot { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-4); margin-top: 16px; }
 .foot .l { justify-self: start; } .foot .r { justify-self: end; }
 /* Phone held sideways (decisions.md Q48): the footer buttons sit in columns beside the stage, at real size. */
-.side, #turn { display: none; }
+.phone-col, #turn { display: none; }
 body[data-phone="side"] #stage { position: fixed; }  /* never widens the phone's layout viewport */
-body[data-phone="side"] .side { position: fixed; top: 0; bottom: 0; width: var(--gutter); display: flex;
+body[data-phone="side"] .phone-col { position: fixed; top: 0; bottom: 0; width: var(--gutter); display: flex;
   flex-direction: column; justify-content: center; gap: 12px; padding: 8px; box-sizing: border-box; }
-#side-l { left: 0; } #side-r { right: 0; }
-.side .l, .side .c, .side .r { display: flex; flex-direction: column; gap: 12px; }
-.side .btn { height: auto; min-height: 48px; min-width: 0; width: 100%; padding: 6px 8px; font-size: 16px; white-space: normal; }
-.side .btn .sub { font-size: 12px; }
+#side-l.phone-col { left: 0; } #side-r.phone-col { right: 0; }
+.phone-col .l, .phone-col .c, .phone-col .r { display: flex; flex-direction: column; gap: 12px; }
+.phone-col .btn { height: auto; min-height: 48px; min-width: 0; width: 100%; padding: 6px 8px; font-size: 16px;
+  white-space: normal; touch-action: manipulation; }  /* a quick second tap (Clear) is never read as zoom */
+.phone-col .btn .sub { font-size: 12px; }
 /* Phone held upright: only the message, at real size. */
 body[data-phone="upright"] #turn { display: flex; position: fixed; inset: 0; align-items: center; justify-content: center;
   text-align: center; padding: 24px; font: 700 22px/1.4 var(--font-sans); color: var(--text-primary); }

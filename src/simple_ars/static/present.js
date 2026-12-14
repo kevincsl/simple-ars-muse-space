@@ -82,14 +82,18 @@ function phoneMode() {
   if (!coarse.matches || Math.min(w / 1280, h / 720) >= PHONE_SMALL) return "";
   return h > w ? "upright" : "side";
 }
-function sideBox(id) {
-  const n = el("div", "side");
-  n.id = id;
-  return n;
+// The button columns and the turn message are made the first time a phone mode is entered, so other screens
+// get no extra nodes.
+let sideL = null, sideR = null, turnMsg = null;
+function phoneNodes() {
+  if (turnMsg) return;
+  const box = (id) => { const n = el("div", "phone-col"); n.id = id; return n; };
+  sideL = box("side-l");
+  sideR = box("side-r");
+  turnMsg = el("div");
+  turnMsg.id = "turn";
+  document.body.append(sideL, sideR, turnMsg);
 }
-const sideL = sideBox("side-l"), sideR = sideBox("side-r"), turnMsg = el("div");
-turnMsg.id = "turn";
-document.body.append(sideL, sideR, turnMsg);
 let foot = null, footParts = null, placedMode = null;
 // Builders call this instead of appending the footer themselves.
 function mountFoot(l, c, r) {
@@ -106,11 +110,10 @@ function placeFoot() {
     return;
   }
   if (footParts) foot.append(...footParts);
-  sideL.textContent = "";
-  sideR.textContent = "";
+  if (sideL) { sideL.textContent = ""; sideR.textContent = ""; }
 }
 function refreshTurn() {
-  turnMsg.textContent = S && S.ui ? inline("turn_sideways") : "";
+  if (turnMsg) turnMsg.textContent = S && S.ui ? inline("turn_sideways") : "";
 }
 
 let stageScale = 1;
@@ -118,10 +121,11 @@ let cloudSig = null; // redraw the cloud only when the visible terms (or the sta
 function fit() {
   const mode = phoneMode(), w = viewW(), h = viewH();
   document.body.dataset.phone = mode;
+  if (mode) phoneNodes();
   const s = mode === "side" ? Math.min((w - 2 * PHONE_GUTTER) / 1280, h / 720) : Math.min(w / 1280, h / 720);
   if (s !== stageScale) { stageScale = s; cloudSig = null; }
   stage.style.transform = `translate(${(w - 1280 * s) / 2}px, ${(h - 720 * s) / 2}px) scale(${s})`;
-  document.body.style.setProperty("--gutter", `${Math.max(PHONE_GUTTER, (w - 1280 * s) / 2)}px`);
+  if (turnMsg) document.body.style.setProperty("--gutter", `${Math.max(PHONE_GUTTER, (w - 1280 * s) / 2)}px`);
   refreshTurn();
   if (mode !== placedMode) {
     placedMode = mode;
@@ -235,7 +239,7 @@ async function act(action, extra = {}) {
 }
 
 function setButtonsDisabled(d) {
-  document.querySelectorAll(".foot .btn, .side .btn").forEach((b) => (b.disabled = d));
+  document.querySelectorAll(".foot .btn, .phone-col .btn").forEach((b) => (b.disabled = d));
 }
 
 function loop() {

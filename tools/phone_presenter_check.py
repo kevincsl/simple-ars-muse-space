@@ -30,6 +30,14 @@ from simple_ars.storage import RunStorage  # noqa: E402
 PORT = 8797
 BASE = f"http://127.0.0.1:{PORT}"
 SHOTS = Path(os.environ.get("TMPDIR", tempfile.gettempdir()))
+TEXT_QUESTIONS = """title: Phone presenter text check
+code: "4321"
+language: en
+questions:
+  - id: t1
+    type: text
+    title: One word for today
+"""
 QUESTIONS = """title: Phone presenter check
 code: "4321"
 language: en
@@ -85,8 +93,9 @@ LAYOUT_JS = """() => {
     phone: document.body.dataset.phone,
     left: sl ? [...sl.querySelectorAll(".btn")].map(txt) : null,
     right: sr ? [...sr.querySelectorAll(".btn")].map(txt) : null,
+    phoneNodes: ["side-l", "side-r", "turn"].filter((id) => document.getElementById(id)).length,
     sideChildren: (sl ? sl.children.length : 0) + (sr ? sr.children.length : 0),
-    sideBoxes: [...document.querySelectorAll(".side .btn")].filter(vis).map(box),
+    sideBoxes: [...document.querySelectorAll(".phone-col .btn")].filter(vis).map(box),
     foot: [...document.querySelectorAll("#stage .foot .btn")].map(txt),
     turnVisible: vis(turn),
     turnText: turn ? turn.textContent : null,
@@ -122,7 +131,7 @@ async def desktop_like(page, name):
     await wait_until(page, "() => document.querySelectorAll('#stage .foot .btn').length > 0")
     L = await layout(page)
     check(f"{name}: data-phone is empty", L["phone"] == "", L["phone"])
-    check(f"{name}: side columns empty", L["sideChildren"] == 0, L["sideChildren"])
+    check(f"{name}: no #side-l, #side-r or #turn in the page", L["phoneNodes"] == 0, L["phoneNodes"])
     check(f"{name}: no turn message", not L["turnVisible"])
     check(f"{name}: Next inside #stage .foot", has(L["foot"], "Next") == 1, L["foot"])
     check(f"{name}: page not zoomed out (layout viewport = screen)", L["unzoomed"])
@@ -311,6 +320,48 @@ async def main():
         check("10 touch 1280x720: buttons back in #stage .foot, side columns empty",
               has(L["foot"], "Start Vote") == 1 and has(L["foot"], "Previous") == 1 and L["sideChildren"] == 0,
               (L["foot"], L["sideChildren"]))
+        await pctx.close()
+        server.should_exit = True
+        await task
+
+        # 11. text question: the cloud's side panel (class `side`) stays in its place on a phone and on a desktop
+        tpath = tmp / "text.yaml"
+        tpath.write_text(TEXT_QUESTIONS, encoding="utf-8")
+        engine, server, task = await serve(tpath)
+
+        async def act(a):
+            sid = engine.session.id if engine.session else None
+            r = await client.post("/api/presenter/action", json={"action": a, "session_id": sid},
+                                  headers={"X-ARS-Key": engine.presenter_key})
+            r.raise_for_status()
+
+        tdctx = await browser.new_context(viewport={"width": 1280, "height": 720})
+        td = await tdctx.new_page()
+        tpctx = await browser.new_context(viewport={"width": 844, "height": 390}, is_mobile=True, has_touch=True)
+        tph = await tpctx.new_page()
+        await td.goto(f"{BASE}/present?key={engine.presenter_key}")
+        await tph.goto(f"{BASE}/present?key={engine.presenter_key}")
+        await act("next")
+        panel_js = """() => {
+          const s = document.querySelector('#stage .textres .side'), c = document.querySelector('#stage .textres .cloudbox');
+          if (!s || !c) return null;
+          const a = s.getBoundingClientRect(), b = c.getBoundingClientRect(), cs = getComputedStyle(s);
+          return {pos: cs.position, width: cs.width, display: cs.display,
+                  overlap: a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom};
+        }"""
+        for state in ("voting", "stopped"):
+            await act("start" if state == "voting" else "stop")
+            ready = "() => !!document.querySelector('#stage .textres .side')"
+            await wait_until(tph, ready)
+            await wait_until(td, ready)
+            await tph.wait_for_timeout(1500)
+            ph, dk = await tph.evaluate(panel_js), await td.evaluate(panel_js)
+            check(f"11 text {state}, phone 844x390: themes panel static, not over the cloud",
+                  bool(ph) and ph["pos"] == "static" and not ph["overlap"], ph)
+            check(f"11 text {state}, desktop: themes panel as before (static, 240px, flex)",
+                  bool(dk) and dk["pos"] == "static" and dk["width"] == "240px" and dk["display"] == "flex"
+                  and not dk["overlap"], dk)
+            await tph.screenshot(path=str(SHOTS / f"phone_presenter_text_{state}.png"))
         await browser.close()
 
     await client.aclose()

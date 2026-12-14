@@ -258,7 +258,7 @@ The phones then talk to the other computer, and the venue laptop only carries th
 - If you can, arrange a way to reach that computer during the talk: someone on site, or remote access. If the app stops, it has to be restarted there (press Enter to resume). If the tunnel restarts, the Quick Tunnel address changes and the new `Presenter Remote` link is printed only in that terminal.
 - Anyone with the `Presenter Remote` link controls the screen. Send it privately.
 - To open `Presenter Remote` on your phone without typing the link, open the `Presenter Remote QR` link from the terminal on the computer running simple-ars and scan the QR code with your phone. Don't show that page on the projector.
-- The presenter page also works on a phone held sideways: the buttons then sit at the sides of the screen. Held upright, it shows a message to turn the phone sideways.
+- The presenter page also works on a phone held sideways: the buttons then sit at the sides of the screen. Held upright, it shows the current question's title and asks you to turn the phone sideways.
 - Claude Code must be logged in on that computer, and the results are saved there.
 
 Options:

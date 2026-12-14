@@ -112,8 +112,28 @@ function placeFoot() {
   if (footParts) foot.append(...footParts);
   if (sideL) { sideL.textContent = ""; sideR.textContent = ""; }
 }
+let turnSig = null;
 function refreshTurn() {
-  if (turnMsg) turnMsg.textContent = S && S.ui ? inline("turn_sideways") : "";
+  if (!turnMsg) return;
+  const ready = !!(S && S.ui);
+  const q = S && S.question, s = S && S.session, tp = S && S.title_page;
+  const state = s ? s.state : "idle";
+  const sig = !ready ? "" : q
+    ? [q.id, q.type, state, q.read_time, q.title, !!q.title_rich, S.current_index, S.questions.length, S.language].join("|")
+    : ["tp", tp && tp.title, !!(tp && tp.title_rich), S.language].join("|");
+  if (sig === turnSig) return;
+  turnSig = sig;
+  turnMsg.textContent = "";
+  if (!ready) return;
+  const box = el("div", "turn-body");
+  if (q) {
+    box.append(eyebrowNode(q, state));
+    box.append(q.title ? rich("div", "turn-title", q.title, q.title_rich) : el("div", "turn-title", q.type === "scoreboard" ? inline("top_guests") : ""));
+  } else if (tp) {
+    box.append(rich("div", "turn-title", tp.title, tp.title_rich));
+  }
+  box.append(el("div", "turn-line", inline("turn_sideways")));
+  turnMsg.append(box);
 }
 
 let stageScale = 1;
@@ -410,6 +430,19 @@ function buildTitlePage() {
   stage.append(statusRow());
 }
 
+// The question line above a title (stage and the phone's turn message): "Question 2 of 5 · Voting".
+function eyebrowNode(q, state) {
+  const eb = el("div", "eyebrow");
+  eb.append(document.createTextNode(inline("question_n_of_m", { n: S.current_index + 1, m: S.questions.length })));
+  if (q.type === "scoreboard") return eb;
+  const add = (cls, k) => { eb.append(document.createTextNode(" · ")); eb.append(el("span", cls, inline(k))); };
+  if (state === "reading") add("live", "quick_fire");
+  if (state === "voting" && q.read_time === 0) add("live", "speed_round");
+  if (state === "voting") add("live", "voting");
+  if (state === "stopped") add("closed", "voting_closed");
+  return eb;
+}
+
 let buttonsReadyAt = 0, lastBuiltState = null;
 function build() {
   clearTimeout(clearTimer);
@@ -429,12 +462,7 @@ function build() {
   // Head
   const head = el("div", "head");
   const left = el("div");
-  const eb = el("div", "eyebrow");
-  eb.append(document.createTextNode(inline("question_n_of_m", { n: S.current_index + 1, m: S.questions.length })));
-  if (state === "reading") { eb.append(document.createTextNode(" · ")); eb.append(el("span", "live", inline("quick_fire"))); }
-  if (state === "voting" && q.read_time === 0) { eb.append(document.createTextNode(" · ")); eb.append(el("span", "live", inline("speed_round"))); }
-  if (state === "voting") { eb.append(document.createTextNode(" · ")); eb.append(el("span", "live", inline("voting"))); }
-  if (state === "stopped") { eb.append(document.createTextNode(" · ")); eb.append(el("span", "closed", inline("voting_closed"))); }
+  const eb = eyebrowNode(q, state);
   left.append(eb);
   head.append(left);
   const logo = logoImg("logo-corner");
@@ -785,7 +813,7 @@ function buildScoreboard() {
 
   const head = el("div", "head");
   const left = el("div");
-  left.append(el("div", "eyebrow", inline("question_n_of_m", { n: S.current_index + 1, m: S.questions.length })));
+  left.append(eyebrowNode(q, "idle"));
   const logo = logoImg("logo-corner");
   head.append(left);
   if (logo) head.append(logo);

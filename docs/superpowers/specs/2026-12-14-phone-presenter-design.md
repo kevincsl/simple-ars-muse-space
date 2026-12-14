@@ -71,7 +71,7 @@ scale is about 0.31 and the page looks almost empty.
 **Turn-sideways message.** The stage is hidden and a centered message is shown at real size: "Turn your
 device sideways to present" / 「請將裝置轉為橫向來簡報」, a new `i18n.py` key, shown like other UI text
 (one or both languages, as the file's language says). Polling continues, so turning the phone shows the
-current state at once.
+current state at once. Held upright, the message also shows where the presenter is: the stage's question line (number, Voting / Voting closed) and the question title, or the talk title on the title page (added 2026-12-14).
 
 **Unchanged.** Pages that are not in either mode build exactly the same DOM as today.
 

@@ -145,7 +145,11 @@ body[data-phone="side"] .phone-col { position: fixed; top: 0; bottom: 0; width: 
 .phone-col .btn .sub { font-size: 12px; }
 /* Phone held upright: only the message, at real size. */
 body[data-phone="upright"] #turn { display: flex; position: fixed; inset: 0; align-items: center; justify-content: center;
-  text-align: center; padding: 24px; font: 700 22px/1.4 var(--font-sans); color: var(--text-primary); }
+  text-align: center; padding: 24px; box-sizing: border-box; font-family: var(--font-sans); }
+#turn .turn-body { display: flex; flex-direction: column; align-items: center; max-width: 90vw; }
+#turn .turn-title { font-size: 28px; font-weight: 800; line-height: 1.25; color: var(--text-primary); margin-top: 8px;
+  overflow-wrap: anywhere; }
+#turn .turn-line { font-size: 17px; font-weight: 600; line-height: 1.4; color: var(--text-secondary); margin-top: 24px; }
 body[data-phone="upright"] #stage { display: none; }
 body.fatal #stage { display: flex; }
 body.fatal #turn { display: none; }

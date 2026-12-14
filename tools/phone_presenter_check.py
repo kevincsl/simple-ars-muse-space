@@ -276,11 +276,11 @@ async def main():
         u = await pctx.new_page()
         await u.set_viewport_size({"width": 390, "height": 844})
         await u.goto(url)
-        await wait_until(u, "() => (document.getElementById('turn') || {}).textContent === 'Turn your device sideways to present'")
+        await wait_until(u, "() => ((document.getElementById('turn') || {}).textContent || '').endsWith('Turn your device sideways to present')")
         L = await layout(u)
         check("8 upright 390x844: data-phone is upright", L["phone"] == "upright", L["phone"])
         check("8 upright: turn message shown", L["turnVisible"]
-              and L["turnText"] == "Turn your device sideways to present", L["turnText"])
+              and L["turnText"].endswith("Turn your device sideways to present"), L["turnText"])
         check("8 upright: stage hidden", not L["stageVisible"])
         await u.screenshot(path=str(SHOTS / "phone_presenter_upright.png"))
         await u.set_viewport_size({"width": 844, "height": 390})
@@ -295,6 +295,40 @@ async def main():
         L = await layout(u)
         check("8 turned back upright: message again, page not zoomed out", L["phone"] == "upright"
               and L["turnVisible"] and L["unzoomed"], (L["phone"], L["unzoomed"]))
+
+        # 8b. upright: the message also says where the presenter is
+        async def pact(a):
+            hd = {"X-ARS-Key": engine.presenter_key}
+            j = (await client.get("/api/presenter/state", headers=hd)).json()
+            sid = (j.get("session") or {}).get("id")
+            r = await client.post("/api/presenter/action", json={"action": a, "session_id": sid}, headers=hd)
+            r.raise_for_status()
+
+        async def turn_has(words, timeout=6000):
+            js = "() => { const t = (document.getElementById('turn') || {}).textContent || ''; return %s.every((w) => t.includes(w)); }" % repr(words).replace("'", '"')
+            ok = await wait_until(u, js, timeout)
+            return ok, (await layout(u))["turnText"]
+
+        await u.set_viewport_size({"width": 390, "height": 844})
+        ok, t = await turn_has(["Question 3 of 3", "Last question", "Turn your device sideways to present"])
+        check("8b upright q3 idle: number, title and turn line", ok, t)
+        await pact("start")
+        ok, t = await turn_has(["Voting"])
+        check("8b upright after Start: Voting", ok, t)
+        await u.screenshot(path=str(SHOTS / "phone_presenter_upright_q.png"))
+        await pact("stop")
+        ok, t = await turn_has(["Voting closed"])
+        check("8b upright after Stop: Voting closed", ok, t)
+        await pact("prev")
+        ok, t = await turn_has(["Question 2 of 3", "Halftime"])
+        check("8b upright scoreboard: number and title", ok, t)
+        await pact("prev")
+        await pact("prev")
+        ok, t = await turn_has(["Phone presenter check", "Turn your device sideways to present"])
+        check("8b upright title page: talk title and turn line", ok and "Question" not in (t or ""), t)
+        for _ in range(3):
+            await pact("next")
+        await wait_until(u, "() => document.getElementById('turn').textContent.includes('Last question')")
         await u.close()
 
         # 9. wrong key, upright. `/present?key=wrong` gets the server's own 403 page, so the page is opened with
@@ -362,6 +396,9 @@ async def main():
                   bool(dk) and dk["pos"] == "static" and dk["width"] == "240px" and dk["display"] == "flex"
                   and not dk["overlap"], dk)
             await tph.screenshot(path=str(SHOTS / f"phone_presenter_text_{state}.png"))
+        await tph.set_viewport_size({"width": 390, "height": 844})
+        ok = await wait_until(tph, "() => (document.getElementById('turn') || {}).textContent.includes('One word for today')")
+        check("11 text question upright: its title shows", ok, (await layout(tph))["turnText"])
         await browser.close()
 
     await client.aclose()

@@ -264,7 +264,7 @@ Press Ctrl-C to stop. Results are saved when it stops.
 - 可以的話，安排演講時能操作那台電腦的方式：現場有人，或遠端連線。如果程式停了，必須在那台電腦上重新啟動（按 Enter 接續）。如果 tunnel 重新啟動，Quick Tunnel 的網址會改變，新的 `Presenter Remote` 連結只會印在那台電腦的終端機裡。
 - 拿到 `Presenter Remote` 連結的人都能控制畫面。請私下傳送。
 - 想在手機上打開 `Presenter Remote` 又不想打字，可以在執行 simple-ars 的電腦上打開終端機裡的 `Presenter Remote QR` 連結，用手機掃描上面的 QR code。不要把這個頁面投影出來。
-- 講者畫面也能在橫拿的手機上使用：按鈕會移到畫面兩側。直拿時會顯示請把手機轉成橫向的訊息。
+- 講者畫面也能在橫拿的手機上使用：按鈕會移到畫面兩側。直拿時會顯示目前題目的標題，並請你把手機轉成橫向。
 - 那台電腦上的 Claude Code 必須已經登入，結果也會存在那台電腦上。
 
 選項：

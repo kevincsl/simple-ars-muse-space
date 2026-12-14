@@ -11,7 +11,8 @@ from simple_ars.theme import FONTS, THEME_KEYS
 SITE = Path(__file__).resolve().parent.parent / "site"
 PAGES = {"en": SITE / "question-file.html", "zh-TW": SITE / "zh-tw" / "question-file.html"}
 ANCHORS = ["title", "subtitle", "code", "language", "audience", "theme", "math", "questions", "id", "type",
-           "options", "hide-results", "answer", "time-limit", "sort-answers", "samples", "mistakes"]
+           "options", "hide-results", "answer", "time-limit", "sort-answers", "text", "info-pages", "samples",
+           "mistakes"]
 
 
 def _read(lang: str) -> str:
@@ -83,3 +84,10 @@ def test_reference_explains_shrinking():
     en, zh = _read("en"), _read("zh-TW")
     assert "shrinks" in en and "150 KB" in en
     assert "縮小" in zh and "150 KB" in zh
+
+
+def test_reference_explains_info_pages():
+    en, zh = _read("en"), _read("zh-TW")
+    assert "<dt>page</dt>" in en and "<dt>page</dt>" in zh
+    assert "never shrunk" in en and "1920×1080" in en
+    assert "不會縮小" in zh and "1920×1080" in zh

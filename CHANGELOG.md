@@ -7,6 +7,7 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 ## Unreleased
 
 - Choice questions can be select-all: with `select: many`, or more than one `answer:` (`answer: [1, 3]`), each guest ticks every option that applies and presses Send vote. Each bar shows the share of voters who ticked it, and a quiz point needs exactly the right set. The quiz samples, the question-file pages and the question-making skill explain it.
+- Info pages: an item `type: page` shows a text page (a break, a section title, a few bullet points) or a full-screen picture (a slide or a diagram) on the projector, between questions. Phones keep the waiting card. Picture pages are shown full size and never sent to phones; their buttons and QR code fade and come back when you move the mouse or tap. "Question n of m" now counts only choice and text questions. The picture sample, the question-file pages, the manuals and the question-making skill explain it.
 
 ## 1.7.2 — 2026-12-14
 

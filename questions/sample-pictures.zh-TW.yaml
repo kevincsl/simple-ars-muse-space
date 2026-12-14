@@ -1,5 +1,6 @@
 # simple_ars 圖片小測驗範例繁體中文版。`image:` 讓題目附一張圖；選項可以只有圖，也可以是文字加圖。
 # 圖片是放在題目檔旁邊的 PNG 或 JPEG 檔，和英文版共用同一組圖。
+# `type: page` 是只在投影幕上顯示的資訊頁：下面有一個圖片頁和一個文字頁。
 # 每支手機都要下載每一張圖，所以圖少一點，或用快一點的網路；太大的圖 simple_ars 會自己縮小。
 # 複製一份、修改、再用你的版本啟動：cp questions/sample-pictures.zh-TW.yaml questions/my-picture-quiz.yaml
 #   uv run simple-ars questions/my-picture-quiz.yaml
@@ -35,6 +36,11 @@ questions:
     answer: 2           # 只有圖的選項要用編號指定
     time_limit: 30
 
+  - id: why-b
+    type: page          # 資訊頁：手機上仍然只顯示等待畫面
+    title: "為什麼 B 的燈泡會亮"   # 圖片頁不顯示標題；終端機和報告會用到
+    image: figures/sample-pictures/page-lit-circuit.png   # 填滿畫面、不會縮小：請用 1920x1080
+
   - id: sides
     type: choice
     title: "哪一個圖形的邊最多？"
@@ -45,3 +51,11 @@ questions:
       - "邊數都一樣"      # 同一題裡也可以有只有文字的選項
     answer: "六邊形"    # 也可以直接寫正確選項的文字
     time_limit: 30
+
+  - id: answers
+    type: page
+    title: "答案"
+    text: |             # 文字頁；以「- 」開頭的行會變成項目符號
+      - 時鐘指著三點。
+      - B 是一個接通的迴路。
+      - 六邊形有六個邊。

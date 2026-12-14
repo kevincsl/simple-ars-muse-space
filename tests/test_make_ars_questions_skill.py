@@ -110,3 +110,14 @@ def test_picture_examples_present():
     text = _read("rules.md") + _read("SKILL.md")
     assert "zip" in text and "figures/" in text
     assert "shrinks" in text
+
+
+def test_skill_covers_info_pages():
+    rules, skill = _read("rules.md"), _read("SKILL.md")
+    assert "`page`" in rules and "## Info pages" in rules
+    assert "never shrunk" in rules and "1920×1080" in rules
+    assert "an info page (text or a picture, projector only)" in skill
+    assert "1920×1080" in skill and "slides" in skill
+    blocks = [b for _, _, b in _yaml_blocks()]
+    assert any("type: page" in b and "text: |" in b for b in blocks if not b.startswith("# wrong:"))
+    assert any("type: page" in b for b in blocks if b.startswith("# wrong:"))

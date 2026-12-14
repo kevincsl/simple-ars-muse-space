@@ -1,7 +1,8 @@
 """Draw the pictures used by questions/sample-pictures.yaml and its zh-TW version.
 
 Simple black line drawings on white, with no words or numbers in them, so both samples can share them.
-Each one is a small palette PNG (well under 150 KB), so simple_ars sends it as it is.
+Each one is a small palette PNG (well under 150 KB), so simple_ars sends it as it is. The info-page
+picture is drawn at projector size (1920x1080), because info-page pictures are never shrunk.
 
     uv run --with pillow python tools/make_sample_figures.py
 """
@@ -110,6 +111,44 @@ def circuit(name: str, kind: str) -> None:
     p.save(name)
 
 
+def lit_circuit() -> None:
+    """For the info page: the closed circuit at projector size, with the bulb glowing and arrows
+    showing the current going round the loop."""
+    p = Pen(1920, 1080)
+    left, right, top, bottom = 460, 1460, 260, 860
+    mid_y = (top + bottom) / 2
+    bx = (left + right) / 2
+    w = 14
+    p.line((left, mid_y - 30), (left, top), (right, top), (right, bottom), (left, bottom), (left, mid_y + 30),
+           width=w)
+    p.line((left - 110, mid_y - 30), (left + 110, mid_y - 30), width=16)  # battery: long plate
+    p.line((left - 55, mid_y + 30), (left + 55, mid_y + 30), width=28)  # short plate
+    r = 95
+    for i in range(12):  # the glow
+        a = math.radians(i * 30)
+        p.line((bx + (r + 40) * math.cos(a), top + (r + 40) * math.sin(a)),
+               (bx + (r + 105) * math.cos(a), top + (r + 105) * math.sin(a)), width=10)
+    p.d.ellipse(((bx - r) * SCALE, (top - r) * SCALE, (bx + r) * SCALE, (top + r) * SCALE), fill="white")
+    p.circle(bx, top, r, width=w)
+    k = r * 0.7
+    p.line((bx - k, top - k), (bx + k, top + k), width=10)
+    p.line((bx - k, top + k), (bx + k, top - k), width=10)
+
+    def arrow(x: float, y: float, dx: float, dy: float) -> None:
+        """A chevron at (x, y) pointing along (dx, dy), set just inside the loop."""
+        s = 34
+        px, py = -dy, dx  # sideways
+        p.line((x - dx * s + px * s, y - dy * s + py * s), (x, y), (x - dx * s - px * s, y - dy * s - py * s),
+               width=10)
+
+    inset = 60
+    arrow(right - inset, mid_y, 0, 1)  # down the right side
+    arrow(bx, bottom - inset, -1, 0)  # left along the bottom
+    arrow(left + (bx - left) / 2, top + inset, 1, 0)  # right along the top, before the bulb
+    arrow(bx + (right - bx) / 2, top + inset, 1, 0)  # and after it
+    p.save("page-lit-circuit.png")
+
+
 def polygon(name: str, sides: int) -> None:
     p = Pen(400, 400)
     r = 150
@@ -130,6 +169,7 @@ def main() -> None:
     polygon("triangle.png", 3)
     polygon("square.png", 4)
     polygon("hexagon.png", 6)
+    lit_circuit()
 
 
 if __name__ == "__main__":

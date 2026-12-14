@@ -1,5 +1,6 @@
 # simple_ars sample for a quiz with pictures. `image:` puts a picture with a question; an option can be a
 # picture only, or text with a picture. Pictures are PNG or JPEG files next to the question file.
+# `type: page` is an info page for the projector only: a picture page and a text page are shown below.
 # Every phone downloads every picture, so use fewer pictures or a fast network; simple_ars shrinks large ones.
 # Copy it, edit it, run your copy: cp questions/sample-pictures.yaml questions/my-picture-quiz.yaml
 #   uv run simple-ars questions/my-picture-quiz.yaml
@@ -35,6 +36,11 @@ questions:
     answer: 2           # a picture-only option is given by number
     time_limit: 30
 
+  - id: why-b
+    type: page          # an info page: phones keep showing the waiting card
+    title: "Why circuit B lights up"   # not drawn on a picture page; shown in the terminal and the report
+    image: figures/sample-pictures/page-lit-circuit.png   # fills the screen, never shrunk: use 1920x1080
+
   - id: sides
     type: choice
     title: "Which shape has the most sides?"
@@ -45,3 +51,11 @@ questions:
       - "They all have the same number"   # a text-only option in the same question
     answer: "Hexagon"   # or write the correct option's text exactly
     time_limit: 30
+
+  - id: answers
+    type: page
+    title: "The answers"
+    text: |             # a text page; lines starting with "- " are bullets
+      - The clock shows three o'clock.
+      - Circuit B is a closed loop.
+      - A hexagon has six sides.

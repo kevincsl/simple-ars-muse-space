@@ -401,12 +401,17 @@ def test_pictures_sample_loads(path):
     qf, warnings = load_questions(path)
     assert warnings == []
     assert qf.has_quiz and not qf.named
-    assert all(q.answer is not None for q in qf.questions)
+    asked = [q for q in qf.questions if q.type != "page"]
+    pages = [q for q in qf.questions if q.type == "page"]
+    assert all(q.answer is not None for q in asked)
     assert qf.questions[0].image  # question 1 has a picture, so the title page shows the preload counter
-    assert any(q.option_images and len(q.picture_only) == len(q.options) for q in qf.questions)  # pictures only
-    assert any(p and j not in q.picture_only for q in qf.questions for j, p in enumerate(q.option_images))
-    pics = [p for q in qf.questions for p in (q.image, *q.option_images) if p]
+    assert any(q.option_images and len(q.picture_only) == len(q.options) for q in asked)  # pictures only
+    assert any(p and j not in q.picture_only for q in asked for j, p in enumerate(q.option_images))
+    pics = [p for q in asked for p in (q.image, *q.option_images) if p]
     assert all(p.size <= 150 * 1024 for p in pics)  # sent as they are
+    # one picture page at projector size and one text page with bullets
+    assert any(q.image and (q.image.width, q.image.height) == (1920, 1080) for q in pages)
+    assert any(q.text_lines and all(bullet for bullet, _ in q.text_lines) for q in pages)
 
 
 

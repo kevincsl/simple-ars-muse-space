@@ -175,7 +175,7 @@ uv run simple-ars --check questions/my-talk.yaml
 OK: questions/my-talk.yaml: 7 questions (talk), language en
 ```
 
-The kinds in parentheses are `talk`, or `party` and/or `quiz`. Warnings, if any, follow on indented lines with `warning:`. A file that would not load prints the same errors as at startup and exits with code 2.
+The count is choice and text questions only; scoreboards and info pages are listed after it, for example `8 questions, 2 scoreboards, 3 info pages`. The kinds in parentheses are `talk`, or `party` and/or `quiz`. Warnings, if any, follow on indented lines with `warning:`. A file that would not load prints the same errors as at startup and exits with code 2.
 
 **By hand:** copy the sample that fits (see "Pick a sample" at the top) and edit it:
 
@@ -320,7 +320,8 @@ Each question has three states. Only the buttons allowed in that state are shown
 - **Clear Vote** needs two taps: the first changes it to "Tap again to clear". It starts a new round on the same question; everyone can vote again.
 - Leaving a question and coming back also starts a new round. Earlier rounds are kept in the results files.
 - ◀ Previous on question 1 goes back to the title page.
-- The same QR code and session code stay on screen on every question and in every state, so latecomers can join any time. They land on the question you are on.
+- The same QR code and session code stay on screen on every question and in every state, so latecomers can join any time. They land on the question you are on. (On a picture page they fade; see "Info pages".)
+- "Question n of m" at the top counts only choice and text questions. A scoreboard reads "Scoreboard" there; an info page has no top line.
 
 ### Timed questions
 
@@ -413,6 +414,30 @@ A choice or text question can have a picture, and options can be pictures (`imag
 
   When the first number reaches the second, every phone has the next question's pictures, and you can press Next. A phone that leaves (closes the page or loses its connection) drops out of both numbers after 30 seconds. A slow phone that is still loading stays in the total, so you can see someone is not ready yet. The counter is shown only to you, never on phones, and only when the next question has pictures.
 
+### Info pages
+
+An info page (`type: page`) is a slide for the projector: a break, a section title, a diagram. It has a `title` and either `text` or an `image`, never both. See the [question-file reference](https://samsonchen.github.io/simple-ars/question-file.html#info-pages) and `questions/sample-pictures.yaml`.
+
+```yaml
+- id: break
+  type: page
+  title: "Break · back at 10:30"
+  text: |
+    - Coffee is in room 204
+    - Restrooms are down the hall
+- id: diagram
+  type: page
+  title: "How the pump works"
+  image: figures/my-talk/pump.png
+```
+
+- **Text page.** The title, an optional subtitle and the text, with the QR code and ◀ Previous and Next ▶. A line starting with `- ` is a bullet. A page with only a title works as a section title.
+- **Picture page.** The picture fills the screen, keeping its shape. The buttons, the QR code and the code show for 3 seconds when you arrive, then fade. Move the mouse or tap the screen to bring them back for 3 seconds; a tap while they are hidden only shows them. The title is not drawn on the screen; the terminal and the report use it.
+- **Picture size.** The picture is shown as it is, never shrunk. Use the projector's size, about 1920×1080. `--check` prints a line such as `Info-page pictures: 1, 2.1 MB in all (presenter only, not shrunk)`.
+- **Buttons.** Only ◀ Previous and Next ▶. Nothing is voted on a page, and it gives no points.
+- **Phones.** They show the waiting card and nothing of the page. Phones never download a page's picture. In a named file, a guest without a name can still type one.
+- **Report.** An info page is listed by its title only.
+
 ### Party games: named mode
 
 Put `audience: named` at the top of the file (under `language`) and the app becomes a party game. Start from `questions/sample-party.yaml`: a short wedding game with three choice questions, a text question, a halftime scoreboard and a final one.
@@ -463,6 +488,7 @@ If the tunnel restarts, its address changes. The QR codes update by themselves a
 3. While voting: options to tap, or a text box, then a Send button.
 4. After sending: "Vote received. Thank you."
 5. When you move to another question, their page follows.
+6. On a scoreboard or an info page: a waiting card.
 
 Phones never see results. The page doesn't open other tabs, ask for permissions, play sound, or run in the background.
 

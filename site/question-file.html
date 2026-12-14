@@ -104,13 +104,17 @@ questions:
           <dd>free answers up to 140 characters; the AI groups them into a word cloud and keeps each answer in its own language.</dd>
           <dt>scoreboard</dt>
           <dd>named files only. No voting: the top 10 guests with a countdown. Takes only <code>id</code>, <code>type</code>, <code>title</code> and <code>subtitle</code>.</dd>
+          <dt>page</dt>
+          <dd>an info page for the projector only: <code>text</code> or a full-screen picture (<code>image</code>), never both. No voting; phones show the waiting card. More in <a href="#info-pages">Info pages</a>.</dd>
         </dl></dd>
       <dt id="question-title">title:</dt>
-      <dd>required. The question. 1 to 200 characters.</dd>
+      <dd>required. The question (on an info page, its heading). 1 to 200 characters.</dd>
       <dt id="question-subtitle">subtitle:</dt>
-      <dd>optional. A second line, e.g. a translation.</dd>
+      <dd>optional. A second line, e.g. a translation. Not on a picture page.</dd>
       <dt id="image">image:</dt>
-      <dd>optional (choice and text). One picture shown with the question: a <code>.png</code>, <code>.jpg</code> or <code>.jpeg</code> file, relative to the question file's folder. More in <a href="#pictures">Pictures</a>.</dd>
+      <dd>optional (choice, text and page). One picture shown with the question (on an info page, the whole page): a <code>.png</code>, <code>.jpg</code> or <code>.jpeg</code> file, relative to the question file's folder. More in <a href="#pictures">Pictures</a>.</dd>
+      <dt id="text">text:</dt>
+      <dd>page only, optional. The text of an info page, 1 to 1000 characters. Line breaks are kept; a line that starts with <code>- </code> is a bullet. Not together with <code>image</code>. More in <a href="#info-pages">Info pages</a>.</dd>
       <dt id="options">options:</dt>
       <dd>choice only, required there. 2 to 8 options. Each is text (1 to 80 characters), a picture only (<code>{image: figures/a.png}</code>), or text with a picture (<code>{text: "Paris", image: figures/b.png}</code>). One picture per option at most. More in <a href="#pictures">Pictures</a>.</dd>
       <dt id="hide-results">hide_results:</dt>
@@ -165,6 +169,30 @@ questions:
     <p><b>Pictures cost bandwidth.</b> Every phone downloads every picture. simple_ars keeps each one small, but with many pictures and many phones the total still adds up: use fewer pictures, or a fast network. <code>--check</code> warns when the pictures add up to more than 10 MB.</p>
   </section>
 
+  <section id="info-pages">
+    <h2>Info pages</h2>
+<pre><code>questions:
+  - id: break
+    type: page
+    title: "Break · back at 10:30"
+    text: |
+      - Coffee is in room 204
+      - Restrooms are down the hall
+
+  - id: diagram
+    type: page
+    title: "How the pump works"     # not drawn on a picture page
+    image: figures/my-talk/pump.png</code></pre>
+    <ul class="notes">
+      <li>An info page is a slide for the projector: a break, a section title, a diagram. Phones keep showing the waiting card, with nothing of the page on them. In named files a guest without a name can still type one there.</li>
+      <li><b>Text page:</b> the title, the optional subtitle and the text, with the QR code and [Previous] and [Next]. A page with only a title is a section title. In <code>math: true</code> files, <code>$...$</code> in the title and the text is a formula.</li>
+      <li><b>Picture page:</b> the picture fills the screen, keeping its shape. The buttons, the QR code and the code show for 3 seconds when the page opens, then fade; any mouse move or tap brings them back for 3 seconds. A tap while they are hidden only shows them. The title is not drawn on the screen, but the terminal and the report show it.</li>
+      <li><b>Picture page pictures are never shrunk</b> and go only to the presenter screen, never to phones. Use a picture at the projector's size, about 1920×1080. PNG or JPEG, at most 20 MB. <code>--check</code> shows their total on its own line, for example <code>Info-page pictures: 1, 2.1 MB in all (presenter only, not shrunk)</code>.</li>
+      <li>"Question n of m" counts only choice and text questions. Scoreboards read "Scoreboard" instead, and info pages have no top line.</li>
+      <li>Not allowed on a page: <code>options</code>, <code>answer</code>, <code>select</code>, <code>hide_results</code>, <code>sort_answers</code>, <code>time_limit</code>.</li>
+    </ul>
+  </section>
+
   <section id="math-details">
     <h2>Math formulas</h2>
 <pre><code>math: true
@@ -209,7 +237,7 @@ questions:
       <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-quiz.yaml">sample-quiz.yaml</a></td><td>An anonymous quiz: <code>answer:</code> on choice questions, one of them select-all, with a theme (no logo).</td></tr>
       <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pop-culture.yaml">sample-pop-culture.yaml</a></td><td>A fast quiz night where every question is quick-fire or a speed round.</td></tr>
       <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-math.yaml">sample-math.yaml</a></td><td>A math quiz with <code>math: true</code> formulas.</td></tr>
-      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pictures.yaml">sample-pictures.yaml</a></td><td>A quiz with pictures: a question picture, picture-only options, and text with pictures. Its pictures are in <code>questions/figures/sample-pictures/</code>.</td></tr>
+      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pictures.yaml">sample-pictures.yaml</a></td><td>A quiz with pictures: a question picture, picture-only options, and text with pictures, plus a picture page and a text page. Its pictures are in <code>questions/figures/sample-pictures/</code>.</td></tr>
       <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-math-ee.yaml">sample-math-ee.yaml</a></td><td>A named class quiz: a formula question, circuit pictures with the question and as options, and a scoreboard. Its pictures are in <code>questions/figures/sample-math-ee/</code>.</td></tr>
       <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-classroom.yaml">sample-classroom.yaml</a></td><td>A class you know: named, with <code>name_check: false</code> so names show at once; quiz questions, a word cloud and a scoreboard.</td></tr>
     </table>
@@ -234,6 +262,8 @@ uv run simple-ars questions/my-talk.yaml</code></pre>
       <tr><td><code>answer: "A"</code> when option A is only a picture</td><td>Letters are not option text. <code>answer must be 1–4; picture options are given by number</code>. Write <code>answer: 1</code>.</td></tr>
       <tr><td><code>answer: []</code> or <code>answer: [1, 1]</code></td><td>A list needs at least one option, each only once. <code>answer list must not be empty</code>, <code>answer lists an option twice</code>.</td></tr>
       <tr><td><code>select: many</code> on a text question, or <code>select: all</code></td><td><code>select is only for choice questions</code>, <code>select must be 'many'</code>.</td></tr>
+      <tr><td><code>text</code> and <code>image</code> on the same page</td><td><code>a page has text or image, not both</code>. Make two pages.</td></tr>
+      <tr><td><code>options</code> on a page</td><td><code>pages have no options</code>. For a vote, use <code>type: choice</code>.</td></tr>
       <tr><td><code>type: scoreboard</code> in a file without <code>audience: named</code></td><td><code>scoreboard items need `audience: named` at the top of the file</code></td></tr>
       <tr><td>A key spelled wrong, <code>hide_result: true</code></td><td>Ignored, with the warning <code>question 'x': unknown key 'hide_result' ignored</code>. Read warnings.</td></tr>
       <tr><td>Tabs instead of spaces</td><td>YAML only allows spaces. <code>YAML syntax error (line 5, column 1): …</code></td></tr>

@@ -16,7 +16,7 @@ Every key is also explained, for the presenter, on the website: English https://
 | `language` | no | `en`, `zh-TW` or `bilingual`. Default `bilingual`. Sets the app's fixed text on phones and the projector and the language of AI theme labels. It does not translate the questions: write them in the language of the audience (for `bilingual`, put one language in `title` and the other in `subtitle`). |
 | `audience` | no | `anonymous` (default) or `named`. `audience: named` makes guests type a name (1 to 20 characters) before answering, shows a "Fastest" podium after each question, and allows scoreboards. |
 | `name_check` | no | `true` (default) or `false`, only with `audience: named`. `true`: the AI checks each name, and a name shows on the projector only after its check (a few seconds; longer in Muse). `false`: no check, names show at once; fits a class the presenter knows. In a named file always ask the presenter which they want and write the key either way; never choose for them. Leave it out of anonymous files (there it is ignored with a warning). |
-| `questions` | yes | A list of 1 to 200 questions, in presentation order. |
+| `questions` | yes | A list of 1 to 200 items (questions, scoreboards and info pages), in presentation order. |
 | `theme` | no | Optional look: colors, a font style and a logo. See "Theme" below. Leave it out for the standard look. |
 | `math` | no | `true` or `false` (default). With `math: true`, `$...$` in titles, subtitles and options is a LaTeX formula, e.g. `'Find $\int_0^2 3x^2\,dx$'`; write `\$` for a dollar sign. Write formulas in single quotes or without quotes, never in double quotes. Offer `math: true` when the questions have formulas (math, physics, chemistry); write each formula in LaTeX and check it with `--check`. |
 
@@ -27,16 +27,17 @@ Any other top-level key is ignored with a warning. Do not add one.
 | Key | Required | Rule |
 |---|---|---|
 | `id` | yes | Matches `[a-z0-9-]{1,40}`: lowercase letters, digits and hyphens, at most 40 characters. Unique in the file. Make it from the question in English words (`how-we-met`), even in a Chinese file. |
-| `type` | yes | `choice`, `text` or `scoreboard`. |
-| `title` | yes | The question, 1–200 characters. |
-| `subtitle` | no | At most 200 characters. A hint ("Pick one.", "One sentence.") or a translation. |
-| `options` | `choice` only | A list of 2–8 options. Each is a string of 1–80 characters, `{image: path}` (a picture only) or `{text: "...", image: path}` (text and a picture). Not allowed on `text` or `scoreboard`. See "Pictures". |
-| `image` | no | `choice` or `text` only, never on `scoreboard`. One picture shown with the question: a path to a `.png`, `.jpg` or `.jpeg` file, relative to the question file's folder. See "Pictures". |
-| `hide_results` | no | `true` or `false`. `true` hides the results (the count and bar for each option) until the presenter stops the vote; the options themselves and the total response count stay on the screen. Quiz questions (with `answer`) do the same by themselves. Not allowed on `scoreboard`. |
-| `sort_answers` | no | `text` only, 1–200 characters. An instruction for the AI to order the answers after the vote stops. Two kinds: a pick, `"pick the 3 most innovative answers"` (the picks first, highlighted), or a ranking, `"most practical first"` (all answers numbered). |
-| `time_limit` | no | `choice` or `text` only. Three kinds. **Timed**, one number, `time_limit: 20`: whole seconds to answer, 5–600; the presenter presses Start Vote, a countdown shows on the screen and on phones, and at zero the vote stops by itself. **Quick-fire**, two numbers, `time_limit: [5, 20]`: seconds to read (1–60), then seconds to answer (5–600); the Next button before it says "Next: Quick-fire", pressing it shows the question with a reading countdown, then voting opens and stops by itself. **Speed round**, reading time 0, `time_limit: [0, 20]`: the Next button says "Next: Speed round", so the host can announce it before anyone sees the question, and pressing it opens voting at once. For a speed round use at least 10 seconds to answer: phones need 1–3 seconds to reach a new question, and `--check` warns below 10. Clear Vote on a quick-fire question or speed round runs it again from the start. |
-| `answer` | no | `choice` only. The correct option: its number counting from 1 (`2` is the second option), or its exact text. Makes the question a quiz question. For a select-all question, a list of the correct options, `answer: [1, 3]` (numbers or exact texts, each option at most once, never empty). A list with two or more entries makes the question select-all by itself. |
-| `select` | no | `choice` only; the only value is `many`. `select: many` lets each guest tick every option that applies. More than one `answer` does the same by itself. Points only for exactly the right set. Without `answer` it is a poll ("Which of these tools do you use?"); with a single `answer: 2` the one right set is option 2 alone. Not allowed on `text` or `scoreboard`. |
+| `type` | yes | `choice`, `text`, `scoreboard` or `page` (an info page, see "Info pages"). |
+| `title` | yes | The question, 1–200 characters. On an info page, its heading. |
+| `subtitle` | no | At most 200 characters. A hint ("Pick one.", "One sentence.") or a translation. On a page, only on a text page, never on a picture page. |
+| `options` | `choice` only | A list of 2–8 options. Each is a string of 1–80 characters, `{image: path}` (a picture only) or `{text: "...", image: path}` (text and a picture). Not allowed on `text`, `scoreboard` or `page`. See "Pictures". |
+| `image` | no | `choice`, `text` or `page`, never on `scoreboard`. One picture shown with the question: a path to a `.png`, `.jpg` or `.jpeg` file, relative to the question file's folder. See "Pictures". On a page it is the whole page, see "Info pages". |
+| `text` | no | `page` only. The text of an info page, 1–1000 characters. Line breaks are kept; a line that starts with `- ` is a bullet. Write it as a YAML block (`text: |`). Never together with `image`. |
+| `hide_results` | no | `true` or `false`. `true` hides the results (the count and bar for each option) until the presenter stops the vote; the options themselves and the total response count stay on the screen. Quiz questions (with `answer`) do the same by themselves. Not allowed on `scoreboard` or `page`. |
+| `sort_answers` | no | `text` questions only, 1–200 characters. An instruction for the AI to order the answers after the vote stops. Two kinds: a pick, `"pick the 3 most innovative answers"` (the picks first, highlighted), or a ranking, `"most practical first"` (all answers numbered). |
+| `time_limit` | no | `choice` or `text` only, never on `scoreboard` or `page`. Three kinds. **Timed**, one number, `time_limit: 20`: whole seconds to answer, 5–600; the presenter presses Start Vote, a countdown shows on the screen and on phones, and at zero the vote stops by itself. **Quick-fire**, two numbers, `time_limit: [5, 20]`: seconds to read (1–60), then seconds to answer (5–600); the Next button before it says "Next: Quick-fire", pressing it shows the question with a reading countdown, then voting opens and stops by itself. **Speed round**, reading time 0, `time_limit: [0, 20]`: the Next button says "Next: Speed round", so the host can announce it before anyone sees the question, and pressing it opens voting at once. For a speed round use at least 10 seconds to answer: phones need 1–3 seconds to reach a new question, and `--check` warns below 10. Clear Vote on a quick-fire question or speed round runs it again from the start. |
+| `answer` | no | `choice` only, never on `page`. The correct option: its number counting from 1 (`2` is the second option), or its exact text. Makes the question a quiz question. For a select-all question, a list of the correct options, `answer: [1, 3]` (numbers or exact texts, each option at most once, never empty). A list with two or more entries makes the question select-all by itself. |
+| `select` | no | `choice` only; the only value is `many`. `select: many` lets each guest tick every option that applies. More than one `answer` does the same by itself. Points only for exactly the right set. Without `answer` it is a poll ("Which of these tools do you use?"); with a single `answer: 2` the one right set is option 2 alone. Not allowed on `text`, `scoreboard` or `page`. |
 
 Which timing to suggest: a plain question needs none. Timed (`20`) keeps a talk or quiz moving. Quick-fire (`[5, 20]`) suits quiz rounds where everyone should read first, then answer fast. A speed round (`[0, 20]`) is a race; it fits named party games best, where the fastest guests appear after Stop. In an anonymous file it still works, but no one is named as the fastest. Suggest timing only when the presenter wants it; never add it unasked.
 
@@ -49,6 +50,7 @@ Other facts the presenter may ask about:
 - A select-all question (`select: many` or more than one `answer`): phones show "Select all that apply" (in Chinese in zh-TW files) above tick boxes and a "Send vote" button; the vote is final once sent. On the screen each bar is the share of voters who ticked that option, so the bars can add up to more than 100%. After Stop every correct option is shown green. A point only when a guest ticked exactly the right set: no part points.
 - Points: if any question has an `answer`, points are correct answers only (ties: less total time). Otherwise one point per answered question. Text questions never score.
 - Anonymous files have no scoreboard; each phone shows only its own quiz result.
+- "Question n of m" on the screen counts only `choice` and `text` questions. Scoreboards and info pages get no number: a scoreboard's top line reads "Scoreboard", an info page has none.
 
 ## The three kinds of file
 
@@ -56,11 +58,53 @@ Other facts the presenter may ask about:
 - **Party**: `audience: named`. Guests give a name; choice questions with `answer`, text questions, and `scoreboard` items. Put one scoreboard about halfway and one at the end. Sample: `sample-party.yaml`.
 - **Quiz**: anonymous, choice questions with `answer`. A class or a training check. Sample: `sample-quiz.yaml`. For a math or science class with formulas, add `math: true` (sample: `sample-math.yaml`). With figures or picture options, see "Pictures" (sample: `sample-pictures.yaml`). A class that wants students' names and a scoreboard is named instead (sample: `sample-classroom.yaml`).
 
-A named file without any `answer` is also fine (points for answering), and a talk may have a few `answer` questions.
+A named file without any `answer` is also fine (points for answering), and a talk may have a few `answer` questions. Any kind of file can have info pages.
 
 ## Scoreboards
 
 An item with `type: scoreboard` has only `id`, `type`, `title` and an optional `subtitle`. It shows the top 10 guests when the presenter arrives on it. Scoreboards are allowed only with `audience: named` at the top of the file.
+
+## Info pages
+
+An item with `type: page` is a slide for the projector only: a break, a section title, a diagram. It has `id`, `type`, `title`, and either `text` or `image`, never both. A page with only a title (and an optional `subtitle`) is fine: a section title. Info pages work in every kind of file, named or anonymous.
+
+- **Text page** (`text`): the title, the optional subtitle and the text, with the QR code and the Previous and Next buttons as on other screens. In `math: true` files, `$...$` in the title and the text is a formula.
+- **Picture page** (`image`): the picture fills the screen, keeping its shape. The title is not drawn on the screen; it is shown in the terminal, the report and the "turn your phone sideways" message, so still write a clear one. No `subtitle`. The buttons, the QR code and the code show for 3 seconds when the page opens, then fade, and come back for 3 seconds on any mouse move or tap.
+- Picture page pictures are **never shrunk** and go only to the presenter's screen, as they are. Suggest pictures at the projector's size, about 1920×1080 (16:9). Same files as for pictures: `.png`, `.jpg` or `.jpeg`, at most 20 MB, in `questions/figures/<name>/`.
+- Phones show only the waiting card on a page: no title, text or picture. In a named file a guest without a name can still type one there.
+- Not allowed on a page: `options`, `answer`, `select`, `hide_results`, `sort_answers`, `time_limit`. Nothing is voted on a page, and points ignore it.
+
+A class with a section title, a diagram and a break:
+
+```yaml
+title: "Science Class"
+code: "1234"
+language: en
+
+questions:
+  - id: welcome
+    type: page
+    title: "Water and Pumps"
+    subtitle: "Lesson 4"
+
+  - id: pump
+    type: page
+    title: "How the pump works"
+    image: figures/science-class/pump.png
+
+  - id: guess
+    type: choice
+    title: "Where does the water go in?"
+    options: ["At the top", "At the bottom"]
+    answer: 2
+
+  - id: break
+    type: page
+    title: "Break · back at 10:30"
+    text: |
+      - Water is at the back of the room
+      - Restrooms are down the hall
+```
 
 ## Pictures
 
@@ -81,6 +125,7 @@ Rules:
 - Phones download every picture of the quiz during the talk, one question ahead (the next question's pictures while people answer the current one). Many pictures need a fast network; suggest fewer pictures when there are many.
 - Where you can write files, put the pictures in `questions/figures/<question-file-name-without-.yaml>/` and write paths like `figures/<name>/q3.png`. Never overwrite an existing picture file; pick another name.
 - `uv run simple-ars --check FILE` prints a line such as `pictures: 38 files, 2.4 MB as sent (12 shrunk from 19.6 MB); every phone downloads these during the quiz`, then one line per shrunk picture. Pass that line on to the presenter, with the note about fast networks if the total is large.
+- Info-page pictures are different: phones never download them, and they are not shrunk (see "Info pages").
 
 A quiz with pictures:
 
@@ -183,7 +228,7 @@ Seven samples, each in English and in Traditional Chinese (Taiwan), so fourteen 
 | `sample-pop-culture.zh-TW.yaml` | The same kind of quiz night about Taiwan, in Traditional Chinese (its own questions, not a translation). |
 | `sample-math.yaml` | An anonymous calculus quiz with `math: true`: formulas inside sentences, in a subtitle and as options, `answer` given as a number and as an option's exact text. |
 | `sample-math.zh-TW.yaml` | The same math quiz in Traditional Chinese. |
-| `sample-pictures.yaml` | An anonymous quiz with pictures: a question picture with text options, four picture-only options (`answer` by number), and text-with-picture options next to a text-only one. Its pictures are in `figures/sample-pictures/` next to it. |
+| `sample-pictures.yaml` | An anonymous quiz with pictures: a question picture with text options, four picture-only options (`answer` by number), and text-with-picture options next to a text-only one, plus a picture page and a text page. Its pictures are in `figures/sample-pictures/` next to it. |
 | `sample-pictures.zh-TW.yaml` | The same picture quiz in Traditional Chinese, using the same pictures. |
 | `sample-classroom.yaml` | A class the teacher knows: `audience: named` with `name_check: false` (names show at once), three choice questions with `answer`, timed and quick-fire, a word cloud and a scoreboard at the end. |
 | `sample-classroom.zh-TW.yaml` | The same class review in Traditional Chinese. |
@@ -351,6 +396,24 @@ questions:
 ```
 
 ```yaml
+# wrong: text and image on one page, options on a page
+title: "Science Class"
+code: "1234"
+
+questions:
+  - id: pump
+    type: page
+    title: "How the pump works"
+    text: "Water goes in at the bottom."
+    image: figures/science-class/pump.png
+
+  - id: break
+    type: page
+    title: "Break"
+    options: ["Coffee", "Tea"]
+```
+
+```yaml
 # wrong: an empty answer list, an option listed twice, select on a text question, select other than many
 title: "Quiz"
 code: "1234"
@@ -380,11 +443,11 @@ questions:
     select: all
 ```
 
-The fixes: `code: "0520"`; add `audience: named` or remove the scoreboard; remove `answer` from text questions; ids like `question-one`; 2–8 options; `answer` from 1 to the number of options, or an option's exact text; `accent: "#6b3a5b"` in quotes; `font` is `sans`, `serif` or `rounded`; an `answer` list has at least one entry and each option once (`answer: [1, 3]`); `select` only on `choice` questions and only as `select: many`.
+The fixes: `code: "0520"`; add `audience: named` or remove the scoreboard; remove `answer` from text questions; ids like `question-one`; 2–8 options; `answer` from 1 to the number of options, or an option's exact text; `accent: "#6b3a5b"` in quotes; `font` is `sans`, `serif` or `rounded`; an `answer` list has at least one entry and each option once (`answer: [1, 3]`); `select` only on `choice` questions and only as `select: many`; a page has `text` or `image`, and no `options` (make a vote a `choice` question instead).
 
 ## Checking
 
 `uv run simple-ars --check questions/<name>.yaml` loads the file the same way the app does and exits without starting anything.
 
-- Valid: `OK: questions/<name>.yaml: 6 questions (party, quiz), language en` (the kinds are `talk`, or `party` and/or `quiz`; `, 2 select-all` follows the brackets when the file has select-all questions), then any `  warning: ...` lines. Exit 0. A `pictures:` line follows when the file has pictures. Fix warnings too: most mean a key is ignored; a `time_limit [0, N]` warning means the speed round's answer time is under 10 seconds.
+- Valid: `OK: questions/<name>.yaml: 6 questions (party, quiz), language en` (the kinds are `talk`, or `party` and/or `quiz`; `, 2 select-all` follows the brackets when the file has select-all questions), then any `  warning: ...` lines. Exit 0. The count is only `choice` and `text` questions; scoreboards and info pages are listed after it, for example `8 questions, 2 scoreboards, 3 info pages`. A `pictures:` line follows when the file has pictures, and an `Info-page pictures: 1, 2.1 MB in all (presenter only, not shrunk)` line when it has picture pages. Fix warnings too: most mean a key is ignored; a `time_limit [0, N]` warning means the speed round's answer time is under 10 seconds.
 - Invalid: `Question file ... has errors:` and one `  - ...` line per problem. Exit 2.

@@ -93,7 +93,7 @@ Python dependencies: `fastapi`, `uvicorn[standard]`, `pyyaml`, `segno`, `httpx` 
 ### 4.1 Entities
 
 ```text
-Question    id, type (choice|text|scoreboard), title, subtitle?, options?, answer? (index), hide_results, time_limit? (5–600 s), read_time? (0–60 s, quick-fire only; 0 = no reading state, voting opens at once), sort_answers?
+Question    id, type (choice|text|scoreboard|page), title, subtitle?, text? (page only), image?, options?, answer? (index), hide_results, time_limit? (5–600 s), read_time? (0–60 s, quick-fire only; 0 = no reading state, voting opens at once), sort_answers?
             token = base32(hmac_sha256(run_secret, id))[:8]   # stable per run, unguessable
 Presenter   current_index, session
 Session     id (int, increments per run), question_id, state: idle|reading|voting|stopped,
@@ -179,6 +179,11 @@ questions:
   - id: halftime
     type: scoreboard                   # named files only: title, optional subtitle, nothing else
     title: "Halftime"
+  - id: break
+    type: page                         # info page, projector only: text or image, never both (decisions.md Q54)
+    title: "Break · back at 10:30"
+    text: |                            # 1–1000 chars; line breaks kept, "- " lines are bullets
+      - Coffee is in room 204
 ```
 
 ### 5.2 Validation (startup and every reload)
@@ -189,6 +194,7 @@ questions:
 - `type: choice` requires 2–8 non-empty `options`. `type: text` must not have `options`.
 - `title` is 1–200 characters. `subtitle` is 0–200. Options are 1–80 characters each.
 - `audience` is `anonymous` or `named`; any other value is an error, like `language`. `name_check` is true or false (default true); in an anonymous file it is ignored with a warning. `type: scoreboard` is allowed only when `audience: named`, and takes no `options`, `hide_results` or `sort_answers`.
+- `type: page` (decisions.md Q54) has `text` (1–1000 characters) or `image` (PNG or JPEG, as for pictures), never both ("a page has text or image, not both"), or neither (a section title). `subtitle` only on text pages ("picture pages have no subtitle"). `options`, `answer`, `select`, `hide_results`, `sort_answers` and `time_limit` are errors on a page ("pages have no …"); `text` on any other type is an error ("text is only for pages"). Pages work in anonymous and named files. The engine treats a page like a scoreboard (idle session, only Prev/Next, no points). Page pictures are read once at start, never shrunk, and served only at `/present/page-pic/<name>` with the presenter key; phones get the waiting card and no `next_pictures` for a page. "Question n of m" (`QuestionFile` question number), the terminal status and `--check` count only choice and text questions; `--check` lists scoreboards and info pages after the count and adds an `Info-page pictures:` line.
 - `answer` (choice only) is an integer from 1 to the number of options, or a string equal to one option's exact text; it is stored as a 0-based index. Anything else is an error ("answer must be 1–N or one of the options"); on a text question or a scoreboard, "answer is only for choice questions". A file with any `answer` is a quiz (`QuestionFile.has_quiz`).
 - `answer` may also be a list of such entries (`answer: [1, 3]`): at least one, each option at most once, stored as a sorted tuple (`Question.answers`). A list of two or more makes the question select-all (`Question.multi`); so does `select: many`, with or without `answer`, and then a single `answer` means the one correct set is that option alone. `select` allows only `many` ("select must be 'many'"); `select` or a list `answer` on a text question or scoreboard is an error, and so are "answer list must not be empty" and "answer lists an option twice". `--check` adds ", N select-all" to its OK line (decisions.md Q53).
 - Unknown keys produce a warning, not an error, so a future file still loads on an older build.

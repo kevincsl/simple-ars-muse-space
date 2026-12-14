@@ -12,6 +12,7 @@ A small self-hosted audience response system for talks, classes and meetups of u
 - **Open-text word clouds.** Answers that mean the same thing, in English or Chinese, are grouped by `claude -p` into words for the cloud and broader themes for the side list. Abusive answers are hidden from the projector (you can still see them under [Show answers] → Hidden).
 - **Quizzes.** Put `answer:` on a choice question and it has a correct answer: the projector marks it after Stop, and each phone shows its own result. For a class or a training check; also works in party games.
 - **Select all that apply.** `select: many`, or more than one `answer:` (`answer: [1, 3]`), lets each guest tick every option that applies; a quiz point only for exactly the right set.
+- **Info pages** (`type: page`). A break, a section title or a full-screen slide picture on the projector between questions; phones just wait.
 - **Party games** (`audience: named`). Guests type a name; the projector shows who joined, the fastest guests after each question, and scoreboards that count down to first place. For a wedding, a year-end party or a team night.
 
 **How to use it: [docs/user-manual.md](docs/user-manual.md).** Traditional Chinese: [docs/user-manual.zh-TW.md](docs/user-manual.zh-TW.md). What changed in each version: [CHANGELOG.md](CHANGELOG.md).

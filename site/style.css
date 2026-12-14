@@ -32,10 +32,10 @@ header nav a.coffee:hover { color: #5e3d0b; }
 .lang { font-size: 14px; border: 1px solid var(--line-strong); border-radius: 6px; padding: 3px 10px;
   color: var(--ink); text-decoration: none; background: var(--card); white-space: nowrap; }
 .brand, header nav a { white-space: nowrap; }
-@media (max-width: 1600px) { header nav { gap: 11px; font-size: 14px; } }
-@media (max-width: 1280px) { header nav .sec { display: none; } }
-@media (max-width: 640px) { header.top .wrap, header nav { gap: 12px; } header nav .con { display: none; } }
-@media (max-width: 480px) { header nav .gh { display: none; } header.top .wrap, header nav { gap: 10px; } header nav { font-size: 14px; } }
+@media (max-width: 1400px) { header nav { gap: 13px; font-size: 14px; } }
+@media (max-width: 1200px) { header nav .sec { display: none; } }
+@media (max-width: 640px) { header.top .wrap, header nav { gap: 12px; } }
+@media (max-width: 480px) { header nav .gh, header nav .con { display: none; } header.top .wrap, header nav { gap: 10px; } header nav { font-size: 14px; } }
 @media (max-width: 400px) { .brand { font-size: 15px; } header.top .wrap, header nav { gap: 8px; } header nav { font-size: 13px; } }
 
 /* hero */

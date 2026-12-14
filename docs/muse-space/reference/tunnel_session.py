@@ -282,6 +282,20 @@ def start(yaml_path, title):
     if info.get("presenter_url") and "/present?" in info["presenter_url"]:
         info["presenter_qr_url"] = info["presenter_url"].replace(
             "/present?", "/present/qr?", 1)
+    # The launcher records the tunnel actually in use (TUNNEL_JSON);
+    # copy it into status.json so a running session shows the real
+    # mode — the relay merges {**tunnel_info(), **status}, so this
+    # wins over its pre-session prediction.
+    _tm = re.findall(r"TUNNEL_JSON (\{.*\})", text)
+    if _tm:
+        try:
+            _tunnel = json.loads(_tm[-1])
+            if _tunnel.get("tunnel_mode") in ("pinggy", "pinggy-pro",
+                                              "cloudflare"):
+                info["tunnel_mode"] = _tunnel["tunnel_mode"]
+                info["tunnel_hostname"] = _tunnel.get("tunnel_hostname")
+        except Exception:
+            pass
     status = {"state": "running", "title": title,
               "started_at": time.time(), **info}
     if link_gate:

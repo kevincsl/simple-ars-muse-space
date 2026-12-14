@@ -569,6 +569,19 @@ def main() -> int:
                 summary = _link_gate_summary(attempts, tunnel_attempt, True)
                 engine.publish()  # links reach the log only now
                 published = True
+                # Record the tunnel actually in use for status.json:
+                # tunnel_session copies this into the running status,
+                # which wins over the relay's pre-session prediction.
+                _mode = tunnel_mode()
+                _token_file = (Path.home() / ".config" / "pinggy"
+                               / "token")
+                if (_mode == "pinggy" and _token_file.exists()
+                        and _token_file.read_text().strip()):
+                    _mode = "pinggy-pro"
+                print("TUNNEL_JSON " + json.dumps({
+                    "tunnel_mode": _mode,
+                    "tunnel_hostname": urlparse(url).hostname
+                    if _mode != "pinggy" else None}), flush=True)
                 print("LINK_GATE_JSON " + json.dumps(summary), flush=True)
                 print(f"Link gate: OK host={summary['host']} "
                       f"mode={summary['mode']} version={summary['version']} "

@@ -352,8 +352,11 @@ unverified rather than substituting a local-only check silently.
    session starts, approve it (widest scope / always allow when
    offered): free Pinggy tunnels get a new host:port each session,
    so network permission is asked again, and an unanswered card
-   stalls the start until it times out. The space's starting panel
-   must say so (specification.md, starting panel).
+   stalls the start until it times out. (Pinggy Pro / Cloudflare
+   named tunnel: fixed address, approve once with always-allow.)
+   The space's starting panel must say so, choosing its wording by
+   the relay-reported `tunnel_mode`/`tunnel_hostname`
+   (specification.md, starting panel).
 1b. **Link gate simulated failure**: force the link gate to fail
    (e.g. temporarily point the launcher's link gate at a dead
    URL/port, or stub `/api/echo` to return a wrong nonce for the

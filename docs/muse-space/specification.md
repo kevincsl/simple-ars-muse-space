@@ -331,20 +331,53 @@ UI behavior contract:
   「Simple-ARS 核心版本 1.7.2」 / en "Simple-ARS core 1.7.2".
   Relay unreachable → hide it or show unknown, never break the page.
 - Starting panel (session starting, links not yet published): show
-  a permission hint, because free Pinggy tunnels get a new
-  host:port each session and Muse network permission is asked
-  again; an unanswered card stalls the start until it times out.
-  Wording (zh-TW): 「若出現 Muse 權限卡，請核准（有『一律允許』
-  或較寬範圍時請選它）——免費 Pinggy tunnel 每次 host:port 都
-  不同，未核准前課程無法開始。開課時也會檢查 simple-ars
-  新版本（raw.githubusercontent.com），若出現權限卡請選
-  『一律允許』，之後就不會再問。」 Wording (en): "If a Muse
-  permission card appears, please approve it (choose 'always
-  allow' or the widest scope offered) — free Pinggy tunnels get a
-  new host:port each session, and the class cannot start until you
-  approve. Starting a class also checks for a new simple-ars
-  version (raw.githubusercontent.com); if a permission card
-  appears for it, choose 'always allow' and it will not ask again."
+  a permission hint chosen by tunnel mode. The relay reports the
+  mode before any session starts: `GET /version` and
+  `GET /tunnel/status` both carry `tunnel_mode`
+  (`"pinggy"` / `"pinggy-pro"` / `"cloudflare"`, mirroring the
+  launcher's `ARS_TUNNEL=auto|cloudflare|pinggy` choice) and
+  `tunnel_hostname` (the fixed hostname for a Cloudflare named
+  tunnel, else null). "Cloudflare" is reported only when the
+  launcher would actually use it —
+  `cf_tunnel.cloudflare_diagnosis() == "configured"` (config +
+  credentials file + cloudflared binary), honoring
+  `ARS_TUNNEL=auto|cloudflare|pinggy` — never merely because a
+  hostname line exists, so a half-set-up named tunnel isn't
+  reported as Cloudflare while the class runs on free Pinggy http.
+  The launcher records its actual `tunnel_mode`/`tunnel_hostname`
+  in the running `status.json` (TUNNEL_JSON log line after the link
+  gate), and the relay merges `{**tunnel_info(), **status}`, so a
+  running session shows the tunnel really in use. An unanswered
+  card stalls the start until it times out, in every mode.
+  - Free Pinggy (`"pinggy"`): a new host:port each session, so
+    Muse network permission is asked again. Wording (zh-TW):
+    「若出現 Muse 權限卡，請核准（有『一律允許』或較寬範圍時請選它）——免費 Pinggy tunnel 每次 host:port 都不同，未核准前課程無法開始。開課時也會檢查 simple-ars 新版本（raw.githubusercontent.com），若出現權限卡請選『一律允許』，之後就不會再問。」
+    Wording (en): "If a Muse permission card appears, please
+    approve it (choose 'always allow' or the widest scope offered)
+    — free Pinggy tunnels get a new host:port each session, and the
+    class cannot start until you approve. Starting a class also
+    checks for a new simple-ars version (raw.githubusercontent.com);
+    if a permission card appears for it, choose 'always allow' and
+    it will not ask again."
+  - Fixed address (`"pinggy-pro"` / `"cloudflare"`): approve once
+    with "always allow"; the fixed address won't ask again.
+    Wording (zh-TW, Cloudflare):
+    「若出現 Muse 權限卡，請核准並選『一律允許』或較寬範圍——本場次使用固定網址 <tunnel_hostname>（Cloudflare tunnel），授權一次後之後開課不再跳卡。開課時也會檢查 simple-ars 新版本（raw.githubusercontent.com），若出現權限卡請選『一律允許』。」
+    Wording (en, Cloudflare): "If a Muse permission card appears,
+    please approve it and choose 'always allow' or the widest scope
+    offered — this class uses the fixed address <tunnel_hostname>
+    (Cloudflare tunnel), so after one approval later classes won't
+    ask again. Starting a class also checks for a new simple-ars
+    version (raw.githubusercontent.com); if a permission card
+    appears for it, choose 'always allow'."
+    Pinggy Pro wording is the same with "Pinggy Pro" and no
+    hostname: zh-TW 「本場次使用 Pinggy Pro 固定網址，授權一次後之後開課不再跳卡」/ en "this class uses a fixed Pinggy Pro
+    address, so after one approval later classes won't ask again".
+    Cloudflare with no known hostname (`tunnel_hostname` null):
+    same fixed-address wording without naming one — zh-TW
+    「本場次使用 Cloudflare tunnel 固定網址，授權一次後之後開課不再跳卡」/ en "this class uses a fixed Cloudflare tunnel
+    address, so after one approval later classes won't ask again"
+    (full sentences otherwise identical, zh-TW and en in step).
   The space cannot read Muse's permission grants, so this hint
   cannot be hidden conditionally; it lives only in the starting
   panel. The engine's update check is silent when GitHub is
@@ -356,7 +389,17 @@ UI behavior contract:
   (whole minutes/seconds, never fractional seconds), and stop
   button. Never show an expiry countdown: free Pinggy tunnels last
   about 60 minutes, but Pinggy Pro has no fixed session expiry, so
-  elapsed time is the one display that is correct for both. It must **not** show a
+  elapsed time is the one display that is correct for both.
+  Note for Muse: a from-scratch teacher starts on free Pinggy
+  http URLs; once they later provide a Cloudflare named tunnel (or
+  Pinggy Pro), every URL the space shows switches to the fixed
+  https address and the wording switches with it — never leave
+  http wording, plaintext warnings, or the free-Pinggy permission
+  hint in place after the switch.
+  Any http/https hint follows `tunnel_mode`: free Pinggy is plain
+  http (unencrypted — say so, and any copy-the-URL guidance keeps
+  http); Pinggy Pro and Cloudflare are fixed https addresses, so
+  no plaintext warning and https wording instead. It must **not** show a
   student QR code or join code. Below the presenter button, show
   the clickable presenter URL, the **presenter phone QR link**
   (`presenter_qr_url`, 1.7.1 — opens a page with a QR code the
@@ -459,6 +502,12 @@ or `{ "action": "stop", "requested_at": ... }`.
   "link_gate": { "ok": true, "mode": "ok", "version": "1.5.1",
     "post_verified": true, "fallback": false,
     "tunnel_attempts": 1, "attempts": [ ... ] } }
+{ "state": "running", "title": "...", "started_at": ...,   // fixed address
+  "tunnel_mode": "cloudflare", "tunnel_hostname": "vote.example.site",
+  "presenter_url": "https://vote.example.site/present?key=...",
+  "presenter_qr_url": "https://vote.example.site/present/qr?key=...",
+  "audience_url": "https://vote.example.site/join?code=9214",
+  "code": "9214", "ai_ready": true, "link_gate": { ... } }
 { "state": "stopping", "requested_at": ... }
 { "state": "idle", "stopped_at": ...,
   "export": ".../exports/simple-ars-<run>.zip",

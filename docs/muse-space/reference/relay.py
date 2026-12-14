@@ -122,6 +122,41 @@ def engine_version() -> str:
         return _ENGINE_VERSION
     return "unknown"
 
+def tunnel_info() -> dict:
+    """Current tunnel mode for the space's starting/running wording.
+
+    {"tunnel_mode": "pinggy"|"pinggy-pro"|"cloudflare",
+     "tunnel_hostname": fixed hostname or None}
+    Uses the launcher's own check — cf_tunnel.cloudflare_diagnosis()
+    == "configured" (config + credentials file + cloudflared binary),
+    honoring ARS_TUNNEL=auto|cloudflare|pinggy — so a half-set-up
+    named tunnel is not reported as Cloudflare while the class runs
+    on free Pinggy http. A running session's status.json carries the
+    launcher-recorded mode/hostname and wins over this prediction
+    (merge {**tunnel_info(), **status})."""
+    mode = os.environ.get("ARS_TUNNEL", "auto").lower()
+    if mode != "pinggy":
+        try:
+            import sys
+            if str(WORKDIR) not in sys.path:
+                sys.path.insert(0, str(WORKDIR))
+            from cf_tunnel import cloudflare_diagnosis, CF_CONFIG
+            if cloudflare_diagnosis() == "configured":
+                m = re.search(r"hostname:\s*([A-Za-z0-9.-]+)",
+                              CF_CONFIG.read_text())
+                return {"tunnel_mode": "cloudflare",
+                        "tunnel_hostname": m.group(1) if m else None}
+        except Exception:
+            pass
+        if mode == "cloudflare":
+            # Forced but not usable: launcher will fail loudly; do not
+            # claim a fixed address that does not exist.
+            return {"tunnel_mode": "cloudflare", "tunnel_hostname": None}
+    token_file = Path.home() / ".config" / "pinggy" / "token"
+    if token_file.exists() and token_file.read_text().strip():
+        return {"tunnel_mode": "pinggy-pro", "tunnel_hostname": None}
+    return {"tunnel_mode": "pinggy", "tunnel_hostname": None}
+
 
 # --- asset store (pictures + logos, content-addressed) --------------------
 
@@ -1205,7 +1240,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/healthz":
                 return self._send(200, {"ok": True})
             if self.path == "/version":
-                return self._send(200, {"version": engine_version()})
+                return self._send(200, {"version": engine_version(), **tunnel_info()})
             if self.path == "/tunnel/status":
                 status = _read("status.json") or {"state": "idle"}
                 # The engine's update check runs in the background and
@@ -1224,7 +1259,7 @@ class Handler(BaseHTTPRequestHandler):
                         status = {**status, "update_available": {
                             "current": found["current"],
                             "latest": found["latest"]}}
-                return self._send(200, status)
+                return self._send(200, {**tunnel_info(), **status})
             if self.path == "/ai/status":
                 status = _read("ai-status.json") or {"state": "idle"}
                 # A proposal with pictures carries assets:

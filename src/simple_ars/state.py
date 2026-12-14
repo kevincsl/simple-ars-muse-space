@@ -64,6 +64,7 @@ class Vote:
     ip: str | None = None
     option: int | None = None
     text: str | None = None
+    options: list[int] | None = None  # select-all questions only: the ticked options, sorted
 
 
 @dataclass
@@ -91,7 +92,7 @@ class Session:
             "stopped_at": self.stopped_at,
             "deadline": self.deadline,
             "opens_at": self.opens_at,
-            "votes": [vars(v) for v in self.votes.values()],
+            "votes": [_vote_dict(v) for v in self.votes.values()],
             "hidden_terms": sorted(self.hidden_terms),
             "grouping": self.grouping,
             "ai_failures": self.ai_failures,
@@ -118,6 +119,14 @@ class Session:
         for v in d.get("votes", []):
             s.votes[v["device_id"]] = Vote(**v)
         return s
+
+
+def _vote_dict(v: Vote) -> dict:
+    """A vote as stored in state.json; `options` only for select-all votes, so other votes stay as before."""
+    d = dict(vars(v))
+    if d["options"] is None:
+        del d["options"]
+    return d
 
 
 def make_token(run_secret: bytes, question_id: str) -> str:
@@ -285,9 +294,15 @@ class Engine:
 
     @staticmethod
     def _votes_fit(s: Session, q: Question) -> bool:
+        if q.type == "choice" and q.multi:
+            return all(v.text is None and v.option is None and isinstance(v.options, list) and v.options
+                       and all(isinstance(o, int) and not isinstance(o, bool) and 0 <= o < len(q.options)
+                               for o in v.options)
+                       for v in s.votes.values())
         if q.type == "choice":
-            return all(v.text is None and isinstance(v.option, int) and 0 <= v.option < len(q.options) for v in s.votes.values())
-        return all(v.option is None and isinstance(v.text, str) for v in s.votes.values())
+            return all(v.text is None and v.options is None and isinstance(v.option, int)
+                       and 0 <= v.option < len(q.options) for v in s.votes.values())
+        return all(v.option is None and v.options is None and isinstance(v.text, str) for v in s.votes.values())
 
     def _new_session(self) -> None:
         q = self.current
@@ -321,7 +336,13 @@ class Engine:
             [[s.id, s.question_id, q.type if q else "", q.title if q else "", s.started_at, s.stopped_at or "",
               reason, len(s.votes), detail]],
         )
-        if q is not None and q.type == "choice":
+        if q is not None and q.type == "choice" and q.multi:
+            rows = [[s.id, s.question_id, v.at, v.device_id, "; ".join(q.options[o] for o in v.options), "", "", "",
+                     "", self._typed_name(v.device_id), seconds_between(s.started_at, v.at),
+                     ";".join(str(o + 1) for o in v.options),
+                     "" if not q.is_quiz else "yes" if q.is_correct(None, v.options) else "no"]
+                    for v in s.votes.values() if v.options and all(0 <= o < len(q.options) for o in v.options)]
+        elif q is not None and q.type == "choice":
             rows = [[s.id, s.question_id, v.at, v.device_id, q.options[v.option], "", "", "", "",
                      self._typed_name(v.device_id), seconds_between(s.started_at, v.at), v.option + 1,
                      "" if q.answer is None else "yes" if v.option == q.answer else "no"]
@@ -563,6 +584,7 @@ class Engine:
         device_id: str,
         session_id: Any,
         option: Any = None,
+        options: Any = None,
         text: Any = None,
         ip: str | None = None,
     ) -> None:
@@ -578,12 +600,20 @@ class Engine:
             raise VoteError("name_required")
         if not self.device_limiter.allow(device_id) or (ip and not self.ip_limiter.allow(ip)):
             raise VoteError("rate_limited")
-        if q.type == "choice":
-            if not isinstance(option, int) or isinstance(option, bool) or not 0 <= option < len(q.options):
+        if q.type == "choice" and q.multi:
+            if (option is not None or text is not None or not isinstance(options, list)
+                    or not 1 <= len(options) <= len(q.options)
+                    or any(not isinstance(o, int) or isinstance(o, bool) or not 0 <= o < len(q.options) for o in options)
+                    or len(set(options)) != len(options)):
+                raise VoteError("invalid")
+            vote = Vote(device_id=device_id, at=now_iso(), ip=ip, options=sorted(options))
+        elif q.type == "choice":
+            if (options is not None or not isinstance(option, int) or isinstance(option, bool)
+                    or not 0 <= option < len(q.options)):
                 raise VoteError("invalid")
             vote = Vote(device_id=device_id, at=now_iso(), ip=ip, option=option)
         else:
-            if not isinstance(text, str):
+            if options is not None or not isinstance(text, str):
                 raise VoteError("invalid")
             cleaned = clean_text(text)
             if not 1 <= len(cleaned) <= TEXT_MAX:
@@ -592,9 +622,12 @@ class Engine:
         if device_id in s.votes:
             raise VoteError("already_voted")
         s.votes[device_id] = vote
-        self.sink.event(
-            "vote", session_id=s.id, question_id=q.id, device_id=device_id, ip=ip, option=vote.option, text=vote.text
-        )
+        if vote.options is not None:
+            self.sink.event("vote", session_id=s.id, question_id=q.id, device_id=device_id, ip=ip, options=vote.options)
+        else:
+            self.sink.event(
+                "vote", session_id=s.id, question_id=q.id, device_id=device_id, ip=ip, option=vote.option, text=vote.text
+            )
         self._changed()
 
     def set_name(self, device_id: str, raw: Any, *, ip: str | None = None) -> str:
@@ -645,7 +678,7 @@ class Engine:
     def ranking(self) -> list[dict]:
         if self._ranking is None or self._ranking[0] != self.v:
             ids = {q.id for q in self.qfile.questions if q.type != "scoreboard"}
-            answers = ({q.id: q.answer for q in self.qfile.questions if q.answer is not None}
+            answers = ({q.id: q.answers if q.multi else q.answer for q in self.qfile.questions if q.is_quiz}
                        if self.qfile.has_quiz else None)
             rows = self.players.ranking(ids, answers)
             for place, row in enumerate(rows, 1):
@@ -657,17 +690,32 @@ class Engine:
     def quiz_result(self, q: Question, device_id: str) -> dict | None:
         """This device's result for a quiz question, once the round is stopped; else None."""
         s = self.session
-        if q.answer is None or s is None or s.question_id != q.id or s.state != "stopped":
+        if not q.is_quiz or s is None or s.question_id != q.id or s.state != "stopped":
             return None
         v = s.votes.get(device_id)
-        answered = v is not None and v.option is not None
-        result = {"answered": answered, "correct": answered and v.option == q.answer,
-                  "seconds": seconds_between(s.started_at, v.at) if answered and s.started_at else None,
-                  "answer": q.options[q.answer]}
-        if q.lettered:
-            result["letter"] = letter(q.answer)
-        if self.qfile.math:
-            result["answer_rich"] = self.qfile.rich_of(q.options[q.answer])
+        answered = v is not None and (v.options if q.multi else v.option) is not None
+        result = {"answered": answered, "correct": answered and q.is_correct(v.option, v.options),
+                  "seconds": seconds_between(s.started_at, v.at) if answered and s.started_at else None}
+        if q.multi:
+            result["answer"] = ", ".join(self._lettered(q, j) for j in q.answers)
+            if self.qfile.math:
+                rich: list[dict] = []
+                for j in q.answers:
+                    if rich:
+                        rich.append({"t": ", "})
+                    if q.lettered and j in q.picture_only:
+                        rich.append({"t": letter(j)})
+                        continue
+                    if q.lettered:
+                        rich.append({"t": f"{letter(j)} · "})
+                    rich += self.qfile.rich_of(q.options[j]) or []
+                result["answer_rich"] = rich
+        else:
+            result["answer"] = q.options[q.answer]
+            if q.lettered:
+                result["letter"] = letter(q.answer)
+            if self.qfile.math:
+                result["answer_rich"] = self.qfile.rich_of(q.options[q.answer])
         if self.named:
             row = next((r for r in self.ranking() if r["device_id"] == device_id), None)
             if row is not None:
@@ -675,13 +723,24 @@ class Engine:
                 result["points"] = row["points"]
         return result
 
+    @staticmethod
+    def _lettered(q: Question, j: int) -> str:
+        """An option as named in a select-all quiz result: "A · Red" when lettered, just "C" if picture-only."""
+        if not q.lettered:
+            return q.options[j]
+        return letter(j) if j in q.picture_only else f"{letter(j)} · {q.options[j]}"
+
     # ---- results ---------------------------------------------------------
 
     def results(self, s: Session, q: Question) -> dict:
         if q.type == "choice":
             counts = [0] * len(q.options)
             for v in s.votes.values():
-                if v.option is not None and 0 <= v.option < len(counts):
+                if v.options is not None:
+                    for o in v.options:
+                        if 0 <= o < len(counts):
+                            counts[o] += 1
+                elif v.option is not None and 0 <= v.option < len(counts):
                     counts[v.option] += 1
             return {"counts": counts}
         texts = self.text_answers(s)

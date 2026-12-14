@@ -863,3 +863,153 @@ def test_names_csv_says_off_with_name_check_off(engine_no_check, sink):
     e.shutdown()
     header, *rows = sink.files["names.csv"]
     assert [(r[2], r[3]) for r in rows] == [("Amy", "off")]
+
+
+# ---- select-all questions ----
+
+def test_multi_vote_counts(engine_multi):
+    e = engine_multi
+    act(e, "start")
+    vote(e, "d1", options=[2, 0])
+    vote(e, "d2", options=[2])
+    vote(e, "d3", options=[0, 1, 2])
+    s = e.session
+    assert e.results(s, e.current) == {"counts": [2, 1, 3]}
+    assert len(s.votes) == 3
+    assert s.votes["d1"].options == [0, 2]  # stored sorted
+
+
+@pytest.mark.parametrize("kw", [
+    {"options": []}, {"options": [0, 0]}, {"options": [True]}, {"options": ["0"]}, {"options": [0, 9]},
+    {"options": [-1]}, {"options": (0, 1)}, {"options": [0, 1, 2, 3]}, {"option": 0}, {"option": 0, "options": [0]},
+    {"text": "hi"},
+])
+def test_multi_vote_rejects_bad_payloads(engine_multi, kw):
+    e = engine_multi
+    act(e, "start")
+    with pytest.raises(VoteError) as ei:
+        vote(e, "d1", **kw)
+    assert ei.value.code == "invalid"
+    assert not e.session.votes
+
+
+def test_single_vote_rejects_options(engine):
+    act(engine, "start")
+    for kw in ({"options": [0]}, {"option": 0, "options": [0]}):
+        with pytest.raises(VoteError) as ei:
+            vote(engine, "d1", **kw)
+        assert ei.value.code == "invalid"
+    assert not engine.session.votes
+
+
+def test_multi_vote_event_and_csv(engine_multi_quiz, sink):
+    e = engine_multi_quiz
+    act(e, "start")
+    vote(e, "d1", options=[2, 0])
+    vote(e, "d2", options=[0])
+    ev = [x for x in sink.events if x["type"] == "vote"]
+    assert ev[0]["options"] == [0, 2] and "option" not in ev[0]
+    act(e, "stop"); act(e, "clear")
+    rows = {r[3]: r for r in sink.csv["answers.csv"]}
+    assert rows["d1"][4] == "Red; Blue" and rows["d1"][11] == "1;3" and rows["d1"][12] == "yes"
+    assert rows["d2"][4] == "Red" and rows["d2"][11] == "1" and rows["d2"][12] == "no"
+    session_row = sink.csv["sessions.csv"][-1]
+    assert session_row[7] == 2 and session_row[8] == "Red: 2; Green: 0; Blue: 1"
+
+
+def test_single_vote_event_and_csv_unchanged(engine_quiz, sink):
+    e = engine_quiz
+    act(e, "start")
+    vote(e, "d1", option=1)
+    ev = [x for x in sink.events if x["type"] == "vote"][0]
+    assert ev["option"] == 1 and "text" in ev and "options" not in ev
+    act(e, "stop"); act(e, "clear")
+    row = sink.csv["answers.csv"][0]
+    assert row[4] == "B" and row[11] == 2 and row[12] == "yes"
+
+
+def test_state_json_has_no_options_key_for_single_choice(engine, engine_multi):
+    act(engine, "start")
+    vote(engine, "d1", option=0)
+    for v in engine.session.to_dict()["votes"]:
+        assert "options" not in v
+    assert set(engine.sink.snapshot["session"]["votes"][0]) == {"device_id", "at", "ip", "option", "text"}
+    act(engine_multi, "start")
+    vote(engine_multi, "d1", options=[1])
+    assert engine_multi.session.to_dict()["votes"][0]["options"] == [1]
+
+
+def test_multi_records_carry_options(engine_multi):
+    e = engine_multi
+    act(e, "start")
+    vote(e, "d1", options=[0, 2])
+    act(e, "stop")
+    entry = e.players.records["q1"]["entries"]["d1"]
+    assert entry["options"] == [0, 2] and entry["option"] is None
+
+
+def test_single_records_have_no_options_key(engine):
+    named_round(engine, ("d1", 1))
+    assert set(engine.players.records["q1"]["entries"]["d1"]) == {"option", "seconds"}
+
+
+def test_multi_ranking_uses_exact_set(sink):
+    from conftest import MULTI_QUIZ, make_engine
+    e = make_engine(MULTI_QUIZ.replace("language: en\n", "language: en\naudience: named\n"), sink)
+    for d, n in (("d1", "Amy"), ("d2", "Bo")):
+        e.set_name(d, n)
+    act(e, "start")
+    vote(e, "d1", options=[0, 2])
+    vote(e, "d2", options=[0, 1, 2])
+    act(e, "stop")
+    points = {r["device_id"]: r["points"] for r in e.ranking()}
+    assert points == {"d1": 1, "d2": 0}
+
+
+def _multi_stopped(e, *who):
+    act(e, "start")
+    for d, opts in who:
+        vote(e, d, options=opts)
+    act(e, "stop")
+
+
+def test_quiz_result_multi(engine_multi_quiz):
+    e = engine_multi_quiz
+    _multi_stopped(e, ("d1", [0]), ("d2", [0, 2]))
+    r = e.quiz_result(e.current, "d1")
+    assert r["answered"] is True and r["correct"] is False and r["answer"] == "Red, Blue"
+    assert "letter" not in r and "answer_rich" not in r
+    assert e.quiz_result(e.current, "d2")["correct"] is True
+    r = e.quiz_result(e.current, "d9")
+    assert r["answered"] is False and r["correct"] is False and r["answer"] == "Red, Blue"
+
+
+def test_quiz_result_multi_lettered(sink):
+    from dataclasses import replace
+
+    from conftest import MULTI_QUIZ, make_engine
+    from simple_ars.questions import parse_questions
+    qf = parse_questions(MULTI_QUIZ)[0]
+    q1 = replace(qf.questions[0], options=("Red", "Green", "C"), option_images=(None, None, None), picture_only=(2,))
+    qf = replace(qf, questions=(q1, *qf.questions[1:]))
+    e = Engine(qf, run_secret=b"s" * 32, presenter_key="k" * 24, sink=sink)
+    e.start(); e.action("next", None)
+    _multi_stopped(e, ("d1", [0, 2]))
+    r = e.quiz_result(e.current, "d1")
+    assert r["correct"] is True and r["answer"] == "A · Red, C" and "letter" not in r
+
+
+def test_quiz_result_multi_math(sink):
+    from conftest import MULTI_QUIZ, make_engine
+    e = make_engine(MULTI_QUIZ.replace("language: en\n", "language: en\nmath: true\n"), sink)
+    _multi_stopped(e, ("d1", [0]))
+    r = e.quiz_result(e.current, "d1")
+    assert r["answer_rich"] == [{"t": "Red"}, {"t": ", "}, {"t": "Blue"}]
+
+
+def test_fastest_multi_exact_only(engine_multi_quiz):
+    e = engine_multi_quiz
+    _multi_stopped(e, ("d1", [0, 2]), ("d2", [0]), ("d3", [0, 1, 2]), ("d4", [2, 0]))
+    q = e.current
+    got = e.players.fastest(e.session, 5, correct=lambda v: q.is_correct(v.option, v.options))
+    assert [d for d, _ in got] == ["d1", "d4"]

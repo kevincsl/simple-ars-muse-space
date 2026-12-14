@@ -579,8 +579,9 @@ def presenter_payload(engine: Engine, store: PictureStore) -> dict:
         if not ((q.hide_results or quiz) and s.state == "voting"):  # idle/reading: empty results
             session["results"] = engine.results(s, q)
         if engine.named and s.state == "stopped" and q.type in ("choice", "text"):
+            correct = (lambda v: q.is_correct(v.option, v.options)) if q.is_quiz else None
             session["fastest"] = [{"name": engine.display(d), "seconds": sec}
-                                  for d, sec in engine.players.fastest(s, 5, option=q.answer)]
+                                  for d, sec in engine.players.fastest(s, 5, correct=correct)]
     extra: dict = {}
     if q.type == "scoreboard":
         extra["scoreboard"] = [{"place": r["place"], "name": r["name"], "points": r["points"], "seconds": r["seconds"]}

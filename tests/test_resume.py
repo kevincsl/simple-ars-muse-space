@@ -11,7 +11,7 @@ from simple_ars.questions import parse_questions
 from simple_ars.state import Engine, make_token
 from simple_ars.storage import NullStorage, RunStorage, latest_run
 
-from conftest import NAMED, QUICK, SAMPLE, TIMED
+from conftest import MULTI, NAMED, QUICK, SAMPLE, TIMED
 
 
 def act(e, action):
@@ -74,6 +74,42 @@ def test_resume_when_options_changed_drops_votes(engine):
     e, where = restart(engine, SAMPLE.replace("options: [A, B, C]", "options: [A, B]"))
     assert e.current.id == "q1" and e.session.state == "idle" and not e.session.votes
     assert e.session.id == engine.session.id + 1
+    assert "votes were not kept" in where
+
+
+def test_resume_old_votes_without_options(engine):
+    act(engine, "start")
+    vote(engine, "d1", option=2)
+    snap_votes = engine.sink.snapshot["session"]["votes"]
+    assert "options" not in snap_votes[0]  # today's state.json format
+    e, where = restart(engine)
+    v = e.session.votes["d1"]
+    assert (v.option, v.options, e.session.state) == (2, None, "voting")
+    assert where == "question 1 of 3, voting, 1 vote"
+
+
+def test_resume_multi_vote_round_trips_options(engine_multi):
+    act(engine_multi, "start")
+    vote(engine_multi, "d1", options=[2, 0])
+    e, where = restart(engine_multi, MULTI)
+    v = e.session.votes["d1"]
+    assert (v.option, v.options) == (None, [0, 2])
+    assert where == "question 1 of 3, voting, 1 vote"
+    vote(e, "d2", options=[1])
+    assert e.results(e.session, e.current) == {"counts": [1, 1, 1]}
+
+
+def test_reload_single_to_multi_ends_round(engine):
+    text = SAMPLE.replace("options: [A, B, C]", "options: [A, B, C]\n    select: many")
+    act(engine, "start")
+    vote(engine, "d1", option=1)
+    e, where = restart(engine, text)
+    assert e.current.multi and e.session.state == "idle" and not e.session.votes
+    assert "votes were not kept" in where
+    act(e, "start")
+    vote(e, "d1", options=[0, 1])
+    e2, where = restart(e, SAMPLE)
+    assert e2.session.state == "idle" and not e2.session.votes
     assert "votes were not kept" in where
 
 

@@ -6,11 +6,12 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
+from collections.abc import Callable
 from datetime import datetime
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from .state import Session
+    from .state import Session, Vote
 
 NAME_MAX = 20
 
@@ -19,6 +20,21 @@ def seconds_between(start_iso: str, at_iso: str) -> float:
     """Seconds from start to at (server timestamps), to the millisecond, never negative."""
     delta = datetime.fromisoformat(at_iso) - datetime.fromisoformat(start_iso)
     return max(0.0, round(delta.total_seconds(), 3))
+
+
+def _entry(v: Vote, started_at: str) -> dict:
+    """A record entry; `options` only for select-all votes, so other records stay as before."""
+    seconds = seconds_between(started_at, v.at)
+    if v.options is None:
+        return {"option": v.option, "seconds": seconds}
+    return {"option": v.option, "options": list(v.options), "seconds": seconds}
+
+
+def _matches(entry: dict, answer: int | tuple[int, ...]) -> bool:
+    if isinstance(answer, tuple):
+        options = entry.get("options")
+        return options is not None and tuple(sorted(options)) == answer
+    return entry["option"] == answer
 
 
 @dataclass
@@ -93,18 +109,18 @@ class Players:
             "session_id": s.id,
             "started_at": s.started_at,
             "stopped_at": s.stopped_at,
-            "entries": {d: {"option": v.option, "seconds": seconds_between(s.started_at, v.at)}
-                        for d, v in s.votes.items()},
+            "entries": {d: _entry(v, s.started_at) for d, v in s.votes.items()},
         }
         return True
 
     def drop_record(self, question_id: str) -> None:
         self.records.pop(question_id, None)
 
-    def ranking(self, question_ids: set[str], answers: dict[str, int] | None = None) -> list[dict]:
+    def ranking(self, question_ids: set[str], answers: dict[str, int | tuple[int, ...]] | None = None) -> list[dict]:
         """Rows sorted best first. Without `answers`: one point per question answered, ties by total time.
-        With `answers` ({question id: correct option}): one point per correct answer, ties by the total time
-        of the correct answers, then by questions answered."""
+        With `answers` ({question id: correct option, or a tuple of the correct options of a select-all
+        question, matched exactly}): one point per correct answer, ties by the total time of the correct
+        answers, then by questions answered."""
         rows: dict[str, dict] = {}
         for qid, rec in self.records.items():
             if qid not in question_ids:
@@ -116,18 +132,19 @@ class Players:
                 if not answers:
                     row["points"] += 1
                     row["seconds"] = round(row["seconds"] + entry["seconds"], 3)
-                elif qid in answers and entry["option"] == answers[qid]:
+                elif qid in answers and _matches(entry, answers[qid]):
                     row["correct"] += 1
                     row["points"] += 1
                     row["seconds"] = round(row["seconds"] + entry["seconds"], 3)
         return sorted(rows.values(), key=lambda r: (-r["points"], r["seconds"], -r["answered"], r["device_id"]))
 
-    def fastest(self, s: Session, n: int = 5, option: int | None = None) -> list[tuple[str, float]]:
-        """The n fastest votes of this round (optionally only for one option), fastest first."""
+    def fastest(self, s: Session, n: int = 5, *, correct: Callable[[Vote], bool] | None = None
+                ) -> list[tuple[str, float]]:
+        """The n fastest votes of this round (optionally only those `correct` accepts), fastest first."""
         if s.started_at is None:
             return []
         times = [(d, seconds_between(s.started_at, v.at)) for d, v in s.votes.items()
-                 if option is None or v.option == option]
+                 if correct is None or correct(v)]
         return sorted(times, key=lambda t: (t[1], t[0]))[:n]
 
     def to_dict(self) -> dict:

@@ -111,6 +111,31 @@ def engine_quiz_named(sink):
     return e
 
 
+MULTI = SAMPLE.replace("    options: [A, B, C]\n", "    options: [Red, Green, Blue]\n    select: many\n")
+MULTI_QUIZ = MULTI.replace("    select: many\n", "    answer: [1, 3]\n")
+
+
+def make_engine(text, sink):
+    """An engine for a question file text, standing on q1."""
+    e = Engine(parse_questions(text)[0], run_secret=b"s" * 32, presenter_key="k" * 24, sink=sink)
+    e.public_url = "http://test.local"
+    e.start()
+    e.action("next", None)
+    return e
+
+
+@pytest.fixture
+def engine_multi(sink):
+    """q1 is a select-all question with options Red, Green, Blue."""
+    return make_engine(MULTI, sink)
+
+
+@pytest.fixture
+def engine_multi_quiz(sink):
+    """q1 is a select-all quiz question; the correct set is Red and Blue (0-based (0, 2))."""
+    return make_engine(MULTI_QUIZ, sink)
+
+
 class FakeClock:
     """A controllable clock for timed questions: advance it with `.advance(seconds)`."""
 

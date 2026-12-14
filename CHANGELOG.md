@@ -6,6 +6,8 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+- Choice questions can be select-all: with `select: many`, or more than one `answer:` (`answer: [1, 3]`), each guest ticks every option that applies and presses Send vote. Each bar shows the share of voters who ticked it, and a quiz point needs exactly the right set. The quiz samples, the question-file pages and the question-making skill explain it.
+
 ## 1.7.2 — 2026-12-14
 
 ### New

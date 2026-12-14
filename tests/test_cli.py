@@ -41,7 +41,7 @@ def test_check_ok_party_quiz(capsys):
     assert _run_check(["--check", "questions/sample-party.yaml"]) == 0
     assert "(party, quiz)" in capsys.readouterr().out
     assert _run_check(["--check", "questions/sample-quiz.zh-TW.yaml"]) == 0
-    assert "5 questions (quiz), language zh-TW" in capsys.readouterr().out
+    assert "6 questions (quiz), 1 select-all, language zh-TW" in capsys.readouterr().out
 
 
 def test_check_warning_still_ok(tmp_path, capsys):

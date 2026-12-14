@@ -192,7 +192,8 @@ def test_quiz_sample_loads(path):
     assert qf.has_quiz
     assert not qf.named
     assert not any(q.type == "scoreboard" for q in qf.questions)
-    assert all(q.answer is not None for q in qf.questions)
+    assert all(q.is_quiz for q in qf.questions)
+    assert sum(q.multi for q in qf.questions) == 1
     assert warnings == []
 
 

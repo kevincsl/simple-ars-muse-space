@@ -43,7 +43,7 @@ Ask one question per message, in this order:
 1. What the event is: a talk, a party game or a quiz (see "The three kinds of file" in rules.md).
 2. The four settings from "Four settings first" (audience, language, look, anything in particular), one per message, skipping any already answered. Do not ask the language again later.
 3. The title, an optional subtitle, and a session code. Keep a code they give; otherwise propose a 4-digit one and say so.
-4. The questions, one at a time: the question, choice or open text, the options, and for a party or quiz the correct answer.
+4. The questions, one at a time: the question, choice or open text, for a choice question whether guests pick one or tick all that apply, the options, and for a party or quiz the correct answer, or answers.
 5. For a party: where the scoreboards go (suggest one halfway and one at the end).
 
 ## The presenter's own questions
@@ -57,11 +57,11 @@ Their wording is never changed silently. Their own text stays in their language 
 
 ## Drafting from a topic, slides, a PDF or notes
 
-You may draft questions from material they give you. Prefer questions the audience can answer in seconds on a phone: short titles, 2 to 5 options, an open text question for opinions. The presenter reviews and edits before anything is saved. When a question you take needs a figure from the material, cut it out as in "Pictures from a quiz sheet or document".
+You may draft questions from material they give you. Prefer questions the audience can answer in seconds on a phone: short titles, 2 to 5 options, an open text question for opinions. When several options can be right, make it a select-all question (`answer: [1, 3]`, or `select: many` for a poll with no right answer) and say so in the summary; otherwise keep one answer. A select-all quiz question scores only an exact match, so keep its options few and clear. The presenter reviews and edits before anything is saved. When a question you take needs a figure from the material, cut it out as in "Pictures from a quiz sheet or document".
 
 ## Facts about real people
 
-Never invent a correct answer about a real person (a couple, a colleague, a team). You may suggest question ideas ("Where did they first meet?"), but ask the presenter for the options and the answer. If they don't know yet, leave `answer` out and tell them. For general-knowledge quizzes, use only answers you are sure of, and point out any you are unsure about.
+Never invent a correct answer about a real person (a couple, a colleague, a team), and never invent the correct set of a select-all question about them ("Which of these does Ben like?"). You may suggest question ideas ("Where did they first meet?"), but ask the presenter for the options and the answer, or answers. If they don't know yet, leave `answer` out and tell them. For general-knowledge quizzes, use only answers you are sure of, and point out any you are unsure about.
 
 ## Language
 
@@ -122,9 +122,9 @@ Show the presenter the file as plain text, not YAML, and ask if it is right:
 
 - Title, subtitle, code, language, audience (anonymous or named), and for a named file the name check (on or off).
 - The look, if they chose one, in plain words with the hex codes: `Accent: deep blue #1f4e79 · Background: white #ffffff · Font: sans · Logo: logos/acme.png`. Otherwise "Look: default".
-- Each question in order: its type, title, options, and which option is correct (if any), marked with the word "(correct)", not a symbol or emoji. Scoreboards as "Scoreboard: <title>".
+- Each question in order: its type, title, options, and which option is correct (if any), marked with the word "(correct)", not a symbol or emoji. For a select-all question say "choice, select all that apply" and mark every correct option. Scoreboards as "Scoreboard: <title>".
 
-After the summary, add one reminder line: if they want a time limit on some questions (`time_limit`, for example 20 seconds), or quick-fire questions (`time_limit: [read, answer]`, for example `[5, 20]`: 5 seconds to read, then voting opens and stops by itself), speed rounds (`[0, 20]`: no reading time, the host can announce "next is a speed round"), results hidden until Stop (`hide_results`), AI sorting of text answers (`sort_answers`), or other per-question settings, they can tell you and you will add them.
+After the summary, add one reminder line: if they want a time limit on some questions (`time_limit`, for example 20 seconds), or quick-fire questions (`time_limit: [read, answer]`, for example `[5, 20]`: 5 seconds to read, then voting opens and stops by itself), speed rounds (`[0, 20]`: no reading time, the host can announce "next is a speed round"), select-all questions where guests tick every option that applies (`select: many`, or a list of answers), results hidden until Stop (`hide_results`), AI sorting of text answers (`sort_answers`), or other per-question settings, they can tell you and you will add them.
 
 Save only after they agree.
 

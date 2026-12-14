@@ -168,6 +168,8 @@ questions:
     time_limit: 20                     # optional, choice and text only: whole seconds, 5–600 (§4.3)
     # time_limit: [5, 20]              # quick-fire: seconds to read (0–60), then to answer (5–600)
     answer: 2                          # optional, choice only: 1-based option number or exact option text (quiz, §5.2)
+    # answer: [1, 3]                   # select-all: a list of correct options (two or more entries make it select-all)
+    # select: many                     # optional, choice only: select-all with or without answer (§5.2)
     sort_answers: "pick the 3 most innovative answers"   # optional, text only, 1–200 chars (§8.8)
     cloud_language: bilingual          # optional, text only; default = language
   - id: bubble
@@ -188,6 +190,7 @@ questions:
 - `title` is 1–200 characters. `subtitle` is 0–200. Options are 1–80 characters each.
 - `audience` is `anonymous` or `named`; any other value is an error, like `language`. `name_check` is true or false (default true); in an anonymous file it is ignored with a warning. `type: scoreboard` is allowed only when `audience: named`, and takes no `options`, `hide_results` or `sort_answers`.
 - `answer` (choice only) is an integer from 1 to the number of options, or a string equal to one option's exact text; it is stored as a 0-based index. Anything else is an error ("answer must be 1–N or one of the options"); on a text question or a scoreboard, "answer is only for choice questions". A file with any `answer` is a quiz (`QuestionFile.has_quiz`).
+- `answer` may also be a list of such entries (`answer: [1, 3]`): at least one, each option at most once, stored as a sorted tuple (`Question.answers`). A list of two or more makes the question select-all (`Question.multi`); so does `select: many`, with or without `answer`, and then a single `answer` means the one correct set is that option alone. `select` allows only `many` ("select must be 'many'"); `select` or a list `answer` on a text question or scoreboard is an error, and so are "answer list must not be empty" and "answer lists an option twice". `--check` adds ", N select-all" to its OK line (decisions.md Q53).
 - Unknown keys produce a warning, not an error, so a future file still loads on an older build.
 - Error messages name the question `id` (or index) and the field.
 
@@ -245,7 +248,9 @@ All JSON. Audience endpoints set the device cookie ([§7](#7-device-identity)). 
 
 `GET /api/current` → `{"token": "...", "title": "..."} | {"token": null}`. Used by the landing page, polled every 2s. It also carries `next_pictures`/`next_key` (as above), and when the request has no device id it makes one, sets the `ars_did` cookie and returns it as `device` so the page keeps its localStorage copy.
 
-`POST /api/q/{token}/vote` body `{"session_id": 17, "option": 2}` or `{"session_id": 17, "text": "..."}`
+`POST /api/q/{token}/vote` body `{"session_id": 17, "option": 2}`, `{"session_id": 17, "options": [0, 2]}` (select-all questions only) or `{"session_id": 17, "text": "..."}`
+
+A select-all question carries `multi: true` in the question JSON (phone and presenter; absent otherwise, so other questions' JSON is unchanged). It takes only `options`: 1 to N entries, each in range, no duplicates, stored sorted; a single `option` sent to it is `invalid`, and a non-select-all question refuses `options`. The `vote` event and `state.json` carry `options` instead of `option`. Counts are per option, and `count` is the number of voters, so the bars can add up to more than 100%. A quiz point needs the ticked set to equal the answer set exactly (decisions.md Q53).
 
 | Reply | When |
 |---|---|
@@ -253,7 +258,7 @@ All JSON. Audience endpoints set the device cookie ([§7](#7-device-identity)). 
 | `409 {"error": "already_voted"}` | this device already voted in this session |
 | `409 {"error": "not_open"}` | session not in voting, or question not current |
 | `409 {"error": "stale_session"}` | `session_id` isn't the live one; the client reloads its state |
-| `400 {"error": "invalid"}` | option out of range, text empty or over 140 chars after trimming |
+| `400 {"error": "invalid"}` | option out of range, `options` empty, repeated or on the wrong kind of question, text empty or over 140 chars after trimming |
 | `400 {"error": "no_device"}` | no cookie and no `X-ARS-Device` header ([§7](#7-device-identity)) |
 
 ### 6.3 Presenter API
@@ -491,7 +496,7 @@ Clicking a cloud word (Voting or Stopped) hides it immediately. A small "Hidden:
 | Status | Content |
 |---|---|
 | idle | title, subtitle, options greyed out, "Waiting for the presenter to open voting" |
-| voting, not voted | **choice:** full-width option cards (min 56 px tall). Tap one to select (blue-400 border), then **[Send vote]**. **text:** textarea with live counter `0/140`, then **[Send]**. |
+| voting, not voted | **choice:** full-width option cards (min 56 px tall). Tap one to select (blue-400 border), then **[Send vote]**. A select-all question shows "Select all that apply" / 「可複選」 above the options and makes them tick boxes; [Send vote] stays disabled until one is ticked. **text:** textarea with live counter `0/140`, then **[Send]**. |
 | voting, voted | "Vote received. Thank you." |
 | stopped | "Voting is closed." |
 | not_current | "This question is not open right now." |

@@ -7,7 +7,7 @@
 # 每個設定的說明：https://samsonchen.github.io/simple-ars/zh-tw/question-file.html
 
 title: "消防安全小測驗"
-subtitle: "五題，每題一分鐘"
+subtitle: "六題，每題一分鐘"
 code: "0610"            # 場次代碼，每個畫面都會顯示
 language: zh-TW         # en | zh-TW | bilingual（中英並列）
 
@@ -59,6 +59,17 @@ questions:
       - "走樓梯"
     answer: 2
     time_limit: [5, 20] # 快問快答：閱讀 5 秒，作答 20 秒
+
+  - id: keep-clear
+    type: choice
+    title: "下列哪些地方或設備前面絕對不能堆放雜物？"
+    options:
+      - "逃生出口與安全梯"
+      - "滅火器"
+      - "影印機"
+      - "火警警報按鈕"
+    answer: [1, 2, 4]   # 不只一個答案：手機可複選；全部選對（不多不少）才得分
+    time_limit: 30      # 秒；時間到自動停止投票
 
   - id: extinguisher
     type: choice

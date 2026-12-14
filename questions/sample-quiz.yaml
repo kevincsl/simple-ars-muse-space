@@ -7,7 +7,7 @@
 # Every key explained: https://samsonchen.github.io/simple-ars/question-file.html
 
 title: "Safety Training Check"
-subtitle: "Five questions about fire safety"
+subtitle: "Six questions about fire safety"
 code: "0610"            # session code, shown on every screen
 language: en            # en | zh-TW (Traditional Chinese) | bilingual (both on every screen)
 
@@ -59,6 +59,17 @@ questions:
       - "The stairs"
     answer: 2
     time_limit: [5, 20] # quick-fire: 5 s to read, then 20 s to answer
+
+  - id: keep-clear
+    type: choice
+    title: "Which of these must never be blocked?"
+    options:
+      - "Fire exits"
+      - "Fire extinguishers"
+      - "The printer"
+      - "Alarm buttons"
+    answer: [1, 2, 4]   # more than one answer: guests tick all that apply; a point only for exactly these
+    time_limit: 30      # seconds; the vote stops by itself
 
   - id: drill
     type: choice

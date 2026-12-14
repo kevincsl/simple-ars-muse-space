@@ -35,7 +35,8 @@ Any other top-level key is ignored with a warning. Do not add one.
 | `hide_results` | no | `true` or `false`. `true` hides the results (the count and bar for each option) until the presenter stops the vote; the options themselves and the total response count stay on the screen. Quiz questions (with `answer`) do the same by themselves. Not allowed on `scoreboard`. |
 | `sort_answers` | no | `text` only, 1–200 characters. An instruction for the AI to order the answers after the vote stops. Two kinds: a pick, `"pick the 3 most innovative answers"` (the picks first, highlighted), or a ranking, `"most practical first"` (all answers numbered). |
 | `time_limit` | no | `choice` or `text` only. Three kinds. **Timed**, one number, `time_limit: 20`: whole seconds to answer, 5–600; the presenter presses Start Vote, a countdown shows on the screen and on phones, and at zero the vote stops by itself. **Quick-fire**, two numbers, `time_limit: [5, 20]`: seconds to read (1–60), then seconds to answer (5–600); the Next button before it says "Next: Quick-fire", pressing it shows the question with a reading countdown, then voting opens and stops by itself. **Speed round**, reading time 0, `time_limit: [0, 20]`: the Next button says "Next: Speed round", so the host can announce it before anyone sees the question, and pressing it opens voting at once. For a speed round use at least 10 seconds to answer: phones need 1–3 seconds to reach a new question, and `--check` warns below 10. Clear Vote on a quick-fire question or speed round runs it again from the start. |
-| `answer` | no | `choice` only. The correct option: its number counting from 1 (`2` is the second option), or its exact text. Makes the question a quiz question. |
+| `answer` | no | `choice` only. The correct option: its number counting from 1 (`2` is the second option), or its exact text. Makes the question a quiz question. For a select-all question, a list of the correct options, `answer: [1, 3]` (numbers or exact texts, each option at most once, never empty). A list with two or more entries makes the question select-all by itself. |
+| `select` | no | `choice` only; the only value is `many`. `select: many` lets each guest tick every option that applies. More than one `answer` does the same by itself. Points only for exactly the right set. Without `answer` it is a poll ("Which of these tools do you use?"); with a single `answer: 2` the one right set is option 2 alone. Not allowed on `text` or `scoreboard`. |
 
 Which timing to suggest: a plain question needs none. Timed (`20`) keeps a talk or quiz moving. Quick-fire (`[5, 20]`) suits quiz rounds where everyone should read first, then answer fast. A speed round (`[0, 20]`) is a race; it fits named party games best, where the fastest guests appear after Stop. In an anonymous file it still works, but no one is named as the fastest. Suggest timing only when the presenter wants it; never add it unasked.
 
@@ -45,6 +46,7 @@ Other facts the presenter may ask about:
 
 - Audience text answers are up to 140 characters. The word cloud groups them with AI.
 - A quiz question hides its results while voting; after the vote stops the correct option is shown green.
+- A select-all question (`select: many` or more than one `answer`): phones show "Select all that apply" (in Chinese in zh-TW files) above tick boxes and a "Send vote" button; the vote is final once sent. On the screen each bar is the share of voters who ticked that option, so the bars can add up to more than 100%. After Stop every correct option is shown green. A point only when a guest ticked exactly the right set: no part points.
 - Points: if any question has an `answer`, points are correct answers only (ties: less total time). Otherwise one point per answered question. Text questions never score.
 - Anonymous files have no scoreboard; each phone shows only its own quiz result.
 
@@ -175,7 +177,7 @@ Seven samples, each in English and in Traditional Chinese (Taiwan), so fourteen 
 | `sample.zh-TW.yaml` | The same talk in Traditional Chinese. |
 | `sample-party.yaml` | A wedding game: `audience: named`, quiz answers, a text question, two scoreboards, a theme with a logo, one timed question (`time_limit: 20`) and one quick-fire question (`[5, 20]`). |
 | `sample-party.zh-TW.yaml` | The same party game in Traditional Chinese. |
-| `sample-quiz.yaml` | An anonymous training check: five choice questions with `answer`, a theme without a logo, and all three timing kinds: timed (`20`), quick-fire (`[5, 20]`) and a speed round (`[0, 20]`). |
+| `sample-quiz.yaml` | An anonymous training check: six choice questions with `answer`, one of them select-all (`answer: [1, 2, 4]`), a theme without a logo, and all three timing kinds: timed (`20`), quick-fire (`[5, 20]`) and a speed round (`[0, 20]`). |
 | `sample-quiz.zh-TW.yaml` | The same quiz in Traditional Chinese. |
 | `sample-pop-culture.yaml` | A named pop-culture quiz night (happy US moments, 1995–2005): every question quick-fire (`[3, 10]`) or a speed round (`[0, 15]`), a word cloud, two scoreboards, a theme without a logo. |
 | `sample-pop-culture.zh-TW.yaml` | The same kind of quiz night about Taiwan, in Traditional Chinese (its own questions, not a translation). |
@@ -273,6 +275,27 @@ questions:
     title: "During a fire, which way do you leave?"
     options: ["The lift", "The stairs"]
     answer: 2
+
+  - id: keep-clear
+    type: choice
+    title: "Which of these must never be blocked?"
+    options: ["Fire exits", "Fire extinguishers", "The printer", "Alarm buttons"]
+    answer: [1, 2, 4]   # select-all: a point only for ticking exactly these three
+```
+
+A select-all poll with no right answer, in a talk:
+
+```yaml
+title: "Team Tools"
+code: "0315"
+language: en
+
+questions:
+  - id: tools
+    type: choice
+    title: "Which of these tools do you use?"
+    options: ["Email", "Chat", "Video calls", "Shared documents"]
+    select: many
 ```
 
 ## Common mistakes
@@ -327,11 +350,41 @@ questions:
     title: "Best moment this year?"
 ```
 
-The fixes: `code: "0520"`; add `audience: named` or remove the scoreboard; remove `answer` from text questions; ids like `question-one`; 2–8 options; `answer` from 1 to the number of options, or an option's exact text; `accent: "#6b3a5b"` in quotes; `font` is `sans`, `serif` or `rounded`.
+```yaml
+# wrong: an empty answer list, an option listed twice, select on a text question, select other than many
+title: "Quiz"
+code: "1234"
+
+questions:
+  - id: q1
+    type: choice
+    title: "Which are prime numbers?"
+    options: ["2", "4", "5"]
+    answer: []
+
+  - id: q2
+    type: choice
+    title: "Which are fruits?"
+    options: ["Apple", "Carrot", "Pear"]
+    answer: [1, 3, "Apple"]
+
+  - id: q3
+    type: text
+    title: "Your favorite fruit?"
+    select: many
+
+  - id: q4
+    type: choice
+    title: "Which do you use?"
+    options: ["Email", "Chat"]
+    select: all
+```
+
+The fixes: `code: "0520"`; add `audience: named` or remove the scoreboard; remove `answer` from text questions; ids like `question-one`; 2–8 options; `answer` from 1 to the number of options, or an option's exact text; `accent: "#6b3a5b"` in quotes; `font` is `sans`, `serif` or `rounded`; an `answer` list has at least one entry and each option once (`answer: [1, 3]`); `select` only on `choice` questions and only as `select: many`.
 
 ## Checking
 
 `uv run simple-ars --check questions/<name>.yaml` loads the file the same way the app does and exits without starting anything.
 
-- Valid: `OK: questions/<name>.yaml: 6 questions (party, quiz), language en` (the kinds are `talk`, or `party` and/or `quiz`), then any `  warning: ...` lines. Exit 0. A `pictures:` line follows when the file has pictures. Fix warnings too: most mean a key is ignored; a `time_limit [0, N]` warning means the speed round's answer time is under 10 seconds.
+- Valid: `OK: questions/<name>.yaml: 6 questions (party, quiz), language en` (the kinds are `talk`, or `party` and/or `quiz`; `, 2 select-all` follows the brackets when the file has select-all questions), then any `  warning: ...` lines. Exit 0. A `pictures:` line follows when the file has pictures. Fix warnings too: most mean a key is ignored; a `time_limit [0, N]` warning means the speed round's answer time is under 10 seconds.
 - Invalid: `Question file ... has errors:` and one `  - ...` line per problem. Exit 2.

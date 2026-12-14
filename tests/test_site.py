@@ -58,12 +58,25 @@ def test_home_pages_link_reference():
 @pytest.mark.parametrize("home", [SITE / "index.html", SITE / "zh-tw" / "index.html"])
 def test_home_pages_have_question_file_section(home):
     html = home.read_text(encoding="utf-8")
-    assert '<section id="question-file">' in html
-    assert 'href="#question-file"' in html  # in the top menu
+    assert '<section id="question-file">' in html  # no longer in the top menu (Samson, 2026-12-14)
     section = html[html.index('<section id="question-file">'):]
     section = section[:section.index("</section>")]
     assert 'href="question-file.html"' in section
     assert "math: true" in html  # math formulas are mentioned on the home page
+
+
+@pytest.mark.parametrize("home", [SITE / "index.html", SITE / "zh-tw" / "index.html"])
+def test_home_pages_link_console(home):
+    html = home.read_text(encoding="utf-8")
+    assert '<section id="console">' in html
+    assert 'href="console.html"' in html and 'href="console-quick-start.html"' in html
+
+
+def test_every_page_has_menu_button():
+    assert (SITE / "menu.js").exists()
+    for page in [*SITE.glob("*.html"), *(SITE / "zh-tw").glob("*.html")]:
+        html = page.read_text(encoding="utf-8")
+        assert '<nav id="site-nav">' in html and 'class="menu-btn"' in html and "menu.js" in html, page.name
 
 
 def test_reference_explains_shrinking():

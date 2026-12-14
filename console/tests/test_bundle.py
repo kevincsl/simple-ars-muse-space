@@ -139,3 +139,18 @@ def test_export_zip_runs_in_engine(store, tmp_path):
     r = subprocess.run([sys.executable, "-m", "simple_ars", "--check", str(out / f"{stem}.yaml")],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_damaged_zip_refused(store):
+    entries = {"a.yaml": QUESTIONS.format(stem="a"), "figures/a/a.png": PNG}
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
+        for n, d in entries.items():
+            zf.writestr(n, d)
+    raw = bytearray(buf.getvalue())
+    at = raw.index(PNG) + 20
+    raw[at] ^= 0xFF
+    with pytest.raises(ImportRefused):
+        import_file(store, "a.zip", bytes(raw))
+    assert store._stems() == set()
+    assert list(store.root.iterdir()) == [store.root / "sets"]

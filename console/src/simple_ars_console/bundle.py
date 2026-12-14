@@ -7,6 +7,7 @@ import shutil
 import stat
 import tempfile
 import zipfile
+import zlib
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -36,7 +37,10 @@ def import_file(store: SetStore, filename: str, raw: bytes) -> ImportResult:
     if suffix in (".yaml", ".yml"):
         old_stem, text, files = Path(name).stem, _decode(raw), {}
     elif suffix == ".zip":
-        old_stem, text, files = _read_zip(raw)
+        try:
+            old_stem, text, files = _read_zip(raw)
+        except (zipfile.BadZipFile, zlib.error, RuntimeError, NotImplementedError, EOFError):
+            raise ImportRefused("this zip is damaged or uses an unsupported feature") from None
     else:
         raise ImportRefused("only .yaml, .yml and .zip files can be imported")
     store._sets.mkdir(parents=True, exist_ok=True)

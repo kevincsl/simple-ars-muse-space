@@ -47,11 +47,13 @@ If students are on the same Wi-Fi as your computer, you can choose **Same Wi-Fi 
 
 ## 5. AI (optional)
 
-With an AI, the console can write question sets for you, group word cloud answers, and check guest names. Install one of these and sign in once, then press **Check again** in the **Write with AI** tab:
+With an AI, the console can write question sets for you, group word cloud answers, and check guest names. Install one of these and sign in once:
 
 - [Claude Code](https://claude.com/product/claude-code) (recommended). It can also read pictures and PDFs when writing questions.
-- [Antigravity](https://antigravity.google) from Google.
-- An API key from Anthropic or an OpenAI-compatible service: enter it under **Settings** → **AI API settings**.
+- Gemini through [Antigravity](https://antigravity.google) from Google.
+- An API key from Anthropic or an OpenAI-compatible service.
+
+Then open **Settings** → **AI**, choose the AI (for an API key, also fill in its fields), and press **Save**. Until you choose, the console uses Claude Code if it works, then Gemini, then the API key. Press **Check again** after installing.
 
 Without an AI, everything else works: you make and edit sets yourself, import question files, and run classes. Word clouds show the answers as typed, and guest names are shown as typed.
 

@@ -47,11 +47,13 @@ macOS：
 
 ## 5. AI（選用）
 
-有 AI 的話，主控台可以幫你寫題組、把文字雲的答案分組，以及檢查來賓的名字。安裝下面其中一個並登入一次，再到「AI 出題」分頁按「重新檢查」：
+有 AI 的話，主控台可以幫你寫題組、把文字雲的答案分組，以及檢查來賓的名字。安裝下面其中一個並登入一次：
 
 - [Claude Code](https://claude.com/product/claude-code)（建議）。出題時也能讀圖片和 PDF。
-- Google 的 [Antigravity](https://antigravity.google)。
-- Anthropic 或 OpenAI 相容服務的 API 金鑰：到「設定」→「AI API 設定」填入。
+- 透過 Google 的 [Antigravity](https://antigravity.google) 使用 Gemini。
+- Anthropic 或相容 OpenAI 的服務的 API 金鑰。
+
+接著打開「設定」→「AI」，選擇要用的 AI（使用 API 金鑰時也要填好欄位），再按「儲存」。還沒選擇之前，主控台會先用可以使用的 Claude Code，再來是 Gemini，然後是 API 金鑰。安裝好後按「重新檢查」。
 
 沒有 AI，其他功能都能用：自己製作和編輯題組、匯入題目檔、帶領上課。文字雲會照學生輸入的樣子顯示答案，來賓名字也照輸入的樣子顯示。
 

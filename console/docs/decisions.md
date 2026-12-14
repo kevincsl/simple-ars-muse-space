@@ -9,3 +9,4 @@ Console decisions only. The core's decisions are in `../../docs/decisions.md` an
 | C3 | Closing the console stops a running class. | The engine runs as the console's child process; no orphans left behind. |
 | C4 | Never updates itself. | Updates are the teacher's choice. |
 | C5 | Own project, own lock file. | Keeps the core's `pyproject.toml` and `uv.lock` unchanged. |
+| C6 | Added 2026-12-14 (Samson): the AI is chosen in Settings from Claude Code, Gemini (Antigravity), API key or No AI; Claude Code first by default; an explicit choice is never replaced by another AI. | The teacher decides which AI is used; a silent switch would send work to an AI they did not choose. |

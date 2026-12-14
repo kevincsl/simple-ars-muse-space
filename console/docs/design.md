@@ -99,7 +99,7 @@ simple-ars/
       app.py               FastAPI app, loopback only
       sets.py              set store: YAML files + pictures, backups
       classrun.py          start/stop the engine, link gate, results
-      aidetect.py          find the AI to use
+      aidetect.py          check which AIs work, pick the one to use
       aiq.py               AI proposals (create / modify a set)
       i18n.py + static/i18n/{en,zh-TW}.json
       static/              index.html, console.css, console.js (no build step)
@@ -134,21 +134,29 @@ The core wheel still contains only `src/simple_ars`.
 
 ### 6.2 AI detection (`aidetect.py`)
 
-Order, first that passes wins:
+Order used until the teacher chooses in Settings (first that passes wins):
 
 1. Claude Code: `claude` found on PATH (and the usual Windows/macOS install places), and one tiny `claude -p`
    call with the JSON schema returns valid structured output.
-2. Antigravity: `agy` found and the engine's own self-test passes.
+2. Gemini (Antigravity): `agy` found and the engine's own self-test passes.
 3. API settings: `SIMPLE_ARS_AI_*` in the data folder's `.env` (editable in the console's settings page) →
-   `--ai openai` or `--ai anthropic`, tested with one tiny call.
+   `--ai openai` or `--ai anthropic` (the service chosen in Settings, else from the service address), tested
+   with one tiny call.
 4. None: the engine runs with `--ai none` (core addition C, §7): raw word clouds, names as typed, no
    sorting, no AI calls. AI question writing is off: in its place the AI area shows a short note ("AI
    question writing needs an AI on this computer"), a "How to add an AI" link, a "Check again" button, and
    a line saying a set can also be written with the make-ars-questions skill in claude.ai and imported.
 
-Runs once at console start and again from a "Check again" button, not before every class. The result and a
-menu to pick another available AI are shown on the main page. The chosen AI is passed to the engine as
-`--ai …` and used for proposals. A plain "How to add an AI" page (both languages) explains the options.
+Runs once at console start and again from a "Check again" button, not before every class. The teacher
+chooses the AI in Settings from four options that are always shown: Claude Code (recommended), Gemini
+(Antigravity), API key (Anthropic or an OpenAI-compatible service, with its fields), or No AI, each with a
+status from detection (Ready / Not found on this computer / Not set up / the test's failure). Until a choice
+is saved (`settings.ai` null), the order above picks the AI and the card marks it "(chosen automatically)".
+A saved choice that is not ready is never replaced by another AI: the AI in use is none (the engine gets
+`--ai none`, AI question writing is off) and Settings and the AI area say that the chosen AI is not ready.
+The AI area shows the AI in use and a "Change the AI in Settings" button. The AI in use is passed to the
+engine as `--ai …` and used for proposals. A plain "How to add an AI" page (both languages) explains the
+options.
 
 ### 6.3 AI proposals (`aiq.py`)
 
@@ -237,7 +245,7 @@ Quick starts (`console/docs/quick-start.md`, `quick-start.zh-TW.md`, also in the
 extract first (Windows: right-click → Extract All; not a OneDrive-synced folder), the one-time security
 prompts (Windows SmartScreen: More info → Run anyway; macOS: right-click → Open, or Privacy & Security →
 Open Anyway), what installs itself (uv, Python, packages), what the console downloads (cloudflared), and the
-optional AI (Claude Code recommended, then Antigravity, then an API key) with links to official install pages.
+optional AI (Claude Code recommended, then Gemini (Antigravity), then an API key) with links to official install pages.
 
 Update notice: the console checks the newest console release on GitHub at start (silent on failure, off by
 setting) and shows "a newer version is available, download it"; it never updates itself.

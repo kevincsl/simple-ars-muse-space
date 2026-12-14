@@ -166,7 +166,14 @@ def main(argv: list[str] | None = None) -> None:
         kinds = [k for k, on in (("party", qfile.named), ("quiz", qfile.has_quiz)) if on] or ["talk"]
         n_multi = sum(q.multi for q in qfile.questions)
         select_all = f", {n_multi} select-all" if n_multi else ""
-        print(f"OK: {args.questions}: {len(qfile.questions)} questions ({', '.join(kinds)}){select_all}, "
+        n_score = sum(q.type == "scoreboard" for q in qfile.questions)
+        n_page = sum(q.type == "page" for q in qfile.questions)
+        counts = f"{qfile.question_count} questions"
+        if n_score:
+            counts += f", {n_score} scoreboard{'s' if n_score != 1 else ''}"
+        if n_page:
+            counts += f", {n_page} info page{'s' if n_page != 1 else ''}"
+        print(f"OK: {args.questions}: {counts} ({', '.join(kinds)}){select_all}, "
               f"language {qfile.language}")
         if picture_line:
             print(picture_line)

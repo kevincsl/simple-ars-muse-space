@@ -596,3 +596,81 @@ def test_is_correct():
     assert s.is_correct(1, None) and not s.is_correct(0, None)
     n = Question(id="n", type="choice", title="T", options=("a", "b"), multi=True)
     assert not n.is_correct(None, []) and not n.is_correct(0, None)
+
+
+# --- info pages (type: page) ---
+
+def _page(extra="", head="title: X\n"):
+    return head + "questions:\n  - {id: p, type: page, title: P" + extra + "}\n"
+
+
+def test_page_text():
+    qf, _ = parse_questions('title: X\nquestions:\n  - id: p\n    type: page\n    title: P\n'
+                            '    text: "Coffee in 204\\n- Room A\\n- Room B"\n')
+    assert qf.questions[0].text_lines == ((False, "Coffee in 204"), (True, "Room A"), (True, "Room B"))
+
+
+def test_page_text_keeps_blank_lines():
+    qf, _ = parse_questions('title: X\nquestions:\n  - id: p\n    type: page\n    title: P\n'
+                            '    text: |\n      One\n\n      Two\n')
+    assert qf.questions[0].text_lines == ((False, "One"), (False, ""), (False, "Two"))
+
+
+def test_page_image(tmp_path):
+    from conftest import write_png
+    write_png(tmp_path / "fig.png")
+    qf, _ = parse_questions(_page(", image: fig.png"), base_dir=tmp_path)
+    assert qf.questions[0].image is not None and qf.questions[0].type == "page"
+
+
+@pytest.mark.parametrize(
+    "extra, needle",
+    [
+        (", text: hi, image: fig.png", "text or image, not both"),
+        (", text: " + "x" * 1001, "text must be 1–1000 characters"),
+        (", text: ''", "text must be 1–1000 characters"),
+        (", subtitle: S, image: fig.png", "picture pages have no subtitle"),
+        (", options: [a, b]", "pages have no options"),
+        (", answer: 1", "pages have no answer"),
+        (", select: many", "pages have no select"),
+        (", hide_results: true", "pages have no hide_results"),
+        (", sort_answers: by length", "pages have no sort_answers"),
+        (", time_limit: 30", "pages have no time_limit"),
+    ],
+)
+def test_page_errors(tmp_path, extra, needle):
+    from conftest import write_png
+    write_png(tmp_path / "fig.png")
+    with pytest.raises(QuestionFileError) as ei:
+        parse_questions(_page(extra), base_dir=tmp_path)
+    assert needle in "\n".join(ei.value.errors)
+
+
+def test_text_on_a_choice_question_is_an_error():
+    assert "text is only for pages" in errs(
+        "title: X\nquestions:\n  - {id: a, type: choice, title: T, options: [x, y], text: hi}\n")
+
+
+def test_page_subtitle_ok_on_a_text_page():
+    qf, _ = parse_questions(_page(", subtitle: S, text: hi"))
+    assert qf.questions[0].subtitle == "S"
+
+
+def test_page_math_lines():
+    qf, _ = parse_questions(_page(r", text: 'Area is $x^2$ here'", head="title: X\nmath: true\n"))
+    line = qf.questions[0].text_lines[0][1]
+    rich = qf.rich_of(line)
+    assert rich and any(seg.get("t") != line or len(rich) > 1 for seg in rich)
+    assert rich != [{"t": line}]
+
+
+def test_number_of():
+    qf, _ = parse_questions(
+        "title: X\naudience: named\nquestions:\n"
+        "  - {id: a, type: choice, title: A, options: [x, y]}\n"
+        "  - {id: s, type: scoreboard, title: S}\n"
+        "  - {id: t, type: text, title: T}\n"
+        "  - {id: p, type: page, title: P}\n"
+        "  - {id: c, type: choice, title: C, options: [x, y]}\n")
+    assert [qf.number_of(i) for i in range(5)] == [1, None, 2, None, 3]
+    assert qf.question_count == 3

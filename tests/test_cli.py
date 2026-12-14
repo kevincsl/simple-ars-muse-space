@@ -277,3 +277,21 @@ def test_check_counts_select_all(tmp_path, capsys):
                  "  - {id: c, type: choice, title: C, options: [x, y]}\n", encoding="utf-8")
     assert _run_check(["--check", str(f)]) == 0
     assert f"OK: {f}: 3 questions (quiz), 1 select-all, language " in capsys.readouterr().out
+
+
+def test_check_line_counts_kinds(tmp_path, capsys):
+    f = tmp_path / "f.yaml"
+    f.write_text("title: T\naudience: named\nquestions:\n"
+                 "  - {id: a, type: choice, title: A, options: [x, y]}\n"
+                 "  - {id: b, type: text, title: B}\n"
+                 "  - {id: c, type: choice, title: C, options: [x, y], answer: [1, 2]}\n"
+                 "  - {id: s, type: scoreboard, title: S}\n"
+                 "  - {id: p, type: page, title: P, text: hi}\n", encoding="utf-8")
+    assert _run_check(["--check", str(f)]) == 0
+    assert (f"OK: {f}: 3 questions, 1 scoreboard, 1 info page (party, quiz), 1 select-all, language bilingual"
+            in capsys.readouterr().out)
+    g = tmp_path / "g.yaml"
+    g.write_text("title: T\nquestions:\n  - {id: p, type: page, title: P}\n  - {id: q, type: page, title: Q}\n",
+                 encoding="utf-8")
+    assert _run_check(["--check", str(g)]) == 0
+    assert f"OK: {g}: 0 questions, 2 info pages (talk), language bilingual" in capsys.readouterr().out

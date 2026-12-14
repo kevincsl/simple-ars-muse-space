@@ -15,12 +15,12 @@ from .theme import Theme, parse_theme
 
 LANGUAGES = ("en", "zh-TW", "bilingual")
 AUDIENCES = ("anonymous", "named")
-TYPES = ("choice", "text", "scoreboard")
+TYPES = ("choice", "text", "scoreboard", "page")
 ID_RE = re.compile(r"^[a-z0-9-]{1,40}$")
 CODE_RE = re.compile(r"^[0-9]{4}$")
 
 TOP_KEYS = {"title", "subtitle", "code", "language", "audience", "name_check", "questions", "theme", "math"}
-QUESTION_KEYS = {"id", "type", "title", "subtitle", "options", "hide_results", "sort_answers", "answer", "time_limit", "image", "select"}
+QUESTION_KEYS = {"id", "type", "title", "subtitle", "options", "hide_results", "sort_answers", "answer", "time_limit", "image", "select", "text"}
 RETIRED_KEYS = {"cloud_language": "cloud_language is no longer used: AI theme labels follow the top-level `language`"}
 # Per-question codes were dropped on 2026-12-02: phones follow the presenter, so one session code is enough.
 QUESTION_CODE_RETIRED = ("per-question `code` is no longer used (ignored in {where}); people join with the one "
@@ -58,6 +58,21 @@ class Question:
     image: Picture | None = None  # one picture shown with the question
     option_images: tuple[Picture | None, ...] = ()  # () when no option has a picture, else one entry per option
     picture_only: tuple[int, ...] = ()  # 0-based indexes of options without text (their text is the letter A, B, ...)
+    text: str = ""  # info pages: the text block (lines starting with "- " are bullets)
+
+    @property
+    def text_lines(self) -> tuple[tuple[bool, str], ...]:
+        """One (is_bullet, text) per line of a page's text; blank lines stay as (False, "")."""
+        if not self.text:
+            return ()
+        out = []
+        for line in self.text.split("\n"):
+            line = line.strip()
+            if line.startswith("- "):
+                out.append((True, line[2:].strip()))
+            else:
+                out.append((False, line))
+        return tuple(out)
 
     @property
     def is_quiz(self) -> bool:
@@ -114,6 +129,16 @@ class QuestionFile:
     @property
     def has_quiz(self) -> bool:
         return any(q.is_quiz for q in self.questions)
+
+    def number_of(self, index: int) -> int | None:
+        """1-based number among the choice and text items; None for scoreboards and pages."""
+        if self.questions[index].type not in ("choice", "text"):
+            return None
+        return sum(1 for q in self.questions[: index + 1] if q.type in ("choice", "text"))
+
+    @property
+    def question_count(self) -> int:
+        return sum(1 for q in self.questions if q.type in ("choice", "text"))
 
     def index_of(self, question_id: str) -> int | None:
         for i, q in enumerate(self.questions):
@@ -239,7 +264,7 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
 
         qtype = raw.get("type")
         if qtype not in TYPES:
-            errors.append(f"{label}: type must be 'choice', 'text' or 'scoreboard' (got {qtype!r})")
+            errors.append(f"{label}: type must be 'choice', 'text', 'scoreboard' or 'page' (got {qtype!r})")
 
         qtitle = raw.get("title")
         if not isinstance(qtitle, str) or not 1 <= len(qtitle.strip()) <= 200:
@@ -250,6 +275,24 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
         if not isinstance(subtitle, str) or len(subtitle) > 200:
             errors.append(f"{label}: subtitle must be a string of at most 200 characters")
             subtitle = ""
+
+        page_text = ""
+        if "text" in raw:
+            value = raw["text"]
+            if qtype != "page":
+                errors.append(f"{label}: text is only for pages")
+            elif "image" in raw:
+                errors.append(f"{label}: a page has text or image, not both")
+            elif not isinstance(value, str) or not 1 <= len(value.strip()) <= 1000:
+                errors.append(f"{label}: text must be 1–1000 characters")
+            else:
+                page_text = value.strip("\n").rstrip()
+        if qtype == "page":
+            if "image" in raw and subtitle:
+                errors.append(f"{label}: picture pages have no subtitle")
+            for key in ("options", "answer", "select", "hide_results", "sort_answers", "time_limit"):
+                if key in raw:
+                    errors.append(f"{label}: pages have no {key}")
 
         if "code" in raw:
             old_codes.append(qid if isinstance(qid, str) else label)
@@ -316,7 +359,7 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
             if "hide_results" in raw:
                 errors.append(f"{label}: scoreboard items have no hide_results")
         hide = raw.get("hide_results", False)
-        if qtype == "scoreboard":
+        if qtype in ("scoreboard", "page"):
             hide = False
         elif not isinstance(hide, bool):
             errors.append(f"{label}: hide_results must be true or false")
@@ -325,7 +368,9 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
         sort_answers = ""
         if "sort_answers" in raw:
             value = raw["sort_answers"]
-            if qtype != "text":
+            if qtype == "page":
+                pass
+            elif qtype != "text":
                 errors.append(f"{label}: sort_answers is only for text questions")
             elif not isinstance(value, str) or not 1 <= len(value.strip()) <= 200:
                 errors.append(f"{label}: sort_answers must be text of 1–200 characters")
@@ -336,7 +381,9 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
         read_time: int | None = None
         if "time_limit" in raw:
             value = raw["time_limit"]
-            if qtype == "scoreboard":
+            if qtype == "page":
+                pass
+            elif qtype == "scoreboard":
                 errors.append(f"{label}: time_limit is not allowed on a scoreboard")
             elif isinstance(value, list):
                 if len(value) == 2 and _whole(value[0], 0, 60) and _whole(value[1], 5, 600):
@@ -354,7 +401,9 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
 
         multi = False
         if "select" in raw:
-            if qtype != "choice":
+            if qtype == "page":
+                pass
+            elif qtype != "choice":
                 errors.append(f"{label}: select is only for choice questions")
             elif raw["select"] != "many":
                 errors.append(f"{label}: select must be 'many'")
@@ -365,7 +414,9 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
         answers: tuple[int, ...] = ()
         if "answer" in raw:
             value = raw["answer"]
-            if qtype != "choice":
+            if qtype == "page":
+                pass
+            elif qtype != "choice":
                 errors.append(f"{label}: answer is only for choice questions")
             elif opts:
                 def one_answer(v) -> int | None:
@@ -412,6 +463,7 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
                 image=image,
                 option_images=option_images,
                 picture_only=tuple(picture_only),
+                text=page_text,
             )
         )
 
@@ -429,6 +481,7 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
         label = f"question '{q.id}'" if q.id else "question"
         texts += [(f"{label}: title", q.title), (f"{label}: subtitle", q.subtitle)]
         texts += [(f"{label}: option {j + 1}", o) for j, o in enumerate(q.options) if j not in q.picture_only]
+        texts += [(f"{label}: text line {j + 1}", line) for j, (_, line) in enumerate(q.text_lines)]
     for where, text in texts:
         text = text.strip() if isinstance(text, str) else ""
         if not text:

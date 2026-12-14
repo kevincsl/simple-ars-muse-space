@@ -2,4 +2,102 @@
 
 ## Unreleased
 
+## 1.0.0 (2026-12-14)
+
+### New
 - First release: make, import and edit question sets, write them with AI, and run classes from a page in your browser, started by double-clicking a file on Windows or macOS.
+- Question sets are saved as simple-ars files and checked with simple-ars's own rules. The console keeps backups.
+- Import and export question sets as YAML, or as a zip when they have pictures. A damaged zip, or one with file names some computers cannot store, is refused with a plain message.
+- Write with AI makes new question sets. To change a set, use Change with AI, next to Edit in Question sets and in the editor.
+- The AI gives a proposal that you accept or reject. The preview shows every picture next to its question or option. Accept and Reject sit below the proposed set. If the AI cannot make a change, the earlier proposal stays and can still be accepted.
+- Attach a quiz sheet as a PDF or photo (PNG, JPEG, WebP, GIF, BMP, TIFF or HEIC). The AI types the questions and cuts out each figure. Crops leave out the answer, the question text and nearby questions. Revising keeps the attached pages. For Word files, the console says "Save it as PDF first".
+- Choose your AI in Settings: Claude Code, Gemini, an API key or no AI. Until you choose, the console looks for Claude Code first. The console works without any AI, and you can switch AI off in Settings. Check again and How to add an AI are in Settings.
+- Start a class with one button. The console checks the link before showing it. When the class stops, it saves the results and report.
+- The console downloads Cloudflare's cloudflared by itself when it is missing. If the download fails, you see an install hint.
+- A "Run the class from my phone" button opens the QR code for the presenter page.
+- If a class ends unexpectedly, the console tells you and shows where the votes are kept.
+- simple-ars's own messages during a class also show in the console window.
+- The console page is in English and Traditional Chinese, with a language menu. The start window uses your system's language: Traditional Chinese on a Chinese system, English otherwise.
+- An About tab shows what simple-ars and the console are, the author, the license, links to the source code, website and issues, and both versions.
+- Settings > Other makes one zip of the logs to send when something goes wrong. The logs record AI calls, AI detection and settings changes, but no keys, requests or answers.
+- Only one console runs at a time. A notice tells you when a newer console is available. A running class is stopped cleanly when the console closes.
+- Start files for Windows and macOS, with quick starts in both languages.
+
+### Changed
+- The console needs simple-ars 1.7.2 or newer.
+- Pictures in a question set must come from the set's own folder.
+- The presenter page opens without a link back to the console tab.
+- Every setting, including the interface language, is saved in the console's own settings file, not in the browser.
+- Traditional Chinese texts use Taiwan full-width punctuation.
+
+### Fixed
+- Other folders in `sets/` no longer break the set list.
+- Notices now follow the language menu.
+- Moving an option keeps the right answer.
+- No tunnel or engine is left running when the engine stops by itself.
+- A change written with AI cannot be saved over a set that a class is using.
+
+<details>
+<summary>All commits (58)</summary>
+
+- simple-ars-console design draft: a separate project in console/ for teachers who don't use a terminal (8d96299)
+- simple-ars-console build plan (2def8fc)
+- simple-ars-console: an empty project in console/ and the rules that keep it separate from simple-ars (8ed5fd8)
+- Separation test: skip only on clear network failures from uv (84ec10b)
+- Console design: every setting, the interface language included, is saved in the console's own settings file, never in the browser (cbc6f7b)
+- Console: per-user data folder, settings and a log without secrets (64deaa2)
+- Console: question sets stored as simple-ars files, checked with simple-ars's own rules, with backups (0936f4f)
+- Console: import and export question sets as YAML, or as a zip when they have pictures (0dd609d)
+- Console: a damaged zip is refused with a plain message (0ff2638)
+- Console: finds the AI to use by itself, Claude Code first, and works without any AI (11434ef)
+- Console: AI check runs all AIs at once and remembers where Claude Code was found (b4d27e9)
+- Console: write or change a question set with AI, as a proposal to accept or reject (de9b808)
+- Console: pictures must come from the set's own folder (5dbbef3)
+- Console: start a class with one button, check the link before showing it, and save the results and report when it stops (ecab4da)
+- Console: no tunnel or engine is left running when the engine stops by itself (a8410ca)
+- Console: downloads Cloudflare's cloudflared by itself when it is missing (1e415a9)
+- Console: a broken cloudflared download always ends with the install hint (d47afe0)
+- Console: the cloudflared size check ignores compressed answers (eb7dbbd)
+- Console: the local web API, reachable only from this computer (34875e4)
+- Console: AI can be switched off in settings, and unexpected errors still answer in the console's error format (5e774bd)
+- Console: the console page, in English and Traditional Chinese with a language menu (3250a44)
+- Console: Taiwan punctuation, notices follow the language menu, and moving an option keeps the right answer (1cff32f)
+- Console: one console at a time, a notice when a newer console exists, and a running class is stopped cleanly when the console closes (2bf4461)
+- Console: start files for Windows and macOS, quick starts in both languages, and the console release script that builds the teacher zip (048d2a9)
+- Console release script: a failed step puts the files back and says how to recover (a898352)
+- Console: README and the testing checklist, including Windows (50470ad)
+- Console docs: correct the AI live check command (c571989)
+- Console: other folders in sets/ no longer break the set list (1720ba7)
+- Console: full-width punctuation in the Traditional Chinese texts (d52ea6f)
+- Console: the presenter page opens without a link back to the console tab (9da30bf)
+- Console: when the AI cannot make a change, the earlier proposal stays and can still be accepted (a4ba955)
+- Console: a zip with file names some computers cannot store is refused with a plain message (6cbce7f)
+- Console: after a class ended unexpectedly, the console says so and where its votes are kept (8d51de3)
+- Console: the separation test runs all core tests without console/ and installs the core into a fresh environment (ebf5652)
+- Console README: the console needs the simple-ars release with the start line (b20148e)
+- Console: a "Run the class from my phone" button opens the QR code for the presenter page (ec3d839)
+- Console docs: the console needs simple-ars 1.7.2, and the release order before console 1.0.0 (86f709a)
+- Console: choose the AI in Settings — Claude Code, Gemini, API key or no AI (01f90d2)
+- Console docs: the AI is chosen in Settings, Claude Code first until the teacher chooses (11b1c94)
+- Console: the AI area only writes questions; Check again and How to add an AI are in Settings (39096fb)
+- Console: the start window speaks the system's language (Traditional Chinese on a Chinese system, else English) instead of both (c4f71e3)
+- Console: simple-ars's own messages during a class also show in the console window (bda9a48)
+- Console tests: a change written with AI cannot be saved over a set a class is using (17bab31)
+- Console: change a set with AI from Question sets (Change with AI next to Edit, and in the editor); Write with AI only writes new sets (9625083)
+- Console docs: sets are changed with AI from Question sets; Write with AI makes new sets only (C7) (5bd9968)
+- Console: attached PDFs and pictures (PNG, JPEG, WebP, GIF, BMP, TIFF, HEIC) are turned into numbered pages the AI can cut figures from (32991df)
+- Console: the AI converts an attached quiz sheet (PDF or photo) into questions, typing the text and cutting out each figure; revising keeps the attached pages; Word files get "Save it as PDF first" (11f71ed)
+- Console: the AI proposal preview shows every picture next to its question or option (9066e9e)
+- Console: sharper figures from quiz sheets (PDF pages at 200 dpi), crops leave out the answer, the question text and nearby questions, and "pick N questions" takes only those (b083248)
+- Console live check: converts a drawn 2-page quiz sheet PDF and a sideways phone photo with real Claude Code and measures each crop (101fce5)
+- Console docs: attach a quiz sheet as a PDF or photo and the AI types the questions and cuts out each figure (C8) (0245970)
+- Save logs for support: the console now logs every AI call for writing questions, AI detection and settings changes (no keys, requests or answers), and Settings > Other makes one zip of the logs to send when something goes wrong (deb106e)
+- Console: an About tab with what simple-ars and the console are, the author, the license, links to the source code, website and issues, and both versions (97ea5ee)
+- Console: Accept and Reject sit below the proposed set, not above it (6f44ad9)
+- Console: a script that takes the website's console screenshots in English and Traditional Chinese, with made-up sets and presenter keys hidden (73ff704)
+- Website: shorter console pages with only what is needed: what it does, two pictures, what it needs and the download; the quick start keeps the start-file steps (0baa4cd)
+- Console needs simple-ars 1.7.2 or newer (32df760)
+- Console release script no longer stops when console/uv.lock changed after a simple-ars release; it locks that file again anyway (1630cdc)
+
+</details>
+

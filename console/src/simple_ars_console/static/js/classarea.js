@@ -218,7 +218,7 @@ function runningPart(c) {
     c.error ? el("p", {class: "message error"}, c.error) : null,
     el("div", {class: "row"},
       c.presenter_url ? el("button", {class: "primary big", id: "class-open-presenter",
-        onclick: () => window.open(c.presenter_url, "_blank")}, t("class.open_presenter")) : null),
+        onclick: () => window.open(c.presenter_url, "_blank", "noopener")}, t("class.open_presenter")) : null),
     c.presenter_url ? linkRow(t("class.presenter_link"), c.presenter_url, "link-presenter") : null,
     c.presenter_remote_url && c.presenter_remote_url !== c.presenter_url
       ? linkRow(t("class.presenter_remote_link"), c.presenter_remote_url, "link-presenter-remote") : null,

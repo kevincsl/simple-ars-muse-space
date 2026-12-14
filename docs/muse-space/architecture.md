@@ -86,7 +86,8 @@ Canonical filesystem layout (all components assume it):
   simple-ars/        clone of samsonchen/simple-ars
   venv/              Python venv with simple-ars + weasyprint installed
   relay/relay.py     relay daemon (+ ars-relay.service canonical unit)
-  launch_tunnel.py   Pinggy tunnel + engine launcher
+  launch_tunnel.py   tunnel (Cloudflare named / Pinggy) + engine launcher
+  cf_tunnel.py       Cloudflare named-tunnel plumbing for the VM
   tunnel_session.py  start/stop worker entry point
   proxy_connect.py   ssh ProxyCommand (HTTP CONNECT w/ proxy auth from env)
   muse_ai_bridge.py  AI bridge (+ muse-ai-bridge.service canonical unit)
@@ -291,7 +292,8 @@ All outbound traffic goes through an egress proxy. Tested results:
 
 | Service | Result |
 |---|---|
-| Cloudflare Quick Tunnel (`api.trycloudflare.com`) | **Blocked** — proxy returns 403; TLS handshake fails. simple-ars' normal tunnel cannot be created from the VM. |
+| Cloudflare Quick Tunnel (`api.trycloudflare.com`) | **Blocked** — proxy returns 403; a Quick Tunnel cannot be created from the VM. |
+| Cloudflare **named** tunnel (teacher's domain) | **Works with plumbing** (verified live 2026-12-14): the proxy accepts CONNECT to the edge (`region1.v2.argotunnel.com:7844`), but the VM resolver refuses cloudflared's SRV edge discovery and direct edge TCP is intercepted. `reference/cf_tunnel.py` bridges both (TCP DNS shim + CONNECT forwarder, `--protocol http2`); fixed HTTPS hostname on port 443, no per-session permission cards after the first always-allow. Preferred in `ARS_TUNNEL=auto` when `~/.cloudflared/simple-ars.yml` + credentials exist. |
 | localhost.run, serveo (SSH port 22) | Blocked |
 | bore (custom TCP port) | Blocked |
 | ngrok agent endpoint `connect.ngrok-agent.com:443` | Reachable via proxy CONNECT; untested end-to-end (needs account token) |

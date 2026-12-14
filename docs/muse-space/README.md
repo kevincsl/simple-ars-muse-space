@@ -139,6 +139,25 @@ behind each choice.
   healthz+echo link gate runs the same verification on the Pro HTTPS
   URL; that Pro path is **untested live without a token** — see the
   build-procedure verification checklist.
+- **Cloudflare named tunnel (optional later upgrade, like Pinggy Pro):**
+  a from-scratch build assumes no domain, no Cloudflare account, and no
+  named tunnel — it starts on free Pinggy and must not ask about one.
+  Only if the teacher later sets up a named tunnel themselves and
+  provides its config + credentials does the launcher switch: if
+  `~/.cloudflared/simple-ars.yml` + its credentials file exist, the
+  launcher uses that tunnel instead (`ARS_TUNNEL=auto|cloudflare|pinggy`
+  overrides): fixed HTTPS address on port 443, no per-session permission
+  cards after the first always-allow, no 60-minute cap, no screening
+  page. cloudflared cannot start plainly in the Muse VM (the resolver
+  refuses its SRV edge discovery and direct edge TCP is intercepted), so
+  `reference/cf_tunnel.py` bridges both with a local DNS shim and an
+  egress-proxy CONNECT forwarder — verified live 2026-12-14. Quick
+  Tunnel cannot be created from the VM (registration API blocked).
+  Use a tunnel just for Muse (running the same tunnel on the
+  teacher's laptop too splits student phones between connectors),
+  ask only for the tunnel credentials JSON — never `cert.pem` — and
+  point the yml's `credentials-file:` at `~/.cloudflared/<id>.json`
+  in Muse, not the path from the teacher's computer.
 - The free tunnel is a raw TCP tunnel, so student traffic is plain
   **HTTP, unencrypted** (see architecture.md for why, and the trade-off).
 - AI grouping and name checks through Muse update in steps of

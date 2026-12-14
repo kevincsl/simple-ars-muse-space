@@ -304,11 +304,13 @@ simple-ars normally runs on your own computer. If you don't have one, it can run
 
 ![The simple-ars space in Muse during a class: the join code and QR code, Open presenter screen and Stop class, then the Start class and Generate questions with AI panels](site/img/en/muse-space.png)
 
-Good to know: phones reach the space through a free Pinggy tunnel (https://pinggy.io/), so a class can last about an hour, the address changes every time you start, and answers travel without encryption (don't ask for private information). For classes with no time limit, buy Pinggy Pro, which also gives a fixed, encrypted address; then ask Muse how to make your space use it. How it works, for the curious: [docs/muse-space/](docs/muse-space/README.md).
+Good to know: phones reach the space through a free Pinggy tunnel (https://pinggy.io/), so a class can last about an hour, the address changes every time you start, and answers travel without encryption (don't ask for private information). For classes with no time limit, buy Pinggy Pro, which also gives a fixed, encrypted address; then ask Muse how to make your space use it. Or use your own Cloudflare named tunnel (below). How it works, for the curious: [docs/muse-space/](docs/muse-space/README.md).
 
 **Pinggy Pro and permission cards.** On the free Pinggy tier, every class session gets a new tunnel address (host and port), so Muse asks for network permission again each time you start a class. Approve the card promptly — choose "always allow" or the widest scope offered — or the start will stall and time out.
 
 With Pinggy Pro, your class address is a fixed subdomain under Pinggy's domain (no domain purchase needed; a custom domain is optional). Grant that domain "always allow" once, and the tunnel permission card will not come back on later sessions.
+
+**Your own Cloudflare named tunnel.** Instead of Pinggy Pro, you can use a Cloudflare named tunnel if you have a domain on Cloudflare DNS. It is free, has no time limit, and gives a fixed, encrypted address; grant it "always allow" once. Set it up once on your own computer as in the [tunnel guide](docs/tunnel-setup.md#option-a-cloudflare-named-tunnel-free-needs-a-domain-on-cloudflare-dns) (Option A), with the tunnel pointing to `http://127.0.0.1:8000`. Make a tunnel and hostname just for Muse: if the same tunnel also runs on another computer at the same time, the phones are split between the two. Then ask Muse to hook it up, and give it the config file (for example `simple-ars.yml`) and the credentials file it names (`<tunnel id>.json`) the way Muse asks for them, not pasted into the chat. Never give Muse your `cert.pem`.
 
 Thanks to Kevin, a math teacher ([@kevincsl](https://github.com/kevincsl)), who first showed that simple-ars can run in Muse.
 

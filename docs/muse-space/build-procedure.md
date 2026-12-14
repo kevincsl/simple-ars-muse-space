@@ -364,7 +364,28 @@ unverified rather than substituting a local-only check silently.
    showing the link gate error copy. Restore the launcher and
    confirm a normal start passes again. (Pinggy **Pro HTTPS** runs
    the same verification, but without a Pro token that path is
-   **untested live** — report it as unverified, never as passed.)
+   **untested live** — report it as unverified, never as passed.
+   A configured **Cloudflare named tunnel** (optional later upgrade
+   only — never part of the from-scratch build, never asked about at
+   build time; the teacher provides it if they want it, like Pinggy
+   Pro) runs the same link gate
+   on its fixed hostname and was verified live 2026-12-14. Setup:
+   the teacher's domain on Cloudflare DNS and a named tunnel routed
+   to `http://127.0.0.1:<engine port>` — recommend a tunnel **just
+   for Muse**: if the same tunnel also runs on the teacher's laptop
+   during a Muse class, Cloudflare splits student phones between
+   the two connectors. Ask only for the tunnel credentials JSON
+   (600, secure entry, never chat) — **never ask for `cert.pem`**,
+   which can create/delete tunnels and DNS records. Save credentials
+   at `~/.cloudflared/<tunnel-id>.json` and the config as
+   `~/.cloudflared/simple-ars.yml`, changing its `credentials-file:`
+   path from the teacher's computer path (e.g.
+   `/Users/<name>/.cloudflared/<id>.json`) to the Muse location
+   `~/.cloudflared/<id>.json` (the launcher also resolves the same
+   filename under `~/.cloudflared/` and `--check` says why Cloudflare
+   was skipped). Install cloudflared from
+   https://github.com/cloudflare/cloudflared/releases (linux-amd64
+   binary; verified with 2026.12.0) into `~/.local/bin/cloudflared`.)
 2. **Presenter lobby + phone QR scan + vote**: also open the
    presenter phone QR link from the running panel, scan its QR code
    with the phone, and confirm the presenter page opens on the phone

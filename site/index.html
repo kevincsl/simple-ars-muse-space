@@ -22,6 +22,7 @@
       <a class="sec" href="#presenter">Presenter</a>
       <a class="sec" href="#audience">Audience</a>
       <a class="sec" href="#party">Party games</a>
+      <a class="con" href="console.html">Console</a>
       <a class="gh" href="https://github.com/samsonchen/simple-ars">GitHub</a>
       <a href="#no-computer">Run in Muse</a>
       <a class="coffee" href="#coffee">Buy me a coffee</a>
@@ -36,8 +37,10 @@
     <h1>Live polls and word clouds for your talk, run from your laptop.</h1>
     <p class="lead">simple-ars is a free, open-source audience response system for talks, classes and meetups of up to about 100 people (<a href="#bigger">more is fine</a>), and for <a href="#party">party games</a> such as a wedding quiz. Put the presenter screen on the projector; people scan a QR code and answer on their phones. No accounts, no app to install, no cloud database, no subscription.</p>
     <p class="lead">Try it in five minutes with a sample. Then, for your own event, <a href="#make-ars-questions">tell Claude what you want</a>, and it writes the question file. No YAML to learn.</p>
+    <p class="lead"><b>New: no terminal needed.</b> The <a href="console.html">simple-ars console</a> runs simple-ars from a page in your browser, on Windows or macOS: make question sets, write them with AI, and start a class with one button.</p>
     <div class="cta">
       <a class="btn primary" href="#start">Quick start</a>
+      <a class="btn primary" href="console.html">Console: no terminal</a>
       <a class="btn" href="https://youtu.be/iLRpIm3qRHE" target="_blank" rel="noopener">Intro video</a>
       <a class="btn" href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.md">User manual</a>
       <a class="btn" href="https://github.com/samsonchen/simple-ars">Source on GitHub</a>
@@ -60,6 +63,31 @@
       <li><b>Results to keep</b>CSV files that open in Excel, and an optional PDF report with an AI summary.</li>
       <li class="free"><b>Free and open source</b>MIT License: use it, change it and share it at no cost. No paid plan. Word-cloud grouping runs through your own Claude Code or Antigravity login, or an AI API you choose, such as a model on your own server.</li>
     </ul>
+  </section>
+
+  <section id="console">
+    <h2>No terminal? Use the console</h2>
+    <p class="sub">The simple-ars console is simple-ars with a page instead of a terminal. Double-click a start file, and the page opens in your browser. Students answer on their phones, as always.</p>
+    <div class="grid2">
+      <div class="callout">
+        <ul>
+          <li><b>Make question sets</b>: multiple choice, word clouds, quizzes and party games, with pictures, time limits and your own colors.</li>
+          <li><b>Write them with AI</b>: say what you want, check the preview, accept. Or turn a quiz sheet PDF or photo into a set.</li>
+          <li><b>Run a class</b>: choose a set, press Start class, and open the presenter page on the projector or on your phone.</li>
+          <li><b>Keep the results</b>: each class has its own results folder, a CSV file and a report.</li>
+        </ul>
+        <p>Windows 10 or 11, or a recent macOS. The first start installs what it needs by itself.</p>
+        <div class="cta">
+          <a class="btn primary" href="console.html">About the console</a>
+          <a class="btn" href="console-quick-start.html">Console quick start</a>
+        </div>
+      </div>
+      <figure>
+        <img class="shot" src="img/en/console-sets.png" width="1280" height="760" loading="lazy"
+             alt="The console page with the Question sets tab open and a list of three question sets.">
+        <figcaption><b>The console.</b> Your question sets, AI writing and classes, on one page.</figcaption>
+      </figure>
+    </div>
   </section>
 
   <section id="types">
@@ -108,7 +136,7 @@
 
   <section id="start">
     <h2>Quick start</h2>
-    <p class="sub">About five minutes, on macOS, Windows 10/11 or Linux. No computer? See <a href="#no-computer">No computer? Run it in Muse</a>.</p>
+    <p class="sub">About five minutes, on macOS, Windows 10/11 or Linux. Rather not use a terminal? See the <a href="console-quick-start.html">console quick start</a>. No computer? See <a href="#no-computer">No computer? Run it in Muse</a>.</p>
     <ol class="steps">
       <li><b>Install the tools.</b>
         <a href="https://docs.astral.sh/uv/">uv</a> (it installs Python for you), <code>cloudflared</code> (gives phones a public address to your laptop) and <code>git</code>.

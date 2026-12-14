@@ -22,6 +22,7 @@
       <a class="sec" href="#presenter">講者畫面</a>
       <a class="sec" href="#audience">聽眾畫面</a>
       <a class="sec" href="#party">派對遊戲</a>
+      <a class="con" href="console.html">主控台</a>
       <a class="gh" href="https://github.com/samsonchen/simple-ars">GitHub</a>
       <a href="#no-computer">在 Muse 執行</a>
       <a class="coffee" href="#coffee">請我喝咖啡</a>
@@ -36,8 +37,10 @@
     <h1>演講現場的即時投票與文字雲，在你的筆電上就能執行。</h1>
     <p class="lead">simple-ars 是一個免費、開源的即時回饋系統，適合 100 人左右的演講、課堂與社群聚會（<a href="#bigger">人更多也可以</a>），也可以玩<a href="#party">派對遊戲</a>，例如婚禮上的新人問答。把講者畫面投影出來，聽眾掃 QR code 就能用手機作答。不用註冊帳號、不用安裝 App，也不用雲端資料庫或付費訂閱。</p>
     <p class="lead">先用範例題目，五分鐘就能試用。要辦自己的活動時，<a href="#make-ars-questions">告訴 Claude 你想要什麼</a>，它就會幫你寫好題目檔，不必學 YAML。</p>
+    <p class="lead"><b>新功能：不用終端機。</b><a href="console.html">simple-ars 主控台</a>讓你在瀏覽器頁面上使用 simple-ars，Windows 和 macOS 都可以：製作題組、用 AI 出題，按一個按鈕就開始上課。</p>
     <div class="cta">
       <a class="btn primary" href="#start">快速開始</a>
+      <a class="btn primary" href="console.html">主控台：不用終端機</a>
       <a class="btn" href="https://youtu.be/-gJJljJwHGY" target="_blank" rel="noopener">介紹影片</a>
       <a class="btn" href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.zh-TW.md">使用手冊</a>
       <a class="btn" href="https://github.com/samsonchen/simple-ars">GitHub 原始碼</a>
@@ -60,6 +63,31 @@
       <li><b>結果留得住</b>CSV 檔可用 Excel 開啟，也可以產生附 AI 摘要的 PDF 報告。</li>
       <li class="free"><b>免費、開源</b>MIT 授權：可以免費使用、修改與分享。沒有付費方案。文字雲分組使用你自己的 Claude Code 或 Antigravity 登入，或你選擇的 AI API，例如架在自己伺服器上的模型。</li>
     </ul>
+  </section>
+
+  <section id="console">
+    <h2>不想用終端機？改用主控台</h2>
+    <p class="sub">simple-ars 主控台就是用一個頁面取代終端機的 simple-ars。在啟動檔上點兩下，頁面就會在瀏覽器裡打開。學生一樣用手機作答。</p>
+    <div class="grid2">
+      <div class="callout">
+        <ul>
+          <li><b>製作題組</b>：選擇題、文字雲、測驗和派對遊戲，可以加圖片、作答時間和自己的配色。</li>
+          <li><b>用 AI 出題</b>：說出你要什麼，看過預覽再接受。也可以把考卷的 PDF 或照片變成題組。</li>
+          <li><b>帶領上課</b>：選好題組，按「開始上課」，在投影機或手機上打開講者畫面。</li>
+          <li><b>保留結果</b>：每堂課都有自己的結果資料夾、CSV 檔和報告。</li>
+        </ul>
+        <p>Windows 10 或 11，或較新的 macOS。第一次啟動時會自己安裝需要的東西。</p>
+        <div class="cta">
+          <a class="btn primary" href="console.html">認識主控台</a>
+          <a class="btn" href="console-quick-start.html">主控台快速入門</a>
+        </div>
+      </div>
+      <figure>
+        <img class="shot" src="../img/zh-TW/console-sets.png" width="1280" height="760" loading="lazy"
+             alt="主控台頁面，打開「題組」分頁，列出三個題組。">
+        <figcaption><b>主控台。</b>題組、AI 出題和上課，都在同一個頁面上。</figcaption>
+      </figure>
+    </div>
   </section>
 
   <section id="types">
@@ -108,7 +136,7 @@
 
   <section id="start">
     <h2>快速開始</h2>
-    <p class="sub">大約五分鐘，支援 macOS、Windows 10/11 與 Linux。沒有電腦？請看<a href="#no-computer">沒有電腦？在 Muse 裡執行</a>。</p>
+    <p class="sub">大約五分鐘，支援 macOS、Windows 10/11 與 Linux。不想用終端機？請看<a href="console-quick-start.html">主控台快速入門</a>。沒有電腦？請看<a href="#no-computer">沒有電腦？在 Muse 裡執行</a>。</p>
     <ol class="steps">
       <li><b>安裝工具。</b>
         <a href="https://docs.astral.sh/uv/">uv</a>（會自動幫你裝 Python）、<code>cloudflared</code>（讓手機能連到你的筆電）和 <code>git</code>。

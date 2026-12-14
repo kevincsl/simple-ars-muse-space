@@ -313,6 +313,9 @@ body.fatal #turn { display: none; }
   padding: var(--slide-pad-y) var(--slide-pad-x) 28px; opacity: 1; transition: opacity 300ms ease-out; }
 .overlay-fade.hidden { opacity: 0; pointer-events: none; }
 .overlay-fade .ov-mid { flex: 1; min-height: 0; display: flex; justify-content: flex-end; align-items: flex-end; }
-.overlay-fade .status { background: var(--surface-card); border-radius: var(--radius-sm); padding: 4px 10px; }
+/* Picture pages: the status line is a small pill under Previous (tunnel status and preload counter side by
+   side), not a full-width strip across the picture. */
+.overlay-fade .status { display: inline-flex; align-self: flex-start; align-items: center; gap: 18px; max-width: 100%;
+  background: var(--surface-card); border-radius: var(--radius-sm); padding: 4px 10px; }
 /* Formulas (`math: true`, decisions.md Q41): math fonts run small next to the sans text. */
 math { font-size: 1.1em; }

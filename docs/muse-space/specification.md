@@ -503,13 +503,15 @@ echo_status/echo_ok/elapsed_ms/error; also logged per check in
 `tunnel/session.log` plus a `LINK_GATE_JSON` summary line; host only —
 never the join code or presenter key; failed attempts' link lines
 are buffered and never reach the log). The same verification applies
-to Pinggy Pro HTTPS URLs. `link_gate` is carried into the running
+to Pinggy Pro HTTPS URLs and to Cloudflare named-tunnel hostnames
+(`ARS_TUNNEL=auto` prefers a configured `~/.cloudflared/simple-ars.yml`;
+see `reference/cf_tunnel.py` for the VM plumbing cloudflared needs). `link_gate` is carried into the running
 status on success too, so a pass-after-rebuild is visible in
 diagnostics. (The engine with `--public-url` also background-checks
 and warns on the presenter screen — `tunnel_status: no_post`,
 "Public URL may not pass votes" — warning only; the launcher gate
 above is what withholds links.)
-`expires_at` is internal diagnostics only (for a free tunnel, `started_at + 3600`; omit or ignore it for Pinggy Pro) and must never be displayed as a countdown. `code` may remain in this internal status file for diagnostics, but the space `tunnelstatus` action must strip it (and any student QR data — the `presenter_qr_url`
+`expires_at` is internal diagnostics only (for a free tunnel, `started_at + 3600`; omit or ignore it for Pinggy Pro and Cloudflare named tunnels) and must never be displayed as a countdown. `code` may remain in this internal status file for diagnostics, but the space `tunnelstatus` action must strip it (and any student QR data — the `presenter_qr_url`
 link is not covered by that rule and must be returned) before
 returning status to the UI; `presenter_url`, `presenter_qr_url` and `audience_url` are returned
 for the clickable sharing links. `presenter_qr_url` (1.7.1) is the
@@ -704,6 +706,13 @@ Full scripts and worker prompts: `reference/hooks/HOOKS.md`.
    and `runs/`.
 6. Free-tunnel HTTP is unencrypted; document this to the teacher.
    Pro token present → HTTPS persistent subdomain automatically.
+   Cloudflare named tunnel configured → fixed HTTPS hostname
+   automatically. Both are optional later upgrades the teacher
+   provides; a from-scratch build assumes neither and must not ask.
+   For Cloudflare, collect only the tunnel credentials JSON — never
+   `cert.pem` (it can create/delete tunnels and DNS records) — and
+   recommend a Muse-only tunnel so a second connector on the
+   teacher's laptop cannot split student traffic mid-class.
 7. **Asset store / bundle import validation.** Asset refs are
    `asset:<sha256>.<ext>` only (strict regex + store containment);
    uploads are magic-byte checked and size-capped (pictures PNG/JPEG

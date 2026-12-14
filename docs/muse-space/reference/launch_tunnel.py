@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 # Muse reference code for the simple-ars Muse version. Not part of simple-ars; maintained by Muse; runs only on the Muse VM.
-"""Launch original simple-ars behind a Pinggy tunnel (Muse VM edition).
+"""Launch original simple-ars behind a tunnel (Muse VM edition).
+
+Tunnel choice (ARS_TUNNEL env, default auto): a configured Cloudflare
+named tunnel (~/.cloudflared/simple-ars.yml, see cf_tunnel.py) wins in
+auto mode — fixed HTTPS address, no per-session permission cards, no
+60-minute cap. Otherwise Pinggy (Pro token if present, else free TCP).
 
 Why this exists (learned 2026-12-11):
 - simple-ars finds the AI CLI with shutil.which("agy"), but agy lives in
@@ -147,6 +152,12 @@ def check(yaml_path: Path) -> int:
     print(f"port {ENGINE_PORT}: {'free' if port_free(ENGINE_PORT) else 'IN USE — stop the old engine first'}")
     ok &= port_free(ENGINE_PORT)
     print(f"proxy env present: {'yes' if env.get('https_proxy') or env.get('HTTPS_PROXY') else 'NO — tunnel will likely fail from this shell'}")
+    print(f"tunnel mode: {tunnel_mode()} (ARS_TUNNEL=auto|cloudflare|pinggy)")
+    try:
+        from cf_tunnel import cloudflare_diagnosis
+        print(f"cloudflare named tunnel: {cloudflare_diagnosis()}")
+    except Exception as e:
+        print(f"cloudflare named tunnel: unavailable ({e})")
     print("engine command would be:")
     print("  " + " ".join(engine_cmd(yaml_path, "https://<pinggy-url>")))
     print("update check: ON (engine fetches raw.githubusercontent.com "
@@ -197,6 +208,27 @@ def start_pinggy(env: dict) -> tuple[subprocess.Popen, str]:
         proc.kill()
         raise TunnelError("Pinggy tunnel did not produce a URL within 45s.")
     return proc, url
+
+def tunnel_mode() -> str:
+    mode = os.environ.get("ARS_TUNNEL", "auto").lower()
+    if mode in ("cloudflare", "pinggy"):
+        return mode
+    try:
+        from cf_tunnel import cloudflare_config
+        return "cloudflare" if cloudflare_config() else "pinggy"
+    except Exception:
+        return "pinggy"
+
+
+def start_tunnel(env: dict):
+    """(tunnel handle, public URL) via the selected tunnel provider."""
+    if tunnel_mode() == "cloudflare":
+        from cf_tunnel import start_cloudflare
+        try:
+            return start_cloudflare(env)
+        except Exception as e:
+            raise TunnelError(f"Cloudflare tunnel failed to start: {e}")
+    return start_pinggy(env)
 
 
 # --- tunnel link gate (healthz + echo contract) ---------------------------
@@ -505,7 +537,7 @@ def main() -> int:
                       flush=True)
                 break
             try:
-                tunnel, url = start_pinggy(env)
+                tunnel, url = start_tunnel(env)
             except TunnelError as e:
                 attempts.append({"tunnel_attempt": tunnel_attempt, "fetch_try": 0,
                                  "host": None, "mode": "none",
@@ -515,11 +547,13 @@ def main() -> int:
                                  "ok": False, "error": _scrub(str(e)),
                                  "elapsed_ms": 0})
                 print(f"Link gate: tunnel_attempt={tunnel_attempt} "
-                      f"pinggy failed: {e}", flush=True)
+                      f"tunnel failed: {e}", flush=True)
                 continue
+            note = ("Cloudflare named tunnel, fixed address"
+                    if tunnel_mode() == "cloudflare"
+                    else "free tier ~60 min, URL changes next run")
             print(f"Tunnel: {url}  (attempt {tunnel_attempt}/"
-                  f"{LINK_GATE_MAX_TUNNELS}; free tier ~60 min, URL changes "
-                  f"next run)", flush=True)
+                  f"{LINK_GATE_MAX_TUNNELS}; {note})", flush=True)
             engine = EngineRun(engine_cmd(yaml_path, url), env)
             try:
                 wait_engine_up(engine)

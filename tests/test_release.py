@@ -87,3 +87,26 @@ def test_missing_from_github_up_to_date_is_empty():
 def test_missing_from_github_offline_or_no_upstream_is_none():
     assert release.missing_from_github(fake_git(fail_on="fetch")[0]) is None
     assert release.missing_from_github(fake_git(fail_on="log")[0]) is None
+
+
+def test_commit_list_skips_console_only_commits(tmp_path, monkeypatch):
+    def run(*args):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    def commit(subject, *paths):
+        for p in paths:
+            f = tmp_path / p
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(subject)
+            run("add", p)
+        run("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-m", subject)
+
+    run("init", "-q")
+    commit("Start", "README.md")
+    run("tag", "start")
+    commit("Console only", "console/x")
+    commit("Core only", "src/y")
+    commit("Both", "console/z", "src/w")
+    monkeypatch.setattr(release, "ROOT", tmp_path)
+    subjects = [line.split(" (")[0] for line in release.commits_since("start")]
+    assert subjects == ["- Core only", "- Both"]

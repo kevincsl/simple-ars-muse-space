@@ -105,7 +105,8 @@ def last_release_commit() -> str | None:
 
 def commits_since(start: str) -> list[str]:
     """ "subject (short hash)" for each commit after start, oldest first, without merges or releases."""
-    out = git("log", "--reverse", "--no-merges", "--format=%h%x09%s", f"{start}..HEAD")
+    out = git("log", "--reverse", "--no-merges", "--format=%h%x09%s", f"{start}..HEAD",
+              "--", ".", ":(exclude)console")  # console/ has its own releases and changelog
     lines = []
     for line in out.splitlines():
         sha, subject = line.split("\t", 1)

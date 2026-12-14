@@ -76,7 +76,7 @@ def test_no_browser_storage():
             assert word not in text, f"{path.name} uses {word}"
 
 
-async def _no_ai(env):
+async def _no_ai(env, api=None):
     return AiStatus()
 
 

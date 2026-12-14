@@ -1,7 +1,8 @@
-"""Finds the AI to use by itself: Claude Code, then Antigravity, then API settings, else none.
+"""Checks which AIs work on this computer: Claude Code, Antigravity and the API settings.
 
 The checks are the core's own (the same ones `simple-ars` runs at start); this module only decides the
-order and keeps a short reason for each AI that did not pass.
+order and keeps a short reason for each AI that did not pass. The teacher chooses the AI in Settings; until
+they do, the first that works in ORDER is used (`pick`).
 """
 
 import asyncio
@@ -25,6 +26,8 @@ class AiStatus:
     available: list[str] = field(default_factory=list)
     details: dict[str, str] = field(default_factory=dict)
     exe_dirs: list[Path] = field(default_factory=list)
+    missing: list[str] = field(default_factory=list)  # not found on this computer, or (API) not set up
+    api: str = "anthropic"  # the API kind that was tested
 
 
 Maker = Callable[[Mapping[str, str], str | None], Awaitable[tuple[bool, str]]]
@@ -91,7 +94,8 @@ def api_kind(env: Mapping[str, str]) -> str:
 
 
 async def detect(env: Mapping[str, str], which=shutil.which, makers: Mapping[str, Maker] = DEFAULT_MAKERS,
-                 exists=os.path.isfile) -> AiStatus:
+                 exists=os.path.isfile, api: str | None = None) -> AiStatus:
+    """`api`: the API kind the teacher chose ("openai" or "anthropic"); else it follows the service address."""
     status = AiStatus()
     key = (env.get(ENV_API_KEY) or "").strip()
 
@@ -116,17 +120,22 @@ async def detect(env: Mapping[str, str], which=shutil.which, makers: Mapping[str
             status.exe_dirs.append(Path(claude).parent)
     else:
         note("claude", "Claude Code not found")
+        status.missing.append("claude")
     agy = which("agy")
     if agy:
         jobs.append(run("antigravity", agy))
     else:
         note("antigravity", "Antigravity (agy) not found")
+        status.missing.append("antigravity")
 
-    api = api_kind(env)
+    api = api if api in ("openai", "anthropic") else api_kind(env)
+    status.api = api
     if not key:
         note(api, "no API key in the AI settings")
+        status.missing.append(api)
     elif api == "openai" and not (env.get(ENV_MODEL) or "").strip():
         note(api, "no model name in the AI settings")
+        status.missing.append(api)
     else:
         jobs.append(run(api, None))
 
@@ -151,7 +160,8 @@ def engine_args(status: AiStatus) -> list[str]:
 
 
 def pick(status: AiStatus, wanted: str | None) -> str:
-    """The AI to use: the teacher's choice when it is available ("none", AI switched off, always is)."""
-    if wanted == "none":
-        return "none"
-    return wanted if wanted in status.available else status.chosen
+    """The AI to use. Never chosen (None): the first that works. A choice that does not work gives "none";
+    it is never replaced by another AI."""
+    if wanted is None:
+        return status.chosen
+    return wanted if wanted in status.available else "none"

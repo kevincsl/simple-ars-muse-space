@@ -21,8 +21,8 @@ def fakes(**results):
     return makers, calls
 
 
-def run(env=None, which=lambda n: None, makers=None, exists=lambda p: False):
-    return asyncio.run(detect(env or {}, which=which, makers=makers, exists=exists))
+def run(env=None, which=lambda n: None, makers=None, exists=lambda p: False, api=None):
+    return asyncio.run(detect(env or {}, which=which, makers=makers, exists=exists, api=api))
 
 
 def test_claude_first_when_it_works():
@@ -74,9 +74,30 @@ def test_pick_respects_choice():
     assert pick(st, "antigravity") == "antigravity"
 
 
-def test_pick_ignores_unavailable_choice():
+def test_pick_never_replaces_an_unavailable_choice():
     st = AiStatus("claude", ["claude"])
-    assert pick(st, "openai") == "claude" and pick(st, None) == "claude"
+    assert pick(st, "openai") == "none" and pick(st, "antigravity") == "none"
+    assert pick(st, None) == "claude"  # never chosen: automatic
+
+
+def test_pick_automatic_when_nothing_works():
+    assert pick(AiStatus(), None) == "none"
+
+
+def test_missing_lists_ais_not_found_or_not_set_up():
+    makers, _ = fakes(antigravity=(False, "not signed in"))
+    st = run(which=lambda n: "/bin/agy" if n == "agy" else None, makers=makers)
+    assert set(st.missing) == {"claude", "anthropic"} and "antigravity" not in st.missing
+    assert st.api == "anthropic"
+
+
+def test_api_kind_given_by_the_teacher():
+    makers, calls = fakes(openai=(True, ""))
+    st = run({KEY: "k", "SIMPLE_ARS_AI_MODEL": "m"}, makers=makers, api="openai")  # no address: OpenAI itself
+    assert st.api == "openai" and st.available == ["openai"] and ("openai", None) in calls
+    makers, calls = fakes(anthropic=(True, ""))
+    st = run({KEY: "k", "SIMPLE_ARS_AI_BASE_URL": "http://x/v1"}, makers=makers, api="anthropic")
+    assert st.api == "anthropic" and st.available == ["anthropic"]
 
 
 def test_claude_found_outside_path():

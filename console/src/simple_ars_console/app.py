@@ -341,8 +341,11 @@ class Console:
         threading.Thread(target=self._detect, daemon=True).start()
 
     def _detect(self) -> None:
+        with self.lock:
+            wanted = self.settings.ai
+        api = wanted if wanted in ("openai", "anthropic") else None
         try:
-            status = asyncio.run(self.detect(self.env()))
+            status = asyncio.run(self.detect(self.env(), api=api))
         except Exception as e:  # detection must never take the console down
             status = AiStatus(details={"error": str(e)[:200]})
         with self.lock:
@@ -360,7 +363,8 @@ class Console:
             st = self.ai_status if self.ai_state == "done" else None
             return {"state": self.ai_state, "chosen": st.chosen if st else None,
                     "available": list(st.available) if st else [], "details": dict(st.details) if st else {},
-                    "picked": aidetect.pick(st, self.settings.ai) if st else None}
+                    "picked": aidetect.pick(st, self.settings.ai) if st else None, "wanted": self.settings.ai,
+                    "missing": list(st.missing) if st else [], "api": st.api if st else None}
 
     def ready_proposals(self) -> None:
         """Proposals use the picked AI; refuse when there is none."""

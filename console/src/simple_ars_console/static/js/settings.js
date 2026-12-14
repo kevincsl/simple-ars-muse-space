@@ -1,26 +1,32 @@
-// The Settings area: how students join (tunnel), the update check, the AI API settings (.env in the data
-// folder), the data folder and versions. Everything is saved by the console in its data folder.
-import {S, t, el, clear, put, post, errorText, message, field} from "./core.js";
+// The Settings area: how students join (tunnel), which AI to use (API settings go in .env in the data folder),
+// the update check, the data folder and versions. Everything is saved by the console in its data folder.
+import {S, t, el, clear, put, post, errorText, message, field, aiName} from "./core.js";
+import {showHelp} from "./ai.js";
 
 const ENV_FIELDS = ["base_url", "model", "sort_model", "timeout", "reasoning_effort"];
-const G = {sig: "", tunnel: null, env: null, key: "", tunnelMsg: null, envMsg: null, otherMsg: null};
+const G = {sig: "", aiSig: "", tunnel: null, ai: null, key: "", aiMsg: null};
 
 export function build(main, st) {
-  G.sig = "";
+  G.sig = G.aiSig = "";
   put(main, 
     el("section", {class: "card", id: "settings-tunnel"}),
-    el("section", {class: "card", id: "settings-ai-env"}),
+    el("section", {class: "card", id: "settings-ai"}),
     el("section", {class: "card", id: "settings-other"}));
   update(main, st, true);
 }
 
 // Forms the teacher is changing are drawn again only when the whole area is built (new language).
 export function update(main, st, all) {
-  const sig = JSON.stringify([st.settings, st.ai_env, st.versions, S.lang]);
+  // The AI card is drawn again when what was found changes, keeping what the teacher typed (G.ai).
+  const aiSig = JSON.stringify([st.ai, st.settings.ai, st.ai_env, S.lang]);
+  if (aiSig !== G.aiSig || all) {
+    G.aiSig = aiSig;
+    drawAi(main.querySelector("#settings-ai"), st);
+  }
+  const sig = JSON.stringify([st.settings, st.versions, S.lang]);
   if (sig === G.sig && !all) return;
   G.sig = sig;
   if (all || !G.tunnel) drawTunnel(main.querySelector("#settings-tunnel"), st);
-  if (all || !G.env) drawEnv(main.querySelector("#settings-ai-env"), st);
   drawOther(main.querySelector("#settings-other"), st);
 }
 
@@ -68,16 +74,89 @@ function drawTunnel(box, st) {
     el("div", {id: "tunnel-message"}));
 }
 
-// ---- AI API settings -------------------------------------------------------------------------------------------
+// ---- AI ----------------------------------------------------------------------------------------------------
 
-function drawEnv(box, st) {
+const API_KINDS = ["anthropic", "openai"];
+
+// What the card shows before the teacher changes it: their saved choice, or the automatic pick.
+function fromState(st) {
+  const wanted = st.settings.ai ?? null;
+  const shown = wanted ?? (st.ai.state === "done" ? st.ai.chosen : null);
+  const service = API_KINDS.includes(wanted) ? wanted : (API_KINDS.includes(st.ai.api) ? st.ai.api : "anthropic");
+  return {choice: API_KINDS.includes(shown) ? "api" : shown, service,
+          ...Object.fromEntries(ENV_FIELDS.map((f) => [f, st.ai_env[f] || ""]))};
+}
+
+function statusText(st, name) {
+  const ai = st.ai;
+  if (ai.state !== "done") return {text: t("settings.ai_checking"), kind: ""};
+  const kind = name === "api" ? ai.api : name;
+  if (ai.available.includes(kind)) return {text: t("settings.ai_ready"), kind: "ok"};
+  if (name === "api" && ai.missing.includes(kind)) return {text: t("settings.ai_not_set"), kind: ""};
+  if (ai.missing.includes(kind)) return {text: t("settings.ai_not_found"), kind: ""};
+  return {text: t("settings.ai_failed", {why: ai.details[kind] || ""}), kind: "bad"};
+}
+
+// The "chosen but not ready" line, shared with the AI area.
+export function notReady(st) {
+  const wanted = st.settings.ai;
+  return st.ai.state === "done" && wanted && wanted !== "none" && st.ai.picked === "none" ? wanted : null;
+}
+
+function drawAi(box, st) {
   clear(box);
-  const draft = G.env || Object.fromEntries(ENV_FIELDS.map((f) => [f, st.ai_env[f] || ""]));
+  const draft = G.ai || fromState(st);
+  const auto = !G.ai && (st.settings.ai ?? null) === null;
+  const change = (patch) => {
+    Object.assign(draft, patch);
+    G.aiMsg = null;
+    G.ai = draft;
+    drawAi(box, st);
+  };
+  const radio = (value, label, hint) => {
+    const input = el("input", {type: "radio", name: "ai", value, checked: draft.choice === value, "data-ai": value});
+    input.addEventListener("change", () => change({choice: value}));
+    const status = value === "none" ? null : statusText(st, value);
+    return el("label", {class: "radio"}, input, el("span", {},
+      el("strong", {}, label, auto && draft.choice === value ? el("span", {class: "auto"}, S.lang === "zh-TW" ? "" : " ", t("settings.ai_auto")) : null),
+      status ? el("span", {class: `ai-status ${status.kind}`, "data-ai-status": value}, status.text) : null,
+      hint ? el("span", {class: "hint"}, hint) : null));
+  };
+  const missingNote = notReady(st);
+  put(box,
+    el("h2", {}, t("settings.ai_title")),
+    el("p", {class: "hint"}, t("settings.ai_intro")),
+    missingNote ? el("p", {class: "message error", id: "settings-ai-not-ready"}, t("ai.not_ready", {name: aiName(missingNote)})) : null,
+    el("form", {class: "stack", onsubmit: (e) => { e.preventDefault(); saveAi(draft); }},
+      radio("claude", t("settings.ai_claude")),
+      radio("antigravity", t("settings.ai_antigravity")),
+      radio("api", t("settings.ai_api")),
+      draft.choice === "api" ? apiPart(draft, st, change) : null,
+      radio("none", t("settings.ai_none"), t("settings.ai_none_hint")),
+      el("div", {class: "row"},
+        el("button", {class: "primary", type: "submit", id: "ai-save", disabled: !draft.choice}, t("btn.save")),
+        el("button", {type: "button", id: "settings-ai-check", disabled: st.ai.state !== "done", onclick: async () => {
+          const r = await post("/api/ai/check");
+          if (!r.ok) aiSay(errorText(r.data), "error");
+          await S.refresh();
+        }}, t("ai.check_again")),
+        el("button", {type: "button", id: "settings-ai-help", onclick: showHelp}, t("ai.how_to_add")))),
+    el("div", {id: "ai-settings-message"}));
+  aiSay(G.aiMsg?.text, G.aiMsg?.kind);
+}
+
+// The card's message is kept so it stays when the card is drawn again (e.g. when a check ends).
+function aiSay(text, kind) {
+  G.aiMsg = text ? {text, kind} : null;
+  slotSay("ai-settings-message", text, kind);
+}
+
+function apiPart(draft, st, change) {
   const input = (name, attrs) => {
     const node = el("input", {type: "text", "data-env": name, value: draft[name] || "", ...(attrs || {})});
     node.addEventListener("input", () => {
       draft[name] = node.value;
-      G.env = draft;
+      G.ai = draft;
     });
     return node;
   };
@@ -85,38 +164,59 @@ function drawEnv(box, st) {
                            placeholder: st.ai_env.key_set ? t("settings.key_saved") : ""});
   key.addEventListener("input", () => {
     G.key = key.value;
-    G.env = draft;
+    G.ai = draft;
   });
-  const saveEnv = async (body, done) => {
-    const r = await post("/api/settings/ai-env", body);
-    if (!r.ok) return slotSay("env-message", errorText(r.data), "error");
-    G.env = null;
-    G.key = "";
-    await post("/api/ai/check");
-    await S.refresh();
-    slotSay("env-message", done, "ok");
+  const service = (value, label) => {
+    const node = el("input", {type: "radio", name: "ai-service", value, checked: draft.service === value, "data-service": value});
+    node.addEventListener("change", () => change({service: value}));
+    return el("label", {class: "radio inline"}, node, el("span", {}, label));
   };
-  put(box, 
-    el("h2", {}, t("settings.ai_title")),
-    el("p", {class: "hint"}, t("settings.ai_intro")),
-    el("form", {class: "stack", onsubmit: (e) => {
-      e.preventDefault();
-      const body = Object.fromEntries(ENV_FIELDS.map((f) => [f, (draft[f] || "").trim()]));
-      if (G.key.trim()) body.api_key = G.key.trim();
-      saveEnv(body, t("settings.ai_saved"));
-    }},
-      el("div", {class: "grid2"},
-        field(t("settings.base_url"), input("base_url", {placeholder: "https://api.anthropic.com"}), t("settings.base_url_hint")),
-        field(t("settings.api_key"), key, st.ai_env.key_set ? t("settings.key_saved_hint") : t("settings.api_key_hint")),
-        field(t("settings.model"), input("model"), t("settings.model_hint")),
-        field(t("settings.sort_model"), input("sort_model"), t("settings.sort_model_hint")),
-        field(t("settings.timeout"), input("timeout", {inputmode: "numeric", placeholder: "60"}), t("settings.timeout_hint")),
-        field(t("settings.reasoning"), input("reasoning_effort", {placeholder: "low"}), t("settings.reasoning_hint"))),
-      el("div", {class: "row"},
-        el("button", {class: "primary", type: "submit", id: "env-save"}, t("btn.save")),
-        st.ai_env.key_set ? el("button", {type: "button", id: "env-remove-key",
-          onclick: () => saveEnv({api_key: ""}, t("settings.key_removed"))}, t("settings.remove_key")) : null)),
-    el("div", {id: "env-message"}));
+  const openai = draft.service === "openai";
+  return el("div", {class: "api-part", id: "ai-api"},
+    el("div", {class: "row", role: "radiogroup", "aria-label": t("settings.ai_service")},
+      el("span", {class: "field-label"}, t("settings.ai_service")),
+      service("anthropic", t("settings.ai_service_anthropic")),
+      service("openai", t("settings.ai_service_openai"))),
+    el("div", {class: "grid2"},
+      openai ? field(t("settings.base_url"), input("base_url", {placeholder: "https://api.openai.com/v1"}), t("settings.base_url_hint")) : null,
+      field(t("settings.api_key"), key, st.ai_env.key_set ? t("settings.key_saved_hint") : t("settings.api_key_hint")),
+      field(t("settings.model"), input("model"), openai ? t("settings.model_hint") : t("settings.sort_model_hint")),
+      field(t("settings.sort_model"), input("sort_model"), t("settings.sort_model_hint")),
+      field(t("settings.timeout"), input("timeout", {inputmode: "numeric", placeholder: "60"}), t("settings.timeout_hint")),
+      openai ? field(t("settings.reasoning"), input("reasoning_effort", {placeholder: "low"}), t("settings.reasoning_hint")) : null),
+    st.ai_env.key_set ? el("div", {class: "row"}, el("button", {type: "button", id: "env-remove-key", onclick: async () => {
+      const r = await post("/api/settings/ai-env", {api_key: ""});
+      if (!r.ok) return aiSay(errorText(r.data), "error");
+      G.key = "";
+      await post("/api/ai/check");
+      await S.refresh();
+      aiSay(t("settings.key_removed"), "ok");
+    }}, t("settings.remove_key"))) : null);
+}
+
+async function saveAi(draft) {
+  const fail = (r) => aiSay(errorText(r.data), "error");
+  let done = t("settings.saved");
+  if (draft.choice === "api") {
+    const openai = draft.service === "openai";
+    const body = Object.fromEntries(["model", "sort_model", "timeout"].map((f) => [f, (draft[f] || "").trim()]));
+    body.base_url = openai ? (draft.base_url || "").trim() : "";
+    if (openai) body.reasoning_effort = (draft.reasoning_effort || "").trim();
+    if (G.key.trim()) body.api_key = G.key.trim();
+    const r = await post("/api/settings/ai-env", body);
+    if (!r.ok) return fail(r);
+    const s = await post("/api/settings", {ai: draft.service});
+    if (!s.ok) return fail(s);
+    await post("/api/ai/check");
+    done = t("settings.ai_saved");
+  } else {
+    const r = await post("/api/settings", {ai: draft.choice});
+    if (!r.ok) return fail(r);
+  }
+  G.ai = null;
+  G.key = "";
+  await S.refresh();
+  aiSay(done, "ok");
 }
 
 // ---- other -----------------------------------------------------------------------------------------------------

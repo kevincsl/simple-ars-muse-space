@@ -3,7 +3,8 @@
 Runs the real console in this process on a free port with a fresh data folder and a fake AI (no network), then
 drives the page with Chromium: switch language (saved in settings.json, kept after a reload), create a set, add
 a choice question with a picture, see a check error in both languages, export, import, write a set with the
-(fake) AI and accept it, see the no-AI note, start a class on the same Wi-Fi (no tunnel, no AI) and stop it,
+(fake) AI and accept it, choose the AI in Settings (API fields, No AI, an AI that is not ready), see the no-AI
+note, start a class on the same Wi-Fi (no tunnel, no AI) and stop it,
 and take a screenshot of each area in both languages. Prints OK per step and the screenshot folder at the end.
 
     uv run --directory console --with playwright python tools/ui_check.py
@@ -57,9 +58,10 @@ questions:
 """
 
 
-async def fake_detect(env):
+async def fake_detect(env, api=None):
     available = list(AI["available"])
-    return AiStatus(chosen=available[0] if available else "none", available=available)
+    missing = [n for n in ("claude", "antigravity", "anthropic") if n not in available]
+    return AiStatus(chosen=available[0] if available else "none", available=available, missing=missing)
 
 
 def fake_call_ai(text, attachments):
@@ -87,6 +89,9 @@ class Steps:
 
     def shot(self, page, name: str) -> None:
         page.screenshot(path=str(self.shots / f"{name}.png"), full_page=True)
+
+    def shot_of(self, locator, name: str) -> None:
+        locator.screenshot(path=str(self.shots / f"{name}.png"))
 
 
 def run(page, base: str, data: Path, scratch: Path, steps: Steps, context) -> None:
@@ -234,6 +239,77 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context) -> No
     steps.ok("AI proposal: preview of every question, accepted as a new set")
     page.get_by_role("button", name="Write another").click()
     expect(page.locator("#ai-prompt")).to_be_visible()
+
+    # -- Settings: choose the AI -------------------------------------------------------------------------
+    area("settings")
+    card = page.locator("#settings-ai")
+    for value in ("claude", "antigravity", "api", "none"):
+        expect(card.locator(f'input[data-ai="{value}"]')).to_be_visible()
+    expect(card.locator('input[data-ai="claude"]')).to_be_checked()
+    expect(card).to_contain_text("Claude Code (recommended) (chosen automatically)")
+    expect(card.locator('[data-ai-status="claude"]')).to_have_text("Ready")
+    expect(card.locator('[data-ai-status="antigravity"]')).to_have_text("Not found on this computer")
+    expect(card.locator('[data-ai-status="api"]')).to_have_text("Not set up")
+    expect(card.locator('[data-env="api_key"]')).to_have_count(0)
+    steps.ok("settings: the four AI choices, Claude Code chosen automatically, a status for each")
+    steps.shot_of(card, "settings-ai-en")
+    lang("zh-TW")
+    expect(card).to_contain_text("Claude Code（建議）（自動選擇）")
+    expect(card.locator('[data-ai-status="antigravity"]')).to_have_text("這台電腦上找不到")
+    steps.shot_of(card, "settings-ai-zh-TW")
+    lang("en")
+
+    card.locator('input[data-ai="api"]').check()
+    expect(card.locator("#ai-api")).to_be_visible()
+    expect(card.locator('input[data-service="anthropic"]')).to_be_checked()
+    expect(card.locator('[data-env="api_key"]')).to_be_visible()
+    expect(card.locator('[data-env="base_url"]')).to_have_count(0)
+    card.locator('input[data-service="openai"]').check()
+    expect(card.locator('[data-env="base_url"]')).to_be_visible()
+    expect(card.locator('[data-env="reasoning_effort"]')).to_be_visible()
+    steps.shot_of(card, "settings-ai-api-en")
+    card.locator('input[data-service="anthropic"]').check()
+    expect(card.locator('[data-env="base_url"]')).to_have_count(0)
+    steps.ok("settings: API key shows its fields; the address only for an OpenAI-compatible service")
+
+    card.locator('input[data-ai="none"]').check()
+    expect(card.locator("#ai-api")).to_have_count(0)
+    page.click("#ai-save")
+    expect(page.locator("#ai-settings-message")).to_contain_text("Saved.")
+    assert json.loads((data / "settings.json").read_text(encoding="utf-8"))["ai"] == "none"
+    area("ai")
+    expect(page.locator("#ai-in-use")).to_have_text("AI is off.")
+    expect(page.locator("#no-ai")).to_contain_text("AI is off. Choose an AI in Settings")
+    steps.ok("settings: No AI saved; the AI area shows the no-AI note")
+
+    area("settings")
+    page.locator('#settings-ai input[data-ai="antigravity"]').check()
+    page.click("#ai-save")
+    not_ready = "Gemini (Antigravity) is chosen but not ready on this computer. AI question writing is off until it is."
+    expect(page.locator("#settings-ai-not-ready")).to_have_text(not_ready)
+    expect(page.locator('#settings-ai input[data-ai="antigravity"]')).to_be_checked()
+    expect(page.locator("#settings-ai")).not_to_contain_text("(chosen automatically)")
+    area("ai")
+    expect(page.locator("#ai-in-use")).to_have_text(not_ready)
+    expect(page.locator("#no-ai")).to_contain_text(not_ready)
+    lang("zh-TW")
+    expect(page.locator("#ai-in-use")).to_have_text("已選擇 Gemini（Antigravity），但這台電腦上還不能使用。在它可以使用之前，AI 出題會關閉。")
+    expect(page.locator("#ai-change")).to_have_text("到設定變更 AI")
+    lang("en")
+    page.click("#ai-change")
+    expect(page.locator("#settings-ai")).to_be_visible()
+    steps.shot_of(page.locator("#settings-ai"), "settings-ai-not-ready-en")
+    steps.ok("a chosen AI that is not ready is not replaced: the note on Settings and the AI area; Change the AI in Settings")
+
+    page.locator('#settings-ai input[data-ai="claude"]').check()
+    page.click("#ai-save")
+    area("ai")
+    expect(page.locator("#ai-in-use")).to_contain_text("Claude Code")
+    steps.ok("settings: Claude Code chosen again and in use")
+    r = httpx.post(base + "/api/settings", json={"ai": None}, headers={"X-Console": "1"})
+    assert r.status_code == 200, r.text  # back to automatic for the steps below
+    page.reload()
+    area("ai")
 
     AI["available"] = []
     page.click("#ai-check")

@@ -19,7 +19,7 @@ BASE = "http://127.0.0.1:8300"
 H = {"X-Console": "1"}
 
 
-async def no_ai(env):
+async def no_ai(env, api=None):
     return AiStatus()
 
 
@@ -178,7 +178,8 @@ def test_state_shape(client):
     j = client.get("/api/state").json()
     assert set(j) >= {"sets", "class", "ai", "proposal", "settings", "ai_env", "update", "recovery",
                       "cloudflared", "report", "versions"}
-    assert j["ai"] == {"state": "done", "chosen": "none", "available": [], "details": {}, "picked": "none"}
+    assert j["ai"] == {"state": "done", "chosen": "none", "available": [], "details": {}, "picked": "none",
+                       "wanted": None, "missing": [], "api": "anthropic"}
     assert j["class"]["state"] == "idle"
     assert j["proposal"]["state"] == "idle"
     assert j["settings"] == {"ui_language": None, "ai": None, "tunnel": "quick", "public_url": "",
@@ -197,7 +198,7 @@ def test_update_notice_in_state(data):
 def test_ai_checking_then_picked(data):
     gate = []
 
-    async def slow(env):
+    async def slow(env, api=None):
         import asyncio
         while not gate:
             await asyncio.sleep(0.02)
@@ -210,6 +211,42 @@ def test_ai_checking_then_picked(data):
     assert ai["picked"] == "claude"
     assert post(c, "/api/settings", {"ai": "openai"}).status_code == 200
     assert c.get("/api/state").json()["ai"]["picked"] == "openai"
+
+
+def test_unavailable_choice_is_not_replaced(data):
+    seen = []
+
+    async def claude(env, api=None):
+        seen.append(api)
+        return AiStatus(chosen="claude", available=["claude"], missing=["antigravity"])
+
+    store = SetStore(data)
+    stem = store.create("Week 1", "en")
+    fake = FakePopen()
+    cr = ClassRun(data, store, popen=fake, **FAST)
+    c = TestClient(app_module.create_app(data, detect=claude, classrun=cr), base_url=BASE)
+    try:
+        wait(lambda: c.get("/api/state").json()["ai"]["state"] == "done")
+        assert post(c, "/api/settings", {"ai": "antigravity", "tunnel": "none"}).status_code == 200
+        ai = c.get("/api/state").json()["ai"]
+        assert ai["picked"] == "none" and ai["wanted"] == "antigravity" and ai["chosen"] == "claude"
+        assert post(c, "/api/ai/propose", {"mode": "create", "prompt": "x"}).json()["error"] == "no_ai"
+        assert post(c, "/api/class/start", {"stem": stem}).status_code == 200
+        wait(lambda: c.get("/api/state").json()["class"]["state"] == "running")
+        cmd = fake.engine_calls()[0][0]
+        assert cmd[cmd.index("--ai") + 1] == "none"
+        post(c, "/api/class/stop")
+        wait(lambda: c.get("/api/state").json()["class"]["state"] == "finished")
+        # a chosen API kind is the one tested
+        assert post(c, "/api/settings", {"ai": "openai"}).status_code == 200
+        post(c, "/api/ai/check")
+        wait(lambda: c.get("/api/state").json()["ai"]["state"] == "done" and seen[-1] == "openai")
+        assert post(c, "/api/settings", {"ai": None}).status_code == 200
+        assert c.get("/api/state").json()["ai"]["picked"] == "claude"  # back to automatic
+    finally:
+        for p in fake.procs:
+            if p.poll() is None:
+                p.kill()
 
 
 def test_settings_saved_and_validated(client, data):
@@ -346,7 +383,7 @@ def test_proposals_need_an_ai(client):
 
 
 def test_proposals_through_api(data):
-    async def claude(env):
+    async def claude(env, api=None):
         return AiStatus(chosen="claude", available=["claude"])
 
     fake = FakeProposals()
@@ -365,7 +402,7 @@ def test_proposals_through_api(data):
 def test_proposal_errors_keep_their_codes(data):
     from simple_ars_console.aiq import AttachmentsNeedClaude, Busy
 
-    async def api(env):
+    async def api(env, api=None):
         return AiStatus(chosen="openai", available=["openai"])
 
     class Refusing(FakeProposals):
@@ -456,7 +493,7 @@ def test_cloudflared_download_error_shown(client, monkeypatch):
 # ---- review fixes ------------------------------------------------------------------------------------------
 
 def test_ai_can_be_switched_off(data):
-    async def claude(env):
+    async def claude(env, api=None):
         return AiStatus(chosen="claude", available=["claude"])
 
     store = SetStore(data)

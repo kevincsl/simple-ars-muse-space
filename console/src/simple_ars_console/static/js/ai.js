@@ -1,11 +1,11 @@
-// The AI area: which AI is used, Check again, how to add an AI, and writing a set with AI as a proposal the
-// teacher accepts or rejects.
+// The AI area: which AI is used (chosen in Settings), Check again, how to add an AI, and writing a set with AI
+// as a proposal the teacher accepts or rejects.
 import {S, t, el, clear, put, post, message, note, failed, fileToBase64, checkBox, select, field, aiName,
         setTitle} from "./core.js";
 import {openEditor} from "./sets.js";
+import {notReady} from "./settings.js";
 
 const MAX_ATTACHMENTS = 4;
-const AUTO = "auto";
 
 const A = {
   prompt: "", mode: "create", target: "", files: [],
@@ -31,7 +31,7 @@ export function update(main, st) {
     drawStatus(main.querySelector("#ai-status"), st);
     drawHelp(main.querySelector("#ai-help"));
   }
-  const proposalSig = JSON.stringify([st.proposal, st.ai.state, st.ai.picked, st.ai.available, st.sets.map((s) => [s.stem, s.title, s.locked]),
+  const proposalSig = JSON.stringify([st.proposal, st.ai.state, st.ai.picked, st.ai.available, st.settings.ai, st.sets.map((s) => [s.stem, s.title, s.locked]),
                                       S.lang, A.sending, A.accepted]);
   if (proposalSig !== A.proposalSig) {
     A.proposalSig = proposalSig;
@@ -61,28 +61,22 @@ function redraw() {
 function drawStatus(box, st) {
   clear(box);
   const ai = st.ai;
+  const missing = notReady(st);
   put(box, el("h2", {}, t("ai.title")));
   if (ai.state === "checking") {
     put(box, el("p", {class: "status-line"}, t("ai.checking")));
   } else if (ai.picked && ai.picked !== "none") {
     put(box, el("p", {class: "status-line ok", id: "ai-in-use"}, t("ai.in_use", {name: aiName(ai.picked)})));
-  } else if (ai.available.length) {
+  } else if (missing) {
+    put(box, el("p", {class: "status-line", id: "ai-in-use"}, t("ai.not_ready", {name: aiName(missing)})));
+  } else if (st.settings.ai === "none") {
     put(box, el("p", {class: "status-line", id: "ai-in-use"}, t("ai.off")));
   } else {
     put(box, el("p", {class: "status-line", id: "ai-in-use"}, t("ai.none_found")));
   }
-  const wanted = st.settings.ai === null || st.settings.ai === undefined ? AUTO : st.settings.ai;
-  const choices = [[AUTO, ai.chosen && ai.chosen !== "none" ? t("ai.auto_is", {name: aiName(ai.chosen)}) : t("ai.auto")],
-                   ...ai.available.map((n) => [n, aiName(n)]), ["none", t("ai.choice_off")]];
-  if (!choices.some(([v]) => v === wanted)) choices.push([wanted, t("ai.not_available", {name: aiName(wanted)})]);
-  const menu = select(choices, wanted, async (v) => {
-    const r = await post("/api/settings", {ai: v === AUTO ? null : v});
-    if (!r.ok) say(failed(r.data), "error");
-    await S.refresh();
-  }, {id: "ai-choice", disabled: ai.state === "checking"});
-  put(box, 
+  put(box,
     el("div", {class: "row"},
-      field(t("ai.choose"), menu),
+      el("button", {id: "ai-change", onclick: () => S.show("settings")}, t("ai.change_in_settings")),
       el("button", {id: "ai-check", disabled: ai.state === "checking", onclick: checkAgain}, t("ai.check_again")),
       el("button", {id: "ai-help-button", onclick: () => {
         A.help = !A.help;
@@ -93,6 +87,17 @@ function drawStatus(box, st) {
   if (ai.state === "done" && reasons.length) {
     put(box, el("details", {}, el("summary", {}, t("ai.details")),
       el("ul", {}, reasons.map(([name, why]) => el("li", {}, el("strong", {}, aiName(name)), ": ", why)))));
+  }
+}
+
+// Opens the AI area with "How to add an AI" shown (from Settings).
+export function showHelp() {
+  A.help = true;
+  S.show("ai");
+  const box = document.getElementById("ai-help");
+  if (box) {
+    box.hidden = false;
+    box.scrollIntoView({block: "start"});
   }
 }
 
@@ -175,9 +180,11 @@ function errorPart(p, key = "ai.failed") {
 
 function noAiNote(st) {
   if (st.ai.state === "checking") return el("p", {class: "hint"}, t("ai.checking"));
-  const none = !st.ai.available.length;
+  const missing = notReady(st);
+  const text = missing ? t("ai.not_ready", {name: aiName(missing)})
+    : st.settings.ai === "none" ? t("ai.off_note") : t("ai.no_ai_note");
   return el("div", {class: "no-ai", id: "no-ai"},
-    el("p", {class: "strong"}, none ? t("ai.no_ai_note") : t("ai.off_note")),
+    el("p", {class: "strong"}, text),
     el("div", {class: "row"},
       el("button", {onclick: () => {
         A.help = true;

@@ -1,0 +1,109 @@
+"""A stand-in for the simple-ars engine (and its report), for the class-run tests.
+
+Engine: fake_engine.py <yaml> --port N --runs-dir DIR [other flags...]
+  Makes a run folder with state.json, serves /api/healthz and /api/echo on 127.0.0.1:N, prints READY_JSON,
+  and on SIGINT (SIGBREAK on Windows) writes sessions.csv and answers.csv and exits 0.
+  Env: FAKE_NO_POST=1 (POST /api/echo answers 404), FAKE_NEVER_READY=1 (never prints READY_JSON),
+  FAKE_DIE_AFTER=<s> (exits with code 3 after s seconds, writing nothing),
+  FAKE_CHANGE_AFTER=<s> (prints READY_JSON again with "changed": true after s seconds).
+Report: fake_engine.py report <run_dir> [flags...]  -- writes ars_report_<run>.pdf and prints "Report: <path>".
+"""
+
+import json
+import os
+import signal
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+
+def report(argv: list[str]) -> None:
+    run_dir = Path(argv[0])
+    (run_dir / "report_args.json").write_text(json.dumps(argv), encoding="utf-8")
+    if os.environ.get("FAKE_REPORT_FAIL"):
+        print("no browser", file=sys.stderr)
+        sys.exit(2)
+    out = run_dir / f"ars_report_{run_dir.name}.pdf"
+    out.write_bytes(b"%PDF-fake")
+    print(f"Report: {out}", flush=True)
+
+
+def engine(argv: list[str]) -> None:
+    port = int(argv[argv.index("--port") + 1])
+    runs = Path(argv[argv.index("--runs-dir") + 1])
+    run_dir = runs / f"{time.strftime('%Y%m%d-%H%M%S')}-{port}"
+    run_dir.mkdir(parents=True)
+    (run_dir / "state.json").write_text("{}", encoding="utf-8")
+    (run_dir / "argv.json").write_text(json.dumps({"argv": argv, "path": os.environ.get("PATH", "")}),
+                                       encoding="utf-8")
+    no_post = bool(os.environ.get("FAKE_NO_POST"))
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _send(self, code: int, body: dict) -> None:
+            raw = json.dumps(body).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_GET(self):
+            if self.path == "/api/healthz":
+                self._send(200, {"ok": True, "version": "9.9.9"})
+            else:
+                self._send(404, {"error": "not found"})
+
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            if self.path == "/api/echo" and not no_post:
+                self._send(200, {"nonce": json.loads(body)["nonce"]})
+            else:
+                self._send(404, {"error": "not found"})
+
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    def finish(*_):
+        (run_dir / "sessions.csv").write_text("session_id,question_id\n1,q1\n", encoding="utf-8-sig")
+        (run_dir / "answers.csv").write_text("session_id,answer\n1,Yes\n", encoding="utf-8-sig")
+        print("Results saved", flush=True)
+        os._exit(0)
+
+    signal.signal(signal.SIGINT, finish)
+    if hasattr(signal, "SIGBREAK"):
+        signal.signal(signal.SIGBREAK, finish)
+
+    base = f"http://127.0.0.1:{port}"
+    public = base  # with --no-tunnel the core gives its LAN address here
+    info = {"version": "9.9.9", "port": port, "presenter_url": f"http://localhost:{port}/present?key=SECRETKEY",
+            "presenter_remote_url": f"{public}/present?key=SECRETKEY",
+            "audience_url": f"{public}/join?code=1234",
+            "public_url": public, "run_dir": str(run_dir.resolve())}
+    print("simple-ars 9.9.9 ready", flush=True)
+    print(f"Presenter: {info['presenter_url']}", flush=True)
+    if not os.environ.get("FAKE_NEVER_READY"):
+        print(f"READY_JSON {json.dumps(info)}", flush=True)
+    start = time.monotonic()
+    die_after = float(os.environ.get("FAKE_DIE_AFTER") or 0)
+    change_after = float(os.environ.get("FAKE_CHANGE_AFTER") or 0)
+    while True:
+        time.sleep(0.05)
+        if die_after and time.monotonic() - start > die_after:
+            print("crashed", file=sys.stderr, flush=True)
+            os._exit(3)
+        if change_after and time.monotonic() - start > change_after:
+            change_after = 0
+            info = {**info, "audience_url": f"{public}/join?code=5678", "changed": True}
+            print(f"READY_JSON {json.dumps(info)}", flush=True)
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "report":
+        report(sys.argv[2:])
+    else:
+        engine(sys.argv[1:])

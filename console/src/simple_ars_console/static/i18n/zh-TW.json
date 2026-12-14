@@ -398,5 +398,6 @@
   "page.text": "文字",
   "page.text_hint": "最多 1000 字，畫面大約放得下 14 行。以「- 」開頭的行會變成項目符號。",
   "page.picture": "圖片",
-  "page.picture_hint": "PNG 或 JPEG。只在投影畫面上以原尺寸顯示，不會傳到手機。大約 1920×1080 就夠了。"
+  "page.picture_hint": "PNG 或 JPEG。只在投影畫面上以原尺寸顯示，不會傳到手機。大約 1920×1080 就夠了。",
+  "page.no_subtitle_hint": "圖片資訊頁沒有副標題；選擇圖片時會移除副標題。"
 }

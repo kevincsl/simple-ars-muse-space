@@ -398,5 +398,6 @@
   "page.text": "Text",
   "page.text_hint": "Up to 1000 characters; about 14 lines fit on the screen. Lines that start with \"- \" become bullets.",
   "page.picture": "Picture",
-  "page.picture_hint": "PNG or JPEG. Shown full size on the projector only, never sent to phones. About 1920×1080 is enough."
+  "page.picture_hint": "PNG or JPEG. Shown full size on the projector only, never sent to phones. About 1920×1080 is enough.",
+  "page.no_subtitle_hint": "Picture pages have no subtitle; it is removed when you choose a picture."
 }

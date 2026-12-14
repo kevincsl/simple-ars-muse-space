@@ -89,10 +89,15 @@ questions:
     options:
       - {text: "Left", image: figures/circuits/q2-a.png}
       - {text: "Right", image: figures/circuits/q2-b.png}
+  - id: sheet
+    type: page
+    title: The whole sheet
+    image: figures/circuits/sheet.png
 """
 
 # The quiz sheet the check attaches: an A4 page (595 x 842 points) with a red figure and two blue bars.
-SHEET_FIGURES = {"q1": (150, 200, 350, 400), "q2-a": (100, 560, 200, 760), "q2-b": (300, 600, 400, 760)}
+SHEET_FIGURES = {"q1": (150, 200, 350, 400), "q2-a": (100, 560, 200, 760), "q2-b": (300, 600, 400, 760),
+                 "sheet": (20, 20, 575, 822)}  # the last one is the info page's picture
 
 
 def make_sheet(path: Path) -> None:
@@ -107,6 +112,7 @@ def make_sheet(path: Path) -> None:
     d.text((40, 520), "2. Which bar is tallest?", fill="black")
     for key in ("q2-a", "q2-b"):
         d.rectangle(SHEET_FIGURES[key], fill=(0, 60, 220))
+    d.rectangle(SHEET_FIGURES["sheet"], outline=(0, 0, 0), width=2)
     im.save(path, format="PDF", resolution=72)
 
 
@@ -379,6 +385,94 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(page.locator(f'tr[data-stem="{stem}"]')).to_contain_text("3 questions, 2 info pages")
     steps.ok("Question sets: the row counts questions and info pages apart")
 
+    # -- a set written by hand: select-all from an answer list, type changes, page Text / Picture ------------
+    hand_stem = store.create("From a file", "en")
+    slide_rel = store.add_picture(hand_stem, "slide.png", slide.read_bytes())
+    hand = store.get(hand_stem)
+    hand["questions"] = [
+        {"id": "q1", "type": "choice", "title": "Untick one", "options": ["A", "B", "C"], "answer": [1, 3]},
+        {"id": "q2", "type": "choice", "title": "Remove one", "options": ["A", "B", "C"], "answer": [1, 3]},
+        {"id": "q3", "type": "choice", "title": "Becomes a page", "options": ["A", "B"], "select": "many",
+         "answer": [1, 2], "time_limit": 20},
+        {"id": "q4", "type": "page", "title": "Becomes a question", "text": "Some text"},
+        {"id": "q5", "type": "page", "title": "Picture page", "image": slide_rel},
+        {"id": "q6", "type": "page", "title": "Text page", "subtitle": "A subtitle", "text": "Words"},
+    ]
+    assert store.save(hand_stem, hand).ok
+    row = page.locator(f'tr[data-stem="{hand_stem}"]')
+    expect(row).to_be_visible(timeout=20000)
+    row.locator('[data-act="edit"]').click()
+    expect(page.locator("#editor-save")).to_be_visible()
+    cards = page.locator(".question")
+    expect(cards.nth(0).locator('input[data-key="select"]')).to_be_checked()
+    expect(cards.nth(1).locator('input[data-key="select"]')).to_be_checked()
+    cards.nth(0).locator('[data-key="answer-tick"]').nth(2).uncheck()
+    cards.nth(1).locator('[data-option="0"] [data-act="option-remove"]').click()
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    saved_qs = store.get(hand_stem)["questions"]
+    assert saved_qs[0]["select"] == "many" and saved_qs[0]["answer"] == 1, saved_qs[0]
+    assert saved_qs[1]["select"] == "many" and saved_qs[1]["answer"] == [2], saved_qs[1]
+    assert saved_qs[1]["options"] == ["B", "C"], saved_qs[1]
+    expect(cards.nth(0).locator('input[data-key="select"]')).to_be_checked()
+    expect(cards.nth(1).locator('input[data-key="select"]')).to_be_checked()
+    steps.ok("an answer list from a file stays select-all when a tick or an option is removed")
+
+    cards.nth(1).locator('[data-key="answer-tick"]').nth(0).check()
+    cards.nth(1).locator('input[data-key="select"]').uncheck()
+    expect(cards.nth(1).locator('[data-note="answers-dropped"]')).to_be_visible()
+    expect(cards.nth(1).locator('select[data-key="answer"]')).to_have_value("1")
+    steps.ok("select-all off keeps the correct answer with the lowest option number")
+
+    cards.nth(2).locator('select[data-key="type"]').select_option("page")
+    cards.nth(3).locator('select[data-key="type"]').select_option("choice")
+    cards.nth(4).locator('select[data-key="type"]').select_option("text")
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    saved_qs = store.get(hand_stem)["questions"]
+    assert saved_qs[2] == {"id": "q3", "type": "page", "title": "Becomes a page"}, saved_qs[2]
+    assert saved_qs[3]["type"] == "choice" and "text" not in saved_qs[3] and saved_qs[3]["options"] == ["", ""], saved_qs[3]
+    assert saved_qs[4] == {"id": "q5", "type": "text", "title": "Picture page"}, saved_qs[4]
+    steps.ok("changing the type to or from an info page drops the keys the new type does not have")
+
+    cards.nth(4).locator('select[data-key="type"]').select_option("page")
+    card = page.locator(".question").nth(4)
+    card.locator('select[data-key="page_kind"]').select_option("picture")
+    card = page.locator(".question").nth(4)
+    card.locator('[data-picture="image"] [data-key="image-file"]').set_input_files(str(slide))
+    card = page.locator(".question").nth(4)
+    expect(card.locator('[data-picture="image"] img.thumb')).to_be_visible()
+    card.locator('[data-picture="image"] button', has_text="Remove").click()
+    card = page.locator(".question").nth(4)
+    expect(card.locator('select[data-key="page_kind"]')).to_have_value("picture")
+    expect(card.locator('textarea[data-key="text"]')).to_have_count(0)
+    steps.ok("removing an info page's picture keeps the card on Picture")
+
+    card = page.locator(".question").nth(5)
+    card.locator('select[data-key="page_kind"]').select_option("picture")
+    card = page.locator(".question").nth(5)
+    expect(card.locator('[data-key="subtitle"]')).to_have_value("A subtitle")
+    expect(card.locator('[data-hint="no-subtitle"]')).to_be_visible()
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    q6 = store.get(hand_stem)["questions"][5]
+    assert q6.get("subtitle") == "A subtitle" and "text" not in q6, q6
+    card.locator('[data-picture="image"] [data-key="image-file"]').set_input_files(str(slide))
+    card = page.locator(".question").nth(5)
+    expect(card.locator('[data-picture="image"] img.thumb')).to_be_visible()
+    expect(card.locator('[data-key="subtitle"]')).to_have_count(0)
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    q6 = store.get(hand_stem)["questions"][5]
+    assert "subtitle" not in q6 and q6["image"].startswith(f"figures/{hand_stem}/"), q6
+    steps.ok("Text to Picture keeps the subtitle until a picture is chosen, with a hint that it goes then")
+
+    page.click("#editor-back")
+    row = page.locator(f'tr[data-stem="{hand_stem}"]')
+    row.locator('[data-act="delete"]').click()
+    row.locator(".confirm button.danger").click()
+    expect(page.locator(f'tr[data-stem="{hand_stem}"]')).to_have_count(0)
+
     # -- export and import -------------------------------------------------------------------------------
     row = page.locator(f'tr[data-stem="{stem}"]')
     with page.expect_download() as info:
@@ -534,20 +628,23 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.click("#ai-send")
     expect(page.locator("#ai-preview")).to_contain_text("How many resistors are in the circuit?", timeout=20000)
     pics = page.locator("#ai-preview img")
-    expect(pics).to_have_count(3)
-    for i in range(3):
+    expect(pics).to_have_count(4)
+    for i in range(4):
         expect(pics.nth(i)).to_have_js_property("complete", True)
         assert pics.nth(i).evaluate("img => img.naturalWidth") > 0, i
-    first = page.locator("#ai-preview img.preview-picture")
+    first = page.locator("#ai-preview img.preview-picture").first
+    expect(page.locator("#ai-preview .preview-page")).to_contain_text("Info page")
+    expect(page.locator("#ai-preview .preview-page img.preview-picture")).to_be_visible()
     assert first.get_attribute("src").startswith("/api/ai/proposal/picture?path=figures%2Fcircuits%2Fq1.png")
     expect(page.locator("#ai-preview img.preview-option-picture")).to_have_count(2)
     steps.shot(page, "ai-sheet-pictures-en")
     lang("zh-TW")
     expect(page.locator("#area")).to_contain_text("最多 4 個檔案：PDF 或圖片（PNG、JPEG、HEIC 等）。")
-    expect(page.locator("#ai-preview img")).to_have_count(3)
+    expect(page.locator("#ai-preview img")).to_have_count(4)
     steps.shot(page, "ai-sheet-pictures-zh-TW")
     lang("en")
-    steps.ok("a quiz sheet PDF: the preview shows each cut-out picture next to its question and options")
+    steps.ok("a quiz sheet PDF: the preview shows each cut-out picture next to its question and options, "
+             "and the info page's picture")
     page.click("#ai-accept")
     expect(page.locator("#ai-proposal")).to_contain_text('Saved as "Circuits sheet"')
     stem = next(s.stem for s in store.list() if s.title == "Circuits sheet")

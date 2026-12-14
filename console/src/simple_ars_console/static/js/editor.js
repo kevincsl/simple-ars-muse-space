@@ -470,22 +470,19 @@ function questionCard(list, q, i) {
 // ---- info pages ----------------------------------------------------------------------------------------------
 
 // Text or Picture: a page has one of them, never both (a title-only page is allowed).
+// Decided from the file the first time the card is drawn (a page with neither starts as Text), then kept for
+// the question object: removing a picture leaves the card on Picture.
 function pageKind(q) {
-  if ("image" in q) return "picture";
-  if ("text" in q) return "text";
-  return pageMode.get(q) || "text";
+  if (!pageMode.has(q)) pageMode.set(q, "image" in q ? "picture" : "text");
+  return pageMode.get(q);
 }
 
 function pageCard(q, i, head, typeMenu, known) {
   const kind = pageKind(q);
   const kindMenu = select([["text", t("page.kind_text")], ["picture", t("page.kind_picture")]], kind, (v) => {
     pageMode.set(q, v);
-    if (v === "picture") {
-      delete q.text;
-      delete q.subtitle;  // picture pages have no subtitle
-    } else {
-      delete q.image;
-    }
+    if (v === "picture") delete q.text;  // the subtitle goes once a picture is chosen
+    else delete q.image;
     changed(true);
   }, {"data-key": "page_kind"});
   const showText = kind === "text" || "text" in q;
@@ -500,8 +497,15 @@ function pageCard(q, i, head, typeMenu, known) {
       field(t("page.kind"), kindMenu)),
     showText ? field(t("page.text"), textInput(q, "text", {multiline: true, rows: 6, max: MAX_PAGE_TEXT}),
                      t("page.text_hint")) : null,
-    showPicture ? pictureField(q, "image", t("page.picture")) : null,
+    showPicture ? pictureField(q, "image", t("page.picture"), (path) => {
+      if (path === undefined) delete q.image;
+      else {
+        q.image = path;
+        delete q.subtitle;  // picture pages have no subtitle
+      }
+    }) : null,
     showPicture ? el("p", {class: "hint"}, t("page.picture_hint")) : null,
+    kind === "picture" ? el("p", {class: "hint", "data-hint": "no-subtitle"}, t("page.no_subtitle_hint")) : null,
     unknownList(q, known));
 }
 
@@ -581,6 +585,7 @@ function optionRow(q, opts, opt, j, letters) {
 // its option is removed. Entries that name no option are kept for the check to report.
 function moveAnswers(q, opts, map) {
   if (q.answer === undefined) return;
+  keepSelectAll(q);
   const list = Array.isArray(q.answer) ? q.answer : [q.answer];
   const out = [];
   for (const v of list) {
@@ -599,6 +604,12 @@ function moveAnswers(q, opts, map) {
   else q.answer = out;
 }
 
+// A question shown as select-all only because its answer is a list (no `select` in the file) stays select-all
+// when its answers are edited down to one.
+function keepSelectAll(q) {
+  if (isSelectAll(q)) q.select = "many";
+}
+
 // Select all that apply: guests may tick several options (`select: many`). Turning it off keeps one correct
 // answer, the first.
 function selectAllPart(q) {
@@ -611,8 +622,11 @@ function selectAllPart(q) {
       } else {
         delete q.select;
         if (Array.isArray(q.answer)) {
+          // keep the correct answer with the lowest option number (an entry naming no option only if none does)
+          const found = correctIndexes(q, Array.isArray(q.options) ? q.options : []);
           if (q.answer.length >= 2) answersDropped.add(q);
-          if (q.answer.length) q.answer = q.answer[0];
+          if (found.length) q.answer = Math.min(...found) + 1;
+          else if (q.answer.length) q.answer = q.answer[0];
           else delete q.answer;
         }
       }
@@ -657,6 +671,7 @@ function answerTicks(q, opts) {
   const boxes = opts.map((o, j) => {
     const box = el("input", {type: "checkbox", checked: ticked.has(j), "data-key": "answer-tick", "data-option": String(j)});
     box.addEventListener("change", () => {
+      keepSelectAll(q);
       if (box.checked) ticked.add(j);
       else ticked.delete(j);
       const list = [...ticked].sort((a, b) => a - b).map((k) => k + 1);

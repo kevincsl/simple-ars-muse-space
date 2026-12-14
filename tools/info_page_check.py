@@ -226,6 +226,13 @@ async def main() -> int:
             await pres.mouse.move(640, 300)
             await asyncio.sleep(0.8)
             check("mouse moved off the buttons: overlay hides", float(await pres.evaluate(OP)) == 0.0)
+            mid = await pres.evaluate("""() => { const f = document.querySelector('.overlay-fade .foot').getBoundingClientRect();
+              return [(f.left + f.right) / 2, (f.top + f.bottom) / 2]; }""")
+            await pres.mouse.move(mid[0], mid[1])
+            await asyncio.sleep(0.2)
+            await pres.mouse.move(mid[0] + 1, mid[1])
+            await asyncio.sleep(0.8)
+            check("mouse resting in the empty middle of the footer: overlay hides", float(await pres.evaluate(OP)) == 0.0)
 
             # Server not responding: the overlay comes back and stays up; it fades again once polls succeed.
             await pres.route("**/api/presenter/state", lambda route: route.abort())

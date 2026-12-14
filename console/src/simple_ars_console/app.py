@@ -14,6 +14,7 @@ import os
 import platform
 import re
 import subprocess
+import shutil
 import sys
 import threading
 import traceback
@@ -386,7 +387,20 @@ class Console:
 
     # -- background jobs ---------------------------------------------------------------------------------------
 
-    def download_cloudflared(self) -> None:
+    def fetch_cloudflared_if_needed(self, after: Callable[[dict], None] | None = None,
+                                    which=shutil.which) -> bool:
+        """At start: when students join by Quick Tunnel and cloudflared is missing, fetch it in the background,
+        the same way as the Download cloudflared button. False when nothing is needed. after(result) runs when
+        the download ends; if it fails, the Class tab shows the button as before."""
+        if self.settings.tunnel != "quick" or cloudflared.find(self.data, which) is not None:
+            return False
+        try:
+            self.download_cloudflared(after)
+        except ApiError:
+            return False
+        return True
+
+    def download_cloudflared(self, after: Callable[[dict], None] | None = None) -> None:
         with self.lock:
             if self.cf["state"] == "downloading":
                 raise ApiError(409, "download_busy", "cloudflared is already being downloaded")
@@ -407,6 +421,8 @@ class Console:
             with self.lock:
                 self.cf.update(result)
             log(self.data, f"cloudflared: download {result['state']}")
+            if after:
+                after(result)
 
         threading.Thread(target=work, daemon=True).start()
 

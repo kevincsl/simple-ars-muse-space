@@ -38,7 +38,7 @@ macOS：
 
 ## 4. 學生透過網路加入
 
-學生透過 Cloudflare 的 `cloudflared` 加入，啟動檔不會安裝它。如果你的電腦還沒有它，「上課」分頁會出現「下載 cloudflared」按鈕，按一次即可。也可以自己安裝：
+學生透過 Cloudflare 的 `cloudflared` 加入。主控台第一次啟動時會自己下載它（視窗會顯示「正在下載 cloudflared」）。如果下載失敗，例如網路擋住了 GitHub，「上課」分頁會出現「下載 cloudflared」按鈕，按一下再試一次。也可以自己安裝：
 
 - Windows（PowerShell）：`winget install --id Cloudflare.cloudflared -e`
 - macOS（終端機，需要 [Homebrew](https://brew.sh/)）：`brew install cloudflared`

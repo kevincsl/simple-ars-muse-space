@@ -38,7 +38,7 @@ To run the class from your phone, click **Run the class from my phone** in the *
 
 ## 4. Students joining over the internet
 
-Students join through Cloudflare's `cloudflared`. The start file does not install it. If it is not on your computer, the **Class** tab shows a **Download cloudflared** button: click it once. You can also install it yourself:
+Students join through Cloudflare's `cloudflared`. The console downloads it by itself at the first start (the window shows "Downloading cloudflared"). If that download fails, for example on a network that blocks GitHub, the **Class** tab shows a **Download cloudflared** button: click it to try again. You can also install it yourself:
 
 - Windows (PowerShell): `winget install --id Cloudflare.cloudflared -e`
 - macOS (Terminal, with [Homebrew](https://brew.sh/)): `brew install cloudflared`

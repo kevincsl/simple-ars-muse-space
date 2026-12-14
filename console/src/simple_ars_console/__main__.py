@@ -25,6 +25,12 @@ KEEP_OPEN = ("Keep this window open during class; close it to quit.",
              "上課時請保持此視窗開啟；關閉視窗即可結束。")
 PORT_TAKEN = ("Port {port} is already used by another program. Close it, or start with --port <number>.",
               "連接埠 {port} 已被其他程式使用。請關閉該程式，或以 --port <數字> 重新啟動。")
+CF_FETCHING = ("Downloading cloudflared, which students need to join over the internet. This happens only once.",
+               "正在下載 cloudflared（學生透過網路加入時需要），只會下載這一次。")
+CF_DONE = ("cloudflared is ready.", "cloudflared 已下載完成。")
+CF_FAILED = ("cloudflared could not be downloaded: {error} You can try again with the Download cloudflared button "
+             "in the Class tab.",
+             "無法下載 cloudflared：{error} 可以在「上課」分頁按「下載 cloudflared」再試一次。")
 ALREADY_RUNNING = ("simple-ars-console is already running: {url}", "simple-ars-console 已在執行：{url}")
 
 
@@ -132,6 +138,15 @@ def main(argv: list[str] | None = None) -> int:
     app = create_app(data, update_notice=lambda: found[0] if found else None, port=args.port)
     app.state.console.classrun.echo = sys.stdout  # the engine's messages also show in this window
     _start_update_check(found, data)
+
+    def cloudflared_done(result: dict) -> None:
+        if result["state"] == "done":
+            say(CF_DONE)
+        else:
+            say(CF_FAILED, error=result.get("error") or "")
+
+    if app.state.console.fetch_cloudflared_if_needed(cloudflared_done):
+        say(CF_FETCHING)
     server = ConsoleServer(uvicorn.Config(app, host=HOST, port=args.port, log_level="warning"))
 
     def when_started():

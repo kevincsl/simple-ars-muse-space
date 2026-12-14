@@ -77,14 +77,15 @@
             </ol>
           </div>
         </div></li>
-      <li><b>Wait for the first start.</b> A window with text opens (on macOS, a Terminal window). The first time, it installs uv, Python and the packages for your user account. When the console is ready, its page opens in your browser.
+      <li><b>Wait for the first start.</b> A window with text opens (on macOS, a Terminal window). The first time, it installs uv, Python and the packages for your user account, and downloads Cloudflare's <code>cloudflared</code>, which students need to join over the internet. When the console is ready, its page opens in your browser.
 <pre class="window"><code>Simple-ARS Console
 
 Installing uv for this user. This happens only once and needs the internet.
 Starting the console. The first start installs Python and the packages and takes a few minutes.
-
+Downloading cloudflared, which students need to join over the internet. This happens only once.
 http://127.0.0.1:8300/
-Keep this window open during class; close it to quit.</code></pre></li>
+Keep this window open during class; close it to quit.
+cloudflared is ready.</code></pre></li>
       <li><b>Keep the window open.</b>
         <ul>
           <li>Keep it open during class. Close it to quit the console.</li>
@@ -129,9 +130,9 @@ agy       # choose Google OAuth, sign in, then quit</code></pre>
              alt="Settings, AI: Claude Code (recommended) is ready; Gemini (Antigravity), API key and No AI are the other choices."></figure></li>
       <li><b>Choose how students join.</b> Open <b>Settings</b> → <b>How students join</b>, choose one and press <b>Save</b>:
         <ul>
-          <li><b>Quick Tunnel (internet)</b>, the default: works on any network, with a new address for every class. It needs Cloudflare's <code>cloudflared</code>, which the start file does not install. Get it once, either way:
+          <li><b>Quick Tunnel (internet)</b>, the default: works on any network, with a new address for every class. It needs Cloudflare's <code>cloudflared</code>, which the console downloads by itself at the first start. If that download fails (for example, a network that blocks GitHub):
             <ul>
-              <li>In the console: the <b>Class</b> tab shows a <b>Download cloudflared</b> button while it is missing. Click it once.</li>
+              <li>The <b>Class</b> tab shows a <b>Download cloudflared</b> button. Click it to try again.</li>
               <li>Or install it yourself. Windows (PowerShell): <code>winget install --id Cloudflare.cloudflared -e</code>. macOS (Terminal, with <a href="https://brew.sh/">Homebrew</a>): <code>brew install cloudflared</code>.</li>
             </ul></li>
           <li><b>Same Wi-Fi only</b>: the students' phones must be on the same Wi-Fi as your computer. Needs no internet.</li>

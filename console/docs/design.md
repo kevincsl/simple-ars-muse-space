@@ -285,7 +285,10 @@ file is masked again on the way in.
 
 ### 6.8 cloudflared
 
-If `cloudflared` is not on PATH or in `bin/`, the console offers to download Cloudflare's own release
+If `cloudflared` is not on PATH or in `bin/` and students join by Quick Tunnel, the console starts
+downloading it in the background as soon as it starts (`Console.fetch_cloudflared_if_needed`, called from
+`__main__`; the start window says so and says when it is done or failed). If that fails, or the setting
+changes to Quick Tunnel later, the Class tab offers the same download as a button: Cloudflare's own release
 binary for the platform from Cloudflare's GitHub releases into `bin/`, checks it runs (`--version`), and
 passes its folder on PATH to the engine. Manual fallback shown: `winget install --id Cloudflare.cloudflared`
 / `brew install cloudflared`.
@@ -314,7 +317,7 @@ anything else English. The start files pass it on as `SIMPLE_ARS_CONSOLE_LANG` (
 Quick starts (`console/docs/quick-start.md`, `quick-start.zh-TW.md`, also in the zip as HTML) cover:
 extract first (Windows: right-click → Extract All; not a OneDrive-synced folder), the one-time security
 prompts (Windows SmartScreen: More info → Run anyway; macOS: right-click → Open, or Privacy & Security →
-Open Anyway), what installs itself (uv, Python, packages), what the console downloads (cloudflared), and the
+Open Anyway), what installs itself (uv, Python, packages), what the console downloads by itself (cloudflared), and the
 optional AI (Claude Code recommended, then Gemini (Antigravity), then an API key) with links to official install pages.
 
 Update notice: the console checks the newest console release on GitHub at start (silent on failure, off by

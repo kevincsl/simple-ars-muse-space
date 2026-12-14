@@ -578,6 +578,39 @@ def test_cloudflared_download_error_shown(client, monkeypatch):
     assert "brew install cloudflared" in cf["error"]
 
 
+def test_cloudflared_fetched_at_start_when_missing(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(app_module.cloudflared, "download", lambda d, progress=None: calls.append(d))
+    results = []
+    con = client.app.state.console
+    assert con.settings.tunnel == "quick"
+    assert con.fetch_cloudflared_if_needed(results.append, which=lambda name: None) is True
+    wait(lambda: results)
+    assert results[0]["state"] == "done" and len(calls) == 1
+    assert client.get("/api/state").json()["cloudflared"]["state"] == "done"
+
+
+def test_cloudflared_not_fetched_when_found_or_not_needed(client, monkeypatch, data):
+    monkeypatch.setattr(app_module.cloudflared, "download", lambda *a, **k: pytest.fail("must not download"))
+    con = client.app.state.console
+    assert con.fetch_cloudflared_if_needed(which=lambda name: "/usr/local/bin/cloudflared") is False
+    assert post(client, "/api/settings", {"tunnel": "none"}).status_code == 200
+    assert con.fetch_cloudflared_if_needed(which=lambda name: None) is False
+    assert client.get("/api/state").json()["cloudflared"]["state"] != "downloading"
+
+
+def test_cloudflared_failed_fetch_at_start_leaves_the_button(client, monkeypatch):
+    def broken(d, progress=None):
+        raise app_module.cloudflared.CloudflaredError("Could not get cloudflared (offline).")
+
+    monkeypatch.setattr(app_module.cloudflared, "download", broken)
+    results = []
+    assert client.app.state.console.fetch_cloudflared_if_needed(results.append, which=lambda name: None)
+    wait(lambda: results)
+    cf = client.get("/api/state").json()["cloudflared"]
+    assert results[0]["state"] == "error" and cf["state"] == "error"  # the Class tab shows the button with this error
+
+
 # ---- review fixes ------------------------------------------------------------------------------------------
 
 def test_ai_can_be_switched_off(data):

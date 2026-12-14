@@ -409,8 +409,8 @@ def test_pictures_sample_loads(path):
     assert any(p and j not in q.picture_only for q in asked for j, p in enumerate(q.option_images))
     pics = [p for q in asked for p in (q.image, *q.option_images) if p]
     assert all(p.size <= 150 * 1024 for p in pics)  # sent as they are
-    # one picture page at projector size and one text page with bullets
-    assert any(q.image and (q.image.width, q.image.height) == (1920, 1080) for q in pages)
+    # one picture page (a photo, sent as is) and one text page with bullets
+    assert any(q.image and q.image.path.name == "coffee-break.jpg" for q in pages)
     assert any(q.text_lines and all(bullet for bullet, _ in q.text_lines) for q in pages)
 
 

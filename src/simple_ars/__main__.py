@@ -170,7 +170,7 @@ def main(argv: list[str] | None = None) -> None:
         select_all = f", {n_multi} select-all" if n_multi else ""
         n_score = sum(q.type == "scoreboard" for q in qfile.questions)
         n_page = sum(q.type == "page" for q in qfile.questions)
-        counts = f"{qfile.question_count} questions"
+        counts = f"{qfile.question_count} question{'' if qfile.question_count == 1 else 's'}"
         if n_score:
             counts += f", {n_score} scoreboard{'s' if n_score != 1 else ''}"
         if n_page:

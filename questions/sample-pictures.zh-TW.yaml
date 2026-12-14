@@ -37,10 +37,10 @@ questions:
     answer: 2           # 只有圖的選項要用編號指定
     time_limit: 30
 
-  - id: why-b
+  - id: coffee-break
     type: page          # 資訊頁：手機上仍然只顯示等待畫面
-    title: "為什麼 B 的燈泡會亮"   # 圖片頁不顯示標題；終端機和報告會用到
-    image: figures/sample-pictures/page-lit-circuit.png   # 填滿畫面、不會縮小：請用 1920x1080
+    title: "咖啡時間 · 10 分鐘後回來"   # 圖片頁不顯示標題；終端機和報告會用到
+    image: figures/sample-pictures/coffee-break.jpg   # 填滿畫面、不會縮小；照片或投影片，大約 1920x1080
 
   - id: sides
     type: choice

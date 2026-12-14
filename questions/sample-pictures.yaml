@@ -37,10 +37,10 @@ questions:
     answer: 2           # a picture-only option is given by number
     time_limit: 30
 
-  - id: why-b
+  - id: coffee-break
     type: page          # an info page: phones keep showing the waiting card
-    title: "Why circuit B lights up"   # not drawn on a picture page; shown in the terminal and the report
-    image: figures/sample-pictures/page-lit-circuit.png   # fills the screen, never shrunk: use 1920x1080
+    title: "Coffee break · back in 10 minutes"   # not drawn on a picture page; shown in the terminal and the report
+    image: figures/sample-pictures/coffee-break.jpg   # fills the screen and is never shrunk; a photo or a slide at about 1920x1080
 
   - id: sides
     type: choice

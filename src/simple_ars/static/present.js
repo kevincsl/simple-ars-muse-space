@@ -641,7 +641,7 @@ function updateStatus() {
       ? (pl.ready === 1 ? inline("next_pictures_phone") : inline("next_pictures_phones", { ready: pl.ready }))
       : inline("next_pictures_total", { ready: pl.ready, total: pl.total });
   }
-  if (S.question && S.question.type === "text") {
+  if (S.question && S.question.type === "text" && !S.ai_off) {  // --ai none: raw answers on purpose, no warning
     if (S.ai_available === false || (S.session && S.session.ai_failed)) add("AI grouping unavailable — showing raw answers", "warn");
     else if (S.ai_available === null) add("AI: checking…", "ok");
   }

@@ -179,6 +179,7 @@ class Engine:
         self.tunnel_restarts = 0  # the presenter screen warns "audience needs to rescan" when this grows
         self.resumed_url: str | None = None  # the public URL of the run this one resumed, if any
         self.ai_available: bool | None = None
+        self.ai_off = False  # started with --ai none: no AI on purpose (not a failure, no warnings)
         self.ai_busy = False
         self.reload_error: str | None = None
         self.players = Players()
@@ -216,14 +217,15 @@ class Engine:
     @property
     def names_unchecked(self) -> bool:
         """The AI name check is wanted but not working: no AI at all, or it failed MAX_FAILURES calls in a row.
-        The presenter screen warns about this; `name_check: false` is the presenter's choice and gets no warning."""
-        return (self.named and self.qfile.name_check
+        The presenter screen warns about this; `name_check: false` and `--ai none` are the presenter's
+        choice and get no warning."""
+        return (self.named and self.qfile.name_check and not self.ai_off
                 and (self.ai_available is False or self.players.check_failures >= MAX_FAILURES))
 
     @property
     def show_unchecked_names(self) -> bool:
         """Show names still waiting for the AI check: `name_check: false`, or the check is not working."""
-        return self.named and (not self.qfile.name_check or self.names_unchecked)
+        return self.named and (not self.qfile.name_check or self.ai_off or self.names_unchecked)
 
     @property
     def on_title(self) -> bool:

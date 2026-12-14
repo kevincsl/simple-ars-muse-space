@@ -114,10 +114,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         "a new session if there is none")
     r.add_argument("--new-session", action="store_true",
                    help="always start a new session; never offer to resume an earlier run (for scripts)")
-    p.add_argument("--ai", choices=("claude", "antigravity", "openai", "anthropic"), default="claude",
+    p.add_argument("--ai", choices=("claude", "antigravity", "openai", "anthropic", "none"), default="claude",
                    help="AI that groups text answers: claude (Claude Code CLI, default), antigravity (Google's agy "
                         "CLI), openai (any OpenAI-compatible API: OpenAI, Gemini, OpenRouter, Ollama, vLLM...) or "
-                        "anthropic (Anthropic API). The two APIs read SIMPLE_ARS_AI_BASE_URL, SIMPLE_ARS_AI_API_KEY "
+                        "anthropic (Anthropic API), or none (no AI at all: raw word clouds, names as typed, no sorting). The two APIs read SIMPLE_ARS_AI_BASE_URL, SIMPLE_ARS_AI_API_KEY "
                         "and SIMPLE_ARS_AI_MODEL from the environment")
     p.add_argument("--ai-model", help=f"model for grouping and sorting with --ai antigravity (default {AGY_DEFAULT_MODEL}, "
                                       f"and {AGY_SORT_MODEL} to sort answers; list: agy models), openai or anthropic "
@@ -126,6 +126,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--no-update-check", action="store_true",
                    help="don't check GitHub for a newer simple-ars at start (also: SIMPLE_ARS_NO_UPDATE_CHECK=1)")
     a = p.parse_args(argv)
+    if a.ai_model and a.ai == "none":
+        p.error("--ai-model doesn't apply to --ai none (no AI is used)")
     if a.ai_model and a.ai == "claude":
         p.error("--ai-model doesn't apply to --ai claude (Claude Code uses Haiku, and Sonnet to sort answers)")
     if a.ai == "openai" and not (a.ai_model or os.environ.get(ENV_MODEL, "").strip()) and not a.check:
@@ -390,6 +392,9 @@ def keep_awake() -> None:
 async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_dir: Path, cloudflared: str | None) -> int:
     config = uvicorn.Config(app, host=host, port=args.port, log_level="warning", access_log=False, workers=1)
     server = uvicorn.Server(config)
+    if args.ai == "none":  # deliberate: no warnings about missing AI anywhere (state.py ai_off)
+        engine.ai_off, engine.ai_available = True, False
+        console("off (--ai none): word clouds show raw answers, names show as typed, no sorting")
     task = asyncio.create_task(server.serve())
     while not server.started:
         if task.done():
@@ -402,11 +407,16 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
     side_tasks: list[asyncio.Task] = []
 
     # AI grouping: check the AI CLI in the background, then run the grouping loop (design-plan §8).
-    runner = (AgyRunner(model=args.ai_model) if args.ai == "antigravity"
-              else make_api_runner(args.ai, args.ai_model) if args.ai in ("openai", "anthropic")
-              else ClaudeRunner())
-    grouper = Grouper(engine, app.state.lock, runner)
-    app.state.runner = runner  # reused for the report's AI summary after Ctrl-C
+    if args.ai == "none":
+        runner = None  # no AI at all: no check, no grouping loop, nothing to close or reuse for the report
+        grouper = None
+        app.state.runner = None
+    else:
+        runner = (AgyRunner(model=args.ai_model) if args.ai == "antigravity"
+                  else make_api_runner(args.ai, args.ai_model) if args.ai in ("openai", "anthropic")
+                  else ClaudeRunner())
+        grouper = Grouper(engine, app.state.lock, runner)
+        app.state.runner = runner  # reused for the report's AI summary after Ctrl-C
 
     def log_check(kind: str, ok: bool, why: str) -> None:
         last = runner.last or {}
@@ -447,7 +457,8 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
             console(f"grouping ready ({runner.label} answered{model}){mode}")
             await grouper.loop()
 
-    side_tasks.append(asyncio.create_task(ai_check()))
+    if runner is not None:
+        side_tasks.append(asyncio.create_task(ai_check()))
 
     async def time_limit_ticks() -> None:
         # Opens quick-fire votes and stops timed votes on time even when nobody is polling (state.py check_deadline).
@@ -464,7 +475,8 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
     side_tasks.append(asyncio.create_task(time_limit_ticks()))
 
     async def shut_down() -> None:
-        await grouper.close()  # kills a running `claude -p` / `agy -p` and waits for it to exit
+        if grouper is not None:
+            await grouper.close()  # kills a running `claude -p` / `agy -p` and waits for it to exit
         if tunnel:
             await tunnel.stop()
         for t in side_tasks:

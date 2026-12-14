@@ -104,6 +104,19 @@ def test_ai_api_options(monkeypatch, capsys):
         parse_args(["q.yaml", "--ai-model", "x"])  # --ai claude takes no model
 
 
+def test_ai_none_parses(capsys):
+    from simple_ars.__main__ import parse_args
+    assert parse_args(["q.yaml", "--ai", "none"]).ai == "none"
+
+
+def test_ai_none_rejects_ai_model(capsys):
+    import pytest
+    from simple_ars.__main__ import parse_args
+    with pytest.raises(SystemExit):
+        parse_args(["q.yaml", "--ai", "none", "--ai-model", "x"])
+    assert "--ai none" in capsys.readouterr().err
+
+
 def _pictures_file(tmp_path, pics):
     import io
 

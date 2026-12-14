@@ -260,6 +260,8 @@
   "class.recover_live_hint": "Reconnect to see its links and stop it here.",
   "class.reconnect": "Reconnect",
   "class.recover_report": "The class with \"{title}\" ended without its report.",
+  "class.recover_lost": "The last class ended unexpectedly. Its votes are kept in the folder {folder}.",
+  "class.lost_ok": "OK",
   "class.make_report": "Make the report",
   "class.skip_report": "No report needed",
   "class.report_working": "Making the report...",

@@ -1,5 +1,6 @@
 import base64
 import io
+import json
 import time
 import zipfile
 from pathlib import Path
@@ -513,3 +514,22 @@ def test_stray_set_folders_do_not_break_state(client, data):
     (sets / "empty-folder").mkdir()
     r = client.get("/api/state")
     assert r.status_code == 200 and r.json()["sets"] == []
+
+
+def test_class_that_ended_unexpectedly_is_told_once(data, monkeypatch):
+    opened = []
+    monkeypatch.setattr(app_module, "open_path", lambda p: opened.append(Path(p)))
+    run = data / "runs" / "20261214-090000"
+    run.mkdir(parents=True)
+    (run / "events.jsonl").write_text("{}\n")  # votes kept, but no sessions.csv: the engine was killed hard
+    (data / "class.json").write_text(json.dumps({
+        "pid": None, "port": 1, "set": "week-1", "run_dir": str(run), "presenter_url": None,
+        "started_at": "x", "report_pending": False}), encoding="utf-8")
+    c = TestClient(app_module.create_app(data, detect=no_ai), base_url=BASE)
+    rec = c.get("/api/state").json()["recovery"]
+    assert rec == {"kind": "lost", "set": "week-1", "run_dir": str(run)}
+    assert post(c, "/api/open", {"what": "results", "path": rec["run_dir"]}).status_code == 200
+    assert [p.resolve() for p in opened] == [run.resolve()]
+    assert post(c, "/api/report/discard").status_code == 200  # the page's OK button
+    assert c.get("/api/state").json()["recovery"] is None
+    assert not (data / "class.json").exists()

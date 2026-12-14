@@ -260,6 +260,8 @@
   "class.recover_live_hint": "重新連線後，可以在這裡看到連結並結束上課。",
   "class.reconnect": "重新連線",
   "class.recover_report": "「{title}」的課結束了，但還沒有報告。",
+  "class.recover_lost": "上一堂課意外結束，投票紀錄保存在資料夾 {folder}。",
+  "class.lost_ok": "知道了",
   "class.make_report": "製作報告",
   "class.skip_report": "不需要報告",
   "class.report_working": "正在製作報告……",

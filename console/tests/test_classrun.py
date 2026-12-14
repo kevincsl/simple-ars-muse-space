@@ -318,6 +318,26 @@ def test_recover_finds_live_engine(env):
     assert fake.procs[0].wait(timeout=5) is not None
 
 
+def test_recover_tells_about_a_class_that_ended_unexpectedly(env):
+    data, store, stem, fake, make = env
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    st = wait_state(cr, "running")
+    run_dir = Path(st["results"]["run_dir"])
+    saved = (data / "class.json").read_text(encoding="utf-8")
+    fake.procs[0].kill()  # the computer went down: engine and console both gone, no sessions.csv written
+    fake.procs[0].wait(timeout=5)
+    wait_state(cr, "error")  # this console noticed and forgot the class; a dead one would not have
+    end = time.monotonic() + 5
+    while (data / "class.json").exists() and time.monotonic() < end:
+        time.sleep(0.05)
+    (data / "class.json").write_text(saved, encoding="utf-8")  # what the dead console left behind
+    assert run_dir.is_dir() and not (run_dir / "sessions.csv").exists()
+    later = make()
+    assert later.recover() == {"kind": "lost", "set": stem, "run_dir": str(run_dir)}
+    assert class_json(data) is None and later.recover() is None  # told once, no report offered
+
+
 def test_recover_ignores_reused_pid(env):
     data, store, stem, fake, make = env
     (data / "class.json").write_text(json.dumps({

@@ -502,7 +502,9 @@ class ClassRun:
 
     def recover(self) -> dict | None:
         """At console start: is there a class from before? {"kind": "live", ...} for an engine still running
-        (offer reconnect or stop), {"kind": "report_pending", ...} for results without a report, else None."""
+        (offer reconnect or stop), {"kind": "report_pending", ...} for results without a report, {"kind": "lost", ...}
+        once for a class whose engine ended without writing its results (its run folder still holds the votes),
+        else None."""
         saved = self._load_class()
         if saved is None:
             return None
@@ -514,6 +516,8 @@ class ClassRun:
                 self._save_class(**{**saved, "pid": None, "report_pending": True})
             return {"kind": "report_pending", "set": saved.get("set"), "run_dir": run_dir}
         self._forget_class()
+        if run_dir and Path(run_dir).is_dir():  # the engine was killed hard: no report, but say where the votes are
+            return {"kind": "lost", "set": saved.get("set"), "run_dir": run_dir}
         return None
 
     def reconnect(self) -> None:

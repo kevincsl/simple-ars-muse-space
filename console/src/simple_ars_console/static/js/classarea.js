@@ -91,6 +91,11 @@ function drawRecovery(box, st) {
         el("button", {class: "primary", id: "class-make-report", onclick: () => act("/api/report/make")},
            t("class.make_report")),
         el("button", {id: "class-skip-report", onclick: () => act("/api/report/discard")}, t("class.skip_report"))));
+  } else if (rec && rec.kind === "lost") {
+    put(box, el("p", {class: "message error", id: "class-lost"}, t("class.recover_lost", {folder: rec.run_dir})),
+      el("div", {class: "row"},
+        el("button", {id: "class-lost-open", onclick: () => openPath("results", rec.run_dir)}, t("class.open_folder")),
+        el("button", {id: "class-lost-ok", onclick: () => act("/api/report/discard")}, t("class.lost_ok"))));
   } else if (report.state === "done") {
     box.hidden = true;
   }

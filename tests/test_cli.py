@@ -34,7 +34,7 @@ def _run_check(argv):
 
 def test_check_ok_talk(capsys):
     assert _run_check(["--check", "questions/sample.yaml"]) == 0
-    assert capsys.readouterr().out.startswith("OK: questions/sample.yaml: 7 questions (talk), language en")
+    assert capsys.readouterr().out.startswith("OK: questions/sample.yaml: 7 questions, 1 info page (talk), language en")
 
 
 def test_check_ok_party_quiz(capsys):

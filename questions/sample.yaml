@@ -1,6 +1,7 @@
 # simple_ars sample question file. Copy it, edit it, and run your copy:
 #   cp questions/sample.yaml questions/my-talk.yaml
 #   uv run simple-ars questions/my-talk.yaml
+# An info page between questions (a break or a new part): see `part-2` below.
 # A quiz with pictures (figures, picture options): questions/sample-pictures.yaml
 # Check a file without starting anything: uv run simple-ars --check questions/my-file.yaml
 # Every key explained: https://samsonchen.github.io/simple-ars/question-file.html
@@ -42,6 +43,14 @@ questions:
       - "Yes"
       - "No"
       - "Only with a human check"
+
+  - id: part-2
+    type: page                  # an info page: projector only, phones show the waiting card
+    title: "Part 2: Money and Rules"
+    subtitle: "Short break · back in 5 minutes"
+    text: |                     # lines starting with "- " are bullets
+      - Stretch your legs
+      - Next: who pays for AI, and who writes its rules
 
   - id: bubble-or-infrastructure
     type: choice

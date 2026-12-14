@@ -1,6 +1,7 @@
 # simple_ars 演講用範例題目檔（繁體中文版）。複製一份、修改、再用你的版本啟動：
 #   cp questions/sample.zh-TW.yaml questions/my-talk.yaml
 #   uv run simple-ars questions/my-talk.yaml
+# 題目之間的資訊頁（休息或進入新段落）：見下面的 `part-2`。
 # 有圖片的測驗（題目附圖、選項是圖）：questions/sample-pictures.zh-TW.yaml
 # 不啟動、只檢查檔案：uv run simple-ars --check questions/my-file.yaml
 # 每個設定的說明：https://samsonchen.github.io/simple-ars/zh-tw/question-file.html
@@ -42,6 +43,14 @@ questions:
       - "願意"
       - "不願意"
       - "要有人工複查才願意"
+
+  - id: part-2
+    type: page                  # 資訊頁：只在投影幕上顯示，手機顯示等待畫面
+    title: "第二部分：錢與規則"
+    subtitle: "休息一下 · 5 分鐘後回來"
+    text: |                     # 以「- 」開頭的行會變成項目符號
+      - 起來動一動
+      - 接下來：AI 的錢誰出，規則誰寫
 
   - id: bubble-or-infrastructure
     type: choice

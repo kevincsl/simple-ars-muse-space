@@ -10,3 +10,4 @@ Console decisions only. The core's decisions are in `../../docs/decisions.md` an
 | C4 | Never updates itself. | Updates are the teacher's choice. |
 | C5 | Own project, own lock file. | Keeps the core's `pyproject.toml` and `uv.lock` unchanged. |
 | C6 | Added 2026-12-14 (Samson): the AI is chosen in Settings from Claude Code, Gemini (Antigravity), API key or No AI; Claude Code first by default; an explicit choice is never replaced by another AI. | The teacher decides which AI is used; a silent switch would send work to an AI they did not choose. |
+| C7 | Added 2026-12-14 (Samson): a set is changed with AI from Question sets ("Change with AI" next to Edit, and in the editor); Write with AI only writes new sets. | Changing a set belongs with Edit, where the teacher already works on that set; Write with AI stays one plain task. |

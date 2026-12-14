@@ -10,8 +10,8 @@ Windows, can't use it today. simple-ars-console is a local web page on the teach
 everything a teacher needs before, during and after a class without a terminal:
 
 - keep question sets: create, edit, duplicate, delete, import and export them;
-- write or change a set with AI from a prompt and optional pictures or PDFs, as a proposal the teacher
-  accepts or rejects;
+- write a new set with AI (Write with AI), or change a set with AI (Question sets), from a prompt and optional
+  pictures or PDFs, as a proposal the teacher accepts or rejects;
 - start a class with one button (engine + Quick Tunnel + link check), then open the original presenter page;
 - stop the class and get the results folder, the CSV files and the PDF report.
 
@@ -162,7 +162,23 @@ options.
 
 The flow: prompt + up to 4 pictures/PDFs → a proposal (summary + full set) → preview every
 question → Accept / Reject, or send another prompt to revise (round after round); create mode or modify mode
-with a target set, fixed for the whole proposal. Rules come from
+with a target set, fixed for the whole proposal. Where each mode starts (C7, added 2026-12-14 (Samson)):
+
+- Write with AI (the AI area) makes new sets only: no "What to do" or target menu, and its texts say it
+  writes a new set. After Accept it shows the notice and "Open in the editor".
+- A set is changed from Question sets: "Change with AI" right after Edit in each row, and in the editor's
+  header (leaving the editor asks first when there are unsaved changes). Both are shown only while an AI is
+  in use and ready and no class is using the set. The button opens a Change with AI view inside Question
+  sets (Back to the list): the set's title, "What should change?", the same attachment picker, Send, then
+  the same proposal flow (`static/js/proposal.js` is shared by both places). Accept saves over the set (the
+  usual backup first) and goes back to the list with a notice and "Open in the editor". A proposal for a set
+  a class starts using cannot be accepted until the class ends (the view says so; the server refuses with
+  `set_locked`).
+- There is still one proposal at a time. While a change is in progress, Write with AI shows "A change to
+  <set> is being prepared in Question sets." with a button to go there instead of its form; while a new set
+  is in progress, the Change with AI view says so with a button to Write with AI.
+
+Rules come from
 `.claude/skills/make-ars-questions/rules.md` in the repo; every proposal is checked with the core loader and
 sent back to the AI with the errors (up to 2 retries) before it is shown. Nothing changes until Accept.
 With Claude Code: Sonnet, attachments supported. With other AIs: text only unless the runner supports

@@ -193,9 +193,11 @@ async def main() -> int:
                 clean: !ov.querySelector('.qrbox, .chip, .credit, img, .logo-corner, .head, .joinline'),
                 btns: [...ov.querySelectorAll('.btn')].map((b) => b.textContent.trim()),
                 items: !!ov.querySelector('.status-items'),
-                pill: (() => { const st = ov.querySelector('.status').getBoundingClientRect(),
-                  prev = ov.querySelector('.btn').getBoundingClientRect();
-                  return [st.width / sr.width, Math.abs(st.left - prev.left)]; })()}; }""")
+                pill: (() => { const it = ov.querySelector('.status-items').getBoundingClientRect(),
+                  bs = ov.querySelectorAll('.foot .btn'), prev = bs[0].getBoundingClientRect(), next = bs[bs.length - 1].getBoundingClientRect(),
+                  c = ov.querySelector('.status-counter'), cr = c ? c.getBoundingClientRect() : null;
+                  return [it.width / sr.width, Math.abs(it.left - prev.left), cr ? cr.width / sr.width : null,
+                          cr ? Math.abs(cr.right - next.right) : null]; })()}; }""")
             check("picture natural width is 6000 (not shrunk)", info["nw"] == 6000, info["nw"])
             check("picture uses object-fit: contain", info["fit"] == "contain", info["fit"])
             r, s = info["r"], info["s"]
@@ -204,8 +206,10 @@ async def main() -> int:
             check("no scroll bars", sc[0] <= sc[2] and sc[1] <= sc[3], sc)
             check("overlay visible at once", float(info["op"]) == 1.0, info["op"])
             check("overlay has no QR code, code chip, credit line or logo", info["clean"])
-            check("status line is a small pill under Previous, not a full-width strip",
-                  info["pill"][0] < 0.5 and info["pill"][1] < 2, info["pill"])
+            p = info["pill"]
+            check("tunnel status is a small box under Previous", p[0] < 0.5 and p[1] < 2, p)
+            if p[2] is not None:  # the counter shows only when the file has phone pictures
+                check("preload counter is a small box under Next", p[2] < 0.2 and p[3] < 2, p)
             check("overlay has Previous, Next and the status items",
                   any("Previous" in b for b in info["btns"]) and any("Next" in b for b in info["btns"]) and info["items"], info["btns"])
             check("picture page has no eyebrow", not info["eyebrow"])

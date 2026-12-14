@@ -968,7 +968,7 @@ function stopOverlay() {
 stage.addEventListener("pointermove", (e) => {
   lastTouch = e.pointerType === "touch" || e.pointerType === "pen";
   // By position, not e.target: while the overlay is hidden it takes no pointer events, so the target is the picture.
-  overOverlay = !lastTouch && !!refs.overlay && [...refs.overlay.querySelectorAll(".foot .btn, .status")].some((n) => {
+  overOverlay = !lastTouch && !!refs.overlay && [...refs.overlay.querySelectorAll(".foot .btn, .status-items, .status-counter")].some((n) => {
     const r = n.getBoundingClientRect();
     return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
   });

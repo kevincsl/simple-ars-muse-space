@@ -185,7 +185,8 @@ images; the console says so instead of failing. The proposal language follows th
 
 ### 6.5 Language
 
-One page, a language menu (English / 繁體中文) in the header, remembered in the browser; first start follows
+One page, a language menu (English / 繁體中文) in the header. The choice is saved in the console's
+`settings.json` in the data folder (§6.7), like every other setting; until the first choice, the page follows
 the browser language (any `zh` → 繁體中文, else English). All interface text lives in
 `static/i18n/en.json` and `zh-TW.json`; a test checks both have the same keys. The interface language is
 separate from a set's `language:`.
@@ -203,7 +204,8 @@ page; no icons or emoji.
 `~/.local/share/simple-ars-console` (Linux); `--data-dir` overrides. Holds `sets/`, `backups/`, `runs/`,
 `exports/`, `bin/` (downloaded `cloudflared`), `.env` (AI API settings, never logged), `settings.json`,
 `console.log` (presenter key and join code masked). Nothing in the unzipped program folder is written to
-except uv's environment.
+except uv's environment. All settings live here; the page keeps nothing in the browser (no localStorage,
+sessionStorage, IndexedDB or cookies), so another browser or a cleared browser sees the same settings.
 
 ### 6.8 cloudflared
 

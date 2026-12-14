@@ -28,6 +28,8 @@ HTML/CSS/ES modules (no build step, no CDNs), pytest, Playwright (tools only, vi
 - UI text: English and Traditional Chinese (Taiwan) only; never Simplified Chinese. User text rendered with
   `textContent` only. No CDNs, no front-end build step, no icons or emoji.
 - Console port `8300` (`--port` to change), bind `127.0.0.1` only.
+- Every setting (UI language included) is stored in `<data>/settings.json` through the API; the page uses no
+  browser storage at all (no localStorage, sessionStorage, IndexedDB or cookies).
 - Data folder: `%APPDATA%\simple-ars-console` (Windows), `~/Library/Application Support/simple-ars-console`
   (macOS), `~/.local/share/simple-ars-console` (Linux); `--data-dir` overrides.
 - Backups: newest 20 per set. Proposal attachments: up to 4 pictures/PDFs. Link gate: up to 3 attempts.
@@ -380,14 +382,15 @@ Test `console/tests/test_aiq.py`
   every question, revise, accept, reject; with no AI: the note from design §6.2), **Class** (start, progress
   with attempt, Open presenter page, presenter/audience links with Copy, AI in use, elapsed time, stop, results
   with Open folder / Open report; recovery offer; cloudflared download). Header: language menu (English /
-  繁體中文; first start: any `zh*` browser language → 繁體中文, else English; saved via `POST /api/settings`
-  `ui_language`), update notice, settings (tunnel: Quick Tunnel / own address / same Wi-Fi only; AI API settings
+  繁體中文; saved only via `POST /api/settings` `ui_language` into `settings.json`; while `ui_language` is
+  null: any `zh*` browser language → 繁體中文, else English), update notice, settings (tunnel: Quick Tunnel / own address / same Wi-Fi only; AI API settings
   form writing `.env`). `<html lang>` follows the choice. Polls `GET /api/state` every 1 s while a class or
   proposal is busy, else every 5 s, and not while hidden. Look: `/core/tokens.css` variables, light, plain.
 - [ ] **Steps:** `test_i18n.py`: `test_same_keys_in_both_languages`, `test_no_simplified_chinese` (a list of
   common Simplified-only characters, e.g. `们 这 说 题 设 开 关 图 选 项 语 时 间 数 学`, absent from
   `zh-TW.json`), `test_every_key_used_in_js_exists` (grep `t("…")` in `console.js`), `test_error_codes_translated`
-  (every `error` code from `app.py` has a key); FAIL → write page → PASS. `ui_check.py` drives a real console
+  (every `error` code from `app.py` has a key), `test_no_browser_storage` (no `localStorage`, `sessionStorage`,
+  `indexedDB` or `document.cookie` in `console.js`/`index.html`; the server sets no cookies); FAIL → write page → PASS. `ui_check.py` drives a real console
   (fake AI, `--no-tunnel`) through: switch language, create set, add choice question with picture, check error
   shown in both languages, export, import, start and stop a class, screenshot each area in both languages to
   a scratch folder. Run `uv run --directory console --with playwright python tools/ui_check.py` → all steps OK.

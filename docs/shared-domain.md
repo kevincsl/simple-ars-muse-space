@@ -16,6 +16,23 @@ Nothing here is checked by simple-ars. The app only needs a working `--public-ur
 phones ──HTTPS──> p1.example.site (Cloudflare) ──tunnel──> cloudflared on the presenter's laptop ──> 127.0.0.1:8000 (simple-ars)
 ```
 
+### One domain, many tunnels
+
+The domain (`example.site`) is one DNS zone in the owner's Cloudflare account. Each presenter's address is one DNS record in that zone, and each record points to one named tunnel:
+
+| Address (DNS record) | Points to | Runs on |
+|---|---|---|
+| `p1.example.site` | tunnel `simple-ars-chen` | Chen's laptop, while `cloudflared` runs there |
+| `p2.example.site` | tunnel `simple-ars-lin` | Lin's laptop, while `cloudflared` runs there |
+| `example.site` | nothing | not used |
+
+- **A named tunnel** is a fixed id in the owner's account. The laptop that has the tunnel's token (or credentials file) connects out to Cloudflare under that id. The laptop needs no open port and no fixed IP address, so it works on any network.
+- **The DNS record** is a CNAME from the address to `<tunnel-id>.cfargotunnel.com`. Cloudflare creates it when the owner adds a public hostname to the tunnel (or runs `cloudflared tunnel route dns`).
+- **A phone opens `https://p1.example.site`.** Cloudflare looks up the record, finds tunnel `simple-ars-chen` and sends the request to the laptop connected to that tunnel right now. If no laptop is connected, the phone gets an error page (530).
+- **Addresses don't conflict:** each record points to a different tunnel, so every presenter can run at the same time. Only two laptops on the *same* tunnel conflict (§5, risk 5).
+- **HTTPS:** Cloudflare's free certificate covers `example.site` and `*.example.site`. Use addresses one level below the domain (`p1.example.site`). A deeper one such as `p1.vote.example.site` gets a certificate error on phones.
+- **Adding or removing a presenter** adds or removes one tunnel and its record. The other presenters are not affected.
+
 ## 2. Choosing the domain
 
 - **Use a separate domain only for this, not the organization's main domain** (the one with the login portal and email). See risk 1 in §5.

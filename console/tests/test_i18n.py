@@ -103,7 +103,7 @@ def test_page_loads_its_parts(tmp_path):
 
 
 CJK = "㐀-鿿　-〿＀-￯"
-HALF_WIDTH_NEXT_TO_CJK = re.compile(rf"[{CJK}][,:?()]|[,:?()][{CJK}]")
+HALF_WIDTH_NEXT_TO_CJK = re.compile(rf"[{CJK}][,:;!?()]|[,:;!?()][{CJK}]")
 
 
 def test_taiwan_punctuation():

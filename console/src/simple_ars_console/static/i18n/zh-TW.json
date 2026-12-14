@@ -282,7 +282,7 @@
   "settings.ai_title": "AI API 設定",
   "settings.ai_intro": "只有使用 API 金鑰時才需要填。Claude Code 和 Antigravity 不用填這裡。",
   "settings.base_url": "服務網址",
-  "settings.base_url_hint": "使用 Anthropic 時留空;OpenAI 相容服務請填它的網址。",
+  "settings.base_url_hint": "使用 Anthropic 時留空；OpenAI 相容服務請填它的網址。",
   "settings.api_key": "API 金鑰",
   "settings.api_key_hint": "只存在這台電腦上。",
   "settings.key_saved": "已儲存金鑰",

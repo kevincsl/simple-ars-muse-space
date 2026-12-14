@@ -1,0 +1,239 @@
+"""Question sets kept as simple-ars YAML folders in the data folder, checked with the core's own rules."""
+from __future__ import annotations
+
+import re
+import shutil
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+from simple_ars.pictures import PictureStore, sniff
+from simple_ars.questions import QuestionFileError, parse_questions
+
+KEEP_BACKUPS = 20
+
+
+class SetLocked(Exception):
+    """The set is being used by a running class."""
+
+
+@dataclass
+class CheckResult:
+    ok: bool
+    errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    pictures: str | None = None
+
+
+@dataclass
+class SetSummary:
+    stem: str
+    title: str
+    questions: int
+    language: str
+    audience: str
+    modified: float
+
+
+def slugify(title: str, taken: set[str]) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40].strip("-") or "set"
+    stem, n = base, 2
+    while stem in taken:
+        stem = f"{base}-{n}"
+        n += 1
+    return stem
+
+
+def has_comments(text: str) -> bool:
+    for line in text.splitlines():
+        if line.lstrip().startswith("#"):
+            return True
+        quote = ""
+        for i, ch in enumerate(line):
+            if quote:
+                if ch == quote:
+                    quote = ""
+            elif ch in "\"'":
+                quote = ch
+            elif ch == "#" and i > 0 and line[i - 1] in " \t":
+                return True
+    return False
+
+
+def check_text(text: str, base_dir: Path) -> CheckResult:
+    """The same steps as the engine's `simple-ars --check`."""
+    try:
+        qfile, warnings = parse_questions(text, base_dir)
+    except QuestionFileError as e:
+        return CheckResult(False, errors=list(e.errors))
+    pictures, picture_warnings = PictureStore.load(qfile.questions, base_dir)
+    if pictures.errors:
+        return CheckResult(False, errors=list(pictures.errors))
+    line, total_warnings = pictures.summary(base_dir)
+    return CheckResult(True, warnings=[*warnings, *picture_warnings, *total_warnings], pictures=line or None)
+
+
+def _safe_name(name: str, ext: str) -> str:
+    base = re.sub(r"[^A-Za-z0-9]+", "-", Path(name.replace("\\", "/")).stem).strip("-")[:60]
+    return f"{base or 'picture'}.{ext}"
+
+
+class SetStore:
+    def __init__(self, root: Path):
+        self.root = Path(root)
+        self._locked: set[str] = set()
+
+    @property
+    def _sets(self) -> Path:
+        return self.root / "sets"
+
+    def _dir(self, stem: str) -> Path:
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", stem):
+            raise KeyError(stem)
+        return self._sets / stem
+
+    def yaml_path(self, stem: str) -> Path:
+        return self._dir(stem) / f"{stem}.yaml"
+
+    def _stems(self) -> set[str]:
+        return {p.name for p in self._sets.iterdir() if p.is_dir()} if self._sets.is_dir() else set()
+
+    def list(self) -> list[SetSummary]:
+        out = []
+        for stem in sorted(self._stems()):
+            path = self.yaml_path(stem)
+            if not path.is_file():
+                continue
+            try:
+                data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+            except (yaml.YAMLError, UnicodeDecodeError):
+                data = {}
+            if not isinstance(data, dict):
+                data = {}
+            qs = data.get("questions")
+            out.append(SetSummary(stem, str(data.get("title") or stem), len(qs) if isinstance(qs, list) else 0,
+                                  str(data.get("language", "bilingual")), str(data.get("audience", "anonymous")),
+                                  path.stat().st_mtime))
+        return out
+
+    def get(self, stem: str) -> dict:
+        data = yaml.safe_load(self.yaml_path(stem).read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+
+    def _write(self, stem: str, data: dict) -> None:
+        data = dict(data)
+        if "code" in data and data["code"] is not None:
+            data["code"] = _Quoted(str(data["code"]))
+        text = yaml.dump(data, Dumper=_Dumper, allow_unicode=True, sort_keys=False, width=1000)
+        path = self.yaml_path(stem)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".yaml.tmp")
+        tmp.write_text(text, encoding="utf-8")
+        tmp.replace(path)
+
+    def create(self, title: str, language: str) -> str:
+        stem = slugify(title, self._stems())
+        self._write(stem, {
+            "title": title, "language": language,
+            "questions": [{"id": "q1", "type": "choice", "title": "Question 1", "options": ["Yes", "No"]}],
+        })
+        return stem
+
+    def _refuse_if_locked(self, stem: str) -> None:
+        if self.locked(stem):
+            raise SetLocked(stem)
+
+    def _backup(self, stem: str) -> None:
+        path = self.yaml_path(stem)
+        if not path.is_file():
+            return
+        folder = self.root / "backups" / stem
+        folder.mkdir(parents=True, exist_ok=True)
+        ts = time.strftime("%Y%m%d-%H%M%S") + f"-{time.time_ns() % 1_000_000_000:09d}"
+        shutil.copy2(path, folder / f"{ts}.yaml")
+        for old in sorted(folder.glob("*.yaml"))[:-KEEP_BACKUPS]:
+            old.unlink()
+
+    def save(self, stem: str, data: dict) -> CheckResult:
+        self._refuse_if_locked(stem)
+        self._backup(stem)
+        self._write(stem, data)
+        return self.check(stem)
+
+    def duplicate(self, stem: str) -> str:
+        title = f"{self.get(stem).get('title', stem)} copy"
+        new = slugify(title, self._stems())
+        shutil.copytree(self._dir(stem), self._dir(new))
+        (self._dir(new) / f"{stem}.yaml").rename(self.yaml_path(new))
+        figures = self._dir(new) / "figures" / stem
+        if figures.is_dir():
+            figures.rename(figures.with_name(new))
+        data = self.get(new)
+        data["title"] = title
+        self._rewrite_figure_paths(data, stem, new)
+        self._write(new, data)
+        return new
+
+    @staticmethod
+    def _rewrite_figure_paths(node, old: str, new: str):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                node[k] = SetStore._rewrite_figure_paths(v, old, new)
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                node[i] = SetStore._rewrite_figure_paths(v, old, new)
+        elif isinstance(node, str) and node.startswith(f"figures/{old}/"):
+            return f"figures/{new}/" + node[len(f"figures/{old}/"):]
+        return node
+
+    def delete(self, stem: str) -> None:
+        self._refuse_if_locked(stem)
+        target = self.root / "backups" / stem / f"deleted-{time.strftime('%Y%m%d-%H%M%S')}"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(self._dir(stem)), str(target))
+
+    def add_picture(self, stem: str, name: str, raw: bytes) -> str:
+        self._refuse_if_locked(stem)
+        seen = sniff(raw)
+        if seen is None:
+            raise ValueError("only PNG and JPEG pictures are accepted")
+        ext = "png" if seen[0] == "png" else "jpg"
+        folder = self._dir(stem) / "figures" / stem
+        folder.mkdir(parents=True, exist_ok=True)
+        safe = _safe_name(name, ext)
+        base, n = safe[: -len(ext) - 1], 2
+        while (folder / safe).exists():
+            safe = f"{base}-{n}.{ext}"
+            n += 1
+        (folder / safe).write_bytes(raw)
+        return f"figures/{stem}/{safe}"
+
+    def check(self, stem: str) -> CheckResult:
+        path = self.yaml_path(stem)
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as e:
+            return CheckResult(False, errors=[f"cannot read {path.name}: {e}"])
+        return check_text(text, path.parent)
+
+    def lock(self, stem: str) -> None:
+        self._locked.add(stem)
+
+    def unlock(self, stem: str) -> None:
+        self._locked.discard(stem)
+
+    def locked(self, stem: str) -> bool:
+        return stem in self._locked
+
+
+class _Quoted(str):
+    pass
+
+
+class _Dumper(yaml.SafeDumper):
+    pass
+
+
+_Dumper.add_representer(_Quoted, lambda d, v: d.represent_scalar("tag:yaml.org,2002:str", str(v), style='"'))

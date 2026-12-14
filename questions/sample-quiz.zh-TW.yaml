@@ -7,7 +7,7 @@
 # 每個設定的說明：https://samsonchen.github.io/simple-ars/zh-tw/question-file.html
 
 title: "消防安全小測驗"
-subtitle: "六題，每題一分鐘"
+subtitle: "六題消防安全問題"
 code: "0610"            # 場次代碼，每個畫面都會顯示
 language: zh-TW         # en | zh-TW | bilingual（中英並列）
 

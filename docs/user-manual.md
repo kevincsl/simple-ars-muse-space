@@ -395,8 +395,8 @@ A choice question can let each guest tick every option that applies. Write more 
     answer: [1, 2, 4]
 ```
 
-- **On phones.** "Select all that apply" shows above the options. Guests tick one or more boxes and press [Send vote]; the vote cannot be changed after that.
-- **On the projector.** The same line shows under the title. Each bar is the share of the people who answered that ticked that option, so the bars can add up to more than 100%. The count is the number of people who answered. After Stop every correct option is green.
+- **On phones.** "Select all that apply" shows above the options. Guests tick one or more boxes and press [Send vote]; the vote cannot be changed after that. After Stop, a guest's own result lists all the right answers.
+- **On the projector.** The same line shows under the title. Each bar shows what share of the people who answered ticked that option, so the bars can add up to more than 100%. The count is the number of people who answered. After Stop every correct option is green.
 - **Points.** A point only for exactly the right set: a missing or an extra tick scores nothing.
 - **Files.** In `answers.csv` the `answer` column lists the ticked options joined with `; ` and `option` their numbers, such as `1;3`.
 

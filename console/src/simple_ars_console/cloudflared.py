@@ -115,7 +115,8 @@ def download(data: Path, progress=None, client: httpx.Client | None = None) -> P
                     done += len(chunk)
                     if progress:
                         progress(done, total)
-            if total is not None and done != total:
+            encoded = resp.headers.get("content-encoding", "identity").strip().lower() not in ("", "identity")
+            if total is not None and not encoded and done != total:
                 raise CloudflaredError("The download ended early.")
         ready = raw
         if url.endswith(".tgz"):

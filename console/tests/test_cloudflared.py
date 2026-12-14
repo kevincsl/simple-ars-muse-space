@@ -145,3 +145,14 @@ def test_size_mismatch_refused(tmp_path, monkeypatch):
 def test_windows_temp_file_ends_in_exe():
     assert cloudflared._part_suffix("win32").endswith(".exe")
     assert not cloudflared._part_suffix("linux").endswith(".exe")
+
+
+@POSIX
+def test_compressed_answer_is_not_size_checked(tmp_path, monkeypatch):
+    import gzip
+    _as(monkeypatch, "linux", "x86_64")
+    enc = gzip.compress(SCRIPT)
+    client = _client(lambda req: httpx.Response(
+        200, content=enc, headers={"content-encoding": "gzip", "content-length": str(len(enc))}))
+    p = cloudflared.download(tmp_path, client=client)
+    assert p.read_bytes() == SCRIPT

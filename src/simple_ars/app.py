@@ -347,7 +347,8 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
         body: dict = {
             "v": engine.v,
             "question": with_pictures(store, q, with_rich(engine.qfile, {
-                "title": q.title, **({} if q.type == "page" else {"subtitle": q.subtitle}),  # phones: waiting card
+                # An info page does not go to the audience: phones get no title, subtitle, text or picture.
+                **({"title": ""} if q.type == "page" else {"title": q.title, "subtitle": q.subtitle}),
                 "type": q.type, "options": list(q.options),
                 "time_limit": q.time_limit, "read_time": q.read_time,
                 **({"multi": True} if q.multi else {})})),
@@ -557,7 +558,8 @@ def current_info(engine: Engine) -> dict:
     if q is None:
         return {"token": None, "title": None, "state": "title"}
     s = engine.session
-    return {"token": engine.token_for(q.id), "title": q.title, "state": s.state if s else "idle"}
+    title = "" if q.type == "page" else q.title  # an info page does not go to the audience
+    return {"token": engine.token_for(q.id), "title": title, "state": s.state if s else "idle"}
 
 
 def presenter_payload(engine: Engine, store: PictureStore, pages: PagePictures) -> dict:

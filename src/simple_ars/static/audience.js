@@ -282,6 +282,16 @@ function showResult(you) {
   }
 }
 
+// On an info page the tab shows the talk title (as on the landing page), never the page's title.
+let talkTitle = null;
+function pageTabTitle() {
+  if (talkTitle) { document.title = talkTitle; return; }
+  fetchT("/api/meta", { credentials: "same-origin" }).then((r) => r.json()).then((m) => {
+    talkTitle = m.title || "";
+    if (talkTitle && S && S.question && S.question.type === "page") document.title = talkTitle;
+  }).catch(() => {});
+}
+
 function setNote(key) {
   noteKey = key || null;
   if (!key) { note.hidden = true; return; }
@@ -299,7 +309,8 @@ function render() {
   if (tk !== titleKey) {
     titleKey = tk;
     richInto($("title"), q.title, q.title_rich);
-    document.title = q.title;
+    $("title").hidden = q.type === "page"; // an info page does not go to the audience: no title line
+    if (q.type === "page") pageTabTitle(); else document.title = q.title;
     const sub = $("subtitle");
     sub.hidden = !q.subtitle;
     richInto(sub, q.subtitle || "", q.subtitle_rich);
@@ -307,16 +318,18 @@ function render() {
     if (old) old.remove();
     if (q.image) sub.after(picButton(q.image, "qpic", 40));
   }
-  const named = !!S.named && q.type !== "scoreboard" && q.type !== "page";
+  const named = !!S.named && q.type !== "scoreboard";
   const me = S.me || null;
   needName = named && (!me || me.rejected);
   if (!(me && me.can_change)) editingName = false; // names stay put during the questions
   const showBox = named && (needName || editingName);
+  // On an info page latecomers can still give a name; guests who have one see only the waiting card.
+  const meShown = named && (q.type !== "page" || showBox);
 
   // Rebuild only when the view really changes, so typing and selection survive polls.
   // The name area has its own key, so a half-typed name survives the start of a new round.
-  const mk = [named, me && me.name, me && me.rejected, me && me.can_change, showBox].join("|");
-  if (mk !== meKey) { meKey = mk; renderMe(named, me, showBox); }
+  const mk = [meShown, me && me.name, me && me.rejected, me && me.can_change, showBox].join("|");
+  if (mk !== meKey) { meKey = mk; renderMe(meShown, me, showBox); }
   const k = [S.status, S.session_id, S.has_voted, JSON.stringify(S.you || null), q.type, !!q.multi, q.options.join("\u0001"), !!q.options_rich, needName,
     JSON.stringify([q.option_images, q.picture_only])].join("|");
   if (k === viewKey) return;

@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -1174,9 +1176,15 @@ def test_phone_on_info_page_sees_waiting_only(sink):
     q = a.get(f"/api/q/{tok(e, 'c1')}/state").json()["question"]
     assert set(q) == {"title", "subtitle", "type", "options", "time_limit", "read_time"}
     act(app, "next")
-    s = a.get(f"/api/q/{tok(e, 'p1')}/state").json()
-    assert s["question"]["type"] == "page" and s["question"]["title"] == "Break"
-    assert not any(k in s["question"] for k in ("text_lines", "page_image", "subtitle", "subtitle_rich"))
+    raw = a.get(f"/api/q/{tok(e, 'p1')}/state").text
+    s = json.loads(raw)
+    assert s["question"]["type"] == "page" and s["question"]["title"] == ""
+    assert not any(k in s["question"] for k in ("text_lines", "page_image", "subtitle", "subtitle_rich", "title_rich"))
+    # Nothing of the page reaches a phone: not its title, subtitle or text, here or where phones follow it.
+    other, cur = a.get(f"/api/q/{tok(e, 'c1')}/state").text, a.get("/api/current").text
+    for words in ("Break", "Ten minutes", "Coffee", "o'clock"):
+        assert words not in raw and words not in other and words not in cur
+    assert json.loads(other)["current"]["title"] == "" and json.loads(cur)["title"] == ""
     assert s["status"] == "idle"
     vote = a.post(f"/api/q/{tok(e, 'p1')}/vote", json={"session_id": s["session_id"], "option": 0})
     assert vote.status_code == 409
@@ -1201,3 +1209,12 @@ def test_presenter_text_page_rich_with_math(sink):
     act(app, "next")
     lines = presenter(app).get("/api/presenter/state").json()["question"]["text_lines"]
     assert _is_math(lines[0]["rich"]) and lines[2]["rich"] == [{"t": "Coffee"}]
+
+
+def test_phone_json_for_questions_and_title_page_unchanged(app, engine):
+    a = phone(app)
+    cur = a.get("/api/current").json()
+    assert {k: cur[k] for k in ("token", "title", "state")} == {"token": tok(engine, "q1"), "title": "First?",
+                                                                "state": "idle"}
+    s = a.get(f"/api/q/{tok(engine, 'q2')}/state").json()
+    assert s["question"]["title"] == "Second?" and s["current"]["title"] == "First?"

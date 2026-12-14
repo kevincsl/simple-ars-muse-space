@@ -2,8 +2,8 @@
 
 Runs the real console in this process on a free port with a fresh data folder and a fake AI (no network), then
 drives the page with Chromium: switch language (saved in settings.json, kept after a reload), create a set, add
-a choice question with a picture, see a check error in both languages, export, import, write a set with the
-(fake) AI and accept it, choose the AI in Settings (API fields, No AI, an AI that is not ready), see the no-AI
+a choice question with a picture, see a check error in both languages, export, import, write a new set with the
+(fake) AI and accept it, change a set with AI from Question sets (and from the editor) and accept it, choose the AI in Settings (API fields, No AI, an AI that is not ready), see the no-AI
 note, start a class on the same Wi-Fi (no tunnel, no AI) and stop it,
 and take a screenshot of each area in both languages. Prints OK per step and the screenshot folder at the end.
 
@@ -64,8 +64,18 @@ async def fake_detect(env, api=None):
     return AiStatus(chosen=available[0] if available else "none", available=available, missing=missing)
 
 
+CHANGED = PROPOSAL.replace("title: Plants review", "title: Plants review, changed") + """  - id: q3
+    type: choice
+    title: What do roots take in?
+    options: [Water, Light]
+    answer: 1
+"""
+
+
 def fake_call_ai(text, attachments):
     time.sleep(0.5)
+    if "Mode: modify" in text:
+        return {"summary": "Added a question about roots.", "proposal_yaml": CHANGED, "embed": []}
     return {"summary": "Two questions about plants.", "proposal_yaml": PROPOSAL, "embed": []}
 
 
@@ -94,8 +104,7 @@ class Steps:
         locator.screenshot(path=str(self.shots / f"{name}.png"))
 
 
-def run(page, base: str, data: Path, scratch: Path, steps: Steps, context) -> None:
-    store = SetStore(data)
+def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store: SetStore) -> None:
 
     def lang(code: str) -> None:
         page.select_option("#language", code)
@@ -227,6 +236,10 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context) -> No
     # -- AI ----------------------------------------------------------------------------------------------
     area("ai")
     expect(page.locator("#ai-in-use")).to_contain_text("Claude Code")
+    expect(page.locator("#ai-mode")).to_have_count(0)
+    expect(page.locator("#ai-target")).to_have_count(0)
+    expect(page.locator("#ai-new-only")).to_contain_text("This makes a new set.")
+    steps.ok("Write with AI: no What to do menu; it says it makes a new set")
     page.fill("#ai-prompt", "A short review of plants")
     page.click("#ai-send")
     expect(page.locator("#ai-preview")).to_contain_text("Where does photosynthesis happen?", timeout=20000)
@@ -239,6 +252,71 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context) -> No
     steps.ok("AI proposal: preview of every question, accepted as a new set")
     page.get_by_role("button", name="Write another").click()
     expect(page.locator("#ai-prompt")).to_be_visible()
+
+    # -- change a set with AI, from Question sets -----------------------------------------------------------
+    plants = next(s.stem for s in store.list() if s.title == "Plants review")
+    area("sets")
+    row = page.locator(f'tr[data-stem="{plants}"]')
+    expect(row.locator('[data-act="change-ai"]')).to_have_text("Change with AI")
+    expect(page.locator('[data-act="change-ai"]')).to_have_count(4)
+    steps.ok("Question sets: each row has Change with AI right after Edit while an AI is ready")
+    row.locator('[data-act="change-ai"]').click()
+    expect(page.locator("#change-card")).to_be_visible()
+    expect(page.locator("#area h2").first).to_have_text('Change "Plants review" with AI')
+    expect(page.locator("#change-card [data-key=attachments]")).to_be_visible()
+    steps.shot(page, "change-en")
+    lang("zh-TW")
+    expect(page.locator("#area h2").first).to_have_text("用 AI 修改「Plants review」")
+    expect(page.locator("#change-card")).to_contain_text("要怎麼修改？")
+    steps.shot(page, "change-zh-TW")
+    lang("en")
+    page.fill("#change-prompt", "Add a question about roots")
+    page.click("#change-send")
+    expect(page.locator("#ai-preview")).to_contain_text("What do roots take in?", timeout=20000)
+    expect(page.locator("#ai-preview")).to_contain_text("Added a question about roots.")
+    expect(page.locator("#ai-accept")).to_have_text('Accept: save over "Plants review"')
+    steps.shot(page, "change-proposal-en")
+    lang("zh-TW")
+    expect(page.locator("#ai-accept")).to_have_text("接受：覆蓋「Plants review」")
+    steps.shot(page, "change-proposal-zh-TW")
+    lang("en")
+    steps.ok("Change with AI: the request is sent with the fake AI and the preview shows the changed set")
+
+    area("ai")
+    expect(page.locator("#ai-elsewhere")).to_contain_text('A change to "Plants review" is being prepared in Question sets.')
+    expect(page.locator("#ai-prompt")).to_have_count(0)
+    page.click("#ai-go-sets")
+    expect(page.locator("#ai-accept")).to_be_visible()
+    steps.ok("Write with AI shows that a change is being prepared in Question sets, with a button to go there")
+
+    before = store.yaml_path(plants).read_text(encoding="utf-8")
+    page.click("#ai-accept")
+    expect(page.locator("#sets-message")).to_contain_text('"Plants review, changed" was changed.')
+    expect(page.locator("#sets-list table")).to_be_visible()
+    after = store.yaml_path(plants).read_text(encoding="utf-8")
+    assert after != before and "What do roots take in?" in after, after
+    backups = list((data / "backups" / plants).glob("*.yaml"))
+    assert backups and any(b.read_text(encoding="utf-8") == before for b in backups), backups
+    page.click("#sets-open-editor")
+    expect(page.locator("#editor-save")).to_be_visible()
+    steps.ok("Accept saves over the set (file on disk changed, backup kept); back to the list with Open in the editor")
+
+    expect(page.locator("#editor-change-ai")).to_have_text("Change with AI")
+    page.locator('#set-fields [data-key="subtitle"]').fill("Unsaved words")
+    page.click("#editor-change-ai")
+    expect(page.locator(".toolbar .confirm")).to_contain_text("Leave without saving?")
+    page.locator(".toolbar .confirm button.danger").click()
+    expect(page.locator("#change-prompt")).to_be_visible()
+    assert "Unsaved words" not in store.yaml_path(plants).read_text(encoding="utf-8")
+    page.click("#change-back")
+    expect(page.locator("#sets-list table")).to_be_visible()
+    steps.ok("the editor's Change with AI asks first about unsaved changes, then opens the change view")
+    store.lock(plants)  # what a running class does
+    expect(page.locator(f'tr[data-stem="{plants}"] .tag')).to_be_visible(timeout=20000)
+    expect(page.locator(f'tr[data-stem="{plants}"] [data-act="change-ai"]')).to_have_count(0)
+    store.unlock(plants)
+    expect(page.locator(f'tr[data-stem="{plants}"] [data-act="change-ai"]')).to_have_count(1, timeout=20000)
+    steps.ok("a set a class is using has no Change with AI")
 
     # -- Settings: choose the AI -------------------------------------------------------------------------
     area("settings")
@@ -280,7 +358,10 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context) -> No
     area("ai")
     expect(page.locator("#ai-in-use")).to_have_text("AI is off.")
     expect(page.locator("#no-ai")).to_contain_text("AI is off. Choose an AI in Settings")
-    steps.ok("settings: No AI saved; the AI area shows the no-AI note")
+    area("sets")
+    expect(page.locator("#sets-list table")).to_be_visible()
+    expect(page.locator('[data-act="change-ai"]')).to_have_count(0)
+    steps.ok("settings: No AI saved; the AI area shows the no-AI note and Question sets has no Change with AI")
 
     area("settings")
     page.locator('#settings-ai input[data-ai="antigravity"]').check()
@@ -417,7 +498,7 @@ def main() -> int:
         problems: list[str] = []
         page.on("pageerror", lambda e: problems.append(str(e)))
         try:
-            run(page, base, data, scratch, steps, context)
+            run(page, base, data, scratch, steps, context, store)  # the app's own store (locks live in it)
             if problems:
                 raise AssertionError("errors in the page: " + "; ".join(problems))
         except Exception as e:

@@ -2,6 +2,8 @@
 // and kept as they are. Every change is checked by the console (the engine's own rules) after a short pause.
 import {S, t, el, clear, put, api, post, errorText, message, note, failed, fileToBase64, checkBox, confirmInline, select,
         field} from "./core.js";
+import {openChange} from "./sets.js";
+import {usable} from "./proposal.js";
 
 const TOP_KEYS = ["title", "subtitle", "code", "language", "audience", "name_check", "math", "theme", "questions"];
 const THEME_KEYS = ["accent", "background", "text", "font", "logo"];
@@ -24,6 +26,7 @@ const E = {
   timer: null,
   msg: null,       // {text, kind}
   root: null,
+  ai: false,       // an AI is ready: the Change with AI button is shown
 };
 
 export function isOpen() {
@@ -41,15 +44,26 @@ export async function open(stem) {
 }
 
 function close() {
+  forget();
+  S.rebuild();
+}
+
+function forget() {
   clearTimeout(E.timer);
   Object.assign(E, {stem: null, model: null, dirty: false, check: null, msg: null, root: null});
-  S.rebuild();
+}
+
+function changeWithAi() {
+  const stem = E.stem;
+  forget();
+  openChange(stem);
 }
 
 export function build(main, st) {
   E.root = main;
   const info = st.sets.find((s) => s.stem === E.stem);
   if (info) E.locked = info.locked;
+  E.ai = Boolean(usable(st));
   draw();
 }
 
@@ -60,8 +74,10 @@ export function update(main, st) {
     showMessage();
     return;
   }
-  if (info.locked !== E.locked) {
+  const ai = Boolean(usable(st));
+  if (info.locked !== E.locked || ai !== E.ai) {
     E.locked = info.locked;
+    E.ai = ai;
     draw();
   }
 }
@@ -81,6 +97,8 @@ function draw() {
     backSlot,
     el("h2", {class: "grow"}, String(m.title ?? E.stem)),
     el("span", {id: "editor-status", class: "hint"}, statusText()),
+    E.ai && !E.locked ? el("button", {id: "editor-change-ai", onclick: () => (E.dirty
+      ? confirmInline(backSlot, t("editor.leave_q"), changeWithAi) : changeWithAi())}, t("sets.change_ai")) : null,
     el("button", {class: "primary", id: "editor-save", disabled: E.locked || !E.dirty, onclick: save}, t("btn.save")));
   const body = el("fieldset", {class: "plain", disabled: E.locked},
     setCard(m), themeCard(m), questionsCard(m), unknownCard(m, TOP_KEYS, t("editor.set_in_file_top")));

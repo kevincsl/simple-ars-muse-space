@@ -17,6 +17,11 @@ section title) without switching to another app. These pages are for the project
   - the picture fills the 1280×720 stage, keeping its proportions, with plain edges where the shapes differ
   - the footer buttons and the QR fade: they show for 3 s when the page opens, then come back for 3 s
     after any mouse move, tap or click on the page
+  - **Changed 2026-12-14 (Samson):** the overlay holds only the Previous/Next buttons and the status items
+    (preload counter, tunnel status, warnings). No QR, session code, theme logo or credit line, even while
+    the overlay shows. Timing: it shows 300 ms on arrival and fades 300 ms after the last mouse move, but stays
+    while the pointer is over the buttons or status line; a touch or pen tap shows it for 3 s. First press
+    while hidden still only reveals; it stays up while the server is not responding.
 - **The picture is never shrunk.** It goes only to the presenter page, as is.
 - **Phones** show the same waiting card as on a scoreboard.
 - **"Question n of m"** counts only choice and text questions. Scoreboards and info pages get no number.
@@ -87,7 +92,7 @@ section title) without switching to another app. These pages are for the project
   - the QR as on other screens
 - **Presenter, picture page:**
   - the picture fills the whole stage (`object-fit: contain`)
-  - the footer, QR, code, status line and theme logo sit on top and fade out together
+  - the footer buttons and status items sit on top and fade out together (no QR, code, logo or credit, see the 2026-12-14 change)
   - when a phone holds the presenter screen sideways, the side-column buttons stay visible (they are
     outside the stage)
   - the turn-sideways message shows the title

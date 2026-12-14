@@ -691,9 +691,11 @@ function updateBanner() {
 
 // Status line: live items on the left (rebuilt every poll), the credit link in the center (built once,
 // so clicks on it are never lost to a rebuild) and the next-pictures counter on the right. The link opens a new tab so this page keeps running.
-function statusRow() {
+function statusRow(withCredit = true) {
   const row = el("div", "status");
   refs.status = el("span", "status-items");
+  refs.row = row;
+  if (!withCredit) { row.append(refs.status); return row; }  // picture pages: status items only
   const credit = el("span", "credit", "Simple Audience Response System by Samson Chen, ");
   const a = el("a", null, CREDIT_URL);
   a.href = CREDIT_URL;
@@ -916,9 +918,9 @@ function buildInfoPage() {
 }
 
 // The picture as is, fitted into the 1280x720 stage (object-fit only: the server's w/h are before any EXIF
-// rotation). The code, logo, QR code, buttons and status line sit on top and fade after 3 s; any pointer
-// move, tap or click on the stage brings them back for 3 s.
-const OVERLAY_MS = 3000;
+// rotation). The buttons and the status items sit on top and fade 300 ms after the page opens or the mouse
+// last moved; they stay while the mouse is on them. A touch or pen tap shows them for 3 s (no hover there).
+const OVERLAY_MS = 300, OVERLAY_TOUCH_MS = 3000;
 function buildPicturePage(q) {
   stage.classList.add("picture-page");
   const img = el("img", "page-pic");
@@ -926,20 +928,14 @@ function buildPicturePage(q) {
   img.src = q.page_image.url;
   stage.append(img, refs.banner);
 
+  // Kept clean (Samson, 2026-12-14): no QR, code, logo or credit line, only the buttons and the status items.
   const ov = el("div", "overlay-fade");
-  const head = el("div", "head");
-  head.append(el("div"));
-  const logo = logoImg("logo-corner");
-  if (logo) head.append(logo);
-  head.append(codeChip("chip"));
-  const mid = el("div", "ov-mid");
-  mid.append(qrBlock("ov-qr"));
-  ov.append(head, mid);
+  ov.append(el("div", "ov-mid"));
   stage.append(ov);
   refs.overlay = ov;
   pageFoot(ov);
-  ov.append(statusRow());
-  showOverlay();
+  ov.append(statusRow(false));
+  showOverlay(OVERLAY_MS);
 }
 
 // Fading overlay. While it is hidden it takes no pointer events, and the pointerdown that brings it back
@@ -947,29 +943,42 @@ function buildPicturePage(q) {
 // not visible is never pressed.
 // While the server is not responding the overlay stays up (the status line says so), and fades again
 // 3 s after polls succeed.
-let overlayTimer = null, overlayShownAt = 0, swallowClick = false;
+let overlayTimer = null, overlayShownAt = 0, swallowClick = false, overOverlay = false, lastTouch = false;
 const OVERLAY_GRACE_MS = 350;  // a bit longer than the 300 ms fade-in (.overlay-fade transition in app.css)
 const serverSilent = () => Date.now() - lastOk > 4000;
-function showOverlay() {
+const overlayMs = () => (lastTouch ? OVERLAY_TOUCH_MS : OVERLAY_MS);
+function showOverlay(ms = overlayMs()) {
   const ov = refs.overlay;
   if (!ov) return;
   if (ov.classList.contains("hidden")) { ov.classList.remove("hidden"); overlayShownAt = performance.now(); }
   clearTimeout(overlayTimer);
   overlayTimer = setTimeout(() => {
     if (refs.overlay !== ov) return;
-    if (serverSilent()) showOverlay(); else ov.classList.add("hidden");
-  }, OVERLAY_MS);
+    if (serverSilent()) showOverlay(ms);
+    else if (!overOverlay) ov.classList.add("hidden");  // resting on a button: the next move off it re-arms the timer
+  }, ms);
 }
 function stopOverlay() {
   clearTimeout(overlayTimer);
   overlayTimer = null;
   swallowClick = false;
+  overOverlay = false;
   stage.classList.remove("picture-page");
 }
-stage.addEventListener("pointermove", () => showOverlay(), true);
+stage.addEventListener("pointermove", (e) => {
+  lastTouch = e.pointerType === "touch" || e.pointerType === "pen";
+  // By position, not e.target: while the overlay is hidden it takes no pointer events, so the target is the picture.
+  overOverlay = !lastTouch && !!refs.overlay && [...refs.overlay.querySelectorAll(".foot, .status")].some((n) => {
+    const r = n.getBoundingClientRect();
+    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  });
+  showOverlay();
+}, true);
+stage.addEventListener("pointerleave", () => { overOverlay = false; if (refs.overlay) showOverlay(); });
 stage.addEventListener("pointerdown", (e) => {
   const ov = refs.overlay;
   if (!ov) return;
+  lastTouch = e.pointerType === "touch" || e.pointerType === "pen";
   swallowClick = ov.classList.contains("hidden") || performance.now() - overlayShownAt < OVERLAY_GRACE_MS;
   if (swallowClick) { e.preventDefault(); e.stopPropagation(); }
   showOverlay();

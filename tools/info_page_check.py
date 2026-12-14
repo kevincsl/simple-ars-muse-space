@@ -4,7 +4,7 @@ Builds its own question file in a temporary folder (choice, text page with two b
 6000x4000 JPEG, choice), starts simple-ars on a free port (--no-tunnel --new-session --no-update-check, no AI,
 no browser) and checks with Playwright on a 1280x720 presenter page: "Question n of m" counts only questions,
 the text page shows both bullets and no question line, the picture page shows the picture as is (6000 px wide)
-fitted inside the stage with no scroll bars, the overlay is visible at once and gone after 3.5 s, a click on
+fitted inside the stage with no scroll bars, the overlay is visible at once and gone about 0.6 s later (it stays while the mouse rests on a button), a click on
 the hidden Next button only brings the overlay back and a second click moves on, and a phone page opened at
 the same time shows the waiting card on both info pages. Screenshots go to $TMPDIR/info_page_*.png.
 
@@ -190,7 +190,9 @@ async def main() -> int:
                 r: [r.left, r.top, r.right, r.bottom], s: [sr.left, sr.top, sr.right, sr.bottom],
                 scroll: [document.documentElement.scrollWidth, document.documentElement.scrollHeight, innerWidth, innerHeight],
                 op: getComputedStyle(ov).opacity, eyebrow: !!document.querySelector('#stage .eyebrow'),
-                qr: !!ov.querySelector('.qrbox img'), chip: !!ov.querySelector('.chip'), status: !!ov.querySelector('.status')}; }""")
+                clean: !ov.querySelector('.qrbox, .chip, .credit, img, .logo-corner, .head, .joinline'),
+                btns: [...ov.querySelectorAll('.btn')].map((b) => b.textContent.trim()),
+                items: !!ov.querySelector('.status-items')}; }""")
             check("picture natural width is 6000 (not shrunk)", info["nw"] == 6000, info["nw"])
             check("picture uses object-fit: contain", info["fit"] == "contain", info["fit"])
             r, s = info["r"], info["s"]
@@ -198,25 +200,32 @@ async def main() -> int:
             sc = info["scroll"]
             check("no scroll bars", sc[0] <= sc[2] and sc[1] <= sc[3], sc)
             check("overlay visible at once", float(info["op"]) == 1.0, info["op"])
-            check("overlay holds QR code, code chip and status line", info["qr"] and info["chip"] and info["status"])
+            check("overlay has no QR code, code chip, credit line or logo", info["clean"])
+            check("overlay has Previous, Next and the status items",
+                  any("Previous" in b for b in info["btns"]) and any("Next" in b for b in info["btns"]) and info["items"], info["btns"])
             check("picture page has no eyebrow", not info["eyebrow"])
-            shots.append(SHOTS / "info_page_picture_overlay.png")
-            await pres.screenshot(path=str(shots[-1]))
             ok = await wait_until(phone, PHONE_ON_PAGE, 6000)
             check("phone shows the waiting card on the picture page", ok, (await phone_text(phone))[:120])
             phone_imgs = await phone.evaluate("() => [...document.images].map((i) => i.src).filter((u) => u.includes('page-pic'))")
             check("phone has no info-page picture", phone_imgs == [], phone_imgs)
 
             next_box = await pres.locator("#stage .foot .btn", has_text="Next").first.bounding_box()
-            await asyncio.sleep(max(0, 3.5 - (time.monotonic() - t0)))
-            op = await pres.evaluate("() => getComputedStyle(document.querySelector('.overlay-fade')).opacity")
-            check("overlay opacity 0 after 3.5 s", float(op) == 0.0, op)
+            OP = "() => getComputedStyle(document.querySelector('.overlay-fade')).opacity"
+            await asyncio.sleep(max(0, 0.7 - (time.monotonic() - t0)))
+            op = await pres.evaluate(OP)
+            check("overlay hidden about 0.6 s after arrival", float(op) == 0.0, op)
             shots.append(SHOTS / "info_page_picture_hidden.png")
             await pres.screenshot(path=str(shots[-1]))
-
-            one_line = await pres.evaluate("""() => { const j = document.querySelector('.ov-qr .joinline');
-              return j.getClientRects().length === 1 && j.scrollWidth <= j.clientWidth; }""")
-            check("overlay QR join line on one line, not cut", one_line)
+            cx, cy = next_box["x"] + next_box["width"] / 2, next_box["y"] + next_box["height"] / 2
+            await pres.mouse.move(cx, cy)
+            await asyncio.sleep(0.5)
+            shots.append(SHOTS / "info_page_picture_overlay.png")
+            await pres.screenshot(path=str(shots[-1]))
+            await asyncio.sleep(1.0)
+            check("mouse resting on Next: overlay still visible after 1.5 s", float(await pres.evaluate(OP)) == 1.0)
+            await pres.mouse.move(640, 300)
+            await asyncio.sleep(0.8)
+            check("mouse moved off the buttons: overlay hides", float(await pres.evaluate(OP)) == 0.0)
 
             # Server not responding: the overlay comes back and stays up; it fades again once polls succeed.
             await pres.route("**/api/presenter/state", lambda route: route.abort())

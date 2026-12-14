@@ -320,7 +320,7 @@ Each question has three states. Only the buttons allowed in that state are shown
 - **Clear Vote** needs two taps: the first changes it to "Tap again to clear". It starts a new round on the same question; everyone can vote again.
 - Leaving a question and coming back also starts a new round. Earlier rounds are kept in the results files.
 - ◀ Previous on question 1 goes back to the title page.
-- The same QR code and session code stay on screen on every question and in every state, so latecomers can join any time. They land on the question you are on. (On a picture page they fade; see "Info pages".)
+- The same QR code and session code stay on screen on every question and in every state, so latecomers can join any time. They land on the question you are on. (A picture page is the exception: it shows neither; see "Info pages".)
 - "Question n of m" at the top counts only choice and text questions. A scoreboard reads "Scoreboard" there; an info page has no top line.
 
 ### Timed questions
@@ -432,7 +432,7 @@ An info page (`type: page`) is a slide for the projector: a break, a section tit
 ```
 
 - **Text page.** The title, an optional subtitle and the text, with the QR code and ◀ Previous and Next ▶. A line starting with `- ` is a bullet. A page with only a title works as a section title.
-- **Picture page.** The picture fills the screen, keeping its shape. The buttons, the QR code and the code show for 3 seconds when you arrive, then fade. Move the mouse or tap the screen to bring them back for 3 seconds; a tap while they are hidden only shows them. The title is not drawn on the screen; the terminal and the report use it.
+- **Picture page.** The picture fills the screen, keeping its shape. It shows no QR code, session code, logo or credit line, only the Previous and Next buttons and the status line. They show briefly when the page opens and whenever the mouse moves, and stay while the mouse is on them; they fade 0.3 seconds after the mouse stops elsewhere. On a touch screen a tap shows them for 3 seconds; a tap while they are hidden only shows them. The title is not drawn on the screen; the terminal and the report use it. Latecomers cannot see the QR code during a picture page, so when people are still joining, show it on a text page or a question.
 - **Picture size.** The picture is shown as it is, never shrunk. Use the projector's size, about 1920×1080. `--check` prints a line such as `Info-page pictures: 1, 2.1 MB in all (presenter only, not shrunk)`.
 - **Buttons.** Only ◀ Previous and Next ▶. Nothing is voted on a page, and it gives no points.
 - **Phones.** They show the waiting card and nothing of the page. Phones never download a page's picture. In a named file, a guest without a name can still type one.

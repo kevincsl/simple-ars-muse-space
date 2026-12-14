@@ -19,7 +19,7 @@ from pathlib import Path
 
 import uvicorn
 
-from .app import create_app, title_join_url
+from .app import create_app, remote_link_lines, title_join_url
 from .antigravity import DEFAULT_MODEL as AGY_DEFAULT_MODEL, SORT_MODEL as AGY_SORT_MODEL
 from .antigravity import AgyRunner, tools_locked
 from .apirunners import ENV_MODEL, ApiSettings, load_env_file, make_api_runner
@@ -348,11 +348,6 @@ def resume_address_note(old_url: str | None, new_url: str | None) -> str:
     return "                  The audience address is new: ask the audience to scan the QR code again."
 
 
-def remote_presenter(engine: Engine) -> str:
-    """The presenter page through the public address, for driving the screen from another device."""
-    return f"{engine.public_url}/present?key={engine.presenter_key}"
-
-
 def keep_awake() -> None:
     """Keep the laptop (and its display) awake while the server runs."""
     if sys.platform == "darwin":
@@ -483,7 +478,8 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
             engine.set_tunnel(status, url)
             if old and url and url != old:  # restart: the remote presenter link changed too
                 print(f"Tunnel address changed. Audience: {title_join_url(engine)}", flush=True)
-                print(f"Presenter Remote: {remote_presenter(engine)}", flush=True)
+                for line in remote_link_lines(engine, args.port):
+                    print(line, flush=True)
 
         tunnel = QuickTunnel(cloudflared, args.port, on_tunnel)
         side_tasks.append(asyncio.create_task(tunnel.run()))
@@ -513,8 +509,8 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
 
     print(f"simple-ars {version_label()} ready", flush=True)
     print(f"Presenter:        {presenter}")
-    if engine.public_url:
-        print(f"Presenter Remote: {remote_presenter(engine)}")
+    for line in remote_link_lines(engine, args.port):
+        print(line)
     print(f"Audience:         {title_join_url(engine) if engine.public_url else None}")
     made_up = "" if engine.qfile.code else "  (made up at start: set a top-level `code` in the file to fix it)"
     print(f"Code:             {engine.join_code}{made_up}")

@@ -160,7 +160,7 @@ Once the server is up (with the Quick Tunnel: after the tunnel passed its test),
 READY_JSON {"version": "1.6.0", "port": 8000, "presenter_url": "http://localhost:8000/present?key=...", "presenter_remote_url": "https://example.trycloudflare.com/present?key=...", "audience_url": "https://example.trycloudflare.com/join?code=...", "public_url": "https://example.trycloudflare.com", "run_dir": "/home/me/simple-ars/runs/20261213-090000"}
 ```
 
-- `presenter_url` is the local presenter page and always has the key. `presenter_remote_url`, `audience_url` and `public_url` are `null` without a public address (`--no-tunnel`). `run_dir` is an absolute path.
+- `presenter_url` is the local presenter page and always has the key. `presenter_remote_url`, `audience_url` and `public_url` are filled in every mode: with `--no-tunnel` they use the laptop's address on the local network (`http://<LAN IP>:<port>`). A launcher should still accept `null` there (the line has room for a run with no address). `run_dir` is an absolute path.
 - The line has no field for the session code. `audience_url` is the link the audience opens, and it carries the code as before.
 - When a Quick Tunnel restarts and its address changes, the same line is printed again with `"changed": true`.
 - Read this line instead of the human lines (`Presenter:`, `Audience:` ...), whose wording can change. The `presenter_url` key is a secret, as before.
@@ -201,4 +201,7 @@ simple-ars 1.6.0 is available (you have 1.5.1). To update (not during a talk): r
 - simple-ars's own checks: `src/simple_ars/tunnel.py` (`echo_test` for the Quick Tunnel, `self_test` for the others).
 - Tests: `tests/test_api.py` and `tests/test_tunnel.py`.
 - New version notice: `src/simple_ars/updatecheck.py`, tests in `tests/test_updatecheck.py`.
-- Decisions: `docs/decisions.md` Q43 (Quick Tunnel test), Q45 (this contract) and Q47 (new version notice).
+- Start information: `ready_info` in `src/simple_ars/__main__.py` (printed as `READY_JSON`), tests in `tests/test_cli.py`.
+- Stopping: `stop_signals` in `src/simple_ars/__main__.py`, tests in `tests/test_cli.py`.
+- No AI: `--ai none` in `src/simple_ars/__main__.py` (`engine.ai_off` in `src/simple_ars/state.py`), tests in `tests/test_state.py` and `tests/test_cli.py`.
+- Decisions: `docs/decisions.md` Q43 (Quick Tunnel test), Q45 (this contract), Q47 (new version notice), Q48 (start information), Q49 (stopping) and Q50 (no AI).

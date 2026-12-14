@@ -91,7 +91,7 @@ Press Ctrl-C to stop. Results are saved when it stops.
 
 Put the presenter page on the projector. It opens on a title page with a QR code and the session code. The same QR code and code stay on every screen, so latecomers can join any time. The `Audience` address in the terminal is the QR code's address, with the session code in it, so you can also paste it into a chat. After that, phones follow you: when you go to a question, every phone with the page open moves there by itself and waits for **Start Vote**.
 
-`Presenter Remote` is the same presenter page through the public address. Open it on another device to run the screen from there, for example when simple-ars runs on a computer with a better connection than the venue's. Anyone with this link controls the screen, so send it privately. If the Quick Tunnel restarts, the address changes and the terminal prints the new `Presenter Remote` link; a stable address (`--cloudflare-tunnel-config` or `--public-url`) avoids that.
+`Presenter Remote` is the same presenter page through the public address. Open it on another device to run the screen from there, for example when simple-ars runs on a computer with a better connection than the venue's. Anyone with this link controls the screen, so send it privately. If the Quick Tunnel restarts, the address changes and the terminal prints the new `Presenter Remote` link; a stable address (`--cloudflare-tunnel-config` or `--public-url`) avoids that. You can also open it on a phone held sideways; the buttons then sit at the sides of the screen.
 
 Options:
 

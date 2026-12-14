@@ -41,13 +41,13 @@ scale is about 0.31 and the page looks almost empty.
 
 ## Design
 
-**When it applies.** Checked on load, on every resize and on every turn of the phone:
+**When it applies.** W and H are the page's visible size, `document.documentElement.clientWidth` and `clientHeight` (not `innerWidth`/`innerHeight`: in phone browsers the unscaled 1280 px stage can widen the layout viewport, so `innerWidth` comes back too large; on other screens the two are the same). Checked on load, on every resize and on every turn of the phone:
 
 - *touch* = `matchMedia("(pointer: coarse)").matches` (true for phones and tablets; false for a laptop,
   even one with a touch screen, whose main input is the trackpad).
-- *small* = the normal fit scale `min(innerWidth / 1280, innerHeight / 720)` is below 0.79, the point
+- *small* = the normal fit scale `min(W / 1280, H / 720)` is below 0.79, the point
   where the 56 px buttons drop under 44 px.
-- *upright* = `innerHeight > innerWidth`.
+- *upright* = `H > W`.
 
 | touch | small | upright | Shows |
 |---|---|---|---|
@@ -55,10 +55,10 @@ scale is about 0.31 and the page looks almost empty.
 | yes | yes | yes | **Turn-sideways message** |
 | any other | | | Today's page, unchanged |
 
-**Side-button mode.**
+**Side-button mode.** In this mode `#stage` is `position: fixed`, and a change of mode rebuilds the stage.
 
 - A gutter of at least 100 px is kept on each side. The stage scale becomes
-  `min((innerWidth - 2 × gutter) / 1280, innerHeight / 720)`, so a 16:9 phone (iPhone SE: 667×320)
+  `min((W - 2 × gutter) / 1280, H / 720)`, so a 16:9 phone (iPhone SE: 667×320)
   shrinks the stage a little to make room; wider phones have the room already.
 - The stage's footer buttons are **moved** (the same DOM nodes, not copies) into two fixed side
   columns outside the scaled stage: Previous on the left; on the right, the main button (Start Vote,

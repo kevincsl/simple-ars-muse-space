@@ -420,7 +420,7 @@ Added 2026-12-03 (decisions.md Q32). For a text question with `sort_answers`, af
 
 ## 10. Screens
 
-All screens follow [§11](#11-visual-design-course-deck). The presenter screen is a fixed 1280×720 stage, scaled with a CSS transform to fit the window and letterboxed on `surface-slide`, so it looks the same on any projector.
+All screens follow [§11](#11-visual-design-course-deck). The presenter screen is a fixed 1280×720 stage, scaled with a CSS transform to fit the window and letterboxed on `surface-slide`, so it looks the same on any projector. On a touch phone the footer buttons move to side columns when held sideways, and a turn-sideways message replaces the stage when held upright (decisions.md Q48).
 
 ### 10.1 Presenter — Idle
 

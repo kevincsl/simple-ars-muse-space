@@ -501,3 +501,70 @@ def test_report_summary_marks_select_all(multi_run_dir, run_dir):
     single = report.build_summary_prompt(report.load_run(run_dir))
     assert "select_all" not in single
     assert "more than the number of voters" not in single
+
+
+PAGE_QUESTIONS = """
+title: Page talk
+language: en
+questions:
+  - id: one
+    type: choice
+    title: First pick?
+    options: [Red, Blue]
+  - id: intro
+    type: page
+    title: Part two <i>starts</i> here
+  - id: two
+    type: choice
+    title: Second pick?
+    options: [Yes, No]
+"""
+
+
+@pytest.fixture
+def page_run_dir(tmp_path):
+    qpath = tmp_path / "pages.yaml"
+    qpath.write_text(PAGE_QUESTIONS, encoding="utf-8")
+    qfile, _ = load_questions(qpath)
+    d = tmp_path / "runs" / "20261214-100000"
+    storage = RunStorage(d)
+    e = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=storage, question_file=str(qpath))
+    e.public_url = "http://test.local"
+    e.start()
+    e.action("next", None)
+    sid = e.session.id
+    e.action("start", sid)
+    e.vote(qfile.questions[0], device_id="d1", session_id=sid, option=0, ip="10.0.0.1")
+    e.action("stop", sid)
+    e.action("next", sid)  # the page
+    e.action("next", e.session.id)
+    sid = e.session.id
+    e.action("start", sid)
+    e.vote(qfile.questions[2], device_id="d1", session_id=sid, option=1, ip="10.0.0.1")
+    e.action("stop", sid)
+    e.shutdown()
+    storage.close()
+    return d
+
+
+def test_report_labels_skip_non_questions(page_run_dir):
+    run = report.load_run(page_run_dir)
+    assert [(r.type, r.label) for r in run.rounds] == [("choice", "Q1"), ("page", ""), ("choice", "Q2")]
+
+
+def test_report_lists_info_pages(page_run_dir):
+    run = report.load_run(page_run_dir)
+    html = report.render_html(run)
+    a, b, c = html.index("First pick?"), html.index("Part two &lt;i&gt;starts&lt;/i&gt; here"), html.rindex("Second pick?")
+    assert a < b < c
+    page_section = html[html.rindex("<section", 0, b):html.index("</section>", b)]
+    assert "bars" not in page_section and "<table" not in page_section
+    prompt = report.build_summary_prompt(run)
+    assert "Part two" not in prompt and report.summary_ids(run) == ["q1", "q2"]
+    assert '"id": "q2"' in prompt and "Second pick?" in prompt
+
+
+def test_report_without_pages_unchanged(run_dir):
+    run = report.load_run(run_dir)
+    assert [r.label for r in run.rounds] == ["Q1", "Q2"]
+    assert all(r.type != "page" for r in run.rounds)

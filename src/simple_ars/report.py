@@ -281,6 +281,7 @@ def load_run(run_dir: str | Path) -> Run:
     ended: dict[int, dict] = {}
     sorts: dict[int, dict] = {}
     stops: list[str] = []
+    started: list[dict] = []
     votes = []
     ai = None
     for e in events:
@@ -293,6 +294,8 @@ def load_run(run_dir: str | Path) -> Run:
             stops.append(e["at"])
         elif t == "vote":
             votes.append(e)
+        elif t == "session_started":
+            started.append(e)
     language = run_language(state, qfile.language if qfile else None, events)
     for c in _read_jsonl(d / "ai_calls.jsonl"):
         if c.get("kind") == "startup_check" and c.get("ok"):
@@ -310,7 +313,8 @@ def load_run(run_dir: str | Path) -> Run:
         qid = row["question_id"]
         idx, q = qs.get(qid, (None, None))
         asked[qid] += 1
-        base = f"Q{idx + 1}" if idx is not None else f"Q{len(rounds) + 1}"
+        number = qfile.number_of(idx) if idx is not None else None
+        base = f"Q{number}" if number is not None else f"Q{idx + 1}" if idx is not None else f"Q{len(rounds) + 1}"
         r = Round(session_id=sid, question_id=qid, type=row["type"] or (q.type if q else "text"), label=base,
                   title=row["title"] or (q.title if q else qid), subtitle=q.subtitle if q else "",
                   started_at=row["started_at"], stopped_at=row["stopped_at"], total=int(row["total"] or 0))
@@ -343,8 +347,17 @@ def load_run(run_dir: str | Path) -> Run:
                           "rank": int(a["rank"]) if a.get("rank") else None} for a in rows]
         r.by_name = _by_name(answers_by_session.get(str(sid), []))
         rounds.append(r)
+    # Info pages never start a vote, so they have no sessions.csv row: list each showing by its title.
+    seen: set[int] = set()
+    for e in started:
+        sid, (_, q) = e.get("session_id"), qs.get(e.get("question_id"), (None, None))
+        if q is not None and q.type == "page" and sid not in seen:
+            seen.add(sid)
+            rounds.append(Round(session_id=sid, question_id=q.id, type="page", label="", title=q.title,
+                                started_at=e.get("at", "")))
+    rounds.sort(key=lambda r: r.session_id)
     for r in rounds:  # label repeats: "Q3 (round 2)"
-        if asked[r.question_id] > 1:
+        if r.type != "page" and asked[r.question_id] > 1:
             r.label = f"{r.label} ({tr('round', language, n=nth[r.session_id])})"
 
     return Run(
@@ -365,13 +378,18 @@ def load_run(run_dir: str | Path) -> Run:
 
 # ---- AI summary ------------------------------------------------------------
 
+def _asked(run: Run) -> list[Round]:
+    """The rounds that were asked as questions (info pages are only headings)."""
+    return [r for r in run.rounds if r.type != "page"]
+
+
 def summary_ids(run: Run) -> list[str]:
-    return [f"q{i + 1}" for i in range(len(run.rounds))]
+    return [f"q{i + 1}" for i in range(len(_asked(run)))]
 
 
 def build_summary_prompt(run: Run) -> str:
     data = []
-    for qid, r in zip(summary_ids(run), run.rounds):
+    for qid, r in zip(summary_ids(run), _asked(run)):
         item: dict[str, Any] = {"id": qid, "type": r.type,
                                 "question": r.title + (f" {r.subtitle}" if r.subtitle else ""), "responses": r.total}
         if r.type == "choice":
@@ -631,7 +649,7 @@ def render_html(run: Run, summary: dict | None = None, ai_label: str = "") -> st
     by = tr("ai_written", lang, ai=ai_label or "AI")
     parts: list[str] = []
 
-    peak = max(run.rounds, key=lambda r: r.total, default=None)
+    peak = max(_asked(run), key=lambda r: r.total, default=None)
     phones = (f"{run.devices_merged}–{run.device_ids}" if run.devices_merged != run.device_ids
               else str(run.device_ids))
     when = ""
@@ -640,10 +658,10 @@ def render_html(run: Run, summary: dict | None = None, ai_label: str = "") -> st
         when = tr("voting_from", lang, a=_hm(run.first_vote), b=_hm(run.last_stop),
                   d=first.strftime("%Y-%m-%d") if first else "") + " "
     if run.rich:  # math files: the whole title, so no formula is cut in half
-        ov_rows = [(f"{E(r.label)}  {R(run, r.title)}", r.total) for r in run.rounds]
+        ov_rows = [(f"{E(r.label)}  {R(run, r.title)}", r.total) for r in _asked(run)]
         ov_esc = lambda html: html  # noqa: E731 - already escaped
     else:
-        ov_rows = [(f"{r.label}  {r.title[:58]}{'…' if len(r.title) > 58 else ''}", r.total) for r in run.rounds]
+        ov_rows = [(f"{r.label}  {r.title[:58]}{'…' if len(r.title) > 58 else ''}", r.total) for r in _asked(run)]
         ov_esc = E
     parts.append(
         '<section class="cover">'
@@ -651,7 +669,7 @@ def render_html(run: Run, summary: dict | None = None, ai_label: str = "") -> st
         f"<h1>{R(run, run.title)}</h1>"
         + (f'<p class="sub">{R(run, run.subtitle)}</p>' if run.subtitle else "")
         + '<div class="tiles">'
-        f'<div class="tile"><b>{len(run.rounds)}</b><span>{E(tr("questions_asked", lang))}</span></div>'
+        f'<div class="tile"><b>{len(_asked(run))}</b><span>{E(tr("questions_asked", lang))}</span></div>'
         f'<div class="tile"><b>{run.responses}</b><span>{E(tr("responses_total", lang))}</span></div>'
         f'<div class="tile"><b>{peak.total if peak else 0}</b>'
         f'<span>{E(tr("most_one", lang, q=peak.label if peak else "-"))}</span></div>'
@@ -664,7 +682,12 @@ def render_html(run: Run, summary: dict | None = None, ai_label: str = "") -> st
         "</section>"
     )
 
-    for qid, r in zip(summary_ids(run), run.rounds):
+    ids = iter(summary_ids(run))
+    for r in run.rounds:
+        if r.type == "page":
+            parts.append(f'<section class="q"><h2>{R(run, r.title)}</h2></section>')
+            continue
+        qid = next(ids)
         h = [f'<section class="q"><div class="qn">{E(r.label)} · {E(tr(r.type if r.type == "choice" else "text", lang))}</div>'
              f"<h2>{R(run, r.title)}</h2>"]
         if r.subtitle:

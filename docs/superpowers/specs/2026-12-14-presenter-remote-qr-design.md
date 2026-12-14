@@ -37,7 +37,7 @@ terminal line that opens a page with a QR code of the Presenter Remote link; the
   403 page `PRESENTER_FORBIDDEN`). With no public address (`engine.public_url` empty), the page shows a short
   text instead of a code: "No public address yet, so there is no Presenter Remote link." / 「還沒有公開網址，
   所以沒有 Presenter Remote 連結。」 The page is server-rendered HTML with the SVG from `qr_svg()` inline,
-  `Cache-Control: no-store`, `noindex`, no script; it is built from the current `engine.public_url` on every
+  `Cache-Control: no-store`, `noindex`; with the key in the address it also sets the presenter cookie and has one line of script that takes the key out of the address bar (amended for 1.7.1: a redirect to the bare address lost the Strict cookie when opened from another site); it is built from the current `engine.public_url` on every
   load, so after a tunnel restart a reload shows the new link. Text in the file's language (en, zh-TW or both),
   from `i18n.py`.
 - **Link helper.** The Presenter Remote URL is built in one place in `app.py` (moved from `__main__.py`) and

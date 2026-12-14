@@ -1,6 +1,6 @@
 [project]
 name = "simple-ars"
-version = "1.7.0"
+version = "1.7.1"
 description = "Small self-hosted audience response system: polls and AI-grouped word clouds"
 readme = "README.md"
 requires-python = ">=3.12"

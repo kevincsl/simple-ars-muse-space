@@ -77,6 +77,7 @@ Python dependencies: `fastapi`, `uvicorn[standard]`, `pyyaml`, `segno`, `httpx` 
    simple-ars 0.2.0 (2026-12-03) ready
    Presenter:        http://localhost:8000/present?key=Xa9…
    Presenter Remote: https://lamp-ocean-river-mint.trycloudflare.com/present?key=Xa9…   (presenter page from another device)
+   Presenter Remote QR: http://localhost:8000/present/qr?key=Xa9…   (page with a QR code of Presenter Remote, for a phone)
    Audience:         https://lamp-ocean-river-mint.trycloudflare.com/join?code=1810
    Code:             1810 (session code; made up at start if the file has none)
    AI:               checking… (shown on presenter screen)

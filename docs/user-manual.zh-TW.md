@@ -242,6 +242,7 @@ uv run simple-ars questions/my-talk.yaml
 simple-ars 0.2.0 (2026-12-03) ready
 Presenter:        http://localhost:8000/present?key=Xa9…
 Presenter Remote: https://some-random-words.trycloudflare.com/present?key=Xa9…
+Presenter Remote QR: http://localhost:8000/present/qr?key=Xa9…
 Audience:         https://some-random-words.trycloudflare.com/join?code=1810
 Code:             1810
 Results:          runs/20261204-140512/
@@ -262,6 +263,8 @@ Press Ctrl-C to stop. Results are saved when it stops.
 - 到了會場，你多半沒辦法在另一台電腦上重新啟動 simple-ars。請讓它能一直執行下去：插著電、用穩定的網路、終端機開著，也沒有人去用它或關機。simple-ars 會自己讓 macOS 和 Windows 保持喚醒。
 - 可以的話，安排演講時能操作那台電腦的方式：現場有人，或遠端連線。如果程式停了，必須在那台電腦上重新啟動（按 Enter 接續）。如果 tunnel 重新啟動，Quick Tunnel 的網址會改變，新的 `Presenter Remote` 連結只會印在那台電腦的終端機裡。
 - 拿到 `Presenter Remote` 連結的人都能控制畫面。請私下傳送。
+- 想在手機上打開 `Presenter Remote` 又不想打字，可以在執行 simple-ars 的電腦上打開終端機裡的 `Presenter Remote QR` 連結，用手機掃描上面的 QR code。不要把這個頁面投影出來。
+- 講者畫面也能在橫拿的手機上使用：按鈕會移到畫面兩側。直拿時會顯示請把手機轉成橫向的訊息。
 - 那台電腦上的 Claude Code 必須已經登入，結果也會存在那台電腦上。
 
 選項：

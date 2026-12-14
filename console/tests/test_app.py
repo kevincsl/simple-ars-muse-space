@@ -447,10 +447,67 @@ def test_proposal_errors_keep_their_codes(data):
     assert post(c, "/api/ai/revise", {"prompt": "x"}).json()["error"] == "busy"
 
 
+def test_proposal_picture_route_serves_only_pending_crops(data):
+    from PIL import Image
+
+    from simple_ars_console.aiq import Proposals
+
+    async def claude(env, api=None):
+        return AiStatus(chosen="claude", available=["claude"])
+
+    def call_ai(text, attachments):
+        return {"summary": "One.", "embed": [{"path": "figures/x/q1.png", "page": 1, "box": [10, 10, 60, 50]}],
+                "proposal_yaml": "title: New\nlanguage: en\nquestions:\n  - id: q1\n    type: choice\n"
+                                 "    title: Yes?\n    image: figures/x/q1.png\n    options: [\"Yes\", \"No\"]\n"}
+    call_ai.supports_attachments = True
+
+    store = SetStore(data)
+    other = store.create("Other", "en")
+    (store.yaml_path(other).parent / "figures").mkdir()
+    (store.yaml_path(other).parent / "figures" / "q1.png").write_bytes(PNG)
+    c = TestClient(app_module.create_app(data, detect=claude, proposals=Proposals(store, call_ai)), base_url=BASE)
+    wait(lambda: c.get("/api/state").json()["ai"]["state"] == "done")
+    url = "/api/ai/proposal/picture"
+    assert c.get(url, params={"path": "figures/x/q1.png"}).status_code == 404  # no proposal yet
+    page = io.BytesIO()
+    Image.new("RGB", (200, 100), "blue").save(page, format="PNG")
+    att = [{"name": "sheet.png", "mime": "image/png", "data": b64(page.getvalue())}]
+    assert post(c, "/api/ai/propose", {"mode": "create", "prompt": "x", "attachments": att}).status_code == 200
+    st = wait(lambda: (s := c.get("/api/state").json())["proposal"]["state"] == "ready" and s)
+    assert st["proposal"]["pictures"] == ["figures/x/q1.png"]
+    r = c.get(url, params={"path": "figures/x/q1.png"})
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"
+    assert Image.open(io.BytesIO(r.content)).size == (66, 56)
+    for bad in ("figures/q1.png", "../figures/q1.png", f"sets/{other}/figures/q1.png", ""):
+        assert c.get(url, params={"path": bad}).status_code == 404, bad
+    assert c.get(url, params={"path": "figures/x/q1.png"}, headers={"host": "evil.example"}).status_code == 403
+    post(c, "/api/ai/discard")
+    assert c.get(url, params={"path": "figures/x/q1.png"}).status_code == 404
+
+
+def test_word_file_attachment_refused_with_its_code(data):
+    from simple_ars_console.aiq import Proposals
+
+    async def claude(env, api=None):
+        return AiStatus(chosen="claude", available=["claude"])
+
+    def call_ai(text, attachments):
+        raise AssertionError("not called")
+    call_ai.supports_attachments = True
+
+    c = TestClient(app_module.create_app(data, detect=claude, proposals=Proposals(SetStore(data), call_ai)),
+                   base_url=BASE)
+    wait(lambda: c.get("/api/state").json()["ai"]["state"] == "done")
+    att = [{"name": "quiz.docx", "mime": "application/octet-stream", "data": b64(b"PK\x03\x04 word")}]
+    r = post(c, "/api/ai/propose", {"mode": "create", "prompt": "x", "attachments": att})
+    assert r.status_code == 409 and r.json()["error"] == "needs_pdf" and "quiz.docx" in r.json()["detail"]
+
+
 def test_error_codes_listed():
     for code in ("forbidden", "too_large", "bad_request", "not_found", "set_not_found", "set_locked",
                  "import_refused", "no_ai", "busy", "attachments_need_claude", "class_running", "set_has_errors",
-                 "no_public_url", "nothing_to_reconnect", "no_pending_report", "outside_data"):
+                 "no_public_url", "nothing_to_reconnect", "no_pending_report", "outside_data", "needs_pdf",
+                 "too_many_pages"):
         assert code in app_module.ERROR_CODES
 
 

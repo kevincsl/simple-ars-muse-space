@@ -21,14 +21,14 @@ from pathlib import Path, PurePosixPath
 import yaml
 
 import simple_ars
-from simple_ars.pictures import sniff
 
+from . import sources
 from .aidetect import AiStatus
 from .sets import CheckResult, SetStore, check_text, picture_values
+from .sources import SourceError, SourcePage
 
 MAX_ATTACHMENTS = 4
 MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
-MIMES = ("image/png", "image/jpeg", "application/pdf")
 RETRIES = 2
 CLAUDE_TIMEOUT_S = 420
 API_TIMEOUT_S = 300
@@ -44,8 +44,12 @@ SCHEMA = {
             "type": "array",
             "items": {
                 "type": "object",
-                "properties": {"path": {"type": "string"}, "attachment": {"type": "integer"}},
-                "required": ["path", "attachment"],
+                "properties": {
+                    "path": {"type": "string"},
+                    "page": {"type": "integer"},
+                    "box": {"anyOf": [{"type": "array", "items": {"type": "number"}}, {"type": "null"}]},
+                },
+                "required": ["path", "page", "box"],
                 "additionalProperties": False,
             },
         },
@@ -76,6 +80,14 @@ class BadAttachment(ProposalError):
     code = "bad_attachment"
 
 
+class AttachmentRefused(ProposalError):
+    """An attachment the console cannot read (`needs_pdf`, `too_many_pages`, `bad_attachment`)."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+
+
 class NoProposal(ProposalError):
     code = "no_proposal"
 
@@ -101,7 +113,7 @@ def read_rules() -> str:
     return rules_path().read_text(encoding="utf-8")
 
 
-def build_prompt(mode: str, current_yaml: str | None, request: str, attachments: list[Attachment],
+def build_prompt(mode: str, current_yaml: str | None, request: str, pages: list[SourcePage],
                  errors: list[str] | None = None, kept_paths: list[str] | None = None) -> str:
     text = PROMPT_FILE.read_text(encoding="utf-8")
     if mode == "modify" or current_yaml is not None:
@@ -114,7 +126,7 @@ def build_prompt(mode: str, current_yaml: str | None, request: str, attachments:
         current = "The current set (the file to start from):\n\n```yaml\n" + current_yaml.rstrip() + "\n```"
         if kept_paths:
             current += "\n\nThese picture paths in it already hold pictures; keep them as they are: " + ", ".join(kept_paths)
-    listing = "\n".join(f"{i}. {a.name} ({a.mime})" for i, a in enumerate(attachments, 1)) or "None."
+    listing = sources.listing(pages)
     err = ""
     if errors:
         err = ("Your previous answer was checked and broke these rules. Fix every one and return the whole "
@@ -127,10 +139,17 @@ def build_prompt(mode: str, current_yaml: str | None, request: str, attachments:
 
 # ---- the AI calls ---------------------------------------------------------
 
+def page_attachments(pages: list[SourcePage]) -> list[Attachment]:
+    """What the AI is sent: each source page's picture, named by its number and origin."""
+    return [Attachment(f"Page {p.number} ({p.origin}, {p.width} x {p.height} pixels)", p.mime, p.raw) for p in pages]
+
+
 def stream_message(prompt: str, attachments: list[Attachment]) -> str:
-    """The one stream-json user message for `claude -p --input-format stream-json`."""
+    """The one stream-json user message for `claude -p --input-format stream-json`: the prompt, then each
+    attachment after a line with its name."""
     content: list[dict] = [{"type": "text", "text": prompt}]
     for a in attachments:
+        content.append({"type": "text", "text": a.name + ":"})
         kind = "document" if a.mime == "application/pdf" else "image"
         content.append({"type": kind, "source": {"type": "base64", "media_type": a.mime,
                                                  "data": base64.b64encode(a.raw).decode("ascii")}})
@@ -257,10 +276,16 @@ def _validate_attachments(attachments: list[Attachment]) -> None:
     if len(attachments) > MAX_ATTACHMENTS:
         raise BadAttachment(f"at most {MAX_ATTACHMENTS} attachments")
     for a in attachments:
-        if a.mime not in MIMES:
-            raise BadAttachment(f"{a.name}: only PNG, JPEG and PDF can be attached")
         if len(a.raw) > MAX_ATTACHMENT_BYTES:
             raise BadAttachment(f"{a.name}: larger than 20 MB")
+
+
+def _prepare(attachments: list[Attachment], before: list[SourcePage], files_before: int) -> list[SourcePage]:
+    """The source pages of new attachments, numbered after the pages a proposal already has."""
+    try:
+        return sources.prepare(attachments, first=len(before) + 1, file_offset=files_before, already=len(before))
+    except SourceError as e:
+        raise AttachmentRefused(e.code, str(e)) from e
 
 
 class Proposals:
@@ -284,6 +309,8 @@ class Proposals:
         self._check: CheckResult | None = None
         self._error = ""
         self._pictures: dict[str, bytes] = {}  # relative path -> picture to save on accept
+        self._pages: list[SourcePage] = []  # the attachments as numbered pages, kept for every round
+        self._files = 0  # attachments sent so far
 
     # -- public ---------------------------------------------------------
 
@@ -294,6 +321,10 @@ class Proposals:
             raise ProposalError("mode must be create or modify")
         self._require_ai(attachments)
         _validate_attachments(attachments)
+        with self._lock:
+            if self._state == "working":
+                raise Busy("a proposal is already being written")
+        pages = _prepare(attachments, [], 0)
         current = None
         if mode == "modify":
             if not target:
@@ -304,26 +335,40 @@ class Proposals:
                 raise Busy("a proposal is already being written")
             self._reset()
             self._mode, self._target, self._state, self._round = mode, target if mode == "modify" else None, "working", 1
-            self._launch(prompt, attachments, current)
+            self._pages, self._files = pages, len(attachments)
+            self._launch(prompt, current)
 
     def revise(self, prompt: str, attachments: list[Attachment] | None = None) -> None:
         attachments = attachments or []
-        self._require_ai(attachments)
+        self._require_ai(attachments or self._pages)  # the pages of earlier rounds are sent again
         _validate_attachments(attachments)
         with self._lock:
             if self._state == "working":
                 raise Busy("a proposal is already being written")
             if self._set is None:
                 raise NoProposal("there is no proposal to revise")
+            before, files = list(self._pages), self._files
+        added = _prepare(attachments, before, files)
+        with self._lock:
+            if self._state == "working":
+                raise Busy("a proposal is already being written")
+            if self._set is None or len(self._pages) != len(before):
+                raise NoProposal("there is no proposal to revise")
+            self._pages, self._files = before + added, files + len(attachments)
             self._state, self._error = "working", ""
             self._round += 1
-            self._launch(prompt, attachments, self._yaml)
+            self._launch(prompt, self._yaml)
 
     def status(self) -> dict:
         with self._lock:
             return {"state": self._state, "round": self._round, "mode": self._mode, "target": self._target,
                     "summary": self._summary, "set": copy.deepcopy(self._set), "check": self._check,
-                    "error": self._error}
+                    "error": self._error, "pictures": sorted(self._pictures), "pages": len(self._pages)}
+
+    def picture(self, path: str) -> bytes | None:
+        """A picture the proposal would save on Accept (for the preview); None for any other path."""
+        with self._lock:
+            return self._pictures.get(path) if isinstance(path, str) else None
 
     def accept(self) -> str:
         """Create the set, or save over the target (with a backup). Raises SetLocked while a class uses it."""
@@ -366,19 +411,20 @@ class Proposals:
 
     # -- inside ---------------------------------------------------------
 
-    def _require_ai(self, attachments: list[Attachment]) -> None:
+    def _require_ai(self, attachments: list) -> None:
         if self.call_ai is None:
             raise NoAi("no AI is available")
         if attachments and not getattr(self.call_ai, "supports_attachments", False):
             raise AttachmentsNeedClaude("attachments_need_claude")
 
-    def _launch(self, prompt: str, attachments: list[Attachment], current: str | None) -> None:
-        self._thread = threading.Thread(target=self._work, args=(prompt, attachments, current), daemon=True)
+    def _launch(self, prompt: str, current: str | None) -> None:
+        pages = list(self._pages)
+        self._thread = threading.Thread(target=self._work, args=(prompt, pages, current), daemon=True)
         self._thread.start()
 
-    def _work(self, prompt: str, attachments: list[Attachment], current: str | None) -> None:
+    def _work(self, prompt: str, pages: list[SourcePage], current: str | None) -> None:
         try:
-            result = self._ask_until_valid(prompt, attachments, current)
+            result = self._ask_until_valid(prompt, pages, current)
         except Exception as e:
             with self._lock:
                 self._error = str(e) or type(e).__name__
@@ -391,18 +437,19 @@ class Proposals:
             self._summary, self._yaml, self._set, self._check, self._pictures = result
             self._state = "ready"
 
-    def _ask_until_valid(self, prompt, attachments, current):
+    def _ask_until_valid(self, prompt, pages: list[SourcePage], current):
         kept = dict(self._pictures)
         errors: list[str] | None = None
         last_errors: list[str] = []
+        sent = page_attachments(pages)
         for _ in range(RETRIES + 1):
-            text = build_prompt(self._mode, current, prompt, attachments, errors, sorted(kept))
-            answer = self.call_ai(text, attachments)
+            text = build_prompt(self._mode, current, prompt, pages, errors, sorted(kept))
+            answer = self.call_ai(text, sent)
             yaml_text = answer.get("proposal_yaml") if isinstance(answer, dict) else None
             if not isinstance(yaml_text, str) or not yaml_text.strip():
                 errors = last_errors = ["proposal_yaml is missing or empty"]
                 continue
-            pictures, problems = self._resolve_embeds(answer.get("embed"), attachments, kept)
+            pictures, problems = self._resolve_embeds(answer.get("embed"), pages, kept)
             if problems:
                 errors = last_errors = problems
                 continue
@@ -415,20 +462,23 @@ class Proposals:
         raise ProposalError("the AI's set still broke the rules after retries: " + "; ".join(last_errors[:5]))
 
     @staticmethod
-    def _resolve_embeds(embed, attachments: list[Attachment], kept: dict[str, bytes]):
+    def _resolve_embeds(embed, pages: list[SourcePage], kept: dict[str, bytes]):
+        """The pictures to save: kept ones, plus each embed cut from its page. Problems go back to the AI."""
         pictures = dict(kept)
         problems: list[str] = []
         for item in embed if isinstance(embed, list) else []:
             path = _safe_embed_path(item.get("path")) if isinstance(item, dict) else None
-            n = item.get("attachment") if isinstance(item, dict) else None
+            n = item.get("page") if isinstance(item, dict) else None
             if path is None:
                 problems.append(f"embed path {item.get('path') if isinstance(item, dict) else item!r} must be a relative png or jpg path like figures/name/q1.png")
-            elif not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= len(attachments):
-                problems.append(f"embed {path}: attachment {n!r} does not exist")
-            elif sniff(attachments[n - 1].raw) is None:
-                problems.append(f"embed {path}: attachment {n} is not a PNG or JPEG picture")
+            elif not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= len(pages):
+                problems.append(f"embed {path}: page {n!r} does not exist" + (
+                    f" (pages 1 to {len(pages)})" if pages else " (there are no attached pages)"))
             else:
-                pictures[path] = attachments[n - 1].raw
+                try:
+                    pictures[path] = sources.crop(pages[n - 1], item.get("box"))
+                except ValueError as e:
+                    problems.append(f"embed {path}: {e}")
         return pictures, problems
 
     def _check_with_pictures(self, yaml_text: str, pictures: dict[str, bytes]) -> CheckResult:

@@ -53,6 +53,7 @@ ERROR_CODES = (
     "set_not_found", "set_locked", "import_refused", "bad_picture",
     "outside_data", "open_failed",
     "ai_checking", "no_ai", "busy", "attachments_need_claude", "bad_attachment", "no_proposal", "unsupported",
+    "needs_pdf", "too_many_pages",
     "proposal_error",
     "class_running", "set_has_errors", "no_public_url", "nothing_to_reconnect", "no_pending_report", "no_class",
     "report_busy", "download_busy", "internal",
@@ -718,6 +719,15 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         con.ready_proposals()
         con.proposals.revise(body.prompt, attachments=attachments)
         return {"ok": True}
+
+    @api.get("/api/ai/proposal/picture")
+    def ai_proposal_picture(path: str = ""):
+        """A picture the current proposal would save on Accept, for its preview; nothing else."""
+        raw = con.proposals.picture(path) if path else None
+        if not raw:
+            raise ApiError(404, "not_found", "no such picture")
+        mime = "image/jpeg" if raw[:3] == b"\xff\xd8\xff" else "image/png"
+        return Response(raw, media_type=mime)
 
     @api.post("/api/ai/accept")
     def ai_accept():

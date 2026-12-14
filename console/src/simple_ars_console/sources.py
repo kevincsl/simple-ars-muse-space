@@ -196,20 +196,20 @@ def prepare(attachments: Sequence, first: int = 1, file_offset: int = 0, already
                 raise SourceError("bad_attachment", f"{a.name}: the PDF has no pages")
             if n > MAX_PDF_PAGES:
                 doc.close()
-                raise SourceError("too_many_pages", f"{a.name}: {n} pages; at most {MAX_PDF_PAGES} pages in one PDF")
+                raise SourceError("too_many_pages", f"{a.name}: {n} > {MAX_PDF_PAGES}")
             opened.append(("pdf", a, doc))
             total += n
         else:
             im = _open_picture(a.raw)
             if im is None:
-                raise SourceError("needs_pdf", f"{a.name}: save it as PDF first, then attach it")
+                raise SourceError("needs_pdf", a.name)
             opened.append(("picture", a, im))
             total += 1
     if total > MAX_TOTAL_PAGES:
         for kind, _, obj in opened:
             if kind == "pdf":
                 obj.close()
-        raise SourceError("too_many_pages", f"{total} pages in all; at most {MAX_TOTAL_PAGES} pages in all")
+        raise SourceError("too_many_pages", f"{total} > {MAX_TOTAL_PAGES}")
     pages: list[SourcePage] = []
     for i, (kind, a, obj) in enumerate(opened):
         file = file_offset + i + 1

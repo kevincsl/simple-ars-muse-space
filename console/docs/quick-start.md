@@ -38,10 +38,10 @@ To run the class from your phone, click **Run the class from my phone** in the *
 
 ## 4. Students joining over the internet
 
-Students join through Cloudflare's `cloudflared`. If it is not on your computer, the **Class** tab shows a **Download cloudflared** button: click it once. You can also install it yourself:
+Students join through Cloudflare's `cloudflared`. The start file does not install it. If it is not on your computer, the **Class** tab shows a **Download cloudflared** button: click it once. You can also install it yourself:
 
-- Windows: `winget install --id Cloudflare.cloudflared`
-- macOS: `brew install cloudflared`
+- Windows (PowerShell): `winget install --id Cloudflare.cloudflared -e`
+- macOS (Terminal, with [Homebrew](https://brew.sh/)): `brew install cloudflared`
 
 If students are on the same Wi-Fi as your computer, you can choose **Same Wi-Fi only** under **Settings** → **How students join** instead.
 
@@ -52,6 +52,32 @@ With an AI, the console can write question sets for you, group word cloud answer
 - [Claude Code](https://claude.com/product/claude-code) (recommended). It can also read pictures and PDFs when writing questions.
 - Gemini through [Antigravity](https://antigravity.google) from Google.
 - An API key from Anthropic or an OpenAI-compatible service.
+
+To install and sign in: on Windows, open **PowerShell** from the Start menu; on macOS, open **Terminal** (in Applications → Utilities). Paste the lines for the AI you want, press Enter, and follow what it says. The console uses that sign-in; it never asks for a password.
+
+Claude Code:
+
+```
+# Windows (PowerShell)
+irm https://claude.ai/install.ps1 | iex
+# macOS (Terminal)
+curl -fsSL https://claude.ai/install.sh | bash
+
+# Windows: close PowerShell and open a new one first
+claude    # sign in, then quit
+```
+
+Gemini (Antigravity):
+
+```
+# Windows (PowerShell)
+irm https://antigravity.google/cli/install.ps1 | iex
+# macOS (Terminal)
+curl -fsSL https://antigravity.google/cli/install.sh | bash
+
+# Windows: close PowerShell and open a new one first
+agy       # choose Google OAuth, sign in, then quit
+```
 
 Then open **Settings** → **AI**, choose the AI (for an API key, also fill in its fields), and press **Save**. Until you choose, the console uses Claude Code if it works, then Gemini, then the API key. Press **Check again** after installing.
 

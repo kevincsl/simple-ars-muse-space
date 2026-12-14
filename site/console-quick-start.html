@@ -102,16 +102,38 @@ Keep this window open during class; close it to quit.</code></pre></li>
       <li><b>Choose the language.</b> Use the <b>Language</b> menu at the top right: <b>English</b> or <b>繁體中文</b>.</li>
       <li><b>Choose the AI (optional).</b> Open <b>Settings</b> → <b>AI</b>. Choose one and press <b>Save</b>:
         <ul>
-          <li><b>Claude Code (recommended)</b>: install <a href="https://claude.com/product/claude-code">Claude Code</a> and sign in once. It can also read pictures and PDFs.</li>
-          <li><b>Gemini (Antigravity)</b>: install Google's <a href="https://antigravity.google">Antigravity</a> and sign in once.</li>
+          <li><b>Claude Code (recommended)</b>: install <a href="https://claude.com/product/claude-code">Claude Code</a> and sign in once (commands below). It can also read pictures and PDFs.</li>
+          <li><b>Gemini (Antigravity)</b>: install Google's <a href="https://antigravity.google">Antigravity</a> and sign in once with your Google account (commands below).</li>
           <li><b>API key</b>: an API key from Anthropic or an OpenAI-compatible service; fill in its fields. The key is kept only on this computer.</li>
           <li><b>No AI</b>: you make and edit sets yourself, import question files and run classes. Word clouds show the answers as typed, and guest names are shown as typed.</li>
         </ul>
+        <p><b>Install and sign in.</b> On Windows, open <b>PowerShell</b> from the Start menu; on macOS, open <b>Terminal</b> (in Applications → Utilities). Paste the lines for the AI you want, press Enter, and follow what it says. The console uses that sign-in; it never asks for a password.</p>
+        <div class="os">Claude Code</div>
+<pre><code># Windows (PowerShell)
+irm https://claude.ai/install.ps1 | iex
+# macOS (Terminal)
+curl -fsSL https://claude.ai/install.sh | bash
+
+# Windows: close PowerShell and open a new one first
+claude    # sign in, then quit</code></pre>
+        <div class="os">Gemini (Antigravity)</div>
+<pre><code># Windows (PowerShell)
+irm https://antigravity.google/cli/install.ps1 | iex
+# macOS (Terminal)
+curl -fsSL https://antigravity.google/cli/install.sh | bash
+
+# Windows: close PowerShell and open a new one first
+agy       # choose Google OAuth, sign in, then quit</code></pre>
+        <p>Then press <b>Check again</b> in <b>Settings</b> → <b>AI</b>.</p>
         <figure><img class="shot narrow" src="img/en/console-settings-ai.png" width="1052" height="381" loading="lazy"
              alt="Settings, AI: Claude Code (recommended) is ready; Gemini (Antigravity), API key and No AI are the other choices."></figure></li>
       <li><b>Choose how students join.</b> Open <b>Settings</b> → <b>How students join</b>, choose one and press <b>Save</b>:
         <ul>
-          <li><b>Quick Tunnel (internet)</b>, the default: works on any network, with a new address for every class. It needs Cloudflare's <code>cloudflared</code>; if it is not on your computer, the <b>Class</b> tab shows a <b>Download cloudflared</b> button. Click it once.</li>
+          <li><b>Quick Tunnel (internet)</b>, the default: works on any network, with a new address for every class. It needs Cloudflare's <code>cloudflared</code>, which the start file does not install. Get it once, either way:
+            <ul>
+              <li>In the console: the <b>Class</b> tab shows a <b>Download cloudflared</b> button while it is missing. Click it once.</li>
+              <li>Or install it yourself. Windows (PowerShell): <code>winget install --id Cloudflare.cloudflared -e</code>. macOS (Terminal, with <a href="https://brew.sh/">Homebrew</a>): <code>brew install cloudflared</code>.</li>
+            </ul></li>
           <li><b>Same Wi-Fi only</b>: the students' phones must be on the same Wi-Fi as your computer. Needs no internet.</li>
           <li><b>My own address</b>: a fixed address you set up yourself, for example a named Cloudflare tunnel.</li>
         </ul>

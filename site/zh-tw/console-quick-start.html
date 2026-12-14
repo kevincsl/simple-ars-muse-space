@@ -102,16 +102,38 @@ http://127.0.0.1:8300/
       <li><b>選擇語言。</b>用右上角的「語言」選單，選「English」或「繁體中文」。</li>
       <li><b>選擇 AI（可不選）。</b>打開「設定」→「AI」，選一個，再按「儲存」：
         <ul>
-          <li>「Claude Code（建議）」：安裝 <a href="https://claude.com/product/claude-code">Claude Code</a> 並登入一次。出題時也能讀圖片和 PDF。</li>
-          <li>「Gemini（Antigravity）」：安裝 Google 的 <a href="https://antigravity.google">Antigravity</a> 並登入一次。</li>
+          <li>「Claude Code（建議）」：安裝 <a href="https://claude.com/product/claude-code">Claude Code</a> 並登入一次（指令在下面）。出題時也能讀圖片和 PDF。</li>
+          <li>「Gemini（Antigravity）」：安裝 Google 的 <a href="https://antigravity.google">Antigravity</a>，用你的 Google 帳號登入一次（指令在下面）。</li>
           <li>「API 金鑰」：Anthropic 或相容 OpenAI 的服務的 API 金鑰；把欄位填好。金鑰只存在這台電腦上。</li>
           <li>「不使用 AI」：可以自己製作和編輯題組、匯入題目檔、帶領上課。文字雲會照學生輸入的樣子顯示答案，來賓名字也照輸入的樣子顯示。</li>
         </ul>
+        <p><b>安裝並登入。</b>Windows 從「開始」選單打開 <b>PowerShell</b>；macOS 打開<b>終端機</b>（在「應用程式」→「工具程式」裡）。貼上你要的 AI 那幾行，按 Enter，照畫面的說明做。主控台會使用這個登入，不會要你輸入密碼。</p>
+        <div class="os">Claude Code</div>
+<pre><code># Windows（PowerShell）
+irm https://claude.ai/install.ps1 | iex
+# macOS（終端機）
+curl -fsSL https://claude.ai/install.sh | bash
+
+#（Windows：先關掉 PowerShell，再開一個新的）
+claude    # 登入後離開</code></pre>
+        <div class="os">Gemini（Antigravity）</div>
+<pre><code># Windows（PowerShell）
+irm https://antigravity.google/cli/install.ps1 | iex
+# macOS（終端機）
+curl -fsSL https://antigravity.google/cli/install.sh | bash
+
+#（Windows：先關掉 PowerShell，再開一個新的）
+agy       # 選 Google OAuth，登入後離開</code></pre>
+        <p>接著在「設定」→「AI」按「重新檢查」。</p>
         <figure><img class="shot narrow" src="../img/zh-TW/console-settings-ai.png" width="1052" height="381" loading="lazy"
              alt="設定的 AI：Claude Code（建議）可以使用；其他選項是 Gemini（Antigravity）、API 金鑰和不使用 AI。"></figure></li>
       <li><b>選擇學生如何加入。</b>打開「設定」→「學生如何加入」，選一個，再按「儲存」：
         <ul>
-          <li>「Quick Tunnel（網路）」是預設值：任何網路都可以用，每堂課的網址都不同。它需要 Cloudflare 的 <code>cloudflared</code>；電腦上還沒有的話，「上課」分頁會出現「下載 cloudflared」按鈕，按一次即可。</li>
+          <li>「Quick Tunnel（網路）」是預設值：任何網路都可以用，每堂課的網址都不同。它需要 Cloudflare 的 <code>cloudflared</code>，啟動檔不會安裝它。用下面任一種方式裝一次：
+            <ul>
+              <li>在主控台裡：還沒有 cloudflared 時，「上課」分頁會出現「下載 cloudflared」按鈕，按一次即可。</li>
+              <li>或自己安裝。Windows（PowerShell）：<code>winget install --id Cloudflare.cloudflared -e</code>。macOS（終端機，需要 <a href="https://brew.sh/">Homebrew</a>）：<code>brew install cloudflared</code>。</li>
+            </ul></li>
           <li>「只限相同 Wi-Fi」：學生的手機要連上和這台電腦相同的 Wi-Fi，不需要網路。</li>
           <li>「我自己的網址」：你自己設定好的固定網址，例如具名的 Cloudflare tunnel。</li>
         </ul>

@@ -38,10 +38,10 @@ macOS：
 
 ## 4. 學生透過網路加入
 
-學生透過 Cloudflare 的 `cloudflared` 加入。如果你的電腦還沒有它，「上課」分頁會出現「下載 cloudflared」按鈕，按一次即可。也可以自己安裝：
+學生透過 Cloudflare 的 `cloudflared` 加入，啟動檔不會安裝它。如果你的電腦還沒有它，「上課」分頁會出現「下載 cloudflared」按鈕，按一次即可。也可以自己安裝：
 
-- Windows：`winget install --id Cloudflare.cloudflared`
-- macOS：`brew install cloudflared`
+- Windows（PowerShell）：`winget install --id Cloudflare.cloudflared -e`
+- macOS（終端機，需要 [Homebrew](https://brew.sh/)）：`brew install cloudflared`
 
 如果學生和你的電腦在同一個 Wi-Fi，也可以到「設定」→「學生如何加入」選「只限相同 Wi-Fi」。
 
@@ -52,6 +52,32 @@ macOS：
 - [Claude Code](https://claude.com/product/claude-code)（建議）。出題時也能讀圖片和 PDF。
 - 透過 Google 的 [Antigravity](https://antigravity.google) 使用 Gemini。
 - Anthropic 或相容 OpenAI 的服務的 API 金鑰。
+
+安裝並登入：Windows 從「開始」選單打開 **PowerShell**；macOS 打開**終端機**（在「應用程式」→「工具程式」裡）。貼上你要的 AI 那幾行，按 Enter，照畫面的說明做。主控台會使用這個登入，不會要你輸入密碼。
+
+Claude Code：
+
+```
+# Windows（PowerShell）
+irm https://claude.ai/install.ps1 | iex
+# macOS（終端機）
+curl -fsSL https://claude.ai/install.sh | bash
+
+#（Windows：先關掉 PowerShell，再開一個新的）
+claude    # 登入後離開
+```
+
+Gemini（Antigravity）：
+
+```
+# Windows（PowerShell）
+irm https://antigravity.google/cli/install.ps1 | iex
+# macOS（終端機）
+curl -fsSL https://antigravity.google/cli/install.sh | bash
+
+#（Windows：先關掉 PowerShell，再開一個新的）
+agy       # 選 Google OAuth，登入後離開
+```
 
 接著打開「設定」→「AI」，選擇要用的 AI（使用 API 金鑰時也要填好欄位），再按「儲存」。還沒選擇之前，主控台會先用可以使用的 Claude Code，再來是 Gemini，然後是 API 金鑰。安裝好後按「重新檢查」。
 

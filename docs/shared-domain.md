@@ -2,14 +2,14 @@
 
 How a group of people (a team, a department, a school) can share one domain for simple-ars: how it works, what the domain owner and each presenter do, and the risks. For one person with their own domain, [tunnel-setup.md §2](tunnel-setup.md#2-your-own-public-url-optional-later) is enough. Named tunnels were much faster than the Quick Tunnel in our tests. For a one-off talk, the Quick Tunnel needs none of this.
 
-Nothing here is checked by simple-ars. The app only needs a working `--public-url`. The command-line steps in §3 are the same ones as in tunnel-setup.md. The dashboard steps (§3.7) follow Cloudflare's docs and haven't been tried end to end here; check the menu names against your own dashboard.
+Nothing here is checked by simple-ars. The app only needs a working `--public-url`. The command-line steps in §3 are the same ones as in tunnel-setup.md. The dashboard steps (§3.8) follow Cloudflare's docs and haven't been tried end to end here; check the menu names against your own dashboard.
 
 ## 1. How it works
 
 - One person or team owns the domain and the Cloudflare account. Below, "the owner": for a school, usually IT.
 - Each presenter gets their own address on the domain, such as `p1.example.site`, and their own **tunnel**.
 - **Only the owner** creates, lists and removes tunnels and addresses (§3). Presenters can't.
-- The owner sends each presenter what their laptop needs to run their tunnel: a credentials file and a config file (or a token, §3.7). With it, `cloudflared` on the presenter's laptop connects to Cloudflare, and phones that open `https://p1.example.site` reach simple-ars on that laptop.
+- The owner sends each presenter what their laptop needs to run their tunnel: a credentials file and a config file (or a token, §3.8). With it, `cloudflared` on the presenter's laptop connects to Cloudflare, and phones that open `https://p1.example.site` reach simple-ars on that laptop.
 - Presenters need no Cloudflare account and never log in to Cloudflare.
 
 ```
@@ -57,7 +57,7 @@ These are the first steps of [tunnel-setup.md, Option A](tunnel-setup.md#option-
 
 1. Buy the domain, add it to the owner's Cloudflare account, and switch its nameservers to Cloudflare's.
 2. On the owner's computer, install `cloudflared` ([tunnel-setup.md §1](tunnel-setup.md#one-time-install)) and run `cloudflared tunnel login`. It opens the browser: pick the domain, then Authorize. This writes `~/.cloudflared/cert.pem`. If it says `cert.pem` already exists, you're already logged in.
-3. Make a folder for the presenters' files, for example `~/.cloudflared/presenters/`. The steps below keep a copy of every presenter's config there; that folder is the owner's record of who has which address.
+3. Make a folder for the presenters' files, for example `~/.cloudflared/presenters/`. The steps below keep a copy of every presenter's files there. It is only a convenience: the real record of tunnels and addresses is the Cloudflare account (§3.5), and every file can be made again from it (§3.7).
 
 The owner's own address (for example `vote.example.site` from tunnel-setup.md) is just one more presenter.
 
@@ -99,12 +99,12 @@ The `.json` file is the key to their tunnel: tell them to keep it like a passwor
 
 ### 3.5 List the presenters and their addresses
 
-- **Tunnels:** `cloudflared tunnel list` shows every tunnel in the account, and which ones are connected right now (a laptop is running it). `cloudflared tunnel info simple-ars-chen` shows one tunnel's connections.
-- **Addresses:** `cloudflared` can't list DNS records. The owner's folder from §3.2 has one `.yml` per presenter with its tunnel id and address:
-  ```bash
-  grep -H "tunnel:\|hostname:" ~/.cloudflared/presenters/*.yml
-  ```
-- **To check against Cloudflare:** dashboard → the domain → DNS → Records. Each presenter's address is a record whose target is `<tunnel-id>.cfargotunnel.com` (the dashboard may show it as type Tunnel, with the tunnel's name).
+Both lists come from the Cloudflare account, not from files on the owner's computer, so they still work if the presenters' folder is lost.
+
+- **Tunnels:** `cloudflared tunnel list` asks Cloudflare for every tunnel in the account, with its id, name and whether it is connected right now (a laptop is running it). `cloudflared tunnel info simple-ars-chen` shows one tunnel's connections. Only `cert.pem` is needed.
+- **Addresses:** `cloudflared` can't list DNS records. In the dashboard: the domain → DNS → Records. Each presenter's address is a record whose target is `<tunnel-id>.cfargotunnel.com` (the dashboard may show it as type Tunnel, with the tunnel's name). Match the id with `tunnel list` to see which address belongs to which tunnel.
+
+A record whose tunnel id is not in `tunnel list` any more is left over from a removed presenter (§3.6).
 
 ### 3.6 Remove a presenter
 
@@ -122,7 +122,19 @@ The tunnel is gone, so their files stop working at once. The DNS record for `p1.
 
 No other presenter is affected.
 
-### 3.7 Using the dashboard instead
+### 3.7 If files are lost
+
+Nothing is lost for good while the Cloudflare account exists:
+
+- **`cert.pem` lost** (the owner's computer): run `cloudflared tunnel login` again on any computer.
+- **A credentials file lost** (the owner's copy or the presenter's): with `cert.pem`, write a new copy:
+  ```bash
+  cloudflared tunnel token --cred-file ~/.cloudflared/presenters/<tunnel-id>.json simple-ars-chen
+  ```
+  It is the same key as before, so treat it the same way. If the old copy may have leaked, don't copy it: delete the tunnel and add the presenter again (§3.6, §3.3).
+- **A config file lost:** write it again as in §3.3. The tunnel id comes from `cloudflared tunnel list`, the address from DNS → Records (§3.5).
+
+### 3.8 Using the dashboard instead
 
 The owner can also do all of this in the Cloudflare dashboard (Zero Trust → Networks → Tunnels) instead of on the command line:
 
@@ -144,7 +156,7 @@ uv run simple-ars questions/<talk>.yaml --cloudflare-tunnel-config ~/.cloudflare
 
 simple-ars starts `cloudflared` itself, restarts it if it stops, and stops it on Ctrl-C.
 
-**With a token from the owner (§3.7):**
+**With a token from the owner (§3.8):**
 
 ```bash
 cloudflared tunnel run --token <your token>
@@ -191,6 +203,6 @@ Don't hand out tunnels to people you don't know. You can't control what they ser
 - [ ] Owner logged in on one computer; `cert.pem` stays there
 - [ ] One tunnel per presenter, named after them; a neutral address one level below the domain
 - [ ] Each route points to `http://127.0.0.1:8000`
-- [ ] Credentials files (or tokens) sent privately; a copy of each `.yml` kept in the owner's folder
+- [ ] Credentials files (or tokens) sent privately; `cert.pem` kept safe, since it can make every file again (§3.7)
 - [ ] Unused tunnels deleted, and their DNS records deleted or reused
 - [ ] Domain renewal date noted

@@ -1,0 +1,209 @@
+// Shared helpers for the console page: text in two languages, building elements, calling the console's API.
+// User text always goes in with textContent (never parsed as HTML).
+
+export const S = {
+  state: null,     // the last GET /api/state answer
+  lang: "en",      // "en" or "zh-TW"
+  dict: {},        // the chosen language's text
+  en: {},          // English text, used when a key is missing
+  engine: [],      // [[part of an engine message, Traditional Chinese line], ...]
+  refresh: null,   // set by console.js: poll /api/state now
+  rebuild: null,   // set by console.js: draw the whole page again
+  show: null,      // set by console.js: switch to an area
+};
+
+export function t(key, vars) {
+  let text = S.dict[key] ?? S.en[key] ?? key;
+  if (vars) {
+    text = text.replace(/\{(\w+)\}/g, (m, name) => (name in vars ? String(vars[name]) : m));
+  }
+  return text;
+}
+
+// el("button", {class: "primary", onclick: fn}, "text", child, ...)
+export function el(tag, attrs, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs || {})) {
+    if (value === null || value === undefined || value === false) continue;
+    if (name.startsWith("on") && typeof value === "function") {
+      node.addEventListener(name.slice(2), value);
+    } else if (name === "class") {
+      node.className = value;
+    } else if (name === "text") {
+      node.textContent = value;
+    } else if (name === "value") {
+      node.value = value;
+    } else if (name === "checked" || name === "disabled" || name === "selected" || name === "multiple") {
+      node[name] = Boolean(value);
+    } else {
+      node.setAttribute(name, value === true ? "" : String(value));
+    }
+  }
+  add(node, children);
+  return node;
+}
+
+function add(node, children) {
+  for (const child of children) {
+    if (child === null || child === undefined || child === false) continue;
+    if (Array.isArray(child)) add(node, child);
+    else node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+}
+
+// node.append that skips null, undefined and false (a plain append would show them as text).
+export function put(node, ...children) {
+  add(node, children);
+  return node;
+}
+
+export function clear(node) {
+  while (node.firstChild) node.firstChild.remove();
+  return node;
+}
+
+export function option(value, label, selected) {
+  return el("option", {value, selected: value === selected}, label);
+}
+
+// A select bound to a value; onchange(value).
+export function select(choices, current, onchange, attrs) {
+  const node = el("select", attrs || {}, choices.map(([v, label]) => option(v, label, current)));
+  node.value = current;
+  node.addEventListener("change", () => onchange(node.value));
+  return node;
+}
+
+export function field(label, control, hint) {
+  return el("label", {class: "field"}, el("span", {class: "field-label"}, label), control,
+            hint ? el("span", {class: "hint"}, hint) : null);
+}
+
+// ---- the API ---------------------------------------------------------------------------------------------------
+
+export async function api(method, path, body) {
+  const init = {method, headers: {}};
+  if (method !== "GET") {
+    init.headers["X-Console"] = "1";
+    init.headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(body ?? {});
+  }
+  let response;
+  try {
+    response = await fetch(path, init);
+  } catch (e) {
+    return {ok: false, status: 0, data: {error: "offline", detail: ""}};
+  }
+  let data = null;
+  try {
+    data = await response.json();
+  } catch (e) {
+    data = {};
+  }
+  return {ok: response.ok, status: response.status, data};
+}
+
+export const post = (path, body) => api("POST", path, body);
+
+// The text for an error answer: the translated code, then the console's detail (in English).
+export function errorText(data) {
+  const code = (data && data.error) || "internal";
+  const main = code === "offline" ? t("msg.offline") : t("error." + code);
+  const detail = data && data.detail ? String(data.detail) : "";
+  return detail && detail !== main ? `${main} (${detail})` : main;
+}
+
+// A message kept by an area: note("key", vars) or failed(error answer). It is turned into text when drawn,
+// so it follows the language menu.
+export const note = (key, vars) => ({key, vars});
+export const failed = (data) => ({error: data});
+
+export function noteText(n) {
+  if (!n) return "";
+  if (typeof n === "string") return n;
+  return n.error ? errorText(n.error) : t(n.key, n.vars);
+}
+
+// A message line inside an area: kind is "ok", "error" or "info"; text is a string or a note.
+export function message(slot, text, kind) {
+  clear(slot);
+  text = noteText(text);
+  if (!text) return;
+  slot.append(el("p", {class: `message ${kind || "info"}`, role: kind === "error" ? "alert" : "status"}, text));
+}
+
+export function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const url = String(reader.result);
+      resolve(url.slice(url.indexOf(",") + 1));
+    };
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+// A Traditional Chinese line for a common engine message (data from i18n/engine.zh-TW.json), or null.
+export function engineLine(text) {
+  if (S.lang !== "zh-TW") return null;
+  const row = S.engine.find(([part]) => String(text).includes(part));
+  return row ? row[1] : null;
+}
+
+// Engine errors and warnings as a list; each in English as the engine gives it, plus a Chinese line if known.
+export function checkList(items, kind) {
+  return el("ul", {class: `check-list ${kind}`}, items.map((text) => {
+    const line = engineLine(text);
+    return el("li", {}, el("span", {class: "engine-text"}, text),
+              line ? el("span", {class: "engine-zh"}, line) : null);
+  }));
+}
+
+export function checkBox(check) {
+  if (!check) return el("div", {class: "check"});
+  const box = el("div", {class: `check ${check.ok ? "ok" : "bad"}`});
+  if (check.ok) box.append(el("p", {class: "check-title ok"}, t("check.ok")));
+  else box.append(el("p", {class: "check-title bad"}, t("check.errors", {n: check.errors.length})),
+                  checkList(check.errors, "errors"));
+  if (check.warnings && check.warnings.length) {
+    box.append(el("p", {class: "check-title warn"}, t("check.warnings", {n: check.warnings.length})),
+               checkList(check.warnings, "warnings"));
+  }
+  if (check.pictures) {
+    const line = engineLine(check.pictures);
+    box.append(el("div", {class: "check-pictures"}, el("p", {class: "check-title"}, t("check.pictures")),
+      el("p", {class: "engine-text pre"}, check.pictures), line ? el("p", {class: "engine-zh"}, line) : null));
+  }
+  return box;
+}
+
+export function setTitle(stem) {
+  const found = (S.state?.sets || []).find((s) => s.stem === stem);
+  return found ? found.title : stem;
+}
+
+export function aiName(name) {
+  return t("ai.name." + (name || "none"));
+}
+
+// Inline "Are you sure? [Yes] [No]" in place of a dialog.
+export function confirmInline(slot, question, onYes) {
+  clear(slot);
+  slot.append(el("span", {class: "confirm"}, question, " ",
+    el("button", {class: "danger small", onclick: () => { clear(slot); onYes(); }}, t("btn.yes")), " ",
+    el("button", {class: "small", onclick: () => clear(slot)}, t("btn.no"))));
+}
+
+export function formatTime(seconds) {
+  const s = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  const two = (n) => String(n).padStart(2, "0");
+  return h ? `${h}:${two(m)}:${two(r)}` : `${m}:${two(r)}`;
+}
+
+export function formatDate(epochSeconds) {
+  const d = new Date(epochSeconds * 1000);
+  return d.toLocaleString(S.lang === "zh-TW" ? "zh-TW" : "en-US",
+                          {year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"});
+}

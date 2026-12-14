@@ -502,6 +502,31 @@ def test_name_check_off_shows_names_at_once_without_warning(engine_no_check):
     assert not e.names_unchecked and e.display("d1") == "Amy"
 
 
+def test_ai_off_names_not_unchecked(engine_named):
+    e = engine_named  # name_check is on in the file
+    e.ai_off, e.ai_available = True, False
+    e.set_name("d1", "Amy")
+    assert e.names_unchecked is False  # AI was left off on purpose: no warning
+    assert e.show_unchecked_names is True
+    assert e.display("d1") == "Amy" and e.players.lobby(e.show_unchecked_names) == ["Amy"]
+
+
+def test_ai_off_no_sort(engine_sorting):
+    e = engine_sorting
+    e.ai_off, e.ai_available = True, False
+    stop_with_answers(e, ["x", "y"])
+    assert e.sort_status(e.session, e.current) is None  # nothing to wait for, nothing to start
+
+
+def test_ai_off_names_csv_says_off(engine_named, sink):
+    e = engine_named  # name_check is on in the file, but --ai none
+    e.ai_off, e.ai_available = True, False
+    e.set_name("d1", "Amy")
+    e.shutdown()
+    header, *rows = sink.files["names.csv"]
+    assert [(r[2], r[3]) for r in rows] == [("Amy", "off")]
+
+
 def test_ranking_cached_per_version(engine_named):
     e = engine_named
     e.set_name("d1", "Amy")

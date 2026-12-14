@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>主控台快速入門 — simple-ars</title>
+<meta name="description" content="下載 simple-ars 主控台，在 Windows 或 macOS 用啟動檔啟動，製作題組，帶領第一堂課。">
+<link rel="alternate" hreflang="en" href="../console-quick-start.html">
+<link rel="alternate" hreflang="zh-Hant-TW" href="console-quick-start.html">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../console.css">
+<script data-goatcounter="https://simple-ars.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./">simple-ars</a>
+    <nav>
+      <a class="sec" href="#install">下載與啟動</a>
+      <a class="sec" href="#first-steps">第一次設定</a>
+      <a class="sec" href="#make">製作題組</a>
+      <a class="sec" href="#run">帶領上課</a>
+      <a class="sec" href="#update">更新</a>
+      <a href="console.html">主控台</a>
+      <a class="gh" href="https://github.com/samsonchen/simple-ars">GitHub</a>
+    </nav>
+    <a class="lang" href="../console-quick-start.html" hreflang="en" lang="en">English</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <h1>主控台快速入門</h1>
+    <p class="lead">從下載到第一堂課，Windows 和 macOS 都適用。<a href="console.html">主控台</a>在你的電腦上執行，用瀏覽器打開；學生用手機作答。</p>
+  </div>
+
+  <section id="install">
+    <h2>下載與啟動</h2>
+    <p class="sub">第一次啟動需要連上網路，大約要幾分鐘。之後每次啟動只要幾秒鐘。</p>
+    <ol class="steps">
+      <li><b>下載 zip 檔。</b>打開 GitHub 上的 <a href="https://github.com/samsonchen/simple-ars/releases">simple-ars 發行頁面（Releases）</a>，找到最新一個名為「Simple-ARS Console」的版本，下載 <code>simple-ars-console-X.Y.Z.zip</code>（X.Y.Z 是版本號碼）。</li>
+      <li><b>解壓縮。</b>
+        <div class="os-cols">
+          <div>
+            <div class="os">Windows</div>
+            <ol>
+              <li>在 zip 檔上按右鍵，選「解壓縮全部」，再按「解壓縮」。</li>
+              <li>請先解壓縮，不要直接在 zip 檔裡面點兩下開檔案。</li>
+              <li>資料夾請不要放在 OneDrive 會同步的地方，例如可以放在 <code>C:\simple-ars-console</code>。</li>
+            </ol>
+          </div>
+          <div>
+            <div class="os">macOS</div>
+            <ol>
+              <li>在 zip 檔上點兩下，旁邊會出現一個資料夾。</li>
+            </ol>
+          </div>
+        </div>
+        <p>資料夾裡有兩個啟動檔、快速入門，以及一個名為 <code>app</code> 的資料夾。</p></li>
+      <li><b>在啟動檔上點兩下。</b>
+        <div class="os-cols">
+          <div>
+            <div class="os">Windows</div>
+            <ol>
+              <li>在「Start Simple-ARS Console.bat」上點兩下。</li>
+              <li>第一次可能會出現「Windows 已保護您的電腦」。按「其他資訊」，再按「仍要執行」。</li>
+            </ol>
+          </div>
+          <div>
+            <div class="os">macOS</div>
+            <ol>
+              <li>第一次請在「Start Simple-ARS Console.command」上按右鍵，選「打開」，再按一次「打開」。</li>
+              <li>如果 macOS 還是不讓它執行，請打開「系統設定」→「隱私權與安全性」，往下捲，按「強制打開」。</li>
+              <li>之後點兩下就可以了。</li>
+            </ol>
+          </div>
+        </div></li>
+      <li><b>等第一次啟動完成。</b>會出現一個顯示文字的視窗（macOS 是「終端機」視窗）。第一次啟動會為你的使用者帳號安裝 uv、Python 和套件。主控台準備好後，瀏覽器會打開它的頁面。
+<pre class="window"><code>Simple-ARS 主控台
+
+正在為這個使用者安裝 uv。只有第一次需要，而且要連上網路。
+正在啟動主控台。第一次啟動會安裝 Python 和套件，需要幾分鐘。
+
+http://127.0.0.1:8300/
+上課時請保持此視窗開啟；關閉視窗即可結束。</code></pre></li>
+      <li><b>保持視窗開啟。</b>
+        <ul>
+          <li>上課時請保持這個視窗開啟。關閉視窗即可結束主控台。</li>
+          <li>上課時，simple-ars 本身的訊息也會顯示在這裡，開頭是 <code>[simple-ars]</code>。</li>
+          <li>不小心關掉瀏覽器分頁？再到啟動檔上點兩下。主控台還在執行時，這只會打開它的頁面。</li>
+          <li>如果視窗顯示「連接埠 8300 已被其他程式使用」，表示有其他程式占用了主控台的位址。請關閉那個程式再重新啟動，或請人協助（請看<a href="#help">如果出了問題</a>）。</li>
+        </ul></li>
+    </ol>
+  </section>
+
+  <section id="first-steps">
+    <h2>第一次設定</h2>
+    <p class="sub">設定一次就好。之後每堂課都會沿用，換一個瀏覽器也一樣。</p>
+    <ol class="steps">
+      <li><b>選擇語言。</b>用右上角的「語言」選單，選「English」或「繁體中文」。</li>
+      <li><b>選擇 AI（可不選）。</b>打開「設定」→「AI」，選一個，再按「儲存」：
+        <ul>
+          <li>「Claude Code（建議）」：安裝 <a href="https://claude.com/product/claude-code">Claude Code</a> 並登入一次。出題時也能讀圖片和 PDF。</li>
+          <li>「Gemini（Antigravity）」：安裝 Google 的 <a href="https://antigravity.google">Antigravity</a> 並登入一次。</li>
+          <li>「API 金鑰」：Anthropic 或相容 OpenAI 的服務的 API 金鑰；把欄位填好。金鑰只存在這台電腦上。</li>
+          <li>「不使用 AI」：可以自己製作和編輯題組、匯入題目檔、帶領上課。文字雲會照學生輸入的樣子顯示答案，來賓名字也照輸入的樣子顯示。</li>
+        </ul>
+        <figure><img class="shot narrow" src="../img/zh-TW/console-settings-ai.png" width="1052" height="381" loading="lazy"
+             alt="設定的 AI：Claude Code（建議）可以使用；其他選項是 Gemini（Antigravity）、API 金鑰和不使用 AI。"></figure></li>
+      <li><b>選擇學生如何加入。</b>打開「設定」→「學生如何加入」，選一個，再按「儲存」：
+        <ul>
+          <li>「Quick Tunnel（網路）」是預設值：任何網路都可以用，每堂課的網址都不同。它需要 Cloudflare 的 <code>cloudflared</code>；電腦上還沒有的話，「上課」分頁會出現「下載 cloudflared」按鈕，按一次即可。</li>
+          <li>「只限相同 Wi-Fi」：學生的手機要連上和這台電腦相同的 Wi-Fi，不需要網路。</li>
+          <li>「我自己的網址」：你自己設定好的固定網址，例如具名的 Cloudflare tunnel。</li>
+        </ul>
+        <figure><img class="shot narrow" src="../img/zh-TW/console-settings-join.png" width="1052" height="399" loading="lazy"
+             alt="設定的學生如何加入：已選 Quick Tunnel（網路）；其他選項是我自己的網址和只限相同 Wi-Fi。"></figure></li>
+    </ol>
+  </section>
+
+  <section id="make">
+    <h2>製作題組</h2>
+    <p class="sub">以下方法可以任選，也可以混著用。</p>
+    <ol class="steps">
+      <li><b>自己製作。</b>在「題組」的「新增題組」輸入標題，按「建立」。編輯畫面會打開：用「新增選擇題」或「新增文字回答題」加入題目，填好欄位再按「儲存」。「檢查結果」會告訴你題組是否可以上課使用。</li>
+      <li><b>匯入檔案。</b>在「匯入題組」選一個題目檔（.yaml）或含圖片的 zip 檔，例如在 claude.ai 用 <a href="./#make-ars-questions">make-ars-questions skill</a> 寫好的檔案。</li>
+      <li><b>用 AI 出題。</b>打開「AI 出題」，寫下主題、題數和其他需求，按「產生提案」。可能要等幾分鐘。
+        <ul>
+          <li>想把考卷變成題組，請把考卷以 PDF 或照片附加上去（PNG、JPEG、HEIC 等圖片，最多 4 個檔案），再寫「把這份考卷轉成題組。」AI 會把題目需要的圖一張張剪下來。Word 和 PowerPoint 檔請先另存成 PDF。這個功能需要 Claude Code。</li>
+          <li>在預覽裡看過每一題和每一張圖。要修改的話，在「修改提案」寫下來（例如「第 2 題的圖把電池剪掉了」），再按「送出」，不用再附加一次考卷。</li>
+          <li>按「接受：存成新題組」，或「不採用」。</li>
+        </ul>
+        <figure><img class="shot" src="../img/zh-TW/console-ai-write.png" width="1280" height="760" loading="lazy"
+             alt="AI 出題：使用中的 AI 是 Claude Code，需求寫著把這份考卷轉成題組，並附加了一個 PDF。"></figure></li>
+      <li><b>用 AI 修改題組。</b>在「題組」按該題組旁的「用 AI 修改」，寫下要怎麼修改，再接受提案。修改前的版本會留在備份資料夾裡。</li>
+    </ol>
+  </section>
+
+  <section id="run">
+    <h2>帶領上課</h2>
+    <ol class="steps">
+      <li><b>開始。</b>打開「上課」分頁，選好「題組」，按「開始上課」。主控台會檢查學生連結，大約要幾秒鐘。
+        <figure><img class="shot narrow" src="../img/zh-TW/console-class-start.png" width="1052" height="266" loading="lazy"
+             alt="「上課」分頁，已選好題組，旁邊是「開始上課」按鈕。"></figure></li>
+      <li><b>打開簡報者頁面。</b>
+        <ul>
+          <li>用投影機：按「開啟簡報者頁面」，把這個頁面投影出來。</li>
+          <li>用手機：按「用手機操作課程」，用手機掃描電腦上的 QR code，並把手機轉成橫向。請勿投影這個 QR code。</li>
+        </ul>
+        <figure><img class="shot narrow" src="../img/zh-TW/console-class-running.png" width="1052" height="499" loading="lazy"
+             alt="上課中：「開啟簡報者頁面」、「用手機操作課程」、連結和「結束上課」。"></figure></li>
+      <li><b>學生加入。</b>學生掃描簡報者頁面第一頁的 QR code，或開啟學生連結。接著在簡報者頁面一題一題進行：「下一題」、「開始投票」、「停止投票」。每個畫面的樣子請看 simple-ars 網站的<a href="./#presenter">講者畫面</a>。</li>
+      <li><b>結束。</b>按「結束上課」，再按「是」。主控台會產生報告，接著顯示「開啟結果資料夾」、「開啟報告」和「開啟結果檔（CSV zip）」。</li>
+    </ol>
+  </section>
+
+  <section id="update">
+    <h2>更新</h2>
+    <ol class="steps">
+      <li>結束主控台（關閉它的視窗）。</li>
+      <li>從<a href="https://github.com/samsonchen/simple-ars/releases">發行頁面</a>下載新版的 zip 檔並解壓縮。</li>
+      <li>刪掉舊的資料夾，改用新的資料夾。新版本第一次啟動會稍微久一點。</li>
+    </ol>
+    <p>你的題組、結果和設定都會保留，因為它們存在你的使用者資料夾，不在主控台的資料夾裡：</p>
+    <ul>
+      <li>Windows：<code>%APPDATA%\simple-ars-console</code></li>
+      <li>macOS：<code>~/Library/Application Support/simple-ars-console</code></li>
+    </ul>
+    <p class="note">「設定」→「其他」→「開啟主控台資料夾」可以打開它。</p>
+  </section>
+
+  <section id="help">
+    <h2>如果出了問題</h2>
+    <ol class="steps">
+      <li>打開「設定」，在「其他」按「儲存問題回報記錄」。主控台會產生一個 zip 檔並告訴你它在哪裡；按「開啟資料夾」就能找到。檔案裡沒有 API 金鑰、題組或學生的答案。</li>
+      <li>在 <a href="https://github.com/samsonchen/simple-ars/issues">github.com/samsonchen/simple-ars/issues</a> 開一個新的 issue，說明發生了什麼事，並附上這個 zip 檔。</li>
+    </ol>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">simple-ars by Samson Chen · 免費、開源，MIT 授權 · <a href="https://github.com/samsonchen/simple-ars">github.com/samsonchen/simple-ars</a></div>
+</footer>
+</body>
+</html>

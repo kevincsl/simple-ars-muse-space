@@ -1,0 +1,127 @@
+"""Console settings (settings.json), AI settings (.env) and a log without secrets."""
+
+import json
+import os
+import re
+import tempfile
+import threading
+from dataclasses import asdict, dataclass
+from datetime import datetime
+from pathlib import Path
+
+from simple_ars.apirunners import (
+    ENV_API_KEY, ENV_BASE_URL, ENV_MODEL, ENV_REASONING, ENV_SORT_MODEL, ENV_TIMEOUT,
+)
+
+ENV_KEYS = (ENV_BASE_URL, ENV_API_KEY, ENV_MODEL, ENV_SORT_MODEL, ENV_TIMEOUT, ENV_REASONING)
+LANGUAGES = ("en", "zh-TW")
+TUNNELS = ("quick", "public_url", "none")
+
+
+def _atomic_write(path: Path, text: str, mode: int | None = None) -> None:
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        if mode is not None and os.name != "nt":
+            os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+@dataclass
+class Settings:
+    ui_language: str | None = None
+    ai: str | None = None
+    tunnel: str = "quick"
+    public_url: str = ""
+    update_check: bool = True
+
+    @classmethod
+    def load(cls, dir: Path) -> "Settings":
+        try:
+            data = json.loads((Path(dir) / "settings.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return cls()
+        if not isinstance(data, dict):
+            return cls()
+        s = cls()
+        if data.get("ui_language") in LANGUAGES:
+            s.ui_language = data["ui_language"]
+        if isinstance(data.get("ai"), str) and data["ai"]:
+            s.ai = data["ai"]
+        if data.get("tunnel") in TUNNELS:
+            s.tunnel = data["tunnel"]
+        if isinstance(data.get("public_url"), str):
+            s.public_url = data["public_url"]
+        if isinstance(data.get("update_check"), bool):
+            s.update_check = data["update_check"]
+        return s
+
+    def save(self, dir: Path) -> None:
+        text = json.dumps(asdict(self), ensure_ascii=False, indent=2) + "\n"
+        _atomic_write(Path(dir) / "settings.json", text)
+
+
+def read_env(dir: Path) -> dict[str, str]:
+    try:
+        lines = (Path(dir) / ".env").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return {}
+    out = {}
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k, v = k.strip(), v.strip()
+        if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+            v = v[1:-1]
+        if k in ENV_KEYS:
+            out[k] = v
+    return out
+
+
+def write_env(dir: Path, values: dict[str, str]) -> None:
+    lines = []
+    for k in ENV_KEYS:
+        v = values.get(k)
+        if v is None:
+            continue
+        if "\n" in v or "\r" in v:
+            raise ValueError(f"{k}: a value cannot contain a line break")
+        lines.append(f"{k}={v}\n")
+    _atomic_write(Path(dir) / ".env", "".join(lines), mode=0o600)
+
+
+_QUERY_SECRET = re.compile(r"\b(key|code)=[^&\s\"']*", re.IGNORECASE)
+_JSON_SECRET = re.compile(r'("[A-Za-z_]*(?:key|code)"\s*:\s*)"[^"]*"', re.IGNORECASE)
+
+
+def mask(text: str, secrets=()) -> str:
+    """Hide presenter keys, session codes and any given secret values."""
+    for s in secrets:
+        if s:
+            text = text.replace(s, "***")
+    text = _JSON_SECRET.sub(lambda m: m.group(1) + '"***"', text)
+    return _QUERY_SECRET.sub(lambda m: m.group(1) + "=***", text)
+
+
+LOG_LIMIT = 2 * 1024 * 1024  # console.log passes this: it becomes console.log.1 and a new file starts
+_log_lock = threading.Lock()
+
+
+def log(dir: Path, msg: str) -> None:
+    secrets = [read_env(dir).get(ENV_API_KEY, "")]
+    line = f"{datetime.now().isoformat(timespec='seconds')} {mask(msg, secrets)}\n"
+    path = Path(dir) / "console.log"
+    with _log_lock:
+        try:
+            if path.stat().st_size > LOG_LIMIT:
+                os.replace(path, path.with_name("console.log.1"))
+        except OSError:
+            pass
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(line)

@@ -1,0 +1,81 @@
+# Simple-ARS Console: quick start
+
+The console lets you make question sets and run classes from a page in your browser. Students answer on their phones.
+
+## 1. Download
+
+1. Open the [simple-ars Releases page](https://github.com/samsonchen/simple-ars/releases) on GitHub.
+2. Find the newest release named "Simple-ARS Console" and download `simple-ars-console-X.Y.Z.zip` (X.Y.Z is the version).
+
+## 2. Extract the zip
+
+- Windows: right-click the zip, choose **Extract All**, then **Extract**. Don't double-click files inside the zip without extracting first.
+- Windows: put the folder somewhere that is not synced by OneDrive, for example `C:\simple-ars-console`.
+- macOS: double-click the zip. A folder appears next to it.
+
+The folder has two start files, this quick start, and a folder named `app`.
+
+## 3. Start the console
+
+Windows:
+
+1. Double-click **Start Simple-ARS Console.bat**.
+2. The first time, Windows may show "Windows protected your PC". Click **More info**, then **Run anyway**.
+
+macOS:
+
+1. The first time, right-click **Start Simple-ARS Console.command** and choose **Open**, then **Open** again.
+2. If macOS still refuses, open **System Settings** → **Privacy & Security**, scroll down and click **Open Anyway**.
+3. Later, a double-click is enough.
+
+A window with text opens. The first start installs uv, Python and the packages for your user account. This needs the internet and takes a few minutes. Later starts take a few seconds.
+
+When it is ready, the console page opens in your browser. If you close the browser tab, start the file again: it opens the page of the console that is already running.
+
+Keep the window open during class. Close the window to quit the console.
+
+To run the class from your phone, click **Run the class from my phone** in the **Class** tab, scan the QR code with your phone, and hold the phone sideways.
+
+## 4. Students joining over the internet
+
+Students join through Cloudflare's `cloudflared`. If it is not on your computer, the **Class** tab shows a **Download cloudflared** button: click it once. You can also install it yourself:
+
+- Windows: `winget install --id Cloudflare.cloudflared`
+- macOS: `brew install cloudflared`
+
+If students are on the same Wi-Fi as your computer, you can choose **Same Wi-Fi only** under **Settings** → **How students join** instead.
+
+## 5. AI (optional)
+
+With an AI, the console can write question sets for you, group word cloud answers, and check guest names. Install one of these and sign in once:
+
+- [Claude Code](https://claude.com/product/claude-code) (recommended). It can also read pictures and PDFs when writing questions.
+- Gemini through [Antigravity](https://antigravity.google) from Google.
+- An API key from Anthropic or an OpenAI-compatible service.
+
+Then open **Settings** → **AI**, choose the AI (for an API key, also fill in its fields), and press **Save**. Until you choose, the console uses Claude Code if it works, then Gemini, then the API key. Press **Check again** after installing.
+
+To turn a quiz sheet you already have into a question set, open **Write with AI**, attach the sheet as a PDF or a photo (PNG, JPEG, HEIC and other pictures; up to 4 files), and write "Convert this quiz sheet into a question set." The AI types each question and its options, and cuts out each figure a question needs (a diagram, a chart, a photo). Check every picture in the preview before you press **Accept**; if one is cut badly, say so in the box below the preview (for example "the picture for question 2 cuts off the battery"), without attaching the sheet again. Word and PowerPoint files: save them as PDF first. This needs Claude Code.
+
+Without an AI, everything else works: you make and edit sets yourself, import question files, and run classes. Word clouds show the answers as typed, and guest names are shown as typed.
+
+## 6. Your sets and results
+
+Your sets, results and settings are kept in your user folder, not in the console folder:
+
+- Windows: `%APPDATA%\simple-ars-console`
+- macOS: `~/Library/Application Support/simple-ars-console`
+
+## 7. Updating
+
+The console tells you when a newer version is available. To update:
+
+1. Quit the console (close its window).
+2. Download the newer zip from the Releases page and extract it.
+3. Delete the old folder and use the new one.
+
+Your sets and results stay where they are. The first start of a new version takes a little longer.
+
+## If something goes wrong
+
+Open **Settings**, find **Other**, and press **Save logs for support**. The console makes one zip file and shows where it is; press **Open folder** to find it. Send that file when you ask for help, for example in a new issue at https://github.com/samsonchen/simple-ars/issues. It holds no API keys, sets or students' answers.

@@ -548,6 +548,7 @@ def presenter_payload(engine: Engine, store: PictureStore) -> dict:
         "tunnel_status": engine.tunnel_status,
         "tunnel_restarts": engine.tunnel_restarts,
         "ai_available": engine.ai_available,
+        "ai_off": engine.ai_off,
         "ai_busy": engine.ai_busy,
         "reload_error": engine.reload_error,
         "named": engine.named,

@@ -104,6 +104,19 @@ def test_ai_api_options(monkeypatch, capsys):
         parse_args(["q.yaml", "--ai-model", "x"])  # --ai claude takes no model
 
 
+def test_ai_none_parses(capsys):
+    from simple_ars.__main__ import parse_args
+    assert parse_args(["q.yaml", "--ai", "none"]).ai == "none"
+
+
+def test_ai_none_rejects_ai_model(capsys):
+    import pytest
+    from simple_ars.__main__ import parse_args
+    with pytest.raises(SystemExit):
+        parse_args(["q.yaml", "--ai", "none", "--ai-model", "x"])
+    assert "--ai none" in capsys.readouterr().err
+
+
 def _pictures_file(tmp_path, pics):
     import io
 
@@ -147,3 +160,110 @@ def test_check_broken_picture_is_an_error(tmp_path, capsys):
     assert _run_check(["--check", str(f)]) == 2
     err = capsys.readouterr().err
     assert "has errors" in err and ": picture a.png: cannot open the picture" in err
+
+
+def test_ready_info_fields(qfile, sink, tmp_path):
+    import json
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from simple_ars.__main__ import ready_info
+    from simple_ars.state import Engine
+
+    engine = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=sink)
+    args = SimpleNamespace(port=8123)
+    info = ready_info(engine, args, tmp_path / "runs" / "x")
+    assert set(info) == {"version", "port", "presenter_url", "presenter_remote_url",
+                         "presenter_remote_qr_url", "audience_url", "public_url", "run_dir"}
+    assert info["port"] == 8123
+    assert info["presenter_url"] == f"http://localhost:8123/present?key={'k' * 24}"
+    assert "key=" in info["presenter_url"]
+    assert Path(info["run_dir"]).is_absolute()
+    assert info["presenter_remote_url"] is None and info["audience_url"] is None and info["public_url"] is None
+    assert info["presenter_remote_qr_url"] is None
+    json.dumps(info)
+
+    engine.set_tunnel("ready", "https://x.example")
+    info = ready_info(engine, args, tmp_path)
+    assert info["public_url"] == "https://x.example"
+    assert info["presenter_remote_url"] == f"https://x.example/present?key={'k' * 24}"
+    assert info["audience_url"].startswith("https://x.example/join")
+    assert info["presenter_remote_qr_url"] == f"http://localhost:8123/present/qr?key={'k' * 24}"
+
+
+def test_stop_signals_posix():
+    import signal
+    import sys
+
+    import pytest
+    from simple_ars.__main__ import stop_signals
+    if sys.platform == "win32":
+        pytest.skip("POSIX only")
+    assert signal.SIGTERM in stop_signals() and signal.SIGHUP in stop_signals()
+
+
+def test_stop_signals_windows(monkeypatch):
+    import signal
+    import sys
+
+    from simple_ars.__main__ import stop_signals
+    if sys.platform != "win32":  # elsewhere SIGBREAK does not exist: pretend, with a stand-in number
+        monkeypatch.setattr(sys, "platform", "win32")
+        monkeypatch.setattr(signal, "SIGBREAK", 9999, raising=False)
+    got = stop_signals()
+    assert signal.SIGBREAK in got and signal.SIGTERM in got
+    assert not hasattr(signal, "SIGHUP") or signal.SIGHUP not in got
+
+
+def test_sighup_writes_results(tmp_path):
+    import json
+    import os
+    import signal
+    import socket
+    import subprocess
+    import sys
+    import time
+    import urllib.request
+    from pathlib import Path
+
+    import pytest
+    if sys.platform == "win32":
+        pytest.skip("SIGHUP is POSIX only")
+    root = Path(__file__).resolve().parent.parent
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "simple_ars", str(root / "questions" / "sample.yaml"), "--no-tunnel",
+         "--no-browser", "--new-session", "--port", str(port)],
+        cwd=tmp_path, env={**os.environ, "PYTHONPATH": str(root / "src"), "SIMPLE_ARS_NO_UPDATE_CHECK": "1"},
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+    try:
+        info = None
+        deadline = time.time() + 30
+        while info is None and time.time() < deadline:
+            line = proc.stdout.readline()
+            if not line:
+                break
+            if line.startswith("READY_JSON "):
+                info = json.loads(line[len("READY_JSON "):])
+        assert info, "no READY_JSON line"
+        base = f"http://127.0.0.1:{info['port']}"
+        key = info["presenter_url"].split("key=")[1]
+
+        def call(path, body=None):
+            req = urllib.request.Request(base + path, headers={"X-ARS-Key": key, "Content-Type": "application/json"},
+                                         data=None if body is None else json.dumps(body).encode())
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return json.loads(r.read())
+
+        call("/api/presenter/action", {"action": "next", "session_id": None})
+        sid = call("/api/presenter/state")["session"]["id"]
+        call("/api/presenter/action", {"action": "start", "session_id": sid})  # a started session gets a sessions.csv row
+        proc.send_signal(signal.SIGHUP)
+        proc.wait(timeout=20)
+        assert (Path(info["run_dir"]) / "sessions.csv").exists()
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()

@@ -1,0 +1,28 @@
+/* simple-ars console pages (console.html, console-quick-start.html). Loaded after style.css. */
+.hero .shot { margin-top: 4px; }
+.part { margin: 0 0 8px; }
+.part p { max-width: 46em; }
+.shots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 28px 24px; margin: 20px 0 8px; align-items: start; }
+@media (max-width: 720px) { .shots { grid-template-columns: 1fr; } }
+.shot.narrow { max-width: 760px; }
+.one { margin: 20px 0 8px; }
+.labels b { color: var(--ink); }
+.dl { margin: 28px 0 0; padding: 22px 24px; background: var(--card); border: 1px solid var(--line);
+  border-left: 4px solid var(--blue); border-radius: 10px; }
+.dl h3 { margin: 0 0 6px; }
+.dl p { margin: 0 0 12px; }
+.dl .cta { margin-bottom: 4px; }
+.needs { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.needs li { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+.needs b { display: block; color: var(--ink); margin-bottom: 4px; }
+ol.steps ul { margin: 6px 0 0; padding-left: 1.2em; }
+ol.steps ul li { margin: 4px 0; }
+ol.steps figure { margin: 14px 0 0; }
+.os-cols { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px 24px; margin: 10px 0 0; }
+@media (max-width: 720px) { .os-cols { grid-template-columns: 1fr; } }
+.os-cols > div { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; }
+.os-cols .os { margin-top: 0; }
+.os-cols ol { margin: 6px 0 0; padding-left: 1.3em; }
+.os-cols li { margin: 4px 0; }
+.window { background: #1c1c1e; color: #e8e8e8; border-color: #1c1c1e; }
+.window code { color: inherit; }

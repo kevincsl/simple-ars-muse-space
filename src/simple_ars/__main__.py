@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import json
 import os
 import re
 import secrets
@@ -19,7 +20,7 @@ from pathlib import Path
 
 import uvicorn
 
-from .app import create_app, remote_link_lines, title_join_url
+from .app import create_app, remote_link_lines, remote_presenter_url, title_join_url
 from .antigravity import DEFAULT_MODEL as AGY_DEFAULT_MODEL, SORT_MODEL as AGY_SORT_MODEL
 from .antigravity import AgyRunner, tools_locked
 from .apirunners import ENV_MODEL, ApiSettings, load_env_file, make_api_runner
@@ -113,10 +114,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         "a new session if there is none")
     r.add_argument("--new-session", action="store_true",
                    help="always start a new session; never offer to resume an earlier run (for scripts)")
-    p.add_argument("--ai", choices=("claude", "antigravity", "openai", "anthropic"), default="claude",
+    p.add_argument("--ai", choices=("claude", "antigravity", "openai", "anthropic", "none"), default="claude",
                    help="AI that groups text answers: claude (Claude Code CLI, default), antigravity (Google's agy "
                         "CLI), openai (any OpenAI-compatible API: OpenAI, Gemini, OpenRouter, Ollama, vLLM...) or "
-                        "anthropic (Anthropic API). The two APIs read SIMPLE_ARS_AI_BASE_URL, SIMPLE_ARS_AI_API_KEY "
+                        "anthropic (Anthropic API), or none (no AI at all: raw word clouds, names as typed, no sorting). The two APIs read SIMPLE_ARS_AI_BASE_URL, SIMPLE_ARS_AI_API_KEY "
                         "and SIMPLE_ARS_AI_MODEL from the environment")
     p.add_argument("--ai-model", help=f"model for grouping and sorting with --ai antigravity (default {AGY_DEFAULT_MODEL}, "
                                       f"and {AGY_SORT_MODEL} to sort answers; list: agy models), openai or anthropic "
@@ -125,6 +126,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--no-update-check", action="store_true",
                    help="don't check GitHub for a newer simple-ars at start (also: SIMPLE_ARS_NO_UPDATE_CHECK=1)")
     a = p.parse_args(argv)
+    if a.ai_model and a.ai == "none":
+        p.error("--ai-model doesn't apply to --ai none (no AI is used)")
     if a.ai_model and a.ai == "claude":
         p.error("--ai-model doesn't apply to --ai claude (Claude Code uses Haiku, and Sonnet to sort answers)")
     if a.ai == "openai" and not (a.ai_model or os.environ.get(ENV_MODEL, "").strip()) and not a.check:
@@ -237,10 +240,11 @@ def main(argv: list[str] | None = None) -> None:
     app = create_app(engine, pictures=pictures)
     app.state.resumed = resumed
 
-    def on_term(signum, frame):  # `kill` / logout: shut down like Ctrl-C so the CSVs get written
+    def on_term(signum, frame):  # another program stops us, or the terminal closes: shut down like Ctrl-C
         raise KeyboardInterrupt
 
-    signal.signal(signal.SIGTERM, on_term)  # uvicorn restores and re-raises this after its own shutdown
+    for sig in stop_signals():  # uvicorn restores these and re-raises after its own shutdown (SIGHUP it leaves to us)
+        signal.signal(sig, on_term)
     code = 0
     try:
         code = asyncio.run(serve(app, engine, host, args, run_dir, cloudflared))
@@ -255,6 +259,13 @@ def main(argv: list[str] | None = None) -> None:
         runner = getattr(app.state, "runner", None) if engine.ai_available else None
         offer_report(run_dir, runner)
     sys.exit(code)
+
+
+def stop_signals() -> list[signal.Signals]:
+    """The signals that stop simple-ars like Ctrl-C does, so the results are written: SIGTERM everywhere, SIGHUP
+    (terminal closed) on POSIX, SIGBREAK on Windows (Ctrl-Break, also what a closing console window delivers)."""
+    names = ["SIGTERM", "SIGHUP"] if sys.platform != "win32" else ["SIGTERM", "SIGBREAK"]
+    return [getattr(signal, n) for n in names if hasattr(signal, n)]
 
 
 def describe(snap: dict) -> str:
@@ -348,6 +359,22 @@ def resume_address_note(old_url: str | None, new_url: str | None) -> str:
     return "                  The audience address is new: ask the audience to scan the QR code again."
 
 
+def ready_info(engine: Engine, args: argparse.Namespace, run_dir: Path) -> dict:
+    """The addresses for launchers and scripts, printed as the `READY_JSON` line. No session code of its own."""
+    public = engine.public_url
+    local = f"http://localhost:{args.port}"
+    return {
+        "version": installed_version(),
+        "port": args.port,
+        "presenter_url": f"{local}/present?key={engine.presenter_key}",
+        "presenter_remote_url": remote_presenter_url(engine) if public else None,
+        "presenter_remote_qr_url": f"{local}/present/qr?key={engine.presenter_key}" if public else None,
+        "audience_url": title_join_url(engine) if public else None,
+        "public_url": public or None,
+        "run_dir": str(Path(run_dir).resolve()),
+    }
+
+
 def keep_awake() -> None:
     """Keep the laptop (and its display) awake while the server runs."""
     if sys.platform == "darwin":
@@ -362,6 +389,9 @@ def keep_awake() -> None:
 async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_dir: Path, cloudflared: str | None) -> int:
     config = uvicorn.Config(app, host=host, port=args.port, log_level="warning", access_log=False, workers=1)
     server = uvicorn.Server(config)
+    if args.ai == "none":  # deliberate: no warnings about missing AI anywhere (state.py ai_off)
+        engine.ai_off, engine.ai_available = True, False
+        console("off (--ai none): word clouds show raw answers, names show as typed, no sorting")
     task = asyncio.create_task(server.serve())
     while not server.started:
         if task.done():
@@ -374,11 +404,16 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
     side_tasks: list[asyncio.Task] = []
 
     # AI grouping: check the AI CLI in the background, then run the grouping loop (design-plan §8).
-    runner = (AgyRunner(model=args.ai_model) if args.ai == "antigravity"
-              else make_api_runner(args.ai, args.ai_model) if args.ai in ("openai", "anthropic")
-              else ClaudeRunner())
-    grouper = Grouper(engine, app.state.lock, runner)
-    app.state.runner = runner  # reused for the report's AI summary after Ctrl-C
+    if args.ai == "none":
+        runner = None  # no AI at all: no check, no grouping loop, nothing to close or reuse for the report
+        grouper = None
+        app.state.runner = None
+    else:
+        runner = (AgyRunner(model=args.ai_model) if args.ai == "antigravity"
+                  else make_api_runner(args.ai, args.ai_model) if args.ai in ("openai", "anthropic")
+                  else ClaudeRunner())
+        grouper = Grouper(engine, app.state.lock, runner)
+        app.state.runner = runner  # reused for the report's AI summary after Ctrl-C
 
     def log_check(kind: str, ok: bool, why: str) -> None:
         last = runner.last or {}
@@ -419,7 +454,8 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
             console(f"grouping ready ({runner.label} answered{model}){mode}")
             await grouper.loop()
 
-    side_tasks.append(asyncio.create_task(ai_check()))
+    if runner is not None:
+        side_tasks.append(asyncio.create_task(ai_check()))
 
     async def time_limit_ticks() -> None:
         # Opens quick-fire votes and stops timed votes on time even when nobody is polling (state.py check_deadline).
@@ -436,7 +472,8 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
     side_tasks.append(asyncio.create_task(time_limit_ticks()))
 
     async def shut_down() -> None:
-        await grouper.close()  # kills a running `claude -p` / `agy -p` and waits for it to exit
+        if grouper is not None:
+            await grouper.close()  # kills a running `claude -p` / `agy -p` and waits for it to exit
         if tunnel:
             await tunnel.stop()
         for t in side_tasks:
@@ -480,6 +517,7 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
                 print(f"Tunnel address changed. Audience: {title_join_url(engine)}", flush=True)
                 for line in remote_link_lines(engine, args.port):
                     print(line, flush=True)
+                print(f"READY_JSON {json.dumps({**ready_info(engine, args, run_dir), 'changed': True})}", flush=True)
 
         tunnel = QuickTunnel(cloudflared, args.port, on_tunnel)
         side_tasks.append(asyncio.create_task(tunnel.run()))
@@ -518,6 +556,7 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
     if getattr(app.state, "resumed", None):
         print(f"Resumed:          {app.state.resumed}", flush=True)
         print(resume_address_note(engine.resumed_url, engine.public_url), flush=True)
+    print(f"READY_JSON {json.dumps(ready_info(engine, args, run_dir))}", flush=True)
     print("\nPress Ctrl-C to stop. Results are saved when it stops.", flush=True)
     if update_check_wanted(args):
         side_tasks.append(asyncio.create_task(updatecheck.check(installed_version(), lambda m: print(m, flush=True))))

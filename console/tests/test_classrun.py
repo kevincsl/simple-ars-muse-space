@@ -1,0 +1,520 @@
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+import zipfile
+from pathlib import Path
+
+import httpx
+import pytest
+
+from simple_ars_console import classrun, winjob
+from simple_ars_console.classrun import ClassRun, ClassRunError, link_gate, pid_alive
+from simple_ars_console.paths import data_dir
+from simple_ars_console.sets import SetStore
+from simple_ars_console.settings import Settings
+
+FAKE = Path(__file__).with_name("fake_engine.py")
+FAST = dict(ready_timeout_s=15, gate_budget_s=1.0, gate_interval_s=0.1, stop_wait_s=10)
+
+
+class FakePopen:
+    """Runs fake_engine.py in place of the engine and the report, and records every command."""
+
+    def __init__(self):
+        self.calls: list[tuple[list[str], dict]] = []
+        self.procs: list[subprocess.Popen] = []
+
+    def __call__(self, cmd, **kw):
+        cmd = list(cmd)
+        self.calls.append((cmd, kw))
+        if cmd[1:3] == ["-m", "simple_ars"]:
+            cmd = [cmd[0], str(FAKE), *cmd[3:]]
+        elif cmd[1:3] == ["-m", "simple_ars.report"]:
+            cmd = [cmd[0], str(FAKE), "report", *cmd[3:]]
+        p = subprocess.Popen(cmd, **kw)
+        self.procs.append(p)
+        return p
+
+    def engine_calls(self):
+        return [c for c in self.calls if c[0][1:3] == ["-m", "simple_ars"]]
+
+    def report_calls(self):
+        return [c for c in self.calls if c[0][1:3] == ["-m", "simple_ars.report"]]
+
+
+@pytest.fixture
+def env(tmp_path):
+    data = data_dir(str(tmp_path / "data"))
+    store = SetStore(data)
+    stem = store.create("Week 1", "en")
+    fake = FakePopen()
+    runs: list[ClassRun] = []
+
+    def make(**kw):
+        cr = ClassRun(data, store, popen=fake, **{**FAST, **kw})
+        runs.append(cr)
+        return cr
+
+    yield data, store, stem, fake, make
+    for p in fake.procs:
+        if p.poll() is None:
+            p.kill()
+            p.wait()
+    for pid in grandchildren(tmp_path / "grandchildren.txt"):
+        if pid_alive(pid):
+            os.kill(pid, signal.SIGKILL)
+
+
+def grandchildren(pid_file: Path) -> list[int]:
+    return [int(x) for x in pid_file.read_text().split()] if pid_file.exists() else []
+
+
+def all_gone(pids: list[int], timeout: float = 5.0) -> bool:
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if not any(pid_alive(p) for p in pids):
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def wait_state(cr, *states, timeout=20.0):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        st = cr.status()
+        if st["state"] in states:
+            return st
+        time.sleep(0.05)
+    raise AssertionError(f"still {cr.status()['state']!r}, wanted {states}")
+
+
+def class_json(data: Path):
+    p = data / "class.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
+
+def all_logs(data: Path) -> str:
+    text = ""
+    for p in [data / "console.log", *(data / "runs").glob("console-*.log")]:
+        if p.exists():
+            text += p.read_text(encoding="utf-8")
+    return text
+
+
+def test_start_reads_ready_json_and_gates(env, tmp_path):
+    data, store, stem, fake, make = env
+    cr = make()
+    ai_dir = tmp_path / "claude-bin"
+    cr.start(stem, ["--ai", "claude"], Settings(), ai_dirs=[ai_dir])
+    st = wait_state(cr, "running")
+    argv = json.loads(Path(st["results"]["run_dir"], "argv.json").read_text())["argv"]
+    assert st["gate"] == "ok" and st["attempt"] == 1 and st["set"] == stem and st["ai"] == "claude"
+    assert st["presenter_url"].endswith("/present?key=SECRETKEY")
+    assert st["audience_url"].endswith("/join?code=1234") and st["presenter_remote_url"].startswith("http://127.0.0.1:")
+    assert st["presenter_remote_qr_url"].endswith("/present/qr?key=SECRETKEY")
+    assert st["started_at"] and st["error"] is None
+
+    cmd, kw = fake.engine_calls()[0]
+    p = cmd[cmd.index("--port") + 1]
+    assert cmd == [sys.executable, "-m", "simple_ars", str(store.yaml_path(stem)), "--port", p, "--new-session",
+                   "--runs-dir", str(data / "runs"), "--no-browser", "--no-update-check", "--ai", "claude"]
+    assert argv[argv.index("--port") + 1] == p
+    assert kw["env"]["PYTHONUNBUFFERED"] == "1" and kw["env"]["PYTHONIOENCODING"] == "utf-8"
+    path = kw["env"]["PATH"].split(os.pathsep)
+    assert path[0] == str(ai_dir) and str(data / "bin") in path
+    if os.name == "nt":
+        assert kw["creationflags"] & subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        assert kw["start_new_session"] is True
+
+    saved = class_json(data)
+    assert saved["pid"] == fake.procs[0].pid and saved["port"] == int(p) and saved["set"] == stem
+    assert saved["run_dir"] == st["results"]["run_dir"] and saved["report_pending"] is False
+    cr.stop()
+    log = all_logs(data)
+    assert "READY_JSON" in log and "SECRETKEY" not in log
+
+
+def test_tunnel_args(env):
+    data, store, stem, fake, make = env
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings(tunnel="public_url", public_url="https://ars.example.org"))
+    wait_state(cr, "running")
+    cr.stop()
+    cr.start(stem, ["--ai", "none"], Settings(tunnel="none"))
+    st = wait_state(cr, "running")
+    assert st["gate"] is None and st["presenter_url"] and st["audience_url"]
+    cr.stop()
+    first, second = (c[0] for c in fake.engine_calls())
+    assert first[-2:] == ["--public-url", "https://ars.example.org"]
+    assert second[-1] == "--no-tunnel"
+
+
+def test_set_has_errors_refused(env):
+    data, store, stem, fake, make = env
+    store.yaml_path(stem).write_text("title: x\nquestions: []\n", encoding="utf-8")
+    cr = make()
+    with pytest.raises(ClassRunError) as e:
+        cr.start(stem, ["--ai", "none"], Settings())
+    assert e.value.code == "set_has_errors"
+    assert not store.locked(stem) and not fake.calls
+
+
+def test_set_locked_while_running(env):
+    data, store, stem, fake, make = env
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    assert store.locked(stem)
+    wait_state(cr, "running")
+    assert store.locked(stem)
+    cr.stop()
+    assert not store.locked(stem)
+
+
+def test_gate_no_post_retries_then_errors(env, monkeypatch):
+    data, store, stem, fake, make = env
+    monkeypatch.setenv("FAKE_NO_POST", "1")
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    st = wait_state(cr, "error", timeout=40)
+    assert st["gate"] == "no_post" and st["attempt"] == 3
+    assert st["presenter_url"] is None and st["audience_url"] is None
+    assert len(fake.engine_calls()) == 3
+    assert all(p.poll() is not None for p in fake.procs)
+    assert not store.locked(stem) and class_json(data) is None
+
+
+def test_never_ready_errors(env, monkeypatch):
+    data, store, stem, fake, make = env
+    monkeypatch.setenv("FAKE_NEVER_READY", "1")
+    cr = make(ready_timeout_s=0.5)
+    cr.start(stem, ["--ai", "none"], Settings())
+    st = wait_state(cr, "error", timeout=40)
+    assert st["attempt"] == 3 and st["error"]
+    assert all(p.poll() is not None for p in fake.procs)
+    assert not store.locked(stem)
+
+
+def test_engine_dies_midclass(env, monkeypatch):
+    data, store, stem, fake, make = env
+    monkeypatch.setenv("FAKE_DIE_AFTER", "1.5")
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    wait_state(cr, "running")
+    st = wait_state(cr, "error")
+    assert "3" in st["error"]
+    assert not store.locked(stem) and class_json(data) is None
+
+
+def test_address_change_updates_links(env, monkeypatch):
+    data, store, stem, fake, make = env
+    monkeypatch.setenv("FAKE_CHANGE_AFTER", "1.0")
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    wait_state(cr, "running")
+    end = time.monotonic() + 10
+    while not (cr.status()["audience_url"] or "").endswith("code=5678") and time.monotonic() < end:
+        time.sleep(0.05)
+    st = cr.status()
+    assert st["audience_url"].endswith("code=5678") and st["gate"] == "ok" and st["state"] == "running"
+    cr.stop()
+
+
+def test_stop_saves_results_report_and_zip(env):
+    data, store, stem, fake, make = env
+    cr = make()
+    cr.start(stem, ["--ai", "claude"], Settings())
+    st = wait_state(cr, "running")
+    run_dir = Path(st["results"]["run_dir"])
+    cr.stop()
+    st = cr.status()
+    assert st["state"] == "finished" and st["presenter_url"] is None
+    assert (run_dir / "sessions.csv").exists()
+    res = st["results"]
+    assert Path(res["report"]).exists() and res["report_error"] is None
+    assert Path(res["zip"]).name == f"results_{run_dir.name}.zip"
+    with zipfile.ZipFile(res["zip"]) as z:
+        assert sorted(z.namelist()) == ["answers.csv", "sessions.csv"]
+    cmd, kw = fake.report_calls()[0]
+    assert cmd == [sys.executable, "-m", "simple_ars.report", str(run_dir), "--ai", "claude"]
+    assert all(p.poll() is not None for p in fake.procs)
+    assert class_json(data) is None and not store.locked(stem)
+
+
+def test_report_failure_does_not_fail_stop(env, monkeypatch):
+    data, store, stem, fake, make = env
+    monkeypatch.setenv("FAKE_REPORT_FAIL", "1")
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    wait_state(cr, "running")
+    cr.stop()
+    st = cr.status()
+    assert st["state"] == "finished" and st["results"]["report"] is None
+    assert "no browser" in st["results"]["report_error"] and Path(st["results"]["zip"]).exists()
+
+
+def test_ai_none_uses_no_ai_report(env):
+    data, store, stem, fake, make = env
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    st = wait_state(cr, "running")
+    cr.stop()
+    cmd, _ = fake.report_calls()[0]
+    assert cmd == [sys.executable, "-m", "simple_ars.report", st["results"]["run_dir"], "--no-ai"]
+
+
+def test_stop_while_checking_leaves_nothing_running(env, monkeypatch):
+    data, store, stem, fake, make = env
+    monkeypatch.setenv("FAKE_NO_POST", "1")
+    cr = make(gate_budget_s=30)
+    cr.start(stem, ["--ai", "none"], Settings())
+    wait_state(cr, "checking")
+    cr.stop()
+    assert cr.status()["state"] == "finished"
+    assert len(fake.engine_calls()) == 1 and all(p.poll() is not None for p in fake.procs)
+    assert not store.locked(stem) and class_json(data) is None
+
+
+def test_shutdown_marks_report_pending_and_recover_offers_it(env):
+    data, store, stem, fake, make = env
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    st = wait_state(cr, "running")
+    run_dir = Path(st["results"]["run_dir"])
+    cr.shutdown()
+    assert (run_dir / "sessions.csv").exists() and not fake.report_calls()
+    assert all(p.poll() is not None for p in fake.procs)
+    saved = class_json(data)
+    assert saved["report_pending"] is True and saved["run_dir"] == str(run_dir)
+
+    later = make()
+    offer = later.recover()
+    assert offer == {"kind": "report_pending", "set": stem, "run_dir": str(run_dir)}
+    res = later.make_pending_report()
+    assert Path(res["report"]).exists() and Path(res["zip"]).exists()
+    assert fake.report_calls()[0][0][-1] == "--no-ai"
+    assert class_json(data) is None and later.recover() is None
+
+
+def test_recover_finds_live_engine(env):
+    data, store, stem, fake, make = env
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    st = wait_state(cr, "running")
+    # The console crashed: a new console finds the engine from class.json.
+    later = make()
+    offer = later.recover()
+    assert offer["kind"] == "live" and offer["set"] == stem and offer["run_dir"] == st["results"]["run_dir"]
+    assert "presenter_url" not in offer
+    later.reconnect()
+    again = later.status()
+    assert again["state"] == "running" and again["presenter_url"] == st["presenter_url"]
+    assert store.locked(stem)
+    later.stop()
+    assert later.status()["state"] == "finished"
+    assert Path(st["results"]["run_dir"], "sessions.csv").exists()
+    assert fake.procs[0].wait(timeout=5) is not None
+
+
+def test_recover_tells_about_a_class_that_ended_unexpectedly(env):
+    data, store, stem, fake, make = env
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    st = wait_state(cr, "running")
+    run_dir = Path(st["results"]["run_dir"])
+    saved = (data / "class.json").read_text(encoding="utf-8")
+    fake.procs[0].kill()  # the computer went down: engine and console both gone, no sessions.csv written
+    fake.procs[0].wait(timeout=5)
+    wait_state(cr, "error")  # this console noticed and forgot the class; a dead one would not have
+    end = time.monotonic() + 5
+    while (data / "class.json").exists() and time.monotonic() < end:
+        time.sleep(0.05)
+    (data / "class.json").write_text(saved, encoding="utf-8")  # what the dead console left behind
+    assert run_dir.is_dir() and not (run_dir / "sessions.csv").exists()
+    later = make()
+    assert later.recover() == {"kind": "lost", "set": stem, "run_dir": str(run_dir)}
+    assert class_json(data) is None and later.recover() is None  # told once, no report offered
+
+
+def test_recover_ignores_reused_pid(env):
+    data, store, stem, fake, make = env
+    (data / "class.json").write_text(json.dumps({
+        "pid": os.getpid(), "port": 1, "set": stem, "run_dir": None, "presenter_url": None,
+        "started_at": "x", "report_pending": False}), encoding="utf-8")
+    assert make().recover() is None
+    assert class_json(data) is None
+
+
+def test_one_class_at_a_time(env):
+    data, store, stem, fake, make = env
+    other = store.create("Week 2", "en")
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    with pytest.raises(ClassRunError) as e:
+        cr.start(other, ["--ai", "none"], Settings())
+    assert e.value.code == "class_running" and not store.locked(other)
+    wait_state(cr, "running")
+    cr.stop()
+
+
+def test_link_gate_none_when_nothing_answers():
+    assert link_gate("http://127.0.0.1:9", budget_s=0.3, interval_s=0.1) == "none"
+
+
+@pytest.mark.slow
+def test_real_engine_no_tunnel(tmp_path):
+    data = data_dir(str(tmp_path / "data"))
+    store = SetStore(data)
+    stem = store.create("Real", "en")
+    cr = ClassRun(data, store, stop_wait_s=45)
+    try:
+        cr.start(stem, ["--ai", "none"], Settings(tunnel="none"))
+        st = wait_state(cr, "running", "error", timeout=90)
+        assert st["state"] == "running", st["error"]
+        url = st["presenter_url"]
+        base, key = url.split("/present?key=")
+        with httpx.Client(base_url=base.replace("localhost", "127.0.0.1"), headers={"X-ARS-Key": key}) as c:
+            c.post("/api/presenter/action", json={"action": "next", "session_id": None}).raise_for_status()
+            sid = c.get("/api/presenter/state").json()["session"]["id"]
+            c.post("/api/presenter/action", json={"action": "start", "session_id": sid}).raise_for_status()
+            c.post("/api/presenter/action", json={"action": "stop", "session_id": sid}).raise_for_status()
+        cr.stop()
+        st = cr.status()
+        assert st["state"] == "finished"
+        assert Path(st["results"]["run_dir"], "sessions.csv").exists()
+        assert Path(st["results"]["zip"]).exists()
+    finally:
+        cr.shutdown()
+
+
+posix_only = pytest.mark.skipif(os.name == "nt", reason="process groups are POSIX; Windows uses a job (winjob.py)")
+
+
+@posix_only
+def test_unclean_death_midclass_ends_what_the_engine_started(env, tmp_path, monkeypatch):
+    data, store, stem, fake, make = env
+    pid_file = tmp_path / "grandchildren.txt"
+    monkeypatch.setenv("FAKE_GRANDCHILD", str(pid_file))
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    wait_state(cr, "running")
+    kids = grandchildren(pid_file)
+    assert len(kids) == 1 and pid_alive(kids[0])
+    os.kill(fake.procs[0].pid, signal.SIGKILL)
+    wait_state(cr, "error")
+    assert all_gone(kids)
+
+
+@posix_only
+def test_death_before_ready_ends_what_the_engine_started(env, tmp_path, monkeypatch):
+    data, store, stem, fake, make = env
+    pid_file = tmp_path / "grandchildren.txt"
+    monkeypatch.setenv("FAKE_GRANDCHILD", str(pid_file))
+    monkeypatch.setenv("FAKE_NEVER_READY", "1")
+    monkeypatch.setenv("FAKE_DIE_AFTER", "0.5")
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    st = wait_state(cr, "error", timeout=40)
+    assert "before it was ready" in st["error"]
+    kids = grandchildren(pid_file)
+    assert len(kids) == 3 and all_gone(kids)
+
+
+def test_engine_dies_right_after_the_link_check(env, monkeypatch):
+    data, store, stem, fake, make = env
+    monkeypatch.setenv("FAKE_DIE_AFTER_ECHO", "1")
+    real_gate = classrun.link_gate
+
+    def gate_then_wait_for_death(*a, **kw):
+        result = real_gate(*a, **kw)
+        fake.procs[-1].wait(timeout=10)
+        return result
+    monkeypatch.setattr(classrun, "link_gate", gate_then_wait_for_death)
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    st = wait_state(cr, "error", timeout=40)
+    assert st["attempt"] == 3 and "before the class began" in st["error"]
+    assert st["presenter_url"] is None and not store.locked(stem) and class_json(data) is None
+
+
+def test_failed_recheck_hides_only_the_public_links(env, monkeypatch):
+    data, store, stem, fake, make = env
+    monkeypatch.setenv("FAKE_CHANGE_AFTER", "0.5")
+    results = iter(["ok", "none"])
+    monkeypatch.setattr(classrun, "link_gate", lambda *a, **kw: next(results))
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    wait_state(cr, "running")
+    end = time.monotonic() + 10
+    while cr.status()["gate"] != "none" and time.monotonic() < end:
+        time.sleep(0.05)
+    st = cr.status()
+    assert st["state"] == "running" and st["gate"] == "none" and st["error"]
+    assert st["presenter_url"].endswith("key=SECRETKEY")
+    assert st["presenter_remote_url"] is None and st["audience_url"] is None
+    cr.stop()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="checks the off-Windows path")
+def test_windows_job_is_a_no_op_elsewhere():
+    assert winjob.Job.for_process(os.getpid()) is None
+
+
+def test_engine_job_is_closed_when_the_engine_ends(env, monkeypatch):
+    data, store, stem, fake, make = env
+    made = []
+
+    class FakeJob:
+        def __init__(self, pid):
+            self.pid, self.closed = pid, []
+
+        def close(self, kill=False):
+            self.closed.append(kill)
+    monkeypatch.setattr(winjob.Job, "for_process", classmethod(lambda cls, pid: made.append(FakeJob(pid)) or made[-1]))
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    wait_state(cr, "running")
+    fake.procs[0].kill()
+    wait_state(cr, "error")
+    assert [j.pid for j in made] == [fake.procs[0].pid]
+    assert made[0].closed == [True]
+
+
+def test_engine_lines_are_shown_in_the_console_window(env):
+    import io
+    data, store, stem, fake, make = env
+    cr = make()
+    window = io.StringIO()
+    cr.echo = window
+    cr.start(stem, ["--ai", "none"], Settings())
+    wait_state(cr, "running")
+    cr.stop()
+    wait_state(cr, "finished")
+    shown = window.getvalue()
+    assert "[simple-ars] simple-ars 9.9.9 ready" in shown
+    assert "[simple-ars] Presenter: http://localhost:" in shown and "key=SECRETKEY" in shown  # as the engine prints it
+    assert "READY_JSON" not in shown
+
+
+def test_a_broken_window_never_stops_the_class(env):
+    data, store, stem, fake, make = env
+    cr = make()
+
+    class Gone:
+        encoding = "utf-8"
+
+        def write(self, _):
+            raise OSError("window closed")
+
+        def flush(self):
+            raise OSError("window closed")
+
+    cr.echo = Gone()
+    cr.start(stem, ["--ai", "none"], Settings())
+    st = wait_state(cr, "running")
+    assert st["presenter_url"]
+    cr.stop()
+    wait_state(cr, "finished")

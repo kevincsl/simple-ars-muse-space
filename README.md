@@ -108,7 +108,7 @@ Options:
 | `--resume RUN_DIR` | continue an earlier run, e.g. `--resume runs/20261204-140512` (see [If it stops by accident](#if-it-stops-by-accident)) |
 | `--resume-last` | continue the last run of the same question file without asking, as if you pressed Enter (for scripts; a new session if there is none) |
 | `--new-session` | always start a new session and never ask about an earlier run (for scripts) |
-| `--ai claude\|antigravity\|openai\|anthropic` | which AI groups text answers (default `claude`): one of the two CLIs, or an OpenAI-compatible or Anthropic API (set up with `SIMPLE_ARS_AI_*` environment variables, see [user manual §1](docs/user-manual.md#or-an-ai-api-openai-compatible-or-anthropic)) |
+| `--ai claude\|antigravity\|openai\|anthropic\|none` | which AI groups text answers (default `claude`): one of the two CLIs, or an OpenAI-compatible or Anthropic API (set up with `SIMPLE_ARS_AI_*` environment variables, see [user manual §1](docs/user-manual.md#or-an-ai-api-openai-compatible-or-anthropic)), or `none` to run with no AI at all: raw word clouds, names shown as typed, no answer sorting, no AI calls and no AI warnings. `--ai-model` is an error with `none` |
 | `--ai-model NAME` | model for `--ai antigravity`, `openai` or `anthropic`, used for grouping and `sort_answers` (Antigravity defaults `gemini-4-hydrogen-low` for grouping, `gemini-4-hydrogen-medium` for sorting, list with `agy models`; for the APIs it takes the place of `SIMPLE_ARS_AI_MODEL`) |
 
 Tunnel modes and a pre-talk checklist: [docs/tunnel-setup.md](docs/tunnel-setup.md).
@@ -316,7 +316,7 @@ Thanks to Kevin, a math teacher ([@kevincsl](https://github.com/kevincsl)), who 
 
 ## For AI agents and launchers
 
-If a script, launcher or AI agent starts simple-ars behind a tunnel or proxy, read [docs/for-ai-agents.md](docs/for-ai-agents.md). It describes the self-test endpoints (`GET /api/healthz`, `POST /api/echo`) and how to tell that votes get through.
+If a script, launcher or AI agent starts simple-ars behind a tunnel or proxy, read [docs/for-ai-agents.md](docs/for-ai-agents.md). It describes the self-test endpoints (`GET /api/healthz`, `POST /api/echo`), the machine-readable `READY_JSON` start line and how to tell that votes get through.
 
 ## Development
 

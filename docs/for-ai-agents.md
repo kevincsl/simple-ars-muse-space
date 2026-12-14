@@ -152,6 +152,20 @@ Terminal warnings that come from these checks:
 - `warning: <url>/healthz did not answer — is your tunnel running?`
 - `warning: <url> answers, but a POST through it did not come back unchanged — votes may not get through. Check your tunnel or proxy.`
 
+## Start information
+
+Once the server is up (with the Quick Tunnel: after the tunnel passed its test), simple-ars prints one machine-readable line on stdout, right after the human `Results:` / `Resumed:` lines:
+
+```
+READY_JSON {"version": "1.6.0", "port": 8000, "presenter_url": "http://localhost:8000/present?key=...", "presenter_remote_url": "https://example.trycloudflare.com/present?key=...", "presenter_remote_qr_url": "http://localhost:8000/present/qr?key=...", "audience_url": "https://example.trycloudflare.com/join?code=...", "public_url": "https://example.trycloudflare.com", "run_dir": "/home/me/simple-ars/runs/20261213-090000"}
+```
+
+- `presenter_url` is the local presenter page and always has the key. `presenter_remote_qr_url` is a local page (laptop only) with a QR code of `presenter_remote_url`, to scan with a phone; it is filled whenever `presenter_remote_url` is. `presenter_remote_url`, `audience_url` and `public_url` are filled in every mode: with `--no-tunnel` they use the laptop's address on the local network (`http://<LAN IP>:<port>`). A launcher should still accept `null` there (the line has room for a run with no address). `run_dir` is an absolute path.
+- The line has no field for the session code. `audience_url` is the link the audience opens, and it carries the code as before.
+- When a Quick Tunnel restarts and its address changes, the same line is printed again with `"changed": true`.
+- Read this line instead of the human lines (`Presenter:`, `Audience:` ...), whose wording can change. The `presenter_url` key is a secret, as before.
+- Versions 1.6.0 and earlier don't print it.
+
 ## New version notice
 
 After the ready lines, simple-ars checks once in the background whether a newer release exists (it fetches `https://raw.githubusercontent.com/samsonchen/simple-ars/main/pyproject.toml`, 3 s timeout). When there is one, it prints two lines on stdout:
@@ -173,7 +187,12 @@ simple-ars 1.6.0 is available (you have 1.5.1). To update (not during a talk): r
 - **Ready line.** `simple-ars <version> (<date>) ready` is printed once the server is up and, with the Quick Tunnel, after the tunnel passed its test. The addresses follow on the next lines.
 - **Check a question file without starting anything.** `uv run simple-ars --check FILE` prints an `OK:` line (plus warnings) and exits 0, or prints errors and exits 2.
 - **Scripts that must not wait for a keypress.** With a fixed address, an earlier run of the same question file makes simple-ars ask in the terminal whether to resume. Pass `--resume-last` (resume without asking) or `--new-session` (always new) to decide it yourself. When stdin is not a terminal it never asks: it starts a new session and prints a note. `--no-browser` stops it from opening the presenter page.
-- **Stopping.** Send SIGINT (Ctrl-C). simple-ars saves the results and stops cloudflared. In a terminal it then asks whether to make a PDF report; when stdin is not a terminal it doesn't ask. Make a report later with `uv run simple-ars-report runs/<folder>`.
+- **Stopping.** simple-ars saves the results and stops cloudflared when it gets SIGINT (Ctrl-C), SIGTERM, SIGHUP (POSIX; also sent when its terminal closes) or SIGBREAK (Windows; also what a closing console window delivers). Start it so that you can reach it with one of these:
+  - macOS and Linux: start with `start_new_session=True` (its own process group) and stop it with `SIGINT` (or `SIGTERM`).
+  - Windows: start with `creationflags=subprocess.CREATE_NEW_PROCESS_GROUP` and stop it with `os.kill(pid, signal.CTRL_BREAK_EVENT)`. `TerminateProcess` (what `Popen.terminate()` does on Windows) cannot be caught: no results are written.
+
+  In a terminal it then asks whether to make a PDF report; when stdin is not a terminal it doesn't ask. Make a report later with `uv run simple-ars-report runs/<folder>`.
+- **No AI.** `--ai none` runs with no AI at all: no `claude`/`agy` check or login needed, raw word clouds, names shown as typed (no name check, no warning), no answer sorting. `--ai-model` is an error with it.
 - **Polling, not push.** Phones poll every 2 s and the presenter page every 1 s. A tunnel doesn't need WebSockets or server-sent events.
 
 ## Where this is defined
@@ -182,4 +201,7 @@ simple-ars 1.6.0 is available (you have 1.5.1). To update (not during a talk): r
 - simple-ars's own checks: `src/simple_ars/tunnel.py` (`echo_test` for the Quick Tunnel, `self_test` for the others).
 - Tests: `tests/test_api.py` and `tests/test_tunnel.py`.
 - New version notice: `src/simple_ars/updatecheck.py`, tests in `tests/test_updatecheck.py`.
-- Decisions: `docs/decisions.md` Q43 (Quick Tunnel test), Q45 (this contract) and Q47 (new version notice).
+- Start information: `ready_info` in `src/simple_ars/__main__.py` (printed as `READY_JSON`), tests in `tests/test_cli.py`.
+- Stopping: `stop_signals` in `src/simple_ars/__main__.py`, tests in `tests/test_cli.py`.
+- No AI: `--ai none` in `src/simple_ars/__main__.py` (`engine.ai_off` in `src/simple_ars/state.py`), tests in `tests/test_state.py` and `tests/test_cli.py`.
+- Decisions: `docs/decisions.md` Q43 (Quick Tunnel test), Q45 (this contract), Q47 (new version notice), Q49 (Presenter Remote QR), Q50 (start information), Q51 (stopping) and Q52 (no AI).

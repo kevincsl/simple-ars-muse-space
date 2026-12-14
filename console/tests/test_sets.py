@@ -1,0 +1,187 @@
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from simple_ars_console.sets import SetLocked, SetStore, has_comments, slugify
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture
+def store(tmp_path):
+    (tmp_path / "sets").mkdir()
+    (tmp_path / "backups").mkdir()
+    return SetStore(tmp_path)
+
+
+def test_slugify_chinese_title():
+    taken: set[str] = set()
+    assert slugify("期中複習", taken) == "set"
+    taken.add("set")
+    assert slugify("期中複習", taken) == "set-2"
+
+
+def test_slugify_punctuation_and_slashes():
+    assert slugify("a/b\\c?..", set()) == "a-b-c"
+    assert len(slugify("x" * 100, set())) <= 40
+
+
+def test_create_get_save_roundtrip(store):
+    stem = store.create("My Talk", "en")
+    data = store.get(stem)
+    assert data["title"] == "My Talk" and data["language"] == "en"
+    assert store.check(stem).ok
+    data["future_key"] = 1
+    data["code"] = "1810"
+    res = store.save(stem, data)
+    assert res.ok
+    again = store.get(stem)
+    assert again["future_key"] == 1
+    assert again["code"] == "1810"
+    assert 'code: "1810"' in store.yaml_path(stem).read_text(encoding="utf-8")
+    assert list(again)[0] == "title"
+    [s] = store.list()
+    assert (s.stem, s.title, s.questions, s.language, s.audience) == (stem, "My Talk", 1, "en", "anonymous")
+
+
+def test_save_writes_backup_and_keeps_20(store):
+    stem = store.create("T", "en")
+    for i in range(25):
+        data = store.get(stem)
+        data["subtitle"] = f"v{i}"
+        store.save(stem, data)
+    backups = list((store.root / "backups" / stem).glob("*.yaml"))
+    assert len(backups) == 20
+
+
+def test_save_invalid_still_saves_and_reports(store):
+    stem = store.create("T", "en")
+    data = store.get(stem)
+    data["questions"] = []
+    res = store.save(stem, data)
+    assert not res.ok and res.errors
+    assert store.get(stem)["questions"] == []
+
+
+def test_check_matches_engine_check(store):
+    stem = "sample-pictures"
+    d = store.root / "sets" / stem
+    (d / "figures").mkdir(parents=True)
+    shutil.copy(REPO / "questions" / "sample-pictures.yaml", d / f"{stem}.yaml")
+    shutil.copytree(REPO / "questions" / "figures" / "sample-pictures", d / "figures" / "sample-pictures")
+    res = store.check(stem)
+    assert res.ok, res.errors
+    out = subprocess.run([sys.executable, "-m", "simple_ars", "--check", str(store.yaml_path(stem))],
+                         capture_output=True, text=True, check=True).stdout
+    assert res.pictures and res.pictures in out
+
+
+def test_locked_set_refuses_changes(store):
+    stem = store.create("T", "en")
+    store.lock(stem)
+    assert store.locked(stem)
+    with pytest.raises(SetLocked):
+        store.save(stem, store.get(stem))
+    with pytest.raises(SetLocked):
+        store.delete(stem)
+    with pytest.raises(SetLocked):
+        store.add_picture(stem, "a.png", b"x")
+    store.unlock(stem)
+    assert not store.locked(stem)
+    store.save(stem, store.get(stem))
+
+
+def test_delete_keeps_a_copy(store):
+    stem = store.create("T", "en")
+    store.delete(stem)
+    assert store.list() == []
+    kept = list((store.root / "backups" / stem).glob("deleted-*/" + f"{stem}.yaml"))
+    assert len(kept) == 1
+
+
+def test_duplicate(store):
+    stem = store.create("T", "en")
+    copy = store.duplicate(stem)
+    assert copy != stem and store.check(copy).ok
+    assert len(store.list()) == 2
+
+
+def test_add_picture_rejects_non_png_jpeg(store):
+    stem = store.create("T", "en")
+    with pytest.raises(ValueError):
+        store.add_picture(stem, "a.png", b"GIF89a....")
+    png = (REPO / "questions" / "figures" / "sample-pictures" / "clock.png").read_bytes()
+    rel = store.add_picture(stem, "../My Clock!.png", png)
+    assert rel == f"figures/{stem}/My-Clock.png"
+    assert (store.root / "sets" / stem / rel).read_bytes() == png
+
+
+def test_has_comments():
+    assert has_comments("# hi\na: 1")
+    assert has_comments("a: 1  # note")
+    assert not has_comments('a: "x # y"\nb: 2')
+
+
+def _pic(tmp_path):
+    import struct, zlib
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+    raw = b"\x00\xff\x00\x00"
+    p = tmp_path / "outside.png"
+    p.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+                  + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+    return p
+
+
+def _yaml(image="", logo=""):
+    theme = f'theme:\n  logo: "{logo}"\n' if logo else ""
+    img = f'    image: "{image}"\n' if image else ""
+    return (f'title: "T"\nlanguage: en\n{theme}questions:\n  - id: q1\n    type: choice\n    title: "Q"\n{img}'
+            '    options: ["A", "B"]\n')
+
+
+def test_absolute_picture_path_refused(tmp_path):
+    from simple_ars_console.sets import check_text
+    pic = _pic(tmp_path)
+    res = check_text(_yaml(str(pic)), tmp_path / "set")
+    assert not res.ok and "picture paths must be inside the set's folder" in res.errors[0]
+
+
+def test_home_and_dotdot_picture_paths_refused(tmp_path):
+    from simple_ars_console.sets import check_text
+    _pic(tmp_path)
+    for bad in ("~/x.png", "../outside.png", "figures/../../outside.png", "figures\\\\x.png", "C:/x.png"):
+        res = check_text(_yaml(bad), tmp_path / "set")
+        assert not res.ok and "inside the set's folder" in res.errors[0], bad
+
+
+def test_logo_outside_folder_refused(tmp_path):
+    from simple_ars_console.sets import check_text
+    pic = _pic(tmp_path)
+    res = check_text(_yaml(logo=str(pic)), tmp_path / "set")
+    assert not res.ok and res.errors[0].startswith("theme: logo")
+
+
+def test_option_image_outside_folder_refused(tmp_path):
+    from simple_ars_console.sets import picture_path_errors
+    data = {"questions": [{"options": ["A", {"image": "/etc/x.png"}, {"text": "B", "image": "../y.png"}]}]}
+    assert len(picture_path_errors(data)) == 2
+
+
+def test_stray_folders_do_not_break_list(store, tmp_path):
+    stem = store.create("Real", "en")
+    for bad in ("My Set", "my_quiz", "Upper", ".hidden"):
+        (tmp_path / "sets" / bad).mkdir()
+        (tmp_path / "sets" / bad / f"{bad}.yaml").write_text("title: x\nquestions: []\n", encoding="utf-8")
+    (tmp_path / "sets" / "empty-folder").mkdir()  # well-named, but no YAML in it
+    (tmp_path / "sets" / "loose.yaml").write_text("title: y\n", encoding="utf-8")
+    assert [s.stem for s in store.list()] == [stem]
+
+
+def test_new_set_does_not_land_in_a_stray_folder(store, tmp_path):
+    (tmp_path / "sets" / "Quiz").mkdir()
+    stem = store.create("Quiz", "en")
+    assert stem == "quiz-2" and (tmp_path / "sets" / "Quiz").is_dir() and not any((tmp_path / "sets" / "Quiz").iterdir())

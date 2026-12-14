@@ -58,12 +58,29 @@ Tests, changelog and releases: `docs/testing-and-releasing.md`. Releases: `uv ru
 
 `site/` is the GitHub Pages site (English `index.html`, Traditional Chinese `zh-tw/index.html`, shared `style.css`), deployed by `.github/workflows/pages.yml` on push to `main`. Screenshots in `site/img/<en|zh-TW>/` come from the real app: `uv run --with playwright python tools/site/screens.py` (demo questions in `tools/site/demo.*.yaml`; needs network for `claude -p`, so run outside the sandbox). Re-run it after UI changes.
 
+## simple-ars-console (sub-project in console/)
+
+A separate, independent project for teachers who don't use a terminal. Its design, plan and decisions are in `console/docs/`. Rules (design §3):
+
+- The console depends on the core, never the other way round. Nothing in `src/simple_ars/`, `tests/`, `docs/` (outside `console/`), `site/`, `tools/` or the root `pyproject.toml` may import, mention or depend on `console/`. One exception only: the core release script leaving out commits that only touch `console/`. The core's `pyproject.toml` and `uv.lock` never change because of the console.
+- Deleting `console/` leaves the core building, installing (`pip install -e .`, `uv sync`), passing `pytest`, and releasing exactly as before.
+- All console specs, plans, decisions, manuals and tests live under `console/`. Core decisions (`docs/decisions.md`) apply to the core only; console decisions go in `console/docs/decisions.md`.
+- The console is its own project: own `pyproject.toml`, own `uv.lock`, own environment. It may refer to the core (a path dependency, public core functions, the engine as a child process), only where that is necessary or makes the design simpler. Anything new it needs from the core is a separate core commit first, written for any launcher (not naming the console), never in the same commit as console code.
+- The console has its own version, changelog and release script, and states the lowest core version it needs.
+- The Muse build (`docs/muse-space/`) keeps working unchanged with `console/` present. Nothing under `docs/muse-space/` is edited.
+- No CDNs and no front-end build step; user text rendered with `textContent` only; English or Traditional Chinese (Taiwan) only.
+
+```bash
+uv run --project console simple-ars-console
+uv run --directory console pytest
+```
+
 ## Contributors
 
 Other people send changes as pull requests from forks (CONTRIBUTING.md). Versions for other platforms live in `variants/<name>/` with their own README and maintainer (variants/README.md); they are not covered by pytest or the release script, and must not change `src/` in the same pull request. After a pull request is merged on GitHub, `git pull --rebase` on main before new work; `tools/release.py` refuses to run while GitHub's main has commits the local main lacks.
 
 ## Repo hygiene
 
-**Always commit changes when they are done, unless told not to** (Samson, 2026-12-03). One commit per finished change, with a plain-words subject (it becomes a changelog line). **Never push** unless Samson says so; the only other push is the one `tools/release.py` does when Samson runs it (it pushes `main` with every unpushed commit as its last step).
+**Always commit changes when they are done, unless told not to** (Samson, 2026-12-03). One commit per finished change, with a plain-words subject (it becomes a changelog line). **Never push** unless Samson says so; the only other push is the one `tools/release.py` does when Samson runs it (it pushes `main` with every unpushed commit as its last step). `console/tools/release.py` likewise pushes `main` and creates the console GitHub release as its last step when Samson runs it.
 
 The current `.gitignore` is a Node template. When adding code, also ignore Python artifacts, `runs/`, and `questions/*.yaml` except the samples: `questions/sample.yaml`, `sample-party.yaml`, `sample-quiz.yaml`, `sample-pop-culture.yaml`, `sample-math.yaml`, `sample-pictures.yaml`, `sample-math-ee.yaml`, `sample-classroom.yaml` (English) and their `.zh-TW.yaml` versions (design-plan §13), plus the sample pictures in `questions/figures/sample-pictures/` and `questions/figures/sample-math-ee/` (other `questions/figures/*` folders are ignored). Shared docs and English samples stay English only; Chinese goes in the zh-TW samples and site/zh-tw/.

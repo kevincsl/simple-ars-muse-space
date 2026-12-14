@@ -1,0 +1,636 @@
+"""Browser check of the console page, in English and Traditional Chinese.
+
+Runs the real console in this process on a free port with a fresh data folder and a fake AI (no network), then
+drives the page with Chromium: switch language (saved in settings.json, kept after a reload), create a set, add
+a choice question with a picture, see a check error in both languages, export, import, write a new set with the
+(fake) AI and accept it, convert an attached quiz sheet PDF (the preview shows the cut-out pictures) and accept it, change a set with AI from Question sets (and from the editor) and accept it, choose the AI in Settings (API fields, No AI, an AI that is not ready), see the no-AI
+note, start a class on the same Wi-Fi (no tunnel, no AI) and stop it,
+and take a screenshot of each area in both languages. Prints OK per step and the screenshot folder at the end.
+
+    uv run --directory console --with playwright python tools/ui_check.py
+"""
+from __future__ import annotations
+
+import json
+import re
+import socket
+import sys
+import tempfile
+import threading
+import time
+import zipfile
+from pathlib import Path
+
+import httpx
+import uvicorn
+from PIL import Image
+from playwright.sync_api import expect, sync_playwright
+
+from simple_ars_console.aidetect import AiStatus
+from simple_ars_console import sources
+from simple_ars_console.aiq import Attachment, Proposals
+from simple_ars_console.app import create_app
+from simple_ars_console.sets import SetStore
+
+AI = {"available": ["claude"]}
+
+PROPOSAL = """title: Plants review
+language: en
+questions:
+  - id: q1
+    type: choice
+    title: Where does photosynthesis happen?
+    options: [Roots, Leaves, Flowers]
+    answer: 2
+  - id: q2
+    type: text
+    title: One word for a plant cell?
+"""
+
+COMMENTED = """# A hand-written file
+title: Hand made  # with a comment
+code: "1234"
+language: en
+questions:
+  - id: q1
+    type: choice
+    title: Yes or no?
+    options: ["Yes", "No"]
+"""
+
+
+async def fake_detect(env, api=None):
+    available = list(AI["available"])
+    missing = [n for n in ("claude", "antigravity", "anthropic") if n not in available]
+    return AiStatus(chosen=available[0] if available else "none", available=available, missing=missing)
+
+
+CHANGED = PROPOSAL.replace("title: Plants review", "title: Plants review, changed") + """  - id: q3
+    type: choice
+    title: What do roots take in?
+    options: [Water, Light]
+    answer: 1
+"""
+
+
+SHEET_PROPOSAL = """title: Circuits sheet
+language: en
+questions:
+  - id: q1
+    type: choice
+    title: How many resistors are in the circuit?
+    image: figures/circuits/q1.png
+    options: ["1", "2", "3"]
+    answer: 2
+  - id: q2
+    type: choice
+    title: Which bar is tallest?
+    options:
+      - {text: "Left", image: figures/circuits/q2-a.png}
+      - {text: "Right", image: figures/circuits/q2-b.png}
+"""
+
+# The quiz sheet the check attaches: an A4 page (595 x 842 points) with a red figure and two blue bars.
+SHEET_FIGURES = {"q1": (150, 200, 350, 400), "q2-a": (100, 560, 200, 760), "q2-b": (300, 600, 400, 760)}
+
+
+def make_sheet(path: Path) -> None:
+    from PIL import ImageDraw
+    im = Image.new("RGB", (595, 842), "white")
+    d = ImageDraw.Draw(im)
+    d.text((40, 40), "Quiz sheet", fill="black")
+    d.text((40, 170), "1. How many resistors are in the circuit?", fill="black")
+    x0, y0, x1, y1 = SHEET_FIGURES["q1"]
+    d.rectangle((x0, y0, x1, y1), outline=(220, 0, 0), width=4)
+    d.line((x0 + 40, y0 + 60, x0 + 60, y0 + 48, x0 + 80, y0 + 72, x0 + 100, y0 + 60), fill=(220, 0, 0), width=4)
+    d.text((40, 520), "2. Which bar is tallest?", fill="black")
+    for key in ("q2-a", "q2-b"):
+        d.rectangle(SHEET_FIGURES[key], fill=(0, 60, 220))
+    im.save(path, format="PDF", resolution=72)
+
+
+def sheet_answer(text: str) -> dict:
+    m = re.search(r"Page 1: .*?(\d+) x (\d+) pixels", text)
+    w, h = int(m.group(1)), int(m.group(2))
+    s = h / 842
+    embed = [{"path": f"figures/circuits/{k}.png", "page": 1, "box": [round(v * s) for v in box]}
+             for k, box in SHEET_FIGURES.items()]
+    return {"summary": "Two questions from the sheet, with their figures cut out.", "proposal_yaml": SHEET_PROPOSAL,
+            "embed": embed}
+
+
+def fake_call_ai(text, attachments):
+    time.sleep(0.5)
+    if attachments and "Convert this quiz sheet" in text:
+        return sheet_answer(text)
+    if "Mode: modify" in text:
+        return {"summary": "Added a question about roots.", "proposal_yaml": CHANGED, "embed": []}
+    return {"summary": "Two questions about plants.", "proposal_yaml": PROPOSAL, "embed": []}
+
+
+fake_call_ai.supports_attachments = True
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class Steps:
+    def __init__(self, shots: Path):
+        self.shots = shots
+        self.n = 0
+
+    def ok(self, text: str) -> None:
+        self.n += 1
+        print(f"OK   {self.n:2d} {text}", flush=True)
+
+    def shot(self, page, name: str) -> None:
+        page.screenshot(path=str(self.shots / f"{name}.png"), full_page=True)
+
+    def shot_of(self, locator, name: str) -> None:
+        locator.screenshot(path=str(self.shots / f"{name}.png"))
+
+
+def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store: SetStore) -> None:
+
+    def lang(code: str) -> None:
+        page.select_option("#language", code)
+        expect(page.locator("html")).to_have_attribute("lang", code)
+
+    def area(name: str) -> None:
+        page.click(f'nav.tabs button[data-area="{name}"]')
+        expect(page.locator("#area")).to_have_attribute("data-area", name)
+
+    # -- language -------------------------------------------------------------------------------------------
+    page.goto(base + "/")
+    expect(page.locator("h1")).to_have_text("simple-ars console")
+    expect(page.locator("html")).to_have_attribute("lang", "en")
+    steps.ok("page opens in English (browser language en-US, nothing saved yet)")
+    lang("zh-TW")
+    expect(page.locator("h1")).to_have_text("simple-ars 主控台")
+    saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
+    assert saved["ui_language"] == "zh-TW", saved
+    page.reload()
+    expect(page.locator("html")).to_have_attribute("lang", "zh-TW")
+    expect(page.locator("h1")).to_have_text("simple-ars 主控台")
+    steps.ok("language menu: 繁體中文 saved in settings.json and kept after a reload")
+    lang("en")
+    assert json.loads((data / "settings.json").read_text(encoding="utf-8"))["ui_language"] == "en"
+    steps.ok("language menu: back to English")
+
+    # -- create a set and add a choice question with a picture -------------------------------------------------
+    page.fill("#new-set-title", "Week 1 review")
+    page.click("#new-set-create")
+    expect(page.locator("#editor-save")).to_be_visible()
+    stem = "week-1-review"
+    assert store.yaml_path(stem).is_file()
+    steps.ok("create a set: the editor opens")
+
+    picture = scratch / "planet.png"
+    Image.new("RGB", (120, 80), (40, 90, 160)).save(picture)
+    page.click("#add-choice")
+    card = page.locator(".question").last
+    card.locator('[data-key="title"]').fill("Which planet is the largest?")
+    card.locator('[data-key="option"]').nth(0).fill("Jupiter")
+    card.locator('[data-key="option"]').nth(1).fill("Mars")
+    card.locator(':scope > [data-picture="image"] [data-key="image-file"]').set_input_files(str(picture))
+    card = page.locator(".question").last
+    expect(card.locator(':scope > [data-picture="image"] img.thumb')).to_be_visible()
+    card.locator('select[data-key="answer"]').select_option("1")
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    saved_set = store.get(stem)
+    q = saved_set["questions"][-1]
+    assert q["image"].startswith(f"figures/{stem}/") and q["options"] == ["Jupiter", "Mars"] and q["answer"] == 1, q
+    assert (store.yaml_path(stem).parent / q["image"]).is_file()
+    expect(page.locator("#editor-check .check-title.ok")).to_be_visible()
+    steps.ok("add a choice question with a picture and a correct answer; saved and checked")
+
+    card = page.locator(".question").last
+    card.locator('[data-option="1"] [data-act="option-up"]').click()
+    card = page.locator(".question").last
+    expect(card.locator('select[data-key="answer"]')).to_have_value("2")
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    q = store.get(stem)["questions"][-1]
+    assert q["options"] == ["Mars", "Jupiter"] and q["answer"] == 2, q
+    page.locator(".question").last.locator('[data-option="1"] [data-act="option-up"]').click()
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    q = store.get(stem)["questions"][-1]
+    assert q["options"] == ["Jupiter", "Mars"] and q["answer"] == 1, q
+    steps.ok("moving an option up keeps the correct answer on the same option")
+
+    # -- a check error, in both languages ----------------------------------------------------------------
+    page.locator('#set-fields [data-key="code"]').fill("12")
+    errors = page.locator("#editor-check .check-list.errors")
+    expect(errors).to_contain_text("code: must be exactly 4 digits")
+    expect(page.locator("#editor-status")).to_have_text("Unsaved changes")
+    steps.shot(page, "editor-error-en")
+    lang("zh-TW")
+    expect(page.locator("#editor-check .check-title.bad")).to_contain_text("錯誤")
+    expect(errors).to_contain_text("加入代碼必須剛好是 4 位數字")
+    steps.shot(page, "editor-error-zh-TW")
+    steps.ok("check error shown live in English, and with a Traditional Chinese line")
+    lang("en")
+    page.locator('#set-fields [data-key="code"]').fill("1234")
+    expect(page.locator("#editor-check .check-title.ok")).to_be_visible()
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    assert store.get(stem)["code"] == "1234"
+    steps.ok("error fixed: check is clean again and the code is saved as text")
+    expect(page.locator("#editor-check .check-pictures")).to_contain_text("every phone downloads these")
+    lang("zh-TW")
+    expect(page.locator("#editor-check .check-pictures .engine-zh")).to_contain_text("每支手機上課時都會下載")
+    lang("en")
+    steps.ok("the pictures line of the check has a Traditional Chinese line")
+    page.click("#editor-back")
+    expect(page.locator("#sets-list table")).to_be_visible()
+
+    # -- export and import -------------------------------------------------------------------------------
+    row = page.locator(f'tr[data-stem="{stem}"]')
+    with page.expect_download() as info:
+        row.locator('[data-act="export"]').click()
+    exported = scratch / info.value.suggested_filename
+    info.value.save_as(exported)
+    assert exported.suffix == ".zip", exported
+    with zipfile.ZipFile(exported) as z:
+        names = z.namelist()
+    assert any(n.endswith(".yaml") for n in names) and any(n.endswith(".png") for n in names), names
+    steps.ok(f"export downloads {exported.name} with the YAML and the picture")
+    row.locator('[data-act="save-export"]').click()
+    expect(page.locator("#sets-message")).to_contain_text("exports folder")
+    assert list((data / "exports").glob("*.zip"))
+    steps.ok("save export writes the zip to the exports folder")
+
+    hand = scratch / "hand-made.yaml"
+    hand.write_text(COMMENTED, encoding="utf-8")
+    page.set_input_files("#import-file", str(hand))
+    expect(page.locator("#sets-message")).to_contain_text('Imported "Hand made"')
+    expect(page.locator("#sets-message")).to_contain_text("not kept once you edit")
+    lang("zh-TW")
+    expect(page.locator("#sets-message")).to_contain_text("已匯入「Hand made」")
+    expect(page.locator("#sets-message")).to_contain_text("註解不會保留")
+    lang("en")
+    expect(page.locator("#sets-message")).to_contain_text('Imported "Hand made"')
+    steps.ok("the import notice follows the language menu")
+    page.set_input_files("#import-file", str(exported))
+    expect(page.locator("#sets-message")).to_contain_text('Imported "Week 1 review"')
+    expect(page.locator("#sets-list tbody tr")).to_have_count(3)
+    steps.ok("import a hand-written file (comments note shown) and the exported zip")
+    steps.shot(page, "sets-en")
+
+    # -- AI ----------------------------------------------------------------------------------------------
+    area("ai")
+    expect(page.locator("#ai-in-use")).to_contain_text("Claude Code")
+    expect(page.locator("#ai-mode")).to_have_count(0)
+    expect(page.locator("#ai-target")).to_have_count(0)
+    expect(page.locator("#ai-new-only")).to_contain_text("This makes a new set.")
+    steps.ok("Write with AI: no What to do menu; it says it makes a new set")
+    page.fill("#ai-prompt", "A short review of plants")
+    page.click("#ai-send")
+    expect(page.locator("#ai-preview")).to_contain_text("Where does photosynthesis happen?", timeout=20000)
+    expect(page.locator("#ai-preview")).to_contain_text("One word for a plant cell?")
+    expect(page.locator("#ai-preview li.correct")).to_contain_text("Leaves")
+    steps.shot(page, "ai-proposal-en")
+    page.click("#ai-accept")
+    expect(page.locator("#ai-proposal")).to_contain_text('Saved as "Plants review"')
+    assert any(s.title == "Plants review" for s in store.list())
+    steps.ok("AI proposal: preview of every question, accepted as a new set")
+    page.get_by_role("button", name="Write another").click()
+    expect(page.locator("#ai-prompt")).to_be_visible()
+
+    # -- change a set with AI, from Question sets -----------------------------------------------------------
+    plants = next(s.stem for s in store.list() if s.title == "Plants review")
+    area("sets")
+    row = page.locator(f'tr[data-stem="{plants}"]')
+    expect(row.locator('[data-act="change-ai"]')).to_have_text("Change with AI")
+    expect(page.locator('[data-act="change-ai"]')).to_have_count(4)
+    steps.ok("Question sets: each row has Change with AI right after Edit while an AI is ready")
+    row.locator('[data-act="change-ai"]').click()
+    expect(page.locator("#change-card")).to_be_visible()
+    expect(page.locator("#area h2").first).to_have_text('Change "Plants review" with AI')
+    expect(page.locator("#change-card [data-key=attachments]")).to_be_visible()
+    steps.shot(page, "change-en")
+    lang("zh-TW")
+    expect(page.locator("#area h2").first).to_have_text("用 AI 修改「Plants review」")
+    expect(page.locator("#change-card")).to_contain_text("要怎麼修改？")
+    steps.shot(page, "change-zh-TW")
+    lang("en")
+    page.fill("#change-prompt", "Add a question about roots")
+    page.click("#change-send")
+    expect(page.locator("#ai-preview")).to_contain_text("What do roots take in?", timeout=20000)
+    expect(page.locator("#ai-preview")).to_contain_text("Added a question about roots.")
+    expect(page.locator("#ai-accept")).to_have_text('Accept: save over "Plants review"')
+    preview_box = page.locator("#ai-preview").bounding_box()
+    decide_box = page.locator("#ai-decide").bounding_box()
+    assert decide_box["y"] > preview_box["y"] + preview_box["height"] - 1, (preview_box, decide_box)  # Accept/Reject below the proposal
+    steps.shot(page, "change-proposal-en")
+    lang("zh-TW")
+    expect(page.locator("#ai-accept")).to_have_text("接受：覆蓋「Plants review」")
+    steps.shot(page, "change-proposal-zh-TW")
+    lang("en")
+    steps.ok("Change with AI: the request is sent with the fake AI and the preview shows the changed set")
+
+    area("ai")
+    expect(page.locator("#ai-elsewhere")).to_contain_text('A change to "Plants review" is being prepared in Question sets.')
+    expect(page.locator("#ai-prompt")).to_have_count(0)
+    page.click("#ai-go-sets")
+    expect(page.locator("#ai-accept")).to_be_visible()
+    steps.ok("Write with AI shows that a change is being prepared in Question sets, with a button to go there")
+
+    before = store.yaml_path(plants).read_text(encoding="utf-8")
+    page.click("#ai-accept")
+    expect(page.locator("#sets-message")).to_contain_text('"Plants review, changed" was changed.')
+    expect(page.locator("#sets-list table")).to_be_visible()
+    after = store.yaml_path(plants).read_text(encoding="utf-8")
+    assert after != before and "What do roots take in?" in after, after
+    backups = list((data / "backups" / plants).glob("*.yaml"))
+    assert backups and any(b.read_text(encoding="utf-8") == before for b in backups), backups
+    page.click("#sets-open-editor")
+    expect(page.locator("#editor-save")).to_be_visible()
+    steps.ok("Accept saves over the set (file on disk changed, backup kept); back to the list with Open in the editor")
+
+    expect(page.locator("#editor-change-ai")).to_have_text("Change with AI")
+    page.locator('#set-fields [data-key="subtitle"]').fill("Unsaved words")
+    page.click("#editor-change-ai")
+    expect(page.locator(".toolbar .confirm")).to_contain_text("Leave without saving?")
+    page.locator(".toolbar .confirm button.danger").click()
+    expect(page.locator("#change-prompt")).to_be_visible()
+    assert "Unsaved words" not in store.yaml_path(plants).read_text(encoding="utf-8")
+    page.click("#change-back")
+    expect(page.locator("#sets-list table")).to_be_visible()
+    steps.ok("the editor's Change with AI asks first about unsaved changes, then opens the change view")
+    store.lock(plants)  # what a running class does
+    expect(page.locator(f'tr[data-stem="{plants}"] .tag')).to_be_visible(timeout=20000)
+    expect(page.locator(f'tr[data-stem="{plants}"] [data-act="change-ai"]')).to_have_count(0)
+    store.unlock(plants)
+    expect(page.locator(f'tr[data-stem="{plants}"] [data-act="change-ai"]')).to_have_count(1, timeout=20000)
+    steps.ok("a set a class is using has no Change with AI")
+
+    # -- convert a quiz sheet (PDF) with pictures cut out ---------------------------------------------------
+    sheet = scratch / "quiz-sheet.pdf"
+    make_sheet(sheet)
+    area("ai")
+    expect(page.locator("#area")).to_contain_text("Up to 4 files: PDF or pictures (PNG, JPEG, HEIC and others).")
+    page.set_input_files("#area [data-key=attachments]", str(sheet))
+    expect(page.locator("#area .attachments li")).to_contain_text("quiz-sheet.pdf")
+    page.fill("#ai-prompt", "Convert this quiz sheet into a question set.")
+    page.click("#ai-send")
+    expect(page.locator("#ai-preview")).to_contain_text("How many resistors are in the circuit?", timeout=20000)
+    pics = page.locator("#ai-preview img")
+    expect(pics).to_have_count(3)
+    for i in range(3):
+        expect(pics.nth(i)).to_have_js_property("complete", True)
+        assert pics.nth(i).evaluate("img => img.naturalWidth") > 0, i
+    first = page.locator("#ai-preview img.preview-picture")
+    assert first.get_attribute("src").startswith("/api/ai/proposal/picture?path=figures%2Fcircuits%2Fq1.png")
+    expect(page.locator("#ai-preview img.preview-option-picture")).to_have_count(2)
+    steps.shot(page, "ai-sheet-pictures-en")
+    lang("zh-TW")
+    expect(page.locator("#area")).to_contain_text("最多 4 個檔案：PDF 或圖片（PNG、JPEG、HEIC 等）。")
+    expect(page.locator("#ai-preview img")).to_have_count(3)
+    steps.shot(page, "ai-sheet-pictures-zh-TW")
+    lang("en")
+    steps.ok("a quiz sheet PDF: the preview shows each cut-out picture next to its question and options")
+    page.click("#ai-accept")
+    expect(page.locator("#ai-proposal")).to_contain_text('Saved as "Circuits sheet"')
+    stem = next(s.stem for s in store.list() if s.title == "Circuits sheet")
+    saved = store.get(stem)
+    folder = store.yaml_path(stem).parent
+    q1 = Image.open(folder / saved["questions"][0]["image"])
+    (src,) = sources.prepare([Attachment("quiz-sheet.pdf", "application/pdf", sheet.read_bytes())])
+    side = (200 * src.height / 842 + 2 * sources.margin(src.width, src.height)) * src.full_width / src.width
+    assert abs(q1.width - side) <= 4 and abs(q1.height - side) <= 4, (q1.size, side)
+    for opt in saved["questions"][1]["options"]:
+        assert (folder / opt["image"]).is_file() and opt["image"].startswith(f"figures/{stem}/")
+    assert store.check(stem).ok
+    steps.ok(f"Accept saves the cut-out pictures ({q1.width} x {q1.height} for question 1) and the set points to them")
+    page.get_by_role("button", name="Write another").click()
+    expect(page.locator("#ai-prompt")).to_be_visible()
+
+    # -- Settings: choose the AI -------------------------------------------------------------------------
+    area("settings")
+    card = page.locator("#settings-ai")
+    for value in ("claude", "antigravity", "api", "none"):
+        expect(card.locator(f'input[data-ai="{value}"]')).to_be_visible()
+    expect(card.locator('input[data-ai="claude"]')).to_be_checked()
+    expect(card).to_contain_text("Claude Code (recommended) (chosen automatically)")
+    expect(card.locator('[data-ai-status="claude"]')).to_have_text("Ready")
+    expect(card.locator('[data-ai-status="antigravity"]')).to_have_text("Not found on this computer")
+    expect(card.locator('[data-ai-status="api"]')).to_have_text("Not set up")
+    expect(card.locator('[data-env="api_key"]')).to_have_count(0)
+    steps.ok("settings: the four AI choices, Claude Code chosen automatically, a status for each")
+    steps.shot_of(card, "settings-ai-en")
+    lang("zh-TW")
+    expect(card).to_contain_text("Claude Code（建議）（自動選擇）")
+    expect(card.locator('[data-ai-status="antigravity"]')).to_have_text("這台電腦上找不到")
+    steps.shot_of(card, "settings-ai-zh-TW")
+    lang("en")
+
+    card.locator('input[data-ai="api"]').check()
+    expect(card.locator("#ai-api")).to_be_visible()
+    expect(card.locator('input[data-service="anthropic"]')).to_be_checked()
+    expect(card.locator('[data-env="api_key"]')).to_be_visible()
+    expect(card.locator('[data-env="base_url"]')).to_have_count(0)
+    card.locator('input[data-service="openai"]').check()
+    expect(card.locator('[data-env="base_url"]')).to_be_visible()
+    expect(card.locator('[data-env="reasoning_effort"]')).to_be_visible()
+    steps.shot_of(card, "settings-ai-api-en")
+    card.locator('input[data-service="anthropic"]').check()
+    expect(card.locator('[data-env="base_url"]')).to_have_count(0)
+    steps.ok("settings: API key shows its fields; the address only for an OpenAI-compatible service")
+
+    card.locator('input[data-ai="none"]').check()
+    expect(card.locator("#ai-api")).to_have_count(0)
+    page.click("#ai-save")
+    expect(page.locator("#ai-settings-message")).to_contain_text("Saved.")
+    assert json.loads((data / "settings.json").read_text(encoding="utf-8"))["ai"] == "none"
+    area("ai")
+    expect(page.locator("#ai-in-use")).to_have_text("AI is off.")
+    expect(page.locator("#no-ai")).to_contain_text("AI is off. Choose an AI in Settings")
+    area("sets")
+    expect(page.locator("#sets-list table")).to_be_visible()
+    expect(page.locator('[data-act="change-ai"]')).to_have_count(0)
+    steps.ok("settings: No AI saved; the AI area shows the no-AI note and Question sets has no Change with AI")
+
+    area("settings")
+    page.locator('#settings-ai input[data-ai="antigravity"]').check()
+    page.click("#ai-save")
+    not_ready = "Gemini (Antigravity) is chosen but not ready on this computer. AI question writing is off until it is."
+    expect(page.locator("#settings-ai-not-ready")).to_have_text(not_ready)
+    expect(page.locator('#settings-ai input[data-ai="antigravity"]')).to_be_checked()
+    expect(page.locator("#settings-ai")).not_to_contain_text("(chosen automatically)")
+    area("ai")
+    expect(page.locator("#ai-in-use")).to_have_text(not_ready)
+    expect(page.locator("#no-ai")).to_contain_text(not_ready)
+    lang("zh-TW")
+    expect(page.locator("#ai-in-use")).to_have_text("已選擇 Gemini（Antigravity），但這台電腦上還不能使用。在它可以使用之前，AI 出題會關閉。")
+    expect(page.locator("#ai-status button")).to_have_count(0)
+    lang("en")
+    area("settings")
+    expect(page.locator("#settings-ai")).to_be_visible()
+    steps.shot_of(page.locator("#settings-ai"), "settings-ai-not-ready-en")
+    steps.ok("a chosen AI that is not ready is not replaced: the note on Settings and the AI area (no buttons there)")
+
+    page.locator('#settings-ai input[data-ai="claude"]').check()
+    page.click("#ai-save")
+    area("ai")
+    expect(page.locator("#ai-in-use")).to_contain_text("Claude Code")
+    steps.ok("settings: Claude Code chosen again and in use")
+    r = httpx.post(base + "/api/settings", json={"ai": None}, headers={"X-Console": "1"})
+    assert r.status_code == 200, r.text  # back to automatic for the steps below
+    page.reload()
+    area("ai")
+
+    AI["available"] = []
+    area("settings")
+    page.click("#settings-ai-check")
+    page.click("#settings-ai-help")
+    expect(page.locator("#settings-help")).to_contain_text("Claude Code (recommended)")
+    area("ai")
+    expect(page.locator("#no-ai")).to_contain_text("AI question writing needs an AI on this computer.", timeout=20000)
+    expect(page.locator("#no-ai")).to_contain_text("Choose or set up an AI under AI in Settings.")
+    expect(page.locator("#no-ai")).to_contain_text("make-ars-questions skill in claude.ai")
+    expect(page.locator("#no-ai button")).to_have_count(0)
+    steps.shot(page, "ai-none-en")
+    steps.ok("no AI: Check again and How to add an AI in Settings; the AI area shows the note without buttons")
+
+    # -- class: same Wi-Fi, no AI --------------------------------------------------------------------------
+    area("settings")
+    page.check('input[data-tunnel="none"]')
+    page.click("#tunnel-save")
+    expect(page.locator("#tunnel-message")).to_contain_text("Saved.")
+    assert json.loads((data / "settings.json").read_text(encoding="utf-8"))["tunnel"] == "none"
+    steps.ok("settings: same Wi-Fi only saved")
+
+    # -- support logs ----------------------------------------------------------------------------------------
+    page.click("#support-logs")
+    expect(page.locator("#support-path")).to_contain_text("support-logs-")
+    zips = list((data / "exports").glob("support-logs-*.zip"))
+    assert len(zips) == 1, zips
+    expect(page.locator("#support-path")).to_contain_text(str(zips[0]))
+    with zipfile.ZipFile(zips[0]) as z:
+        assert "about.txt" in z.namelist() and "console.log" in z.namelist(), z.namelist()
+    expect(page.locator("#support-open")).to_be_visible()
+    steps.ok("settings: Save logs for support makes a zip in the exports folder and shows its path and Open folder")
+
+    area("class")
+    page.select_option("#class-set", stem)
+    page.click("#class-start")
+    expect(page.locator("#class-running")).to_be_visible(timeout=90000)
+    presenter = page.locator("#link-presenter input").input_value()
+    audience = page.locator("#link-audience input").input_value()
+    assert presenter.startswith("http") and "key=" in presenter, presenter
+    assert audience.startswith("http"), audience
+    expect(page.locator("#class-running")).to_contain_text("None")  # AI in use
+    expect(page.locator("#class-elapsed")).not_to_have_text("")
+    steps.ok("class started: presenter and student links, AI in use, time since start")
+    with context.expect_page() as popup_info:
+        page.click("#class-open-presenter")
+    popup = popup_info.value
+    popup.wait_for_load_state()
+    assert popup.url.startswith(presenter.split("?")[0]), popup.url
+    popup.get_by_role("button", name=re.compile("Next")).first.click()  # question 1, and a vote to save
+    popup.get_by_role("button", name=re.compile("Start")).first.click()
+    popup.wait_for_timeout(1500)
+    popup.close()
+    steps.ok("Open presenter page opens the engine's presenter page (a vote started on question 1)")
+    with context.expect_page() as popup_info:
+        page.click("#class-phone-qr")
+    popup = popup_info.value
+    popup.wait_for_load_state()
+    assert "/present/qr" in popup.url and "key=" not in popup.url, popup.url  # 1.7.0 drops the key from the address bar
+    expect(popup.locator(".qr svg")).to_be_visible()
+    popup.close()
+    steps.ok("Run the class from my phone opens the engine's QR page for the presenter page")
+    page.locator("#link-audience button").click()
+    expect(page.locator("#link-audience button")).to_have_text("Copied")
+    steps.ok("Copy copies the student link")
+    steps.shot(page, "class-running-en")
+    lang("zh-TW")
+    expect(page.locator("#class-open-presenter")).to_have_text("開啟簡報者頁面")
+    steps.shot(page, "class-running-zh-TW")
+    lang("en")
+    page.click("#class-stop")
+    page.locator("#class-running .confirm button.danger").click()
+    expect(page.locator("#class-results")).to_be_visible(timeout=180000)
+    expect(page.locator("#open-results")).to_be_visible()
+    status = httpx.get(base + "/api/state").json()["class"]
+    assert status["state"] == "finished" and status["results"]["run_dir"] and status["results"]["zip"], status
+    assert status["results"]["report"] or status["results"]["report_error"], status
+    steps.ok("class stopped: results with Open results folder" + (" and Open report" if status["results"]["report"] else ""))
+    steps.shot(page, "class-finished-en")
+
+    # -- about ---------------------------------------------------------------------------------------------
+    area("about")
+    from simple_ars_console import __version__ as console_version
+    expect(page.locator("#about-console-version")).to_have_text(console_version)
+    expect(page.locator("#about-core-version")).not_to_have_text("")
+    expect(page.locator("#about-repo")).to_have_attribute("href", "https://github.com/samsonchen/simple-ars")
+    expect(page.locator("#about")).to_contain_text("Samson Chen")
+    expect(page.locator("#about")).not_to_contain_text("null")
+    lang("zh-TW")
+    expect(page.locator("#about-site")).to_have_attribute("href", "https://samsonchen.github.io/simple-ars/zh-tw/")
+    lang("en")
+    steps.ok("About: what it is, the author, the source code, the website and both versions")
+
+    # -- every area in both languages ----------------------------------------------------------------------
+    for code in ("en", "zh-TW"):
+        lang(code)
+        for name in ("sets", "ai", "class", "settings", "about"):
+            area(name)
+            steps.shot(page, f"area-{name}-{code}")
+    steps.ok("screenshots of every area in English and Traditional Chinese")
+
+
+def main() -> int:
+    scratch = Path(tempfile.mkdtemp(prefix="console-ui-check-"))
+    data = scratch / "data"
+    data.mkdir()
+    shots = scratch / "shots"
+    shots.mkdir()
+    port = free_port()
+    base = f"http://127.0.0.1:{port}"
+    store = SetStore(data)
+    app = create_app(data, detect=fake_detect, proposals=Proposals(store, fake_call_ai), port=port)
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    for _ in range(100):
+        try:
+            if httpx.get(base + "/api/healthz", timeout=1).status_code == 200:
+                break
+        except httpx.HTTPError:
+            time.sleep(0.1)
+    steps = Steps(shots)
+    failed = False
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        context = browser.new_context(locale="en-US", viewport={"width": 1280, "height": 900}, accept_downloads=True)
+        context.grant_permissions(["clipboard-read", "clipboard-write"], origin=base)
+        page = context.new_page()
+        problems: list[str] = []
+        page.on("pageerror", lambda e: problems.append(str(e)))
+        try:
+            run(page, base, data, scratch, steps, context, store)  # the app's own store (locks live in it)
+            if problems:
+                raise AssertionError("errors in the page: " + "; ".join(problems))
+        except Exception as e:
+            failed = True
+            page.screenshot(path=str(shots / "FAILED.png"), full_page=True)
+            print(f"FAIL after step {steps.n}: {type(e).__name__}: {e}", flush=True)
+        finally:
+            browser.close()
+    app.state.console.classrun.shutdown()
+    server.should_exit = True
+    thread.join(timeout=10)
+    print(f"Screenshots: {shots}")
+    print("FAILED" if failed else "ALL STEPS OK")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

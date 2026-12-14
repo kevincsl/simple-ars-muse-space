@@ -2,7 +2,17 @@
 
 ## Unreleased
 
-- The console pages and docs now say "audience" instead of "guest" or "student", for example "Audience link" and "How the audience joins".
+## 1.1.1 (2026-12-15)
+
+### Changed
+- Console pages and docs now say "audience" instead of "guest" or "student". For example, you will see "Audience link" and "How the audience joins".
+
+<details>
+<summary>All commits (1)</summary>
+
+- Console pages and docs say "audience" instead of "guest" or "student" (f943d8c)
+
+</details>
 
 ## 1.1.0 (2026-12-15)
 

@@ -42,7 +42,7 @@ Claude Code (or Antigravity) is optional. It runs only on the presenter's laptop
 
 - **Multiple-choice polls work exactly the same.**
 - **Text questions still work**, with a plain word cloud. What you don't get:
-  - **Grouping of similar answers.** Only identical answers merge (ignoring case and extra spaces), so "coding", "writing code" and "寫程式" stay three separate words.
+  - **Grouping of similar answers.** Only identical answers merge (ignoring case and extra spaces), so "coding", "writing code" and "programar" stay three separate words.
   - **The themes list** beside the cloud.
   - **Automatic hiding of abusive answers.** Every answer can reach the projector.
   - **Sorting the revealed answers** (`sort_answers`). They stay in the order they came in.

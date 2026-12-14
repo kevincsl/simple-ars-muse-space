@@ -351,7 +351,7 @@ Write `time_limit` with two numbers, `time_limit: [5, 20]`: seconds to read (0 t
 ### Text questions
 
 - The word cloud first shows answers as typed. After Claude groups them (usually 5–15 seconds), the cloud switches to grouped words, and the list on the right shows themes with counts. A small "Grouping…" label shows while Claude is working.
-- Words keep the audience's own language. A group that merged answers in different languages is drawn with each wording on its own line inside a circle, e.g. "cooking" over "燒飯".
+- Words keep the audience's own language. A group that merged answers in different languages is drawn with each wording on its own line inside a circle, e.g. "cooking" over "cocinar".
 - Click a word or circle to hide it from the projector. A "Hidden: … ✕" chip appears below the cloud; click it to bring the word back.
 - Answers that are abusive, hateful, sexual, or aimed at a person are hidden automatically.
 - After Stop Vote, **Show answers** lists every answer as typed. Automatically hidden ones are under "Hidden (n)". This is on the projector too, so check before you click it.

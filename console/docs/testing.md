@@ -60,5 +60,5 @@ Use a clean Windows user account or machine without uv.
 ## Before releasing
 
 - Order: release the core first (it brings the start line, the stop signals and `--ai none`), then the console.
-  `MIN_CORE_VERSION` in `console/src/simple_ars_console/__init__.py` is 1.7.2: until the core release, a console
+  `MIN_CORE_VERSION` in `console/src/simple_ars_console/__init__.py` is 1.8.0: until the core release, a console
   run from the repo shows its "core too old" notice.

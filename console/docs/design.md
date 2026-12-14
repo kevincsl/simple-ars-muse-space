@@ -127,8 +127,8 @@ The core wheel still contains only `src/simple_ars`.
 - The editor works on a form model and writes YAML. Comments in an imported, hand-written file are not kept
   once the set is edited in the console; the console says so on import when the file has comments.
 - Before every change the previous YAML goes to `backups/<stem>/<timestamp>.yaml`; keep the newest 20 per set.
-- Every question-file key the core supports is editable (the list: choice/text/scoreboard,
-  subtitles, code, language, audience, name check, theme, logo, hide results, sort answers, answers,
+- Every question-file key the core supports is editable (the list: choice/text/scoreboard/info page,
+  select-all, subtitles, code, language, audience, name check, theme, logo, hide results, sort answers, answers,
   time limits and quick-fire, math, pictures). A key the editor doesn't know yet is kept as is and shown as
   "set in the file".
 

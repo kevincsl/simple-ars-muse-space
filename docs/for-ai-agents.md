@@ -168,7 +168,7 @@ simple-ars 1.6.0 is available (you have 1.5.1). To update (not during a talk): r
 
 ## Other things a launcher should know
 
-- **Presenter key.** The presenter page is `/present?key=<key>`, printed in the terminal on the `Presenter:` and `Presenter Remote:` lines. Treat the key as a secret. The self-test endpoints never need it.
+- **Presenter key.** The presenter page is `/present?key=<key>`, printed in the terminal on the `Presenter:` and `Presenter Remote:` lines. Treat the key as a secret. With a public address the next line is `Presenter Remote QR: http://localhost:<port>/present/qr?key=<key>` (printed again after a Quick Tunnel restart): a page with a large QR code of the current `Presenter Remote` link, for scanning with a phone. It needs the same key (403 without it) and is also served at the public address: take the `Presenter Remote` link and change `/present` to `/present/qr`. Hold this line back like the other key lines until the links are published, and never show the page on the projector. Without a public address the page says so instead of showing a code. The self-test endpoints never need it.
 - **Audience link.** The `Audience:` line in the terminal is the link to show or turn into a QR code (`<base>/join?code=<session code>`). simple-ars also serves that QR code itself at `/qr/home.svg`.
 - **Ready line.** `simple-ars <version> (<date>) ready` is printed once the server is up and, with the Quick Tunnel, after the tunnel passed its test. The addresses follow on the next lines.
 - **Check a question file without starting anything.** `uv run simple-ars --check FILE` prints an `OK:` line (plus warnings) and exits 0, or prints errors and exits 2.

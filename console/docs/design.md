@@ -160,7 +160,7 @@ options.
 
 ### 6.3 AI proposals (`aiq.py`)
 
-The flow: prompt + up to 4 pictures/PDFs → a proposal (summary + full set) → preview every
+The flow: prompt + up to 4 PDFs or pictures → a proposal (summary + full set) → preview every
 question → Accept / Reject, or send another prompt to revise (round after round); create mode or modify mode
 with a target set, fixed for the whole proposal. Where each mode starts (C7, added 2026-12-14 (Samson)):
 
@@ -183,6 +183,39 @@ Rules come from
 sent back to the AI with the errors (up to 2 retries) before it is shown. Nothing changes until Accept.
 With Claude Code: Sonnet, attachments supported. With other AIs: text only unless the runner supports
 images; the console says so instead of failing. The proposal language follows the set's language.
+
+Attachments and quiz sheets (C8, added 2026-12-14 (Samson)):
+
+- Formats: PDF, PNG, JPEG, WebP, GIF, BMP, TIFF and HEIC/HEIF, sniffed from the content (the name does not
+  count). Word, PowerPoint and any other file are refused with "Save it as PDF first, then attach it."
+  (`needs_pdf`). Limits: 4 files, 20 MB each (120 MB per request), at most 20 pages in one PDF and 30 pages in
+  all (`too_many_pages`). Attachments still need Claude Code.
+- Source pages (`sources.py`): before the AI call every attachment becomes numbered pages (1, 2, ...). A PDF
+  page is rendered with pypdfium2 at about 200 dpi (long side at most 2400 px) and keeps its text; a picture is
+  turned upright by its EXIF turn, made RGB, and kept as PNG (JPEG for photos: JPEG and HEIC sources), long
+  side at most 2000 px. Each page keeps two copies: the sharp one, and the one the AI sees, shrunk only as far
+  as needed for Claude to read it as is (long side at most 2576 px and at most 4784 tiles of 28 x 28 px), so
+  the pixels the AI names are the pixels of the picture it saw. The AI gets the page pictures (never the
+  original files), each after a line "Page N (file F, page P, W x H pixels):", and the prompt lists every page
+  with its size, origin and (for PDF pages) its text.
+- Crop embeds: the answer's `embed` items are `{"path", "page", "box"}`; `box` is `[x0, y0, x1, y1]` in
+  pixels of the AI's copy (origin top left), or null for the whole page. The console orders the corners, refuses
+  a box that is outside the page or smaller than 24 px (a check error the AI is asked to fix, like the other
+  errors), clamps it to the page, adds a margin (2 % of the page's long side, at least 8 px) and cuts that part
+  from the sharp copy as PNG (JPEG for photo pages). On each side the margin stops 3 px before other ink it
+  meets (nearby text, an answer mark), unless the box's own edge has ink (the figure goes on past the box);
+  then the whole margin is kept. The paths follow the usual picture rules
+  (`figures/<stem>/...`), and only pictures the YAML uses are saved on Accept.
+- The prompt asks for one question per sheet question in order (or only the questions the teacher picks),
+  with the text and options typed, and one crop per figure (one per option when the options are figures)
+  holding only the figure with its own labels: never the answer mark, the question number or text, the
+  option labels, nearby questions or page edges; logos and decorations are left out.
+- Revise keeps the pages of earlier rounds (new attachments continue the numbering), so "the picture for
+  question 2 cuts off the battery" works without attaching again. The pages live in memory in `Proposals` and
+  are dropped on Accept, Reject or a new start.
+- The preview shows each picture next to its question or option: pending crops through
+  `GET /api/ai/proposal/picture?path=...` (only the current proposal's own pictures), pictures a changed set
+  already has through the set's picture route.
 
 ### 6.4 Class run (`classrun.py`)
 

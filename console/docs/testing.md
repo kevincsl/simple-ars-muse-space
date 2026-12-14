@@ -17,7 +17,14 @@ The core test `test_stop_signals_windows` (in `tests/test_cli.py`) checks that t
 These need the network (Quick Tunnel, real `claude -p`), so pytest never runs them.
 
 1. AI proposals with real Claude Code: `uv run --directory console python tools/ai_live_check.py`
-   (text, picture, modify and PDF attachments; every step prints PASS or FAIL).
+   (text, picture, modify and PDF attachments; every step prints PASS or FAIL). It first converts two quiz
+   sheets it draws itself: a 2-page PDF (five numbered questions; a red circuit and a blue bar chart as
+   figures, and a student's green answer marks next to them) and a photo-like JPEG of page 2 stored sideways
+   with an EXIF turn; then only questions 2 and 5 from the PDF. A sheet passes when every question's text and
+   options are found, each figure question has a picture and no other picture is made, and each crop holds at
+   least 60 % of its figure's colored pixels, is at most 3 times the figure's area and holds at most 5 % of
+   the green answer mark; the crop boxes are printed.
+   `--sheet-only` runs only the sheets; `--out DIR` keeps the sheet files, the accepted sets and the crops there.
 2. A class through a Quick Tunnel: start the console with a temporary `--data-dir`, make or import a set, start
    a class, open the audience link, vote on a choice question from a phone or a script, Stop, and confirm that
    `runs/<time>/sessions.csv` and `answers.csv` exist and the PDF report (or HTML where there is no browser)

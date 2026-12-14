@@ -53,7 +53,7 @@ results: list[bool] = []
 temp_dirs: list[Path] = []
 
 
-def check(name, ok, extra=""):
+def check(name: str, ok, extra: object = "") -> None:
     results.append(bool(ok))
     print(("PASS " if ok else "FAIL ") + name + (f"  [{extra}]" if extra else ""))
 
@@ -125,6 +125,7 @@ async def desktop_like(page, name):
     check(f"{name}: side columns empty", L["sideChildren"] == 0, L["sideChildren"])
     check(f"{name}: no turn message", not L["turnVisible"])
     check(f"{name}: Next inside #stage .foot", has(L["foot"], "Next") == 1, L["foot"])
+    check(f"{name}: page not zoomed out (layout viewport = screen)", L["unzoomed"])
 
 
 async def main():

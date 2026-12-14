@@ -123,7 +123,12 @@ function fit() {
   stage.style.transform = `translate(${(w - 1280 * s) / 2}px, ${(h - 720 * s) / 2}px) scale(${s})`;
   document.body.style.setProperty("--gutter", `${Math.max(PHONE_GUTTER, (w - 1280 * s) / 2)}px`);
   refreshTurn();
-  if (mode !== placedMode) { placedMode = mode; placeFoot(); }
+  if (mode !== placedMode) {
+    placedMode = mode;
+    placeFoot();
+    // Rebuild for the new mode: list fitting and thumbnail heights run once per build. An armed Clear is lost.
+    if (S && !document.body.classList.contains("fatal")) { layoutKey = null; render(); }
+  }
 }
 addEventListener("resize", () => { fit(); if (S) update(); });
 fit();

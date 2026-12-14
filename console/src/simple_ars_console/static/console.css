@@ -191,6 +191,8 @@ table.sets .actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .option input[type="text"] { width: 100%; }
 .option .picture { margin: 4px 0 0; }
 .option .picture .field-label { font-weight: 400; color: var(--text-secondary); }
+.answer-ticks { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 4px 0; }
+.answer-ticks label { display: flex; align-items: baseline; gap: 6px; }
 .option-label { width: 1.6em; font-weight: 600; padding-top: 6px; color: var(--text-secondary); }
 
 .time { margin-top: var(--space-3); }
@@ -209,6 +211,8 @@ table.sets .actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .preview-q p { margin-bottom: 2px; }
 .preview-options { padding-left: 18px; margin: 4px 0; }
 .preview-options li.correct { font-weight: 600; }
+.page-text { border-left: 3px solid var(--border-hairline); padding-left: var(--space-3); margin: 4px 0; }
+.page-text ul { padding-left: 18px; margin: 2px 0; }
 .preview-picture { display: block; max-width: 360px; max-height: 260px; margin: 6px 0;
   border: 1px solid var(--border-hairline); background: var(--surface-slide); }
 .preview-option-picture { display: block; max-width: 200px; max-height: 150px; margin: 4px 0 8px;

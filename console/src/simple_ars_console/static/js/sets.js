@@ -1,7 +1,7 @@
 // The Sets area: the list of question sets, new set, import, export, duplicate, delete; the editor and the
 // Change with AI view open here.
 import {S, t, el, clear, put, post, errorText, message, note, failed, noteText, fileToBase64, checkBox, confirmInline, formatDate,
-        select, field, setTitle} from "./core.js";
+        select, field, setTitle, countText} from "./core.js";
 import * as editor from "./editor.js";
 import {usable, active, errorPart, attachPart, attachments, send, proposalPart} from "./proposal.js";
 
@@ -107,7 +107,7 @@ function drawList(box, list, ai) {
     return el("tr", {"data-stem": s.stem},
       el("td", {}, el("strong", {}, s.title), el("div", {class: "hint mono"}, s.stem),
          s.locked ? el("div", {class: "tag"}, t("sets.in_class")) : null),
-      el("td", {}, t("sets.n_questions", {n: s.questions})),
+      el("td", {}, countText(s)),
       el("td", {}, t("lang." + (LANGS.includes(s.language) ? s.language : "bilingual"))),
       el("td", {}, t(s.audience === "named" ? "audience.named" : "audience.anonymous")),
       el("td", {class: "hint"}, formatDate(s.modified)),

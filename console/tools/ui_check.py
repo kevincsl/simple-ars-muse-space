@@ -2,8 +2,9 @@
 
 Runs the real console in this process on a free port with a fresh data folder and a fake AI (no network), then
 drives the page with Chromium: switch language (saved in settings.json, kept after a reload), create a set, add
-a choice question with a picture, see a check error in both languages, export, import, write a new set with the
-(fake) AI and accept it, convert an attached quiz sheet PDF (the preview shows the cut-out pictures) and accept it, change a set with AI from Question sets (and from the editor) and accept it, choose the AI in Settings (API fields, No AI, an AI that is not ready), see the no-AI
+a choice question with a picture, a select-all question with two correct answers, an info page with text and one
+with a picture, see a check error in both languages, export, import, write a new set with the
+(fake) AI and accept it, preview a proposal with a select-all question and an info page, convert an attached quiz sheet PDF (the preview shows the cut-out pictures) and accept it, change a set with AI from Question sets (and from the editor) and accept it, choose the AI in Settings (API fields, No AI, an AI that is not ready), see the no-AI
 note, start a class on the same Wi-Fi (no tunnel, no AI) and stop it,
 and take a screenshot of each area in both languages. Prints OK per step and the screenshot folder at the end.
 
@@ -119,8 +120,28 @@ def sheet_answer(text: str) -> dict:
             "embed": embed}
 
 
+MIXED = """title: Break and primes
+language: en
+questions:
+  - id: q1
+    type: choice
+    title: Which numbers are prime?
+    options: ["2", "4", "5", "9"]
+    answer: [1, "5"]
+  - id: break
+    type: page
+    title: Coffee break
+    text: |-
+      Back at 10:30
+      - get a coffee
+      - stretch
+"""
+
+
 def fake_call_ai(text, attachments):
     time.sleep(0.5)
+    if "break page" in text:
+        return {"summary": "A select-all question and an info page.", "proposal_yaml": MIXED, "embed": []}
     if attachments and "Convert this quiz sheet" in text:
         return sheet_answer(text)
     if "Mode: modify" in text:
@@ -223,6 +244,113 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     assert q["options"] == ["Jupiter", "Mars"] and q["answer"] == 1, q
     steps.ok("moving an option up keeps the correct answer on the same option")
 
+    # -- a select-all question ----------------------------------------------------------------------------
+    page.click("#add-choice")
+    card = page.locator(".question").last
+    card.locator('[data-key="title"]').fill("Which numbers are prime?")
+    card.locator('[data-key="option"]').nth(0).fill("2")
+    card.locator('[data-key="option"]').nth(1).fill("4")
+    card.locator('[data-act="add-option"]').click()
+    card = page.locator(".question").last
+    card.locator('[data-key="option"]').nth(2).fill("5")
+    expect(card.locator('[data-key="answer-tick"]')).to_have_count(0)
+    card.locator('input[data-key="select"]').check()
+    card = page.locator(".question").last
+    expect(card.locator('select[data-key="answer"]')).to_have_count(0)
+    ticks = card.locator('[data-key="answer-tick"]')
+    expect(ticks).to_have_count(3)
+    ticks.nth(0).check()
+    ticks.nth(2).check()
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    q = store.get(stem)["questions"][-1]
+    assert q["select"] == "many" and q["answer"] == [1, 3] and q["options"] == ["2", "4", "5"], q
+    expect(page.locator("#editor-check .check-title.ok")).to_be_visible()
+    assert store.check(stem).ok, store.check(stem).errors
+    steps.shot_of(page.locator(".question").last, "editor-select-all-en")
+    steps.ok("select all that apply with two correct answers ticked: saved as select: many and answer: [1, 3]; check OK")
+
+    page.locator(".question").last.locator('[data-option="2"] [data-act="option-up"]').click()
+    card = page.locator(".question").last
+    expect(card.locator('[data-key="answer-tick"]').nth(1)).to_be_checked()
+    expect(card.locator('[data-key="answer-tick"]').nth(2)).not_to_be_checked()
+    card.locator('[data-option="1"] [data-act="option-remove"]').click()
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    q = store.get(stem)["questions"][-1]
+    assert q["options"] == ["2", "4"] and q["answer"] == [1], q
+    page.locator(".question").last.locator('[data-act="add-option"]').click()
+    card = page.locator(".question").last
+    card.locator('[data-key="option"]').nth(2).fill("5")
+    card.locator('[data-key="answer-tick"]').nth(2).check()
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    assert store.get(stem)["questions"][-1]["answer"] == [1, 3]
+    steps.ok("moving or removing an option keeps the ticked correct answers on their options")
+
+    page.locator(".question").last.locator('input[data-key="select"]').uncheck()
+    card = page.locator(".question").last
+    expect(card.locator('[data-note="answers-dropped"]')).to_contain_text("only the first correct answer is kept")
+    expect(card.locator('select[data-key="answer"]')).to_have_value("1")
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    q = store.get(stem)["questions"][-1]
+    assert "select" not in q and q["answer"] == 1, q
+    page.locator(".question").last.locator('input[data-key="select"]').check()
+    page.locator(".question").last.locator('[data-key="answer-tick"]').nth(2).check()
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    q = store.get(stem)["questions"][-1]
+    assert q["select"] == "many" and q["answer"] == [1, 3], q
+    steps.ok("select-all off keeps the first correct answer and says so; on again ticks two")
+
+    # -- info pages: text and picture ------------------------------------------------------------------------
+    page.click("#add-page")
+    card = page.locator(".question").last
+    expect(card.locator('select[data-key="type"]')).to_have_value("page")
+    card.locator('[data-key="title"]').fill("Coffee break")
+    card.locator('[data-key="subtitle"]').fill("Back at 10:30")
+    card.locator('textarea[data-key="text"]').fill("Before we go on:\n- get a coffee\n- stretch")
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    q = store.get(stem)["questions"][-1]
+    assert q["type"] == "page" and q["text"] == "Before we go on:\n- get a coffee\n- stretch" and "image" not in q, q
+    assert q["subtitle"] == "Back at 10:30", q
+    expect(page.locator("#editor-check .check-title.ok")).to_be_visible()
+    steps.shot_of(page.locator(".question").last, "editor-page-text-en")
+    steps.ok("an info page with text: saved as type: page with its text; check OK")
+
+    slide = scratch / "slide.png"
+    Image.new("RGB", (640, 360), (230, 200, 120)).save(slide)
+    page.click("#add-page")
+    card = page.locator(".question").last
+    card.locator('[data-key="title"]').fill("Group photo")
+    card.locator('select[data-key="page_kind"]').select_option("picture")
+    card = page.locator(".question").last
+    expect(card.locator('textarea[data-key="text"]')).to_have_count(0)
+    expect(card.locator('[data-key="subtitle"]')).to_have_count(0)
+    expect(card).to_contain_text("never sent to phones")
+    card.locator('[data-picture="image"] [data-key="image-file"]').set_input_files(str(slide))
+    card = page.locator(".question").last
+    expect(card.locator('[data-picture="image"] img.thumb')).to_be_visible()
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    q = store.get(stem)["questions"][-1]
+    assert q["type"] == "page" and q["image"].startswith(f"figures/{stem}/") and "text" not in q, q
+    assert store.check(stem).ok, store.check(stem).errors
+    expect(page.locator("#editor-check .check-title.ok")).to_be_visible()
+    expect(page.locator("#editor-check .check-pictures")).to_contain_text("Info-page pictures: 1")
+    steps.shot_of(page.locator(".question").last, "editor-page-picture-en")
+    expect(page.locator("#questions h3 .hint")).to_have_text("3 questions, 2 info pages")
+    lang("zh-TW")
+    expect(page.locator("#questions h3 .hint")).to_have_text("3 題、2 個資訊頁")
+    expect(page.locator("#editor-check .check-pictures .engine-zh")).to_have_count(2)
+    expect(page.locator('#questions select[data-key="type"]').last.locator("option:checked")).to_have_text("資訊頁")
+    steps.shot_of(page.locator(".question").last, "editor-page-picture-zh-TW")
+    steps.shot_of(page.locator(".question").nth(-3), "editor-select-all-zh-TW")
+    lang("en")
+    steps.ok("an info page with a picture: saved with image only; check OK; the count says 3 questions, 2 info pages")
+
     # -- a check error, in both languages ----------------------------------------------------------------
     page.locator('#set-fields [data-key="code"]').fill("12")
     errors = page.locator("#editor-check .check-list.errors")
@@ -243,11 +371,13 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     steps.ok("error fixed: check is clean again and the code is saved as text")
     expect(page.locator("#editor-check .check-pictures")).to_contain_text("every phone downloads these")
     lang("zh-TW")
-    expect(page.locator("#editor-check .check-pictures .engine-zh")).to_contain_text("每支手機上課時都會下載")
+    expect(page.locator("#editor-check .check-pictures .engine-zh").first).to_contain_text("每支手機上課時都會下載")
     lang("en")
     steps.ok("the pictures line of the check has a Traditional Chinese line")
     page.click("#editor-back")
     expect(page.locator("#sets-list table")).to_be_visible()
+    expect(page.locator(f'tr[data-stem="{stem}"]')).to_contain_text("3 questions, 2 info pages")
+    steps.ok("Question sets: the row counts questions and info pages apart")
 
     # -- export and import -------------------------------------------------------------------------------
     row = page.locator(f'tr[data-stem="{stem}"]')
@@ -301,6 +431,29 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     steps.ok("AI proposal: preview of every question, accepted as a new set")
     page.get_by_role("button", name="Write another").click()
     expect(page.locator("#ai-prompt")).to_be_visible()
+
+    page.fill("#ai-prompt", "A break page and a select-all question")
+    page.click("#ai-send")
+    preview = page.locator("#ai-preview")
+    expect(preview).to_contain_text("Which numbers are prime?", timeout=20000)
+    expect(preview).to_contain_text("1 question, 1 info page")
+    expect(preview.locator(".preview-q").first).to_contain_text("Multiple choice · Select all")
+    expect(preview.locator("li.correct")).to_have_count(2)
+    expect(preview.locator("li.correct").nth(0)).to_contain_text("1. 2")
+    expect(preview.locator("li.correct").nth(1)).to_contain_text("3. 5")
+    expect(preview.locator(".preview-page")).to_contain_text("Info page")
+    expect(preview.locator(".preview-page .page-text li")).to_have_count(2)
+    expect(preview.locator(".preview-page .page-text p").first).to_have_text("Back at 10:30")
+    steps.shot_of(preview, "ai-preview-select-all-page-en")
+    lang("zh-TW")
+    expect(preview.locator(".preview-q").first).to_contain_text("可複選")
+    expect(preview.locator(".preview-page")).to_contain_text("資訊頁")
+    expect(preview).to_contain_text("1 題、1 個資訊頁")
+    steps.shot_of(preview, "ai-preview-select-all-page-zh-TW")
+    lang("en")
+    page.click("#ai-reject")
+    expect(page.locator("#ai-prompt")).to_be_visible()
+    steps.ok("AI preview: a select-all question (every correct answer marked) and an info page with its text")
 
     # -- change a set with AI, from Question sets -----------------------------------------------------------
     plants = next(s.stem for s in store.list() if s.title == "Plants review")

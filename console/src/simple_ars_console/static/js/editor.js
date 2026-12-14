@@ -1,20 +1,27 @@
 // The set editor: a form over the set's YAML data. Keys the form doesn't know are shown as "set in the file"
 // and kept as they are. Every change is checked by the console (the engine's own rules) after a short pause.
 import {S, t, el, clear, put, api, post, errorText, message, note, failed, fileToBase64, checkBox, confirmInline, select,
-        field} from "./core.js";
+        field, itemCounts, countText} from "./core.js";
 import {openChange} from "./sets.js";
-import {usable} from "./proposal.js";
+import {usable, correctIndexes, isSelectAll} from "./proposal.js";
 
 const TOP_KEYS = ["title", "subtitle", "code", "language", "audience", "name_check", "math", "theme", "questions"];
 const THEME_KEYS = ["accent", "background", "text", "font", "logo"];
 const QUESTION_KEYS = {
-  choice: ["id", "type", "title", "subtitle", "image", "options", "answer", "hide_results", "time_limit"],
+  choice: ["id", "type", "title", "subtitle", "image", "options", "answer", "select", "hide_results", "time_limit"],
   text: ["id", "type", "title", "subtitle", "image", "sort_answers", "time_limit"],
   scoreboard: ["id", "type", "title", "subtitle"],
+  page: ["id", "type", "title", "subtitle", "text", "image"],
 };
+const EVERY_QUESTION_KEY = [...new Set(Object.values(QUESTION_KEYS).flat())];
 const ANY_QUESTION_KEYS = ["id", "type", "title", "subtitle"];
 const MAX_OPTIONS = 8;
 const CHECK_PAUSE_MS = 500;
+const MAX_PAGE_TEXT = 1000;
+// Small form state kept per question object (not written to the file): an info page's Text / Picture choice
+// before a picture is chosen, and questions whose extra correct answers were dropped when select-all went off.
+const pageMode = new WeakMap();
+const answersDropped = new WeakSet();
 
 const E = {
   stem: null,
@@ -177,7 +184,8 @@ function textInput(obj, key, opts = {}) {
   const value = obj[key];
   const input = el(opts.multiline ? "textarea" : "input", {
     type: opts.multiline ? null : "text", "data-key": key, maxlength: opts.max ? String(opts.max) : null,
-    placeholder: opts.placeholder || null, inputmode: opts.inputmode || null, rows: opts.multiline ? "2" : null,
+    placeholder: opts.placeholder || null, inputmode: opts.inputmode || null,
+    rows: opts.multiline ? String(opts.rows || 2) : null,
     value: value === undefined || value === null ? "" : String(value)});
   input.addEventListener("input", () => {
     if (input.value === "" && !opts.required) delete obj[key];
@@ -364,13 +372,14 @@ function questionsCard(m) {
   }
   const list = m.questions || (m.questions = []);
   return el("section", {class: "card", id: "questions"},
-    el("h3", {}, t("editor.questions_title"), " ", el("span", {class: "hint"}, t("sets.n_questions", {n: list.length}))),
+    el("h3", {}, t("editor.questions_title"), " ", el("span", {class: "hint"}, countText(itemCounts(list)))),
     list.map((q, i) => questionCard(list, q, i)),
     el("div", {class: "row"},
       el("button", {type: "button", id: "add-choice", onclick: () => addQuestion(list, "choice")}, t("editor.add_choice")),
       el("button", {type: "button", id: "add-text", onclick: () => addQuestion(list, "text")}, t("editor.add_text")),
       el("button", {type: "button", id: "add-scoreboard", onclick: () => addQuestion(list, "scoreboard")},
-         t("editor.add_scoreboard"))),
+         t("editor.add_scoreboard")),
+      el("button", {type: "button", id: "add-page", onclick: () => addQuestion(list, "page")}, t("editor.add_page"))),
     m.audience !== "named" ? el("p", {class: "hint"}, t("editor.scoreboard_hint")) : null);
 }
 
@@ -401,18 +410,16 @@ function move(list, i, by) {
   changed(true);
 }
 
+// A new type keeps only the keys it has; keys the form doesn't know stay. A question's picture and an info
+// page's picture are not the same thing, so the picture goes when a page becomes a question or the other way.
 function changeType(q, type) {
+  const wasPage = q.type === "page";
   q.type = type;
-  if (type !== "choice") {
-    delete q.options;
-    delete q.answer;
-    delete q.hide_results;
+  const keep = QUESTION_KEYS[type] || ANY_QUESTION_KEYS;
+  for (const key of Object.keys(q)) {
+    if (EVERY_QUESTION_KEY.includes(key) && !keep.includes(key)) delete q[key];
   }
-  if (type !== "text") delete q.sort_answers;
-  if (type === "scoreboard") {
-    delete q.image;
-    delete q.time_limit;
-  }
+  if (wasPage !== (type === "page")) delete q.image;
   if (type === "choice" && !Array.isArray(q.options)) q.options = ["", ""];
   changed(true);
 }
@@ -433,18 +440,21 @@ function questionCard(list, q, i) {
       el("div", {class: "in-file"}, el("p", {class: "hint"}, t("editor.set_in_file")), el("code", {}, shown(q))));
   }
   const type = typeof q.type === "string" ? q.type : "";
-  const typeChoices = [["choice", t("qtype.choice")], ["text", t("qtype.text")], ["scoreboard", t("qtype.scoreboard")]];
+  const typeChoices = [["choice", t("qtype.choice")], ["text", t("qtype.text")], ["scoreboard", t("qtype.scoreboard")],
+                       ["page", t("qtype.page")]];
   if (!QUESTION_KEYS[type]) typeChoices.unshift([type, type || t("editor.no_type")]);
   const known = QUESTION_KEYS[type] || ANY_QUESTION_KEYS;
+  const typeMenu = select(typeChoices, type, (v) => changeType(q, v), {"data-key": "type"});
+  if (type === "page") return pageCard(q, i, head, typeMenu, known);
   return el("div", {class: "question", "data-q": String(i)}, head,
     el("div", {class: "grid2"},
-      field(t("q.type"), select(typeChoices, type, (v) => changeType(q, v), {"data-key": "type"}),
-            type === "scoreboard" ? t("q.scoreboard_hint") : null),
+      field(t("q.type"), typeMenu, type === "scoreboard" ? t("q.scoreboard_hint") : null),
       field(t("q.id"), textInput(q, "id", {required: true, max: 40}), t("q.id_hint")),
       field(t("q.title"), textInput(q, "title", {required: true, max: 200, multiline: true})),
       field(t("q.subtitle"), textInput(q, "subtitle", {max: 200}), t("q.subtitle_hint"))),
     type === "choice" || type === "text" ? pictureField(q, "image", t("q.image")) : null,
     type === "choice" ? optionsPart(q) : null,
+    type === "choice" ? selectAllPart(q) : null,
     type === "choice" ? answerPart(q) : null,
     type === "text" ? field(t("q.sort_answers"), textInput(q, "sort_answers", {max: 200,
                               placeholder: t("q.sort_answers_placeholder")}), t("q.sort_answers_hint")) : null,
@@ -454,6 +464,44 @@ function questionCard(list, q, i) {
       changed(false);
     }, "hide_results", t("q.hide_results_hint")) : null,
     type === "choice" || type === "text" ? timePart(q) : null,
+    unknownList(q, known));
+}
+
+// ---- info pages ----------------------------------------------------------------------------------------------
+
+// Text or Picture: a page has one of them, never both (a title-only page is allowed).
+function pageKind(q) {
+  if ("image" in q) return "picture";
+  if ("text" in q) return "text";
+  return pageMode.get(q) || "text";
+}
+
+function pageCard(q, i, head, typeMenu, known) {
+  const kind = pageKind(q);
+  const kindMenu = select([["text", t("page.kind_text")], ["picture", t("page.kind_picture")]], kind, (v) => {
+    pageMode.set(q, v);
+    if (v === "picture") {
+      delete q.text;
+      delete q.subtitle;  // picture pages have no subtitle
+    } else {
+      delete q.image;
+    }
+    changed(true);
+  }, {"data-key": "page_kind"});
+  const showText = kind === "text" || "text" in q;
+  const showPicture = kind === "picture" || "image" in q;
+  return el("div", {class: "question page", "data-q": String(i)}, head,
+    el("div", {class: "grid2"},
+      field(t("q.type"), typeMenu, t("q.page_hint")),
+      field(t("q.id"), textInput(q, "id", {required: true, max: 40}), t("q.id_hint")),
+      field(t("q.page_title"), textInput(q, "title", {required: true, max: 200, multiline: true})),
+      kind === "text" || "subtitle" in q
+        ? field(t("q.subtitle"), textInput(q, "subtitle", {max: 200}), t("q.subtitle_hint")) : null,
+      field(t("page.kind"), kindMenu)),
+    showText ? field(t("page.text"), textInput(q, "text", {multiline: true, rows: 6, max: MAX_PAGE_TEXT}),
+                     t("page.text_hint")) : null,
+    showPicture ? pictureField(q, "image", t("page.picture")) : null,
+    showPicture ? el("p", {class: "hint"}, t("page.picture_hint")) : null,
     unknownList(q, known));
 }
 
@@ -516,41 +564,113 @@ function optionRow(q, opts, opt, j, letters) {
     el("div", {class: "grow"}, input,
       pictureField(holder, "image", t("q.option_picture"), (path) => write(optionText(opts[j]), path), true)),
     el("button", {type: "button", class: "small", "data-act": "option-up", disabled: j === 0, onclick: () => {
+      // the correct answers move with their options
+      moveAnswers(q, opts, (k) => (k === j ? j - 1 : k === j - 1 ? j : k));
       [opts[j - 1], opts[j]] = [opts[j], opts[j - 1]];
-      if (q.answer === j + 1) q.answer = j;  // the correct answer moves with its option
-      else if (q.answer === j) q.answer = j + 1;
       changed(true);
     }}, t("btn.up")),
-    el("button", {type: "button", class: "small", disabled: opts.length <= 2, onclick: () => {
+    el("button", {type: "button", class: "small", "data-act": "option-remove", disabled: opts.length <= 2, onclick: () => {
+      moveAnswers(q, opts, (k) => (k === j ? -1 : k > j ? k - 1 : k));
       opts.splice(j, 1);
-      if (typeof q.answer === "number") {
-        if (q.answer === j + 1) delete q.answer;
-        else if (q.answer > j + 1) q.answer -= 1;
-      }
       changed(true);
     }}, t("btn.remove")));
 }
 
+// Before options move or one is removed: where each correct answer goes. map(old 0-based index) is the new
+// index, or -1 when that option is removed. Numbers follow their option; a text answer stays as it is unless
+// its option is removed. Entries that name no option are kept for the check to report.
+function moveAnswers(q, opts, map) {
+  if (q.answer === undefined) return;
+  const list = Array.isArray(q.answer) ? q.answer : [q.answer];
+  const out = [];
+  for (const v of list) {
+    if (typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= opts.length) {
+      const k = map(v - 1);
+      if (k >= 0) out.push(k + 1);
+    } else if (typeof v === "string") {
+      const k = opts.findIndex((o) => optionText(o) === v.trim());
+      if (k < 0 || map(k) >= 0) out.push(v);
+    } else {
+      out.push(v);
+    }
+  }
+  if (!out.length) delete q.answer;
+  else if (!Array.isArray(q.answer) || (out.length === 1 && q.select !== "many")) q.answer = out[0];
+  else q.answer = out;
+}
+
+// Select all that apply: guests may tick several options (`select: many`). Turning it off keeps one correct
+// answer, the first.
+function selectAllPart(q) {
+  const on = isSelectAll(q);
+  return el("div", {},
+    toggle(t("q.select_all"), on, (yes) => {
+      if (yes) {
+        q.select = "many";
+        answersDropped.delete(q);
+      } else {
+        delete q.select;
+        if (Array.isArray(q.answer)) {
+          if (q.answer.length >= 2) answersDropped.add(q);
+          if (q.answer.length) q.answer = q.answer[0];
+          else delete q.answer;
+        }
+      }
+      changed(true);
+    }, "select", t("q.select_all_hint")),
+    !on && answersDropped.has(q) ? el("p", {class: "message info", "data-note": "answers-dropped"},
+                                      t("q.answers_dropped")) : null);
+}
+
+function optionName(opts, j) {
+  const letters = opts.some((o) => o && typeof o === "object" && o.image !== undefined);
+  const name = letters ? String.fromCharCode(65 + j) : String(j + 1);
+  const text = optionText(opts[j]);
+  return text ? `${name}. ${text}` : name;
+}
+
 function answerPart(q) {
   const opts = Array.isArray(q.options) ? q.options : [];
+  if (isSelectAll(q)) return answerTicks(q, opts);
   let current = "";
-  if (typeof q.answer === "number") current = String(q.answer);
-  else if (typeof q.answer === "string") {
-    const found = opts.findIndex((o) => optionText(o) === q.answer);
-    current = found >= 0 ? String(found + 1) : "file";
-  } else if (q.answer !== undefined) current = "file";
-  const letters = opts.some((o) => o && typeof o === "object" && o.image !== undefined);
-  const choices = [["", t("q.answer_none")], ...opts.map((o, j) => {
-    const name = letters ? String.fromCharCode(65 + j) : String(j + 1);
-    const text = optionText(o);
-    return [String(j + 1), text ? `${name}. ${text}` : name];
-  })];
+  if (q.answer !== undefined) {
+    const found = correctIndexes(q, opts);
+    const entries = Array.isArray(q.answer) ? q.answer : [q.answer];
+    current = found.length === 1 && entries.length === 1 ? String(found[0] + 1) : "file";
+  }
+  const choices = [["", t("q.answer_none")], ...opts.map((o, j) => [String(j + 1), optionName(opts, j)])];
   if (current === "file") choices.push(["file", `${t("editor.set_in_file")} ${shown(q.answer)}`]);
   return field(t("q.answer"), select(choices, current, (v) => {
     if (v === "") delete q.answer;
     else if (v !== "file") q.answer = Number(v);
-    changed(false);
+    answersDropped.delete(q);
+    changed(true);
   }, {"data-key": "answer"}), t("q.answer_hint"));
+}
+
+// Select-all: a tick box per option. One ticked is written as a number, two or more as a list, none removes
+// the answer (a poll).
+function answerTicks(q, opts) {
+  const ticked = new Set(correctIndexes(q, opts));
+  const entries = q.answer === undefined ? [] : Array.isArray(q.answer) ? q.answer : [q.answer];
+  const unknown = entries.length > ticked.size;  // an entry that names no option
+  const boxes = opts.map((o, j) => {
+    const box = el("input", {type: "checkbox", checked: ticked.has(j), "data-key": "answer-tick", "data-option": String(j)});
+    box.addEventListener("change", () => {
+      if (box.checked) ticked.add(j);
+      else ticked.delete(j);
+      const list = [...ticked].sort((a, b) => a - b).map((k) => k + 1);
+      if (!list.length) delete q.answer;
+      else q.answer = list.length === 1 ? list[0] : list;
+      changed(false);
+    });
+    return el("label", {}, box, el("span", {}, optionName(opts, j)));
+  });
+  return el("div", {class: "field", "data-answers": ""},
+    el("span", {class: "field-label"}, t("q.answers")),
+    el("div", {class: "answer-ticks"}, boxes),
+    unknown ? el("p", {class: "hint"}, `${t("editor.set_in_file")} ${shown(q.answer)}`) : null,
+    el("p", {class: "hint"}, t("q.answers_hint")));
 }
 
 // ---- time limit ----------------------------------------------------------------------------------------------

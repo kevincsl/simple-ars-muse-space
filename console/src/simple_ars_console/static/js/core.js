@@ -144,6 +144,24 @@ export function fileToBase64(file) {
   });
 }
 
+// How many questions, scoreboards and info pages a set has, as the engine's check counts them: only choice and
+// text items are questions.
+export function itemCounts(list) {
+  const types = (Array.isArray(list) ? list : []).filter((q) => q && typeof q === "object").map((q) => q.type);
+  return {questions: types.filter((x) => x === "choice" || x === "text").length,
+          scoreboards: types.filter((x) => x === "scoreboard").length,
+          pages: types.filter((x) => x === "page").length};
+}
+
+// "3 questions, 1 scoreboard, 1 info page"; scoreboards and info pages only when there are some.
+export function countText({questions = 0, scoreboards = 0, pages = 0}) {
+  const one = (key, n) => t(n === 1 ? key + "_one" : key, {n});
+  const parts = [one("sets.n_questions", questions)];
+  if (scoreboards) parts.push(one("sets.n_scoreboards", scoreboards));
+  if (pages) parts.push(one("sets.n_pages", pages));
+  return parts.join(t("sets.count_sep"));
+}
+
 // A Traditional Chinese line for a common engine message (data from i18n/engine.zh-TW.json), or null.
 export function engineLine(text) {
   if (S.lang !== "zh-TW") return null;
@@ -171,9 +189,10 @@ export function checkBox(check) {
                checkList(check.warnings, "warnings"));
   }
   if (check.pictures) {
-    const line = engineLine(check.pictures);
+    // question pictures and info-page pictures: one Chinese line for each line that has one
+    const lines = String(check.pictures).split("\n").map(engineLine).filter(Boolean);
     box.append(el("div", {class: "check-pictures"}, el("p", {class: "check-title"}, t("check.pictures")),
-      el("p", {class: "engine-text pre"}, check.pictures), line ? el("p", {class: "engine-zh"}, line) : null));
+      el("p", {class: "engine-text pre"}, check.pictures), lines.map((line) => el("p", {class: "engine-zh"}, line))));
   }
   return box;
 }

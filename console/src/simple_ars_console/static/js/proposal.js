@@ -1,7 +1,7 @@
 // A set proposal written by the AI, shared by Write with AI (new sets) and Question sets (Change with AI): the
 // attachment picker, the working line, Accept / Reject, the preview of every question and the revise form.
 // Each view keeps its own small state P = {revise, reviseFiles, sending} and passes ui = {redraw, say, accepted}.
-import {S, t, el, put, post, note, failed, checkBox, field, fileToBase64, setTitle} from "./core.js";
+import {S, t, el, put, post, note, failed, checkBox, field, fileToBase64, setTitle, itemCounts, countText} from "./core.js";
 
 export const MAX_ATTACHMENTS = 4;
 // PDF and pictures; the server reads the content, so a file the browser does not know is still checked there.
@@ -132,7 +132,7 @@ export function preview(p) {
   const qs = Array.isArray(set.questions) ? set.questions : [];
   const facts = [t("lang." + (["en", "zh-TW", "bilingual"].includes(set.language) ? set.language : "bilingual")),
                  t(set.audience === "named" ? "audience.named" : "audience.anonymous"),
-                 t("sets.n_questions", {n: qs.length})];
+                 countText(itemCounts(qs))];
   if (set.math === true) facts.push(t("preview.math"));
   if (set.theme && typeof set.theme === "object") facts.push(t("preview.theme"));
   return el("div", {class: "preview", id: "ai-preview"},
@@ -167,24 +167,59 @@ function picturePart(p, path, cls) {
   return img;
 }
 
+// The correct options of a choice question as 0-based indexes; `answer` is one entry or a list, each a 1-based
+// number or an option's exact text.
+export function correctIndexes(q, opts) {
+  if (q.answer === undefined || q.answer === null) return [];
+  const list = Array.isArray(q.answer) ? q.answer : [q.answer];
+  return list.map((v) => (typeof v === "number" ? v - 1 : opts.findIndex((o) => optionText(o) === String(v).trim())))
+    .filter((j) => j >= 0 && j < opts.length);
+}
+
+export function isSelectAll(q) {
+  return q.select === "many" || (Array.isArray(q.answer) && q.answer.length >= 2);
+}
+
+// An info page's text: lines that start with "- " are bullets, the others plain lines.
+export function pageText(text) {
+  const box = el("div", {class: "page-text"});
+  let list = null;
+  for (const raw of String(text).replace(/^\n+|\s+$/g, "").split("\n")) {
+    const line = raw.trim();
+    if (line.startsWith("- ")) {
+      if (!list) box.append(list = el("ul", {}));
+      list.append(el("li", {}, line.slice(2).trim()));
+    } else {
+      list = null;
+      box.append(el("p", {}, line || "\u00a0"));
+    }
+  }
+  return box;
+}
+
+const KNOWN_TYPES = ["choice", "text", "scoreboard", "page"];
+
 function previewQuestion(q, p) {
   if (!q || typeof q !== "object") return el("li", {}, JSON.stringify(q));
   const opts = Array.isArray(q.options) ? q.options : [];
   const letters = opts.some((o) => o && typeof o === "object" && o.image !== undefined);
-  let answer = typeof q.answer === "number" ? q.answer - 1 : opts.findIndex((o) => optionText(o) === q.answer);
-  const extra = [t("qtype." + (["choice", "text", "scoreboard"].includes(q.type) ? q.type : "choice"))];
+  const correct = q.type === "page" ? [] : correctIndexes(q, opts);
+  const extra = [t("qtype." + (KNOWN_TYPES.includes(q.type) ? q.type : "choice"))];
+  if (q.type !== "page" && isSelectAll(q)) extra.push(t("preview.select_all"));
   if (q.time_limit !== undefined) extra.push(timeText(q.time_limit));
   if (q.hide_results === true) extra.push(t("q.hide_results"));
-  return el("li", {class: "preview-q"},
+  return el("li", {class: q.type === "page" ? "preview-q preview-page" : "preview-q"},
     el("p", {class: "strong"}, String(q.title ?? "")),
     q.subtitle ? el("p", {class: "hint"}, String(q.subtitle)) : null,
     el("p", {class: "hint"}, extra.join(" · ")),
+    q.type === "page" && typeof q.text === "string" && q.text.trim() ? pageText(q.text) : null,
     q.image ? picturePart(p, q.image, "preview-picture") : null,
     opts.length ? el("ul", {class: "preview-options"}, opts.map((o, j) => {
       const name = letters ? String.fromCharCode(65 + j) : String(j + 1);
       const image = o && typeof o === "object" && o.image ? o.image : null;
-      return el("li", {class: j === answer ? "correct" : ""}, `${name}. ${optionText(o)}`,
-                j === answer ? el("span", {class: "tag ok"}, t("preview.correct")) : null,
+      const right = correct.includes(j);
+      return el("li", {class: right ? "correct" : ""}, `${name}. ${optionText(o)}`,
+                right ? el("span", {class: "tag ok"}, t("preview.correct")) : null,
                 image ? picturePart(p, image, "preview-option-picture") : null);
     })) : null,
     q.sort_answers ? el("p", {class: "hint"}, t("preview.sort", {text: String(q.sort_answers)})) : null);

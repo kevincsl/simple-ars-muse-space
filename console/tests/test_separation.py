@@ -29,7 +29,7 @@ def test_core_works_without_console(tmp_path):
     shutil.rmtree(tmp_path / "console")
     sync = subprocess.run(["uv", "sync", "--locked"], cwd=tmp_path, capture_output=True, text=True)
     if sync.returncode != 0:
-        if any(w in sync.stderr.lower() for w in ("network", "dns", "connect", "tcp", "resolve")):
+        if any(w in sync.stderr.lower() for w in ("failed to fetch", "dns error", "error sending request", "network is unreachable")):
             pytest.skip("uv cannot reach the network: " + sync.stderr.strip()[-200:])
         pytest.fail(sync.stderr)
     t = subprocess.run(["uv", "run", "pytest", "-q", "-x", "tests/test_questions.py"],

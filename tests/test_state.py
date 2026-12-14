@@ -1007,6 +1007,18 @@ def test_quiz_result_multi_math(sink):
     assert r["answer_rich"] == [{"t": "Red"}, {"t": ", "}, {"t": "Blue"}]
 
 
+def test_quiz_result_multi_zh_tw_joins_with_ideographic_comma(sink):
+    from conftest import MULTI_QUIZ, make_engine
+    e = make_engine(MULTI_QUIZ.replace("language: en\n", "language: zh-TW\nmath: true\n"), sink)
+    _multi_stopped(e, ("d1", [0]))
+    r = e.quiz_result(e.current, "d1")
+    assert r["answer"] == "Red、Blue"
+    assert r["answer_rich"] == [{"t": "Red"}, {"t": "、"}, {"t": "Blue"}]
+    b = make_engine(MULTI_QUIZ.replace("language: en\n", "language: bilingual\n"), sink)
+    _multi_stopped(b, ("d1", [0]))
+    assert b.quiz_result(b.current, "d1")["answer"] == "Red, Blue"
+
+
 def test_fastest_multi_exact_only(engine_multi_quiz):
     e = engine_multi_quiz
     _multi_stopped(e, ("d1", [0, 2]), ("d2", [0]), ("d3", [0, 1, 2]), ("d4", [2, 0]))

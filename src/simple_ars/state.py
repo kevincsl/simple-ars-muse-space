@@ -697,12 +697,13 @@ class Engine:
         result = {"answered": answered, "correct": answered and q.is_correct(v.option, v.options),
                   "seconds": seconds_between(s.started_at, v.at) if answered and s.started_at else None}
         if q.multi:
-            result["answer"] = ", ".join(self._lettered(q, j) for j in q.answers)
+            sep = "、" if self.qfile.language == "zh-TW" else ", "
+            result["answer"] = sep.join(self._lettered(q, j) for j in q.answers)
             if self.qfile.math:
                 rich: list[dict] = []
                 for j in q.answers:
                     if rich:
-                        rich.append({"t": ", "})
+                        rich.append({"t": sep})
                     if q.lettered and j in q.picture_only:
                         rich.append({"t": letter(j)})
                         continue

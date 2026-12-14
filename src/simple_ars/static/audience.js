@@ -334,6 +334,7 @@ function render() {
   if (q.type === "choice") {
     const [list, btns] = optionButtons(q);
     btns.forEach((b) => { b.disabled = true; }); // pictures stay zoomable
+    if (q.multi) content.append(say(el("div", "hint"), "select_all"));
     content.append(list);
   }
   if (S.status !== "reading") content.append(say(el("div", "msg"), "waiting"));
@@ -407,13 +408,17 @@ function renderForm(q) {
       btns.forEach((b, i) => {
         b.setAttribute("aria-pressed", String(selected.has(i)));
         b.onclick = () => {
+          if (sending) return; // the ticks being sent stay as they are
           selected.has(i) ? selected.delete(i) : selected.add(i);
           b.setAttribute("aria-pressed", String(selected.has(i)));
-          send.disabled = selected.size === 0 || sending;
+          send.disabled = selected.size === 0;
         };
       });
       send.disabled = selected.size === 0 || needName;
-      send.onclick = () => submit({ options: [...selected].sort((a, b) => a - b) }, send);
+      send.onclick = async () => {
+        await submit({ options: [...selected].sort((a, b) => a - b) }, send);
+        if (selected instanceof Set && selected.size === 0) send.disabled = true; // never on with no ticks
+      };
       content.append(say(el("div", "hint"), "select_all"));
     } else {
       btns.forEach((b, i) => {

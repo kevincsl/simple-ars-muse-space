@@ -55,6 +55,7 @@ STRINGS: dict[str, tuple[str, str]] = {
     "stop_vote": ("Stop Vote", "停止投票"),
     "clear_vote": ("Clear Vote", "清除投票"),
     "tap_again_clear": ("Tap again to clear", "再按一次清除"),
+    "turn_sideways": ("Turn your device sideways to present", "請將裝置轉為橫向來簡報"),
     "previous": ("◀ Previous", "◀ 上一題"),
     "next": ("Next ▶", "下一題 ▶"),
     "next_quick_fire": ("Next: Quick-fire ▶", "下一題：快問快答 ▶"),

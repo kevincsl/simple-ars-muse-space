@@ -901,3 +901,10 @@ def test_current_gives_cookie_without_counting_the_first_poll(app):
     assert "set-cookie" not in r2.headers
     assert "device" not in r2.json()
     assert len(tracker._seen) == 1
+
+
+def test_turn_sideways_string():
+    from simple_ars import i18n
+
+    assert i18n.ui_strings("en")["turn_sideways"] == ["Turn your device sideways to present"]
+    assert i18n.ui_strings("zh-TW")["turn_sideways"] == ["請將裝置轉為橫向來簡報"]

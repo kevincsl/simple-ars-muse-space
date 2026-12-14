@@ -6,6 +6,19 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+## 1.7.1 — 2026-12-14
+
+### Fixed
+- The Presenter Remote QR page now opens from a link on another page, such as a launcher or Muse. It no longer shows "key missing".
+
+<details>
+<summary>All commits (2)</summary>
+
+- Website (Traditional Chinese): new screenshot of the simple-ars space in Muse (2a6dcaa)
+- Presenter Remote QR page also opens from a link on another page, such as a launcher or Muse, instead of showing "key missing" (c99d9de)
+
+</details>
+
 ## 1.7.0 — 2026-12-14
 
 ### New

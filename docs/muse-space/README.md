@@ -6,8 +6,8 @@ laptop server, no Cloudflare account, and no external AI API key.
 
 A teacher opens one Muse space to:
 
-- **Create question sets** with full simple-ars 1.7.2 coverage: choice /
-  text / scoreboard questions, subtitles, fixed join code, language
+- **Create question sets** with full simple-ars 1.8.1 coverage: choice (incl. select-all, Q53) /
+  text / scoreboard / info-page (`type: page`, Q54) items, subtitles, fixed join code, language
   (`en` / `zh-TW` / `bilingual`), named or anonymous audience, theme
   colors, font and logo, `hide_results`, AI `sort_answers`, timed /
   quick-fire / speed-round timing, **`math: true` LaTeX formula sets**,
@@ -36,13 +36,13 @@ A teacher opens one Muse space to:
   send further prompts (with attachments) to revise the proposal
   round after round until they finally accept it.
 - **Start a class with one button**: the original simple-ars presenter and
-  audience UIs are served to student phones through a Pinggy tunnel. The
+  audience UIs are served to audience phones through a Pinggy tunnel. The
   space then directs the teacher to open the original presenter page:
-  its first page shows the student QR code/join code and the audience
+  its first page shows the audience QR code/join code and the audience
   joining in real time in named sessions (anonymous sessions show just the QR and code). The space itself must not duplicate the QR
   or join code, or teachers may stay on the launch panel and miss the
   presenter lobby. It shows the presenter-page button, clickable
-  presenter and student URLs (for copying/sharing), AI-grouping
+  presenter and audience URLs (for copying/sharing), AI-grouping
   status, and elapsed session time (not an expiry countdown, since
   Pinggy Pro has no fixed session expiry). Before any link is
   published, the launcher **link-gates the tunnel** through the public
@@ -74,7 +74,7 @@ A teacher opens one Muse space to:
 
 The original simple-ars engine is authoritative for everything live:
 session state, vote validation, duplicate rejection, scoring, fastest
-students, scoreboard, and result files. The space is only the question
+audience, scoreboard, and result files. The space is only the question
 creator and launch panel; it never reimplements voting logic.
 
 ## Build it: pick a prompt
@@ -124,7 +124,7 @@ behind each choice.
   hooks, and fullstack spaces with localhost HTTP access from space
   actions. The build procedure verifies each assumption before relying on
   it.
-- simple-ars **1.7.2** (presenter page on a phone held sideways, Presenter Remote QR, math formulas, picture questions/options, zip
+- simple-ars **1.8.1** (presenter page on a phone held sideways, Presenter Remote QR, math formulas, picture questions/options, zip
   bundles, healthz+echo self-test contract; on top of the 1.2+ `--ai openai` provider and the 1.2.1
   localhost proxy fix). Install from the git clone
   (`pip install -e ./simple-ars`). simple-ars is not on PyPI;
@@ -154,11 +154,11 @@ behind each choice.
   egress-proxy CONNECT forwarder — verified live 2026-12-14. Quick
   Tunnel cannot be created from the VM (registration API blocked).
   Use a tunnel just for Muse (running the same tunnel on the
-  teacher's laptop too splits student phones between connectors),
+  teacher's laptop too splits audience phones between connectors),
   ask only for the tunnel credentials JSON — never `cert.pem` — and
   point the yml's `credentials-file:` at `~/.cloudflared/<id>.json`
   in Muse, not the path from the teacher's computer.
-- The free tunnel is a raw TCP tunnel, so student traffic is plain
+- The free tunnel is a raw TCP tunnel, so audience traffic is plain
   **HTTP, unencrypted** (see architecture.md for why, and the trade-off).
 - AI grouping and name checks through Muse update in steps of
   **~15–35 s** (vs. a few seconds for a hosted API); names show at

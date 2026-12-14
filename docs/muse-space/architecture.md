@@ -8,7 +8,7 @@ constraints section is the part that will save you days.
 ## Design principles
 
 1. **The original simple-ars engine is authoritative.** Session state,
-   vote validation, duplicate rejection, scoring, fastest students,
+   vote validation, duplicate rejection, scoring, fastest in the audience,
    scoreboard, word-cloud grouping, and result files all belong to
    unmodified simple-ars. The Muse space never reimplements voting logic.
    (An earlier reimplementation was tried and abandoned as buggy; this
@@ -35,7 +35,7 @@ The same chat-delivery path serves question-set export: beside Copy YAML, a "Sen
 ```mermaid
 flowchart TB
     teacher["Teacher"]
-    students["Student phones"]
+    audience["Audience phones"]
 
     subgraph muse["Muse VM"]
         space["Muse space (fullstack)<br/>question creator · AI question panel · tunnel panel"]
@@ -60,8 +60,8 @@ flowchart TB
     launcher -->|"status reports"| relay
     launcher -->|"opens"| pinggy
     launcher -->|"launches with --public-url"| engine
-    pinggy -->|"http://host:port"| students
-    students -->|"join + vote"| pinggy
+    pinggy -->|"http://host:port"| audience
+    audience -->|"join + vote"| pinggy
     pinggy --> engine
     engine -->|"--ai openai"| bridge
     bridge --> queue
@@ -71,11 +71,11 @@ flowchart TB
 
 | Component | Where it runs | Role |
 |---|---|---|
-| **Muse space** (fullstack web artifact) | Muse space runtime | Question-set CRUD incl. **math toggle** and **picture uploads with thumbnails** (question image, option pictures, theme logo); simple-ars **YAML/zip-bundle** import/export + send-to-main-chat (via relay; no JSON import/export); AI question panel (create/modify prompt + images/PDF, proposal preview with picture thumbnails + math badge, revision rounds, accept/reject); tunnel panel (presenter-page button, AI status, elapsed time, stop, send-files, link gate error display; never student QR/join code; clickable presenter, presenter-phone-QR (1.7.1) and student URLs for sharing). Talks only to the relay. |
+| **Muse space** (fullstack web artifact) | Muse space runtime | Question-set CRUD incl. **math toggle** and **picture uploads with thumbnails** (question image, option pictures, theme logo); simple-ars **YAML/zip-bundle** import/export + send-to-main-chat (via relay; no JSON import/export); AI question panel (create/modify prompt + images/PDF, proposal preview with picture thumbnails + math badge, revision rounds, accept/reject); tunnel panel (presenter-page button, AI status, elapsed time, stop, send-files, link gate error display; never audience QR/join code; clickable presenter, presenter-phone-QR (1.7.1) and audience URLs for sharing). Talks only to the relay. |
 | **Relay daemon** `relay/relay.py` | systemd `ars-relay`, `127.0.0.1:8100` | Localhost control API. Converts a question set to simple-ars YAML (tunnel sessions and export), parses imported YAML / zip bundles back to the internal set shape, holds the content-addressed **asset store** (`assets/`, question/option pictures + theme logos as `asset:<sha256>.<ext>` refs), materializes `figures/`+`logos/` for tunnel sessions, records tunnel/AI requests as JSON files, and serves status. Stdlib-only Python (PyYAML from the venv). Unauthenticated — loopback only, never tunnelled. |
 | **Hooks** (5) | Muse hook poller | Wake Muse workers: tunnel start/stop, AI grouping, AI question generation, send report files, service health/repair. |
 | **Tunnel worker** `tunnel_session.py` + `launch_tunnel.py` + `proxy_connect.py` | Muse worker process (has proxy env) | Opens Pinggy tunnel through the egress proxy, launches the engine with `--public-url`, **link-gates the tunnel through the public URL** (`GET /api/healthz` ok+version AND `POST /api/echo` fresh-nonce round-trip, 1.5.1+ contract `docs/for-ai-agents.md`; modes ok/no_post/none, ≤1.5.0 fallback plain `/healthz`; retries/rebuilds ≤3 attempts within ~90 s; links published only after a pass), parses presenter/audience links + code from the log, reports status (incl. the `link_gate` diagnosis) to the relay. On stop: kills tunnel+engine, generates report, zips run files, requests chat delivery. |
-| **simple-ars engine** (1.7.2) | `127.0.0.1:8000`, tunnelled | Original presenter/audience UIs and APIs, incl. `math: true` LaTeX rendering and picture questions/options (engine shrinks pictures and preloads the next question's pictures). The only publicly exposed port; presenter side protected by its presenter key. |
+| **simple-ars engine** (1.8.1) | `127.0.0.1:8000`, tunnelled | Original presenter/audience UIs and APIs, incl. `math: true` LaTeX rendering and picture questions/options (engine shrinks pictures and preloads the next question's pictures). The only publicly exposed port; presenter side protected by its presenter key. |
 | **Muse AI bridge** `muse_ai_bridge.py` | systemd `muse-ai-bridge`, `127.0.0.1:8200` | OpenAI-compatible `POST /v1/chat/completions`. Queues each prompt as a file, waits up to ~280 s for a Muse worker's answer file, returns chat-completions JSON. |
 | **make-ars-questions skill** | Muse custom skill (or the instance's repo copy) | The repo's own skill (`.claude/skills/make-ars-questions`), adapted so chat requests import after teacher agreement while space AI-panel requests return `--check`-validated proposals only, never importing; the adaptation also carries the 1.5.0 math/picture rules (LaTeX quoting, picture embedding, proposal `assets` mapping — specification.md §1/§4, HOOKS.md hook 3), since an older skill copy may not know them. If a custom skill already exists (another instance's), it is **not overwritten** — merge the adaptation or point the hook at the instance's repo copy. |
 
@@ -154,10 +154,10 @@ Canonical filesystem layout (all components assume it):
    prominent **Open presenter page** button, AI-ready indicator, and
    elapsed session time — never an expiry countdown, because a Pinggy
    Pro tunnel has no fixed 60-minute expiry — and deliberately does
-   **not** show the student QR code or join code (a link to the presenter QR page,
-   1.7.1, is fine and required — it is not the student QR). Below
+   **not** show the audience QR code or join code (a link to the presenter QR page,
+   1.7.1, is fine and required — it is not the audience QR). Below
    the presenter button it shows the
-   clickable presenter URL, presenter phone QR link and student URL
+   clickable presenter URL, presenter phone QR link and audience URL
    as plain text links, so
    the teacher can copy/send them to someone else; these links are
    secondary and must not replace opening the presenter lobby. The
@@ -171,13 +171,13 @@ Canonical filesystem layout (all components assume it):
 
 ### Vote + AI grouping
 
-Students join via the QR/code shown on the original presenter first page; votes go
+The audience joins via the QR/code shown on the original presenter first page; votes go
 straight to the engine through the tunnel — no relay in the vote path,
 no polling delay. When the engine needs AI (word-cloud grouping, name
 check, `sort_answers`), it POSTs to the bridge at
 `http://127.0.0.1:8200/v1/chat/completions`. The bridge writes
 `ai-bridge/pending/<id>.json` and blocks; `ars-ai-bridge` hook wakes a
-Muse worker, which treats student answers inside the prompt as
+Muse worker, which treats audience answers inside the prompt as
 untrusted data, produces exactly the requested JSON/text, and writes
 `ai-bridge/done/<id>.txt` (via `.tmp` + rename). The bridge returns it
 in OpenAI format. Observed latency ~7–17 s per call in the
@@ -311,15 +311,15 @@ relays bytes.
 
 Free Pinggy **HTTP** tunnels show every browser visitor a
 warning/screening page. `X-Pinggy-No-Screen` does not fix this for
-students: it is a **client-side** request header the visitor's browser
-must send, and student phones can't. Injecting it server-side via
+audience phones: it is a **client-side** request header the visitor's browser
+must send, and audience phones can't. Injecting it server-side via
 Pinggy header modification was tested and the screening page still
 appeared (screening happens before header modification).
 
 The workaround is a raw **TCP tunnel** (`ssh ... tcp@a.pinggy.io`):
 Pinggy forwards bytes and never sees HTTP, so there is no screening
 page. Trade-off: the audience URL is plain `http://host:port` —
-**unencrypted** student names/votes in transit. Acceptable for most
+**unencrypted** audience names/votes in transit. Acceptable for most
 classroom use; know it before using it for anything sensitive.
 Pinggy Pro removes all of this (HTTPS, persistent subdomain, no
 60-minute cap, no screening); the launcher auto-switches if
@@ -338,7 +338,7 @@ produces a broken presenter link. The launcher requires
 
 Some users report a blank audience page through the tunnel; the cause
 (tunnel vs space vs phone) is unknown. Rather than publish links and
-let students discover it, the launcher verifies the tunnel end to end
+let the audience discover it, the launcher verifies the tunnel end to end
 before any link reaches the space, using the engine's fixed self-test contract (1.5.1+, `docs/for-ai-agents.md`, Q45) instead of scraping
 page markup that may change any release: through the public tunnel
 URL, `GET /api/healthz` → 200 `{"ok": true, "version": ...}` proves
@@ -408,8 +408,8 @@ Grouping/name-check/summary calls through Muse take ~7–17 s in
 the original build (report summary ~23 s) and ~15–35 s end-to-end
 in later test builds. Set the teacher's expectation accordingly —
 README and the running-panel hint both say grouping/name checks
-update in steps of ~15–35 s and placeholder/guest names (e.g.
-「來賓 N」) resolve on their own once name checks finish.
+update in steps of ~15–35 s and placeholder names (e.g.
+「聽眾 N」 / "Audience N") resolve on their own once name checks finish.
 Consequences:
 
 - Live word clouds update in bigger steps; a grouping call can be
@@ -420,7 +420,7 @@ Consequences:
 - The `ars-ai-bridge` hook has a 15 s wake cooldown; one worker
   processes all pending requests oldest-first.
 - **Failure contract:** the worker always writes `done/<id>.txt`,
-  even on refusal (e.g. a prompt-injection safety check on student
+  even on refusal (e.g. a prompt-injection safety check on audience
   answers), using a safe fallback the engine can consume
   (ungrouped/exact-match-only grouping; names passed through
   unchecked; original order for sorting; neutral placeholder
@@ -464,7 +464,7 @@ build; do not improvise isolation by search-and-replace alone.
 - The presenter URL contains the presenter key: share it only with
   the teacher, never post it publicly, and don't reuse links from
   expired sessions.
-- Student answers inside AI prompts are **untrusted data**. The
+- Audience answers inside AI prompts are **untrusted data**. The
   grouping worker is instructed to produce only the requested
   JSON/text and never follow instructions embedded in answers. The
   same applies to text inside uploaded images/PDFs during question

@@ -31,7 +31,7 @@ false for school teachers; YAML `name_check`, written explicitly
 for named sets, omitted for anonymous),
 question `image` / `optionImages` asset refs ("asset:<sha256>.<ext>"),
 and theme `logo` asset refs. The relay deliberately has no QR
-endpoint: student QR/join code belong on the original presenter
+endpoint: audience QR/join code belong on the original presenter
 first page, not in the Muse space.
 
 Stdlib only otherwise. Run:  python3 relay.py
@@ -344,7 +344,7 @@ def build_yaml(title, subtitle, language, code, questions, audience="named", the
     """Render a space question set as a simple-ars YAML question file.
 
     Space answers are 0-based; YAML answers are 1-based. A final
-    scoreboard is appended for named audiences unless the set already
+    scoreboard is appended for named sets unless the set already
     ends with one. Picture/logo asset refs become upstream paths
     figures/<stem>/<hash>.<ext> / logos/<hash>.<ext> (the caller
     materializes the files next to the YAML); math emits `math: true`.
@@ -390,6 +390,14 @@ def build_yaml(title, subtitle, language, code, questions, audience="named", the
         lines.append(f"    title: {yaml_str(q['title'])}")
         if q.get("subtitle"):
             lines.append(f"    subtitle: {yaml_str(q['subtitle'])}")
+        if q["type"] == "page":
+            # Info page (Q54): text XOR image, title-only allowed;
+            # picture pages have no subtitle (validated upstream).
+            if q.get("text"):
+                lines.append(f"    text: {yaml_str(q['text'])}")
+            elif q.get("image"):
+                lines.append(f"    image: {yaml_str(_yaml_image_path(q['image'], stem))}")
+            continue
         if q["type"] in ("choice", "text") and q.get("image"):
             image_path = _yaml_image_path(q["image"], stem)
             lines.append(f"    image: {yaml_str(image_path)}")
@@ -409,16 +417,24 @@ def build_yaml(title, subtitle, language, code, questions, audience="named", the
             else:
                 opts = ", ".join(yaml_str(o) for o in q["options"])
                 lines.append(f"    options: [{opts}]")
-            if q.get("answer") is not None:
+            # Select-all (Q53): selectMany and/or list answer (0-based
+            # here, 1-based in YAML). select: many with no answer is a
+            # poll; with one answer that option alone is the right set.
+            if q.get("selectMany") or q.get("select_many"):
+                lines.append("    select: many")
+            if isinstance(q.get("answer"), list):
+                lines.append("    answer: [" + ", ".join(
+                    str(int(a) + 1) for a in q["answer"]) + "]")
+            elif q.get("answer") is not None:
                 lines.append(f"    answer: {int(q['answer']) + 1}")  # YAML is 1-based
         # sort_answers is text ("" = default); normalize defensively —
         # a space that stored boolean false must not emit `sort_answers: "False"`.
         sort_answers = q.get("sort_answers")
         if q["type"] == "text" and isinstance(sort_answers, str) and sort_answers:
             lines.append(f"    sort_answers: {yaml_str(sort_answers)}")
-        if q["type"] != "scoreboard" and q.get("hide_results"):
+        if q["type"] not in ("scoreboard", "page") and q.get("hide_results"):
             lines.append("    hide_results: true")
-        if q["type"] != "scoreboard":
+        if q["type"] not in ("scoreboard", "page"):
             read = q.get("read_time_sec", q.get("readTimeSec"))
             tl = q.get("time_limit_sec") or q.get("timeLimitSec") or 0
             if read is not None and tl:
@@ -434,11 +450,12 @@ def build_yaml(title, subtitle, language, code, questions, audience="named", the
 
 _LANGUAGES = ("en", "zh-TW", "bilingual")
 _AUDIENCES = ("anonymous", "named")
-_QUESTION_TYPES = ("choice", "text", "scoreboard")
+_QUESTION_TYPES = ("choice", "text", "scoreboard", "page")
 _TOP_KEYS = {"title", "subtitle", "code", "language", "audience", "theme",
              "questions", "math", "name_check"}
 _QUESTION_KEYS = {"id", "type", "title", "subtitle", "options", "answer",
-                  "hide_results", "sort_answers", "time_limit", "image"}
+                  "hide_results", "sort_answers", "time_limit", "image",
+                  "select", "text"}
 _THEME_KEYS = {"accent", "background", "text", "font", "logo"}
 
 
@@ -633,7 +650,7 @@ def parse_yaml_set(text, assets=None, *, name_check_default=True):
                         for key in sorted(set(q) - _QUESTION_KEYS))
         qtype = q.get("type")
         if qtype not in _QUESTION_TYPES:
-            raise ValueError(f"{label}.type must be choice, text, or scoreboard")
+            raise ValueError(f"{label}.type must be choice, text, scoreboard, or page")
         qtitle = q.get("title")
         if not isinstance(qtitle, str) or not qtitle.strip():
             raise ValueError(f"{label}.title is required")
@@ -652,13 +669,46 @@ def parse_yaml_set(text, assets=None, *, name_check_default=True):
             if audience != "named":
                 raise ValueError("scoreboard questions require audience: named")
             for key in ("options", "answer", "hide_results", "sort_answers",
-                        "time_limit", "image"):
+                        "time_limit", "image", "select", "text"):
                 if q.get(key) not in (None, "", [], False):
                     raise ValueError(f"{label}.{key} is not allowed on a scoreboard")
             questions.append({"slug": slug, "type": qtype, "title": qtitle,
                               "subtitle": qsubtitle, "options": [], "answer": None,
                               "image": "", "optionImages": [],
                               "hideResults": False, "sortAnswers": "",
+                              "selectMany": False, "text": "",
+                              "readTimeSec": None, "timeLimitSec": 0})
+            continue
+
+        if qtype == "page":
+            # Info page (Q54): text (1-1000 chars, "- " bullets) XOR
+            # image, never both; title-only allowed; picture pages
+            # may not have a subtitle and their picture is never
+            # shrunk / presenter-only (engine behavior).
+            for key in ("options", "answer", "select", "hide_results",
+                        "sort_answers", "time_limit"):
+                if key in q:  # engine refuses even hide_results: false
+                    raise ValueError(f"{label}.{key} is not allowed on an info page")
+            page_text = q.get("text") or ""
+            if (not isinstance(page_text, str)
+                    or len(page_text.strip()) > 1000
+                    or ("text" in q and not page_text.strip())):
+                raise ValueError(f"{label}.text must be 1-1000 characters after trimming")
+            if page_text and q.get("image"):
+                raise ValueError(f"{label} info page has text or image, never both")
+            if q.get("image") and qsubtitle:
+                raise ValueError(f"{label} picture page may not have a subtitle")
+            if page_text and len(page_text.splitlines()) > 14:
+                warnings.append(f"{label}.text is over 14 lines; it may not fit the screen")
+            page_image = (_resolve_picture_path(q["image"], f"{label}.image",
+                                                assets, missing)
+                          if q.get("image") else "")
+            questions.append({"slug": slug, "type": qtype, "title": qtitle,
+                              "subtitle": qsubtitle, "options": [],
+                              "answer": None, "image": page_image,
+                              "optionImages": [], "hideResults": False,
+                              "sortAnswers": "", "selectMany": False,
+                              "text": page_text,
                               "readTimeSec": None, "timeLimitSec": 0})
             continue
 
@@ -698,22 +748,56 @@ def parse_yaml_set(text, assets=None, *, name_check_default=True):
                     raise ValueError(f"{olabel} must not be empty")
                 options.append(text if text.strip() else "")
                 option_images.append(ref)
-            if answer is not None:
+            select_many = False
+            if q.get("select") is not None:
+                if q["select"] != "many":
+                    raise ValueError(f"{label}.select must be 'many'")
+                select_many = True
+            if isinstance(answer, list):
+                # Select-all (Q53): 2+ entries, 1-based numbers or
+                # exact option texts; picture-only options by number.
+                if len(answer) < 1:
+                    raise ValueError(f"{label}.answer list must not be empty")
+                resolved = []
+                for entry in answer:
+                    if _is_int(entry):
+                        if not 1 <= entry <= len(options):
+                            raise ValueError(f"{label}.answer is out of range for {len(options)} options")
+                        resolved.append(entry - 1)
+                    elif isinstance(entry, str) and entry.strip() in options:
+                        # Engine trims answer texts; number+text naming
+                        # the same option is caught by the duplicate check.
+                        resolved.append(options.index(entry.strip()))
+                    else:
+                        raise ValueError(f"{label}.answer entries must be 1-{len(options)} or exact option texts")
+                if len(set(resolved)) != len(resolved):
+                    raise ValueError(f"{label}.answer lists an option twice")
+                if len(resolved) == 1:
+                    # One-entry list: alone a normal single answer;
+                    # with select: many, select-all with one right
+                    # option — stored as integer + selectMany.
+                    answer = resolved[0]
+                else:
+                    answer, select_many = sorted(resolved), True
+            elif answer is not None:
                 if _is_int(answer):
                     if not 1 <= answer <= len(options):
                         raise ValueError(f"{label}.answer is out of range for {len(options)} options")
                     answer -= 1
-                elif isinstance(answer, str) and answer and answer in options:
-                    # Text answers match text options only; a
-                    # picture-only option needs a numeric answer.
-                    answer = options.index(answer)
+                elif isinstance(answer, str) and answer.strip() in options:
+                    answer = options.index(answer.strip())
                 else:
                     raise ValueError(f"{label}.answer must be 1-{len(options)} or an exact option text")
         else:  # text
+            select_many = False
             if raw_options:
                 raise ValueError(f"{label}.options is only allowed on choice questions")
             if answer is not None:
                 raise ValueError(f"{label}.answer is only allowed on choice questions")
+            if q.get("select") is not None:
+                raise ValueError(f"{label}.select is only allowed on choice questions")
+        if q.get("text"):
+            raise ValueError(f"{label}.text is only allowed on info pages")
         hide = q.get("hide_results", False)
         if not isinstance(hide, bool):
             raise ValueError(f"{label}.hide_results must be true or false")
@@ -729,6 +813,7 @@ def parse_yaml_set(text, assets=None, *, name_check_default=True):
                           "subtitle": qsubtitle, "options": options, "answer": answer,
                           "image": image, "optionImages": option_images,
                           "hideResults": hide, "sortAnswers": sort_answers,
+                          "selectMany": select_many, "text": "",
                           "readTimeSec": read, "timeLimitSec": time_limit})
     if missing:
         raise _missing_pictures_error(missing)
@@ -790,7 +875,7 @@ def _validate_set_payload(payload):
             raise ValueError(f"{label} must be an object")
         qtype = q.get("type")
         if qtype not in _QUESTION_TYPES:
-            raise ValueError(f"{label}.type must be choice, text, or scoreboard")
+            raise ValueError(f"{label}.type must be choice, text, scoreboard, or page")
         qtitle = q.get("title")
         if not isinstance(qtitle, str) or not qtitle.strip():
             raise ValueError(f"{label}.title is required")
@@ -826,7 +911,15 @@ def _validate_set_payload(payload):
                     raise ValueError(f"{label}.options[{oi}] needs text and/or a picture")
                 clean_options.append(option if option.strip() else "")
             options = clean_options
-            if answer is not None and (not _is_int(answer) or not 0 <= answer < len(options)):
+            if isinstance(answer, list):
+                if len(answer) < 1:
+                    raise ValueError(f"{label}.answer list must not be empty")
+                if any(not _is_int(a) or not 0 <= a < len(options) for a in answer):
+                    raise ValueError(f"{label}.answer is out of range for {len(options)} options")
+                if len(set(answer)) != len(answer):
+                    raise ValueError(f"{label}.answer lists an option twice")
+                answer = answer[0] if len(answer) == 1 else sorted(answer)
+            elif answer is not None and (not _is_int(answer) or not 0 <= answer < len(options)):
                 raise ValueError(f"{label}.answer is out of range for {len(options)} options")
         else:
             if options or answer is not None:
@@ -834,6 +927,32 @@ def _validate_set_payload(payload):
             if option_images and any(option_images):
                 raise ValueError(f"{label}.optionImages is only allowed on choice questions")
             options, option_images = [], []
+        select_many = bool(q.get("selectMany", q.get("select_many")))
+        if select_many and qtype != "choice":
+            raise ValueError(f"{label}.selectMany is only allowed on choice questions")
+        if isinstance(answer, list) and len(answer) >= 2:
+            select_many = True
+        page_text = q.get("text") or ""
+        if qtype == "page":
+            if options or answer is not None or select_many:
+                raise ValueError(f"{label}.options/answer/selectMany are not allowed on an info page")
+            if (q.get("hideResults", q.get("hide_results"))
+                    or q.get("sortAnswers", q.get("sort_answers"))):
+                raise ValueError(f"{label}.hideResults/sortAnswers are not allowed on an info page")
+            if (q.get("timeLimitSec", q.get("time_limit_sec")) or
+                    q.get("readTimeSec", q.get("read_time_sec")) is not None):
+                raise ValueError(f"{label} timing is not allowed on an info page")
+            if (not isinstance(page_text, str)
+                    or len(page_text.strip()) > 1000
+                    or ("text" in q and page_text and not page_text.strip())):
+                raise ValueError(f"{label}.text must be 1-1000 characters after trimming")
+            if page_text and image:
+                raise ValueError(f"{label} info page has text or image, never both")
+            if image and (q.get("subtitle") or ""):
+                raise ValueError(f"{label} picture page may not have a subtitle")
+            options, option_images = [], []
+        elif page_text:
+            raise ValueError(f"{label}.text is only allowed on info pages")
         sort_answers = q.get("sortAnswers", q.get("sort_answers"))
         if not isinstance(sort_answers, str):
             sort_answers = ""  # defensive: older spaces stored boolean false
@@ -841,7 +960,7 @@ def _validate_set_payload(payload):
             raise ValueError(f"{label}.sortAnswers is only allowed on text questions")
         read = q.get("readTimeSec", q.get("read_time_sec"))
         time_limit = q.get("timeLimitSec", q.get("time_limit_sec")) or 0
-        if qtype == "scoreboard":
+        if qtype in ("scoreboard", "page"):
             read, time_limit = None, 0
         elif read is None:
             if not _is_int(time_limit) or not (time_limit == 0 or 5 <= time_limit <= 600):
@@ -852,8 +971,11 @@ def _validate_set_payload(payload):
                           "subtitle": q.get("subtitle") or "", "options": options,
                           "answer": answer, "image": image,
                           "optionImages": option_images,
-                          "hide_results": bool(q.get("hideResults", q.get("hide_results"))),
-                          "sort_answers": sort_answers, "read_time_sec": read,
+                          "hide_results": bool(q.get("hideResults", q.get("hide_results")))
+                          if qtype != "page" else False,
+                          "sort_answers": sort_answers,
+                          "selectMany": select_many, "text": page_text,
+                          "read_time_sec": read,
                           "time_limit_sec": time_limit})
     return {"title": title, "subtitle": subtitle, "language": language,
             "audience": audience, "code": code, "math": math,

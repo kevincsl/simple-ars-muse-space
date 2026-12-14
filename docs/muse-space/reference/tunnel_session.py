@@ -479,7 +479,7 @@ def _report_log(text):
 
 
 def _has_votes(run_dir):
-    """answers.csv is written only when a student actually answers;
+    """answers.csv is written only when someone in the audience actually answers;
     a header-only file also means no votes."""
     answers = run_dir / "answers.csv"
     if not answers.exists():

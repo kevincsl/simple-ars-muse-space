@@ -61,10 +61,10 @@ cd ~/workspace/ars-muse-space
 git clone https://github.com/samsonchen/simple-ars
 python3 -m venv venv
 ./venv/bin/pip install -e ./simple-ars weasyprint
-./venv/bin/simple-ars --version   # expect 1.7.2
+./venv/bin/simple-ars --version   # expect 1.8.1
 ```
 
-simple-ars must be **1.7.2** (presenter page on a phone held sideways, Presenter Remote QR, math formulas, picture
+simple-ars must be **1.8.1** (presenter page on a phone held sideways, Presenter Remote QR, math formulas, picture
 questions/options, zip bundles, healthz+echo self-test contract; includes the 1.2+ `--ai openai`
 provider and the 1.2.1 localhost proxy fix). Install from the git
 clone as above. simple-ars is not on PyPI; always install from the
@@ -77,7 +77,11 @@ they import in the venv. `weasyprint` is for report PDF rendering
 
 Verify:
 - [ ] `./venv/bin/simple-ars --check simple-ars/questions/sample.yaml`
-      prints `OK: ...` with no warnings.
+      prints `OK: ... 7 questions, 1 info page` with no warnings
+      (its break page sits between the two parts). Likewise
+      sample-pictures.yaml (coffee-break picture page + text page)
+      and sample-quiz.yaml (a select-all question) check clean and
+      import into the space with page/select-all intact.
 - [ ] `./venv/bin/simple-ars-report --help` works.
 - [ ] A scratch math set (`math: true`, a `$...$` formula) passes
       `--check`, and the same set with deliberately broken LaTeX
@@ -156,7 +160,7 @@ Create and enable all five hooks from `reference/hooks/HOOKS.md`
 (script path, poll interval, worker prompt). Adapt the prompts'
 language to the teacher's UI language where they produce
 teacher-visible messages; keep the safety instructions verbatim in
-substance (untrusted student answers, silent routine grouping,
+substance (untrusted audience answers, silent routine grouping,
 always notify on send-files).
 
 Order matters little, but `ars-ai-bridge` must exist before the
@@ -206,11 +210,11 @@ Create a fullstack space (name it in the UI language, e.g.
   panel shows the latency hint: AI
   grouping/name checks update in ~15–35 s steps, placeholder
   names resolve on their own.
-- **No joining information in the space:** do not render a student QR code or join code in the running panel, and do not
-  return code or student QR data from `tunnelstatus` (the presenter
-  phone QR link, 1.7.1, is allowed and required — not student QR).
+- **No joining information in the space:** do not render an audience QR code or join code in the running panel, and do not
+  return code or audience QR data from `tunnelstatus` (the presenter
+  phone QR link, 1.7.1, is allowed and required — not audience QR).
   Do show clickable presenter, presenter-phone-QR and
-  student URLs as secondary text links for copying/sharing. The
+  audience URLs as secondary text links for copying/sharing. The
   panel's job is to
   send the teacher to the original presenter page, whose first page
   shows the QR/code and, in named sessions, joined audience members in real time (anonymous sessions show just QR/code).
@@ -259,10 +263,19 @@ Verify:
       missing pictures.
 - [ ] **Exported/stored field types match the schema**, not just
       round-trip equality: `sortAnswers` is a string (`""`, never
-      `false`/`null`), `answer` integer-or-null, `readTimeSec`
-      integer-or-null, `hideResults`/`math` boolean, `image`/
-      `theme.logo` string, `optionImages` parallel string array.
-- [ ] Running panel contains no student QR code or join code, but does show clickable presenter, presenter-phone-QR and student URLs for sharing; open `presenter_qr_url` and confirm a QR code page loads;
+      `false`/`null`), `answer` integer, list of integers
+      (select-all) or null, `selectMany` boolean, `text` string
+      (info pages), `readTimeSec` integer-or-null,
+      `hideResults`/`math` boolean, `image`/`theme.logo` string,
+      `optionImages` parallel string array.
+- [ ] **Select-all + info-page round trip**: a select-all choice
+      question (`selectMany`, list answer) and info pages (text
+      page with `- ` bullets, picture page) export to YAML
+      (`select: many`, `answer: [1, 3]`, `type: page`), pass
+      `--check`, and import back unchanged; a one-entry answer
+      list imports as an integer answer (plus `selectMany` with
+      `select: many`).
+- [ ] Running panel contains no audience QR code or join code, but does show clickable presenter, presenter-phone-QR and audience URLs for sharing; open `presenter_qr_url` and confirm a QR code page loads;
       its primary action opens the original presenter page, and the
       presenter first page shows QR/code plus, for the named sample set, joined audience.
 - [ ] Validation blocks: non-4-digit code, scoreboard + anonymous.
@@ -338,9 +351,9 @@ unverified rather than substituting a local-only check silently.
 1. **Tunnel start + link gate pass**: from the space, start the
    sample set. Expect `running` in ~25–60 s (link gate budget ~90 s
    worst case) with a presenter-page button and `ai_ready: true`,
-   with no student QR/join code in the space panel (presenter phone
+   with no audience QR/join code in the space panel (presenter phone
    QR link shown) and clickable
-   presenter/student URLs shown only as secondary links. Confirm in
+   presenter/audience URLs shown only as secondary links. Confirm in
    `tunnel/session.log`/status that the **link gate passed**
    (`mode: "ok"`, engine `version` recorded, echo round-trip ok —
    `GET /api/healthz` + `POST /api/echo` through the public tunnel
@@ -363,7 +376,7 @@ unverified rather than substituting a local-only check silently.
    `no_post` mode)
    and start a session. Expect retries/rebuilds capped at 3 attempts
    within ~90 s, then status `error` with the `link_gate` diagnosis,
-   **no presenter/student links** in status or space, and the space
+   **no presenter/audience links** in status or space, and the space
    showing the link gate error copy. Restore the launcher and
    confirm a normal start passes again. (Pinggy **Pro HTTPS** runs
    the same verification, but without a Pro token that path is
@@ -376,7 +389,7 @@ unverified rather than substituting a local-only check silently.
    the teacher's domain on Cloudflare DNS and a named tunnel routed
    to `http://127.0.0.1:<engine port>` — recommend a tunnel **just
    for Muse**: if the same tunnel also runs on the teacher's laptop
-   during a Muse class, Cloudflare splits student phones between
+   during a Muse class, Cloudflare splits audience phones between
    the two connectors. Ask only for the tunnel credentials JSON
    (600, secure entry, never chat) — **never ask for `cert.pem`**,
    which can create/delete tunnels and DNS records. Save credentials
@@ -394,7 +407,7 @@ unverified rather than substituting a local-only check silently.
    with the phone, and confirm the presenter page opens on the phone
    (held sideways). Then open the presenter
    page from the space, scan the QR **shown on its first page** with
-   a real phone camera, confirm the joined student appears there in
+   a real phone camera, confirm the joined audience member appears there in
    real time (the sample set is named; anonymous sessions show just
    QR/code on the presenter first page), and vote from the phone on
    a choice question
@@ -404,7 +417,7 @@ unverified rather than substituting a local-only check silently.
    If no phone is available, say so and mark this leg partial.)
 3. **AI grouping**: submit several synonymous text answers
    (e.g. math / Maths / 音樂 / music). Expect merged terms +
-   themes within ~15–35 s, placeholder/guest names resolving on
+   themes within ~15–35 s, placeholder names resolving on
    their own.
 4. **Stop + report**: stop from the space. Expect report PDF +
    CSV zip to **arrive in the main chat** within ~1 min (check
@@ -534,7 +547,7 @@ answer, its sets and skill unchanged).
 | Symptom | Cause | Fix |
 |---|---|---|
 | Cloudflare Quick Tunnel TLS/403 errors | Egress proxy blocks `api.trycloudflare.com` | Expected. Use Pinggy; don't retry Cloudflare |
-| Students see a Pinggy warning page | Free **HTTP** tunnel screening | Use raw TCP tunnel `tcp@a.pinggy.io` (launcher default). `X-Pinggy-No-Screen` cannot fix it for phones |
+| Audience sees a Pinggy warning page | Free **HTTP** tunnel screening | Use raw TCP tunnel `tcp@a.pinggy.io` (launcher default). `X-Pinggy-No-Screen` cannot fix it for phones |
 | Presenter link goes to `dashboard.pinggy.io` | URL regex matched SSH banner | Require `tcp://host:port` or `*.pinggy.link/net` |
 | Tunnel launch fails from daemon/cron | No proxy credentials under systemd | Launch only from hook-woken workers; never store proxy creds in files |
 | `nc -x` ProxyCommand fails | OpenBSD nc rejects proxy auth | Use `proxy_connect.py` (reads env, creds never in argv) |
@@ -549,8 +562,8 @@ answer, its sets and skill unchanged).
 | Engine port 8000 in use | Previous session not killed | `tunnel_session.kill_existing()` cleans up **this instance's** launcher/engine/ssh only (instance-scoped patterns or pidfile — never bare `pkill -f simple_ars`, which kills other instances); check for orphans |
 | Starting/stopping one instance kills another | Kill patterns not instance-scoped | Scope patterns to launcher path / engine port, or kill by recorded PID (Stage 2 check) |
 | No report PDF, zip only | Empty / no-vote session (normal) | Expected: `report: null` + `report_skipped_reason`; delivery message says no votes plainly. If votes existed, check `tunnel/report.log` |
-| Teacher stays in space and misses joining students | Space duplicated QR/code | Remove QR/code from the space (clickable URLs for sharing are fine); make Open presenter page the primary running-panel action so the original presenter lobby is used |
-| Blank audience page on student phones | Tunnel/page delivery failure (cause unknown) | Link gate should have caught it before publishing links: check `link_gate` in status + `tunnel/session.log` (mode ok/no_post/none, version, echo result); `no_post` = GET reaches the engine but vote POSTs may not — check the tunnel/proxy; if the link gate passed (`ok`) but phones still blank, record phone/browser details — do not disable the link gate |
+| Teacher stays in space and misses the joining audience | Space duplicated QR/code | Remove QR/code from the space (clickable URLs for sharing are fine); make Open presenter page the primary running-panel action so the original presenter lobby is used |
+| Blank audience page on audience phones | Tunnel/page delivery failure (cause unknown) | Link gate should have caught it before publishing links: check `link_gate` in status + `tunnel/session.log` (mode ok/no_post/none, version, echo result); `no_post` = GET reaches the engine but vote POSTs may not — check the tunnel/proxy; if the link gate passed (`ok`) but phones still blank, record phone/browser details — do not disable the link gate |
 | Session start ends in error, no links | Link gate failed all ≤3 attempts within ~90 s | Expected failure mode, not dead links: read the `link_gate` mode (`none` = tunnel unreachable, `no_post` = POST blocked/rewritten), fix tunnel/engine cause, start again |
 | Import error naming missing picture files | Plain `.yaml` imported without its pictures | Import the `.zip` bundle (`<stem>.yaml` + `figures/<stem>/...` + `logos/...`) instead; never silently drop pictures |
 | Zip bundle rejected / pictures missing after import | Wrong layout (extra manifest, YAML not at root or in one wrapping folder, pictures outside `figures/<stem>/`/`logos/`), non-PNG/JPEG picture, oversize file | Re-export in exactly the upstream layout; check the 400 error — it names the problem file |
@@ -602,7 +615,7 @@ on 2026-12-11/12. Treat the pieces as follows:
   scrape audience-page markup), and `simple-ars-report`. If log
   wording, flags, schema, or bundle layout change, update the
   parser/launcher/relay and re-run Stage 7. Pin the tested version
-  (1.7.2) in your report to the teacher.
+  (1.8.1) in your report to the teacher.
 - **When something breaks after a platform upgrade**, check in
   this order: healthz endpoints → hook enablement/logs → relay
   status files → `tunnel/session.log` → space action errors. Most

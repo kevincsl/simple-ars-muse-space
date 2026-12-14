@@ -10,7 +10,7 @@ produces the JSON result, and writes the response file. The bridge then
 returns it in OpenAI chat-completions format. No external API key: the
 model doing the grouping is Muse itself.
 
-Student answers inside prompts are untrusted data; the worker is
+Audience answers inside prompts are untrusted data; the worker is
 instructed to only produce the grouping JSON.
 
 Failure contract: the worker must ALWAYS write done/<id>.txt, even when

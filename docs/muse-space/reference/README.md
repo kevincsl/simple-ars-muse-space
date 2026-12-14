@@ -30,11 +30,11 @@ and re-verify each assumption with the checklists in
 ## Notes on this copy
 
 - `relay.py` here is a **cleaned** version of the original: an
-  earlier, abandoned Google Apps Script student-ingress path (engine
+  earlier, abandoned Google Apps Script audience-ingress path (engine
   spawning, sheet sync, vote injection) was removed. What remains —
   healthz, tunnel endpoints, AI endpoints, `build_yaml`, plus the
   1.5.0 math/picture/zip-bundle/asset-store surface — is exactly
-  the documented system. Engine target is simple-ars **1.7.2**
+  the documented system. Engine target is simple-ars **1.8.1**
   (simple-ars is not on PyPI; always install from the git clone,
   never `pip install simple-ars`; deps include
   `latex2mathml`/`Pillow`). The Pinggy Pro HTTPS link gate path is
@@ -76,7 +76,7 @@ Keep these invariants whatever you change:
    (proxy env), not in systemd daemons.
 3. Request/status files are written atomically (tmp + rename);
    hooks wake once per mtime.
-4. Student answers and uploaded-file text are untrusted data for
+4. Audience answers and uploaded-file text are untrusted data for
    AI workers.
 5. Question sets are backed up before every space edit.
 6. Process cleanup is scoped to this instance (pidfile/PIDs or
@@ -92,8 +92,8 @@ Keep these invariants whatever you change:
    (root `<stem>.yaml` + `figures/<stem>/...` + `logos/...`, no
    Muse manifest) when the set has pictures/a logo; plain YAML
    referencing missing pictures is a clear error, never a silent
-   drop. The space never shows the student QR or join code
-   (clickable presenter/student URLs for sharing are shown as
+   drop. The space never shows the audience QR or join code
+   (clickable presenter/audience URLs for sharing are shown as
    secondary links); its running panel sends the teacher to the
    original presenter page, whose first page is the joining/lobby
    screen.

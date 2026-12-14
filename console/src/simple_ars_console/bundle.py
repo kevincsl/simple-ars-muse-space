@@ -59,6 +59,8 @@ def import_file(store: SetStore, filename: str, raw: bytes) -> ImportResult:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
         folder.rename(store._dir(stem))
+    except OSError as e:
+        raise ImportRefused(f"the set could not be written to the console's folder: {e.strerror or e}") from None
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return ImportResult(stem, store.check(stem), has_comments(text))
@@ -77,7 +79,19 @@ def _clean_name(name: str) -> str:
     parts = name.rstrip("/").split("/")
     if any(p in ("", ".", "..") for p in parts):
         raise ImportRefused(f"unsafe path in the zip: {name}")
+    if any(_bad_on_some_system(p) for p in parts):
+        raise ImportRefused(f"a file name in the zip cannot be used on every computer: {name}")
     return "/".join(parts)
+
+
+_RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
+
+
+def _bad_on_some_system(part: str) -> bool:
+    """Names Windows (or another system) cannot store: <>:"|?* and control characters, a trailing dot or space,
+    and the reserved device names CON, PRN, AUX, NUL, COM1-9, LPT1-9 in any case, with or without an extension."""
+    return (bool(re.search(r'[<>:"|?*\x00-\x1f]', part)) or part.endswith((".", " "))
+            or part.split(".", 1)[0].strip().lower() in _RESERVED)
 
 
 def _read_zip(raw: bytes) -> tuple[str, str, dict[str, bytes]]:

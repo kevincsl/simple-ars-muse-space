@@ -154,3 +154,25 @@ def test_damaged_zip_refused(store):
         import_file(store, "a.zip", bytes(raw))
     assert store._stems() == set()
     assert list(store.root.iterdir()) == [store.root / "sets"]
+
+
+@pytest.mark.parametrize("bad", ["figures/a/b:c.png", "figures/a/CON.png", "figures/a/nul", "figures/a/Aux.PNG",
+                                 "figures/a/com1.png", "figures/a/LPT1.x.png", "figures/prn/a.png",
+                                 "figures/a/q?.png", "figures/a/end.", "figures/a/end .png "])
+def test_names_invalid_on_some_systems_refused(store, bad):
+    z = make_zip({"a.yaml": QUESTIONS.format(stem="a"), bad: PNG})
+    with pytest.raises(ImportRefused):
+        import_file(store, "a.zip", z)
+    assert store.list() == []
+
+
+def test_write_failure_becomes_refusal(store, monkeypatch):
+    from pathlib import Path
+
+    def broken(self, data):
+        raise OSError(22, "Invalid argument")
+    monkeypatch.setattr(Path, "write_bytes", broken)
+    z = make_zip({"a.yaml": QUESTIONS.format(stem="a"), "figures/a/a.png": PNG})
+    with pytest.raises(ImportRefused):
+        import_file(store, "a.zip", z)
+    assert store.list() == []

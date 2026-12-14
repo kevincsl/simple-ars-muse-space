@@ -187,7 +187,11 @@ simple-ars 1.6.0 is available (you have 1.5.1). To update (not during a talk): r
 - **Ready line.** `simple-ars <version> (<date>) ready` is printed once the server is up and, with the Quick Tunnel, after the tunnel passed its test. The addresses follow on the next lines.
 - **Check a question file without starting anything.** `uv run simple-ars --check FILE` prints an `OK:` line (plus warnings) and exits 0, or prints errors and exits 2.
 - **Scripts that must not wait for a keypress.** With a fixed address, an earlier run of the same question file makes simple-ars ask in the terminal whether to resume. Pass `--resume-last` (resume without asking) or `--new-session` (always new) to decide it yourself. When stdin is not a terminal it never asks: it starts a new session and prints a note. `--no-browser` stops it from opening the presenter page.
-- **Stopping.** Send SIGINT (Ctrl-C). simple-ars saves the results and stops cloudflared. In a terminal it then asks whether to make a PDF report; when stdin is not a terminal it doesn't ask. Make a report later with `uv run simple-ars-report runs/<folder>`.
+- **Stopping.** simple-ars saves the results and stops cloudflared when it gets SIGINT (Ctrl-C), SIGTERM, SIGHUP (POSIX; also sent when its terminal closes) or SIGBREAK (Windows; also what a closing console window delivers). Start it so that you can reach it with one of these:
+  - macOS and Linux: start with `start_new_session=True` (its own process group) and stop it with `SIGINT` (or `SIGTERM`).
+  - Windows: start with `creationflags=subprocess.CREATE_NEW_PROCESS_GROUP` and stop it with `os.kill(pid, signal.CTRL_BREAK_EVENT)`. `TerminateProcess` (what `Popen.terminate()` does on Windows) cannot be caught: no results are written.
+
+  In a terminal it then asks whether to make a PDF report; when stdin is not a terminal it doesn't ask. Make a report later with `uv run simple-ars-report runs/<folder>`.
 - **Polling, not push.** Phones poll every 2 s and the presenter page every 1 s. A tunnel doesn't need WebSockets or server-sent events.
 
 ## Where this is defined

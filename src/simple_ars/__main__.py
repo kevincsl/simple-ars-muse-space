@@ -238,10 +238,11 @@ def main(argv: list[str] | None = None) -> None:
     app = create_app(engine, pictures=pictures)
     app.state.resumed = resumed
 
-    def on_term(signum, frame):  # `kill` / logout: shut down like Ctrl-C so the CSVs get written
+    def on_term(signum, frame):  # another program stops us, or the terminal closes: shut down like Ctrl-C
         raise KeyboardInterrupt
 
-    signal.signal(signal.SIGTERM, on_term)  # uvicorn restores and re-raises this after its own shutdown
+    for sig in stop_signals():  # uvicorn restores these and re-raises after its own shutdown (SIGHUP it leaves to us)
+        signal.signal(sig, on_term)
     code = 0
     try:
         code = asyncio.run(serve(app, engine, host, args, run_dir, cloudflared))
@@ -256,6 +257,13 @@ def main(argv: list[str] | None = None) -> None:
         runner = getattr(app.state, "runner", None) if engine.ai_available else None
         offer_report(run_dir, runner)
     sys.exit(code)
+
+
+def stop_signals() -> list[signal.Signals]:
+    """The signals that stop simple-ars like Ctrl-C does, so the results are written: SIGTERM everywhere, SIGHUP
+    (terminal closed) on POSIX, SIGBREAK on Windows (Ctrl-Break, also what a closing console window delivers)."""
+    names = ["SIGTERM", "SIGHUP"] if sys.platform != "win32" else ["SIGTERM", "SIGBREAK"]
+    return [getattr(signal, n) for n in names if hasattr(signal, n)]
 
 
 def describe(snap: dict) -> str:

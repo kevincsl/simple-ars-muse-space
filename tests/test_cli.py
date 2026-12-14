@@ -174,3 +174,80 @@ def test_ready_info_fields(qfile, sink, tmp_path):
     assert info["public_url"] == "https://x.example"
     assert info["presenter_remote_url"] == f"https://x.example/present?key={'k' * 24}"
     assert info["audience_url"].startswith("https://x.example/join")
+
+
+def test_stop_signals_posix():
+    import signal
+    import sys
+
+    import pytest
+    from simple_ars.__main__ import stop_signals
+    if sys.platform == "win32":
+        pytest.skip("POSIX only")
+    assert signal.SIGTERM in stop_signals() and signal.SIGHUP in stop_signals()
+
+
+def test_stop_signals_windows(monkeypatch):
+    import signal
+    import sys
+
+    from simple_ars.__main__ import stop_signals
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(signal, "SIGBREAK", signal.SIGUSR1, raising=False)
+    got = stop_signals()
+    assert signal.SIGBREAK in got and signal.SIGTERM in got
+    assert not hasattr(signal, "SIGHUP") or signal.SIGHUP not in got
+
+
+def test_sighup_writes_results(tmp_path):
+    import json
+    import os
+    import signal
+    import socket
+    import subprocess
+    import sys
+    import time
+    import urllib.request
+    from pathlib import Path
+
+    import pytest
+    if sys.platform == "win32":
+        pytest.skip("SIGHUP is POSIX only")
+    root = Path(__file__).resolve().parent.parent
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "simple_ars", str(root / "questions" / "sample.yaml"), "--no-tunnel",
+         "--no-browser", "--new-session", "--port", str(port)],
+        cwd=tmp_path, env={**os.environ, "PYTHONPATH": str(root / "src"), "SIMPLE_ARS_NO_UPDATE_CHECK": "1"},
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+    try:
+        info = None
+        deadline = time.time() + 30
+        while info is None and time.time() < deadline:
+            line = proc.stdout.readline()
+            if not line:
+                break
+            if line.startswith("READY_JSON "):
+                info = json.loads(line[len("READY_JSON "):])
+        assert info, "no READY_JSON line"
+        base = f"http://127.0.0.1:{info['port']}"
+        key = info["presenter_url"].split("key=")[1]
+
+        def call(path, body=None):
+            req = urllib.request.Request(base + path, headers={"X-ARS-Key": key, "Content-Type": "application/json"},
+                                         data=None if body is None else json.dumps(body).encode())
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return json.loads(r.read())
+
+        call("/api/presenter/action", {"action": "next", "session_id": None})
+        sid = call("/api/presenter/state")["session"]["id"]
+        call("/api/presenter/action", {"action": "start", "session_id": sid})  # a started session gets a sessions.csv row
+        proc.send_signal(signal.SIGHUP)
+        proc.wait(timeout=20)
+        assert (Path(info["run_dir"]) / "sessions.csv").exists()
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()

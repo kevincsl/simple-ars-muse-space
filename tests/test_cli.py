@@ -205,8 +205,9 @@ def test_stop_signals_windows(monkeypatch):
     import sys
 
     from simple_ars.__main__ import stop_signals
-    monkeypatch.setattr(sys, "platform", "win32")
-    monkeypatch.setattr(signal, "SIGBREAK", signal.SIGUSR1, raising=False)
+    if sys.platform != "win32":  # elsewhere SIGBREAK does not exist: pretend, with a stand-in number
+        monkeypatch.setattr(sys, "platform", "win32")
+        monkeypatch.setattr(signal, "SIGBREAK", 9999, raising=False)
     got = stop_signals()
     assert signal.SIGBREAK in got and signal.SIGTERM in got
     assert not hasattr(signal, "SIGHUP") or signal.SIGHUP not in got

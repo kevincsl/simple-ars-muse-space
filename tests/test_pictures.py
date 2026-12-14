@@ -274,7 +274,7 @@ def test_page_pictures_kept_as_is_and_skipped_by_the_store(tmp_path):
     store, _ = PictureStore.load(qs)
     assert store.summary() == (None, []) and store.all_urls(qs) == [] and store.urls(qs[0]) == []
     pages, warnings = PagePictures.load(qs)
-    assert warnings == [] and pages.errors == []
+    assert pages.errors == [] and len(warnings) == 1  # the 6000×4000 one, once
     ref = pages.ref(_pic(big))
     name = ref["url"].removeprefix("/present/page-pic/")
     assert ref["url"].startswith("/present/page-pic/") and name.endswith(".png") and len(name.split(".")[0]) == 10
@@ -286,6 +286,22 @@ def test_page_pictures_kept_as_is_and_skipped_by_the_store(tmp_path):
     from simple_ars.pictures import _size_text
     assert pages.summary() == f"Info-page pictures: 2, {_size_text(total)} in all (presenter only, not shrunk)"
     assert pages.get("nope.png") is None and pages.ref(None) is None
+
+
+def test_page_pictures_warn_when_huge(tmp_path):
+    ok = tmp_path / "ok.png"
+    ok.write_bytes(line_drawing_png(3840, 2160))
+    tall = tmp_path / "tall.png"
+    tall.write_bytes(line_drawing_png(1000, 2200))
+    heavy = tmp_path / "heavy.png"
+    heavy.write_bytes(line_drawing_png(800, 600) + b"\0" * (8 * 1024 * 1024))
+    qs = [_q(_pic(ok), type="page"), _q(_pic(tall), type="page"), _q(_pic(heavy), type="page")]
+    pages, warnings = PagePictures.load(qs, tmp_path)
+    assert pages.errors == [] and len(warnings) == 2
+    assert warnings[0].startswith("question 2: info-page picture tall.png is 1000×2200, ")
+    assert warnings[1].startswith("question 3: info-page picture heavy.png is 800×600, 8.0 MB; it is sent as is")
+    assert warnings[1].endswith("so the presenter screen (and Presenter Remote over the tunnel) will be slow to "
+                                "load it; about 1920×1080 is enough")
 
 
 def test_page_pictures_ignore_questions_and_report_errors(tmp_path):

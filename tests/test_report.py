@@ -1,5 +1,6 @@
 import asyncio
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -562,6 +563,44 @@ def test_report_lists_info_pages(page_run_dir):
     prompt = report.build_summary_prompt(run)
     assert "Part two" not in prompt and report.summary_ids(run) == ["q1", "q2"]
     assert '"id": "q2"' in prompt and "Second pick?" in prompt
+
+
+def test_report_lists_each_page_showing_once(tmp_path):
+    qpath = tmp_path / "pages.yaml"
+    qpath.write_text(PAGE_QUESTIONS, encoding="utf-8")
+    qfile, _ = load_questions(qpath)
+    d = tmp_path / "runs" / "20261214-110000"
+    storage = RunStorage(d)
+    e = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=storage, question_file=str(qpath))
+    e.public_url = "http://test.local"
+    e.start()
+
+    def ask(i):
+        sid = e.session.id
+        e.action("start", sid)
+        e.vote(qfile.questions[i], device_id="d1", session_id=sid, option=0, ip="10.0.0.1")
+        e.action("stop", sid)
+
+    e.action("next", None)          # Q1
+    ask(0)
+    e.action("next", e.session.id)  # Break
+    e.action("next", e.session.id)  # Q2
+    ask(2)
+    e.action("prev", e.session.id)  # Break again, after Q2 was asked: listed again
+    e.action("prev", e.session.id)  # Q1, not asked
+    e.action("next", e.session.id)  # Break again, nothing asked since: not listed
+    e.action("next", e.session.id)  # Q2, not asked
+    e.shutdown()
+    storage.close()
+
+    run = report.load_run(d)
+    assert [r.type for r in run.rounds] == ["choice", "page", "choice", "page"]
+    html = report.render_html(run)
+    assert html.count("Part two &lt;i&gt;starts&lt;/i&gt; here") == 2
+    for m in re.finditer(r'<section class="([^"]*)"><div class="qn">Info page', html):
+        assert "q" not in m.group(1).split()
+    assert html.count('class="page-item') == 2
+    assert html.count('<section class="q">') == 2
 
 
 def test_report_without_pages_unchanged(run_dir):

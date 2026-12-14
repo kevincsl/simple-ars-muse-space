@@ -311,3 +311,38 @@ def test_check_prints_page_picture_summary(tmp_path, capsys):
     size = _size_text((tmp_path / "page.png").stat().st_size)
     assert f"\nInfo-page pictures: 1, {size} in all (presenter only, not shrunk)\n" in out
     assert out.index("pictures: 2 files") < out.index("Info-page pictures")
+
+
+def _huge_page_file(tmp_path):
+    f = _pictures_file(tmp_path, {"a.png": None, "b.png": None})
+    from conftest import line_drawing_png
+    (tmp_path / "page.png").write_bytes(line_drawing_png(5000, 3000))
+    f.write_text(f.read_text(encoding="utf-8")
+                 + "  - id: p\n    type: page\n    title: Pump\n    image: page.png\n", encoding="utf-8")
+    return f
+
+
+def test_check_warns_about_huge_page_picture(tmp_path, capsys):
+    f = _huge_page_file(tmp_path)
+    assert _run_check(["--check", str(f)]) == 0
+    out = capsys.readouterr().out
+    assert "\n  warning: question 3: info-page picture page.png is 5000×3000, " in out
+    assert "about 1920×1080 is enough\n" in out
+
+
+def test_start_prints_page_picture_line_and_warning(tmp_path, monkeypatch, capsys):
+    import pytest
+    import simple_ars.__main__ as m
+
+    class Stop(Exception):
+        pass
+
+    def stop(*a, **k):
+        raise Stop
+    monkeypatch.setattr(m, "choose_resume_dir", stop)  # right after the start-up lines
+    f = _huge_page_file(tmp_path)
+    with pytest.raises(Stop):
+        m.main([str(f), "--no-tunnel", "--no-update-check"])
+    cap = capsys.readouterr()
+    assert "\nInfo-page pictures: 1, " in cap.out and "pictures: 2 files" in cap.out
+    assert "warning: question 3: info-page picture page.png is 5000×3000, " in cap.err

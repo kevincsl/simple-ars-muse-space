@@ -106,6 +106,7 @@ TEXT = {
     "text": ("open text", "開放回答"),
     "meta": ("{n} responses · voting open {dur} · {at}", "{n} 份回應 · 投票 {dur} · {at}"),
     "round": ("round {n}", "第 {n} 輪"),
+    "info_page": ("Info page", "資訊頁"),
     "themes": ("Themes (AI grouping)", "主題（AI 分組）"),
     "also": ("Also", "其他"),
     "all_answers": ("All answers", "所有回答"),
@@ -356,6 +357,18 @@ def load_run(run_dir: str | Path) -> Run:
             rounds.append(Round(session_id=sid, question_id=q.id, type="page", label="", title=q.title,
                                 started_at=e.get("at", "")))
     rounds.sort(key=lambda r: r.session_id)
+    # Going back and forth over a page shows it again; list it again only if a question was asked since.
+    asked_so_far, last_shown = 0, {}
+    kept: list[Round] = []
+    for r in rounds:
+        if r.type != "page":
+            asked_so_far += 1
+        elif last_shown.get(r.question_id) == asked_so_far:
+            continue
+        else:
+            last_shown[r.question_id] = asked_so_far
+        kept.append(r)
+    rounds = kept
     for r in rounds:  # label repeats: "Q3 (round 2)"
         if r.type != "page" and asked[r.question_id] > 1:
             r.label = f"{r.label} ({tr('round', language, n=nth[r.session_id])})"
@@ -514,6 +527,9 @@ h3 { font-size: 10.5pt; margin: 5mm 0 2mm; }
 .summary p { margin: 0 0 1.5mm; }
 .summary .by { color: #666; font-size: 8pt; margin: 0; }
 section.q { break-before: page; }
+section.page-item { break-before: page; margin: 0 0 4mm; padding-bottom: 2mm; border-bottom: 1px solid #e3e3e3; }
+section.page-item h2 { font-size: 12pt; color: #444; }
+section.page-item + section.q, section.page-item + section.page-item, section.page-item.end { break-before: auto; }
 .zh { color: #444; margin: 0; }
 .meta { color: #666; font-size: 8.5pt; margin: 1mm 0 4mm; }
 table.bars { width: 100%; border-collapse: collapse; }
@@ -683,9 +699,12 @@ def render_html(run: Run, summary: dict | None = None, ai_label: str = "") -> st
     )
 
     ids = iter(summary_ids(run))
-    for r in run.rounds:
+    for i, r in enumerate(run.rounds):
         if r.type == "page":
-            parts.append(f'<section class="q"><h2>{R(run, r.title)}</h2></section>')
+            # A small heading that starts the next question's PDF page, never a page of its own.
+            end = all(x.type == "page" for x in run.rounds[i + 1:])
+            parts.append(f'<section class="page-item{" end" if end else ""}"><div class="qn">{E(tr("info_page", lang))}</div>'
+                         f'<h2>{R(run, r.title)}</h2></section>')
             continue
         qid = next(ids)
         h = [f'<section class="q"><div class="qn">{E(r.label)} · {E(tr(r.type if r.type == "choice" else "text", lang))}</div>'

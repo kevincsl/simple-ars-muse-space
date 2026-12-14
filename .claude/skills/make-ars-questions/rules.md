@@ -74,6 +74,8 @@ An item with `type: page` is a slide for the projector only: a break, a section 
 - Phones show only the waiting card on a page: no title, text or picture. In a named file a guest without a name can still type one there.
 - Not allowed on a page: `options`, `answer`, `select`, `hide_results`, `sort_answers`, `time_limit`. Nothing is voted on a page, and points ignore it.
 
+Add info pages only when the presenter asks for them; never add them unasked.
+
 A class with a section title, a diagram and a break:
 
 ```yaml

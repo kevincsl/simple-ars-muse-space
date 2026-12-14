@@ -155,14 +155,15 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(2)
     base_dir = Path(args.questions).resolve().parent
     pictures, picture_warnings = PictureStore.load(qfile.questions, base_dir)
-    page_pictures, _ = PagePictures.load(qfile.questions, base_dir)
+    page_pictures, page_picture_warnings = PagePictures.load(qfile.questions, base_dir)
     if pictures.errors or page_pictures.errors:
         print(f"Question file {args.questions} has errors:", file=sys.stderr)
         for err in [*pictures.errors, *page_pictures.errors]:
             print(f"  - {err}", file=sys.stderr)
         sys.exit(2)
     picture_line, total_warnings = pictures.summary(base_dir)
-    warnings = [*warnings, *picture_warnings, *total_warnings]
+    warnings = [*warnings, *picture_warnings, *total_warnings, *page_picture_warnings]
+    page_picture_line = page_pictures.summary()
     if args.check:
         kinds = [k for k, on in (("party", qfile.named), ("quiz", qfile.has_quiz)) if on] or ["talk"]
         n_multi = sum(q.multi for q in qfile.questions)
@@ -178,8 +179,8 @@ def main(argv: list[str] | None = None) -> None:
               f"language {qfile.language}")
         if picture_line:
             print(picture_line)
-        if page_pictures.summary():
-            print(page_pictures.summary())
+        if page_picture_line:
+            print(page_picture_line)
         for w in warnings:
             print(f"  warning: {w}")
         sys.exit(0)
@@ -187,6 +188,8 @@ def main(argv: list[str] | None = None) -> None:
         print(f"warning: {w}", file=sys.stderr)
     if picture_line:
         print(picture_line.split("\n")[0], flush=True)
+    if page_picture_line:
+        print(page_picture_line, flush=True)
 
     question_file = str(Path(args.questions).resolve())
     snap = None

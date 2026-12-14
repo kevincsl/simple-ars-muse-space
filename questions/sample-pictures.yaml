@@ -1,7 +1,8 @@
 # simple_ars sample for a quiz with pictures. `image:` puts a picture with a question; an option can be a
 # picture only, or text with a picture. Pictures are PNG or JPEG files next to the question file.
 # `type: page` is an info page for the projector only: a picture page and a text page are shown below.
-# Every phone downloads every picture, so use fewer pictures or a fast network; simple_ars shrinks large ones.
+# Every phone downloads every picture, so use fewer pictures or a fast network; simple_ars shrinks large ones
+# (info-page pictures go only to the presenter screen, as they are).
 # Copy it, edit it, run your copy: cp questions/sample-pictures.yaml questions/my-picture-quiz.yaml
 #   uv run simple-ars questions/my-picture-quiz.yaml
 # Check a file without starting anything: uv run simple-ars --check questions/my-file.yaml

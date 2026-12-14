@@ -16,6 +16,7 @@ from .theme import Theme, parse_theme
 LANGUAGES = ("en", "zh-TW", "bilingual")
 AUDIENCES = ("anonymous", "named")
 TYPES = ("choice", "text", "scoreboard", "page")
+PAGE_TEXT_WARN_LINES = 14  # more lines than this may not fit on the 1280×720 stage
 ID_RE = re.compile(r"^[a-z0-9-]{1,40}$")
 CODE_RE = re.compile(r"^[0-9]{4}$")
 
@@ -287,6 +288,10 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
                 errors.append(f"{label}: text must be 1–1000 characters")
             else:
                 page_text = value.strip("\n").rstrip()
+                lines = page_text.count("\n") + 1
+                if lines > PAGE_TEXT_WARN_LINES:
+                    warnings.append(f"question {i + 1}: info page text has {lines} lines; "
+                                    f"more than {PAGE_TEXT_WARN_LINES} may not fit on the screen")
         if qtype == "page":
             if "image" in raw and subtitle:
                 errors.append(f"{label}: picture pages have no subtitle")

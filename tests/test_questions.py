@@ -621,6 +621,18 @@ def test_page_text_keeps_blank_lines():
     assert qf.questions[0].text_lines == ((False, "One"), (False, ""), (False, "Two"))
 
 
+def test_page_text_warns_when_long():
+    def page(n):
+        body = "".join(f"      line {k}\n" for k in range(n))
+        return parse_questions('title: X\nquestions:\n  - {id: a, type: choice, title: A, options: [x, y]}\n'
+                               f'  - id: p\n    type: page\n    title: P\n    text: |\n{body}')
+    _, warnings = page(14)
+    assert warnings == []
+    qf, warnings = page(15)
+    assert len(qf.questions[1].text_lines) == 15
+    assert warnings == ["question 2: info page text has 15 lines; more than 14 may not fit on the screen"]
+
+
 def test_page_image(tmp_path):
     from conftest import write_png
     write_png(tmp_path / "fig.png")

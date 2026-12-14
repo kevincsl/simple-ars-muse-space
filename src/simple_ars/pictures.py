@@ -330,6 +330,8 @@ class PictureStore:
 
 
 PAGE_PIC_PREFIX = "/present/page-pic/"
+PAGE_PIC_WARN_WIDTH, PAGE_PIC_WARN_HEIGHT = 3840, 2160  # bigger than 4K: slow to load, and no sharper on a projector
+PAGE_PIC_WARN_BYTES = 8 * 1024 * 1024
 
 
 class PagePictures:
@@ -344,6 +346,7 @@ class PagePictures:
     def load(cls, questions: Iterable[Question],
              base_dir: Path | None = None) -> tuple[PagePictures, list[str]]:
         store = cls()
+        warnings: list[str] = []
         failed: set[Path] = set()
         for i, q in enumerate(questions):
             pic = q.image if q.type == "page" else None
@@ -365,7 +368,11 @@ class PagePictures:
             name = f"{hashlib.sha256(data).hexdigest()[:10]}.{kind}"
             store._by_path[pic.path] = (name, Picture(pic.path, kind, width, height, len(data)), data)
             store._by_name[name] = (data, kind)
-        return store, []
+            if width > PAGE_PIC_WARN_WIDTH or height > PAGE_PIC_WARN_HEIGHT or len(data) > PAGE_PIC_WARN_BYTES:
+                warnings.append(f"{where}: info-page picture {shown} is {width}×{height}, {_size_text(len(data))}; "
+                                "it is sent as is, so the presenter screen (and Presenter Remote over the tunnel) "
+                                "will be slow to load it; about 1920×1080 is enough")
+        return store, warnings
 
     def ref(self, pic: Picture | None) -> dict | None:
         found = self._by_path.get(pic.path) if pic else None

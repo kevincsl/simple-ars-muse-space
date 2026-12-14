@@ -1,7 +1,8 @@
 # simple_ars 圖片小測驗範例繁體中文版。`image:` 讓題目附一張圖；選項可以只有圖，也可以是文字加圖。
 # 圖片是放在題目檔旁邊的 PNG 或 JPEG 檔，和英文版共用同一組圖。
 # `type: page` 是只在投影幕上顯示的資訊頁：下面有一個圖片頁和一個文字頁。
-# 每支手機都要下載每一張圖，所以圖少一點，或用快一點的網路；太大的圖 simple_ars 會自己縮小。
+# 每支手機都要下載每一張圖，所以圖少一點，或用快一點的網路；太大的圖 simple_ars 會自己縮小
+# （資訊頁的圖只給簡報畫面，不縮小、不送到手機）。
 # 複製一份、修改、再用你的版本啟動：cp questions/sample-pictures.zh-TW.yaml questions/my-picture-quiz.yaml
 #   uv run simple-ars questions/my-picture-quiz.yaml
 # 不啟動、只檢查檔案：uv run simple-ars --check questions/my-file.yaml

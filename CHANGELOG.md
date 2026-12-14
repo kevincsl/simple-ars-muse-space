@@ -6,8 +6,83 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
-- Choice questions can be select-all: with `select: many`, or more than one `answer:` (`answer: [1, 3]`), each guest ticks every option that applies and presses Send vote. Each bar shows the share of voters who ticked it, and a quiz point needs exactly the right set. The quiz samples, the question-file pages and the question-making skill explain it.
-- Info pages: an item `type: page` shows a text page (a break, a section title, a few bullet points) or a full-screen picture (a slide or a diagram) on the projector, between questions. Phones keep the waiting card. Picture pages are shown full size and never sent to phones; they stay clean: no QR code, code or credit line, only Previous, Next, the tunnel status and the download counter, which show briefly when the page opens and when you move the mouse (they stay while the mouse is on them; on a touch screen a tap shows them for 3 seconds). "Question n of m" now counts only choice and text questions. The picture sample, the question-file pages, the manuals and the question-making skill explain it.
+## 1.8.0 — 2026-12-14
+
+### New
+
+- Choice questions can be select-all. Use `select: many`, or give more than one `answer:` (`answer: [1, 3]`). Each guest ticks every option that applies and presses Send vote. Send stays off until something is ticked. The presenter screen shows "Select all that apply" and marks every right answer. Each bar shows the share of voters who ticked it. A quiz point needs exactly the right set. The report says which questions are select-all. The quiz samples, the question-file pages, the user manual and the question-making skill explain it.
+- Info pages: an item `type: page` shows a text page (a break, a section title, a few bullet points) or a full-screen picture (a slide or a diagram) on the projector, between questions. Phones keep the waiting card, and latecomers can still type their name.
+- Picture pages are shown full size and never sent to phones. They stay clean: no QR code, code or credit line. Only Previous, Next, the tunnel status and the download counter appear. They show briefly when the page opens and when you move the mouse, and they stay while the mouse is on them. On a touch screen, a tap shows them for 3 seconds. They stay up while the server is not responding.
+- The report lists info pages by title. Each break is listed once, with no blank PDF pages. You get a warning for huge pictures and long text.
+- New samples: the talk samples have a break page between the two parts, and the picture sample has a coffee break photo as its picture page. The picture sample, the question-file pages, the manuals and the question-making skill explain info pages.
+- The simple-ars console is linked from the website home page: in the menu, at the top of the page, in its own section and in the quick start. This is in English and Chinese.
+- The console quick start explains how to install and sign in to Claude Code or Gemini (Antigravity) on Windows and macOS. It also explains how to get cloudflared, which the start file does not install.
+- The console downloads cloudflared by itself at the first start when students join over the internet. The Download cloudflared button stays for when that fails.
+- New docs on sharing one domain among many presenters, each address pointing to its own Cloudflare named tunnel. Only the domain owner can add presenters. The docs give the owner's steps to set up, add a presenter, what to send them, and how to list and remove presenters.
+- On phones and tablets, the website has a menu button that opens every menu link, on all pages in English and Chinese.
+
+### Changed
+
+- "Question n of m" now counts only choice and text questions. Scoreboards and info pages are skipped, in the report too. `--check` on a file with one question and a picture page says "1 question".
+- In the report, select-all percentages are of the people who answered.
+- The home page menu is shorter. It no longer has Question file, Party games or GitHub.
+- The docs and website say that a Cloudflare named tunnel was much faster than the Quick Tunnel and Pinggy in our tests, wherever named tunnels come up.
+- New doc tip: keep Cloudflare's Bot Fight Mode off on a named-tunnel domain, or a classroom's phones may be challenged or blocked.
+- Muse version: the launcher also holds back the new READY_JSON line, which carries the presenter key, so it never reaches the log.
+
+### Fixed
+
+- Muse version: the space's starting and running panels now follow the tunnel in use. A Cloudflare named tunnel or Pinggy Pro shows fixed-address https wording instead of the free-Pinggy hint.
+
+<details>
+<summary>All commits (44)</summary>
+
+- Website: link the new simple-ars console from the home page (menu, top of the page, its own section, and the quick start), in English and Chinese (07d24e2)
+- Website: shorter menu on the home page, without Question file, Party games and GitHub (9defbd1)
+- Website: a menu button on phones and tablets that opens every menu link, on all pages in English and Chinese (d9a2e14)
+- Website tests: Question file is no longer in the home page menu; check the console links and the menu button on every page (82aac0e)
+- Project notes: console 1.0.0 is released, which files outside console/ may mention it, and the console check and release commands (07a95d8)
+- Console quick start: how to install and sign in to Claude Code or Gemini (Antigravity) on Windows and macOS, and how to get cloudflared, which the start file does not install (bcd4f4e)
+- Docs: how one shared domain serves many presenters, each address pointing to its own Cloudflare named tunnel (32b1fdd)
+- Console downloads cloudflared by itself at the first start when students join over the internet; the Download cloudflared button stays for when that fails (115cadc)
+- Docs: sharing one domain now says only the owner can add presenters, and gives the owner's steps to set up, add a presenter, what to send them, list and remove presenters (04cd3ac)
+- Muse version docs follow simple-ars 1.7.2: the launcher also holds back the new READY_JSON line, which carries the presenter key, so it never reaches the log (fe35995)
+- Muse version: the space's starting and running panels follow the tunnel in use, so a Cloudflare named tunnel or Pinggy Pro shows fixed-address https wording instead of the free-Pinggy hint (issue #3) (12ce303)
+- Docs and website: a Cloudflare named tunnel was much faster than the Quick Tunnel and Pinggy in our tests, said wherever named tunnels come up (1842125)
+- Docs: keep Cloudflare's Bot Fight Mode off on a named-tunnel domain, or a classroom's phones may be challenged or blocked (be42237)
+- Design for select-all-that-apply choice questions (e59b7d6)
+- Build plan for select-all-that-apply choice questions (fd59a6c)
+- Question files: a choice question can be select-all, with `select: many` or more than one `answer` (5a07a45)
+- Select-all questions take several ticks per phone and score a point only for an exact match (f798d98)
+- Phones tick every option that applies and press Send; the presenter shows "Select all that apply" and marks every right answer (5318348)
+- Select-all polish: Send stays off with no ticks, Chinese answers joined with 、 (44501dd)
+- Report: select-all questions say so, and their percentages are of the people who answered (89ea86a)
+- Docs, website and quiz samples explain select-all questions (58ac0ca)
+- User manual: select-all questions (861eb8f)
+- Docs: select-all decision filed under question file, small wording fixes (3d1cdab)
+- Select-all: clearer phone hint, stricter resume check, podium test (f86dbed)
+- CLAUDE.md: note select-all questions in the status (9a22b9e)
+- Design for info pages (type: page) and a question count that skips non-questions (6015558)
+- Build plan for info pages (32cf291)
+- Question files: info pages (`type: page`) with text or a picture; question numbers skip scoreboards and pages (276b07a)
+- Info pages: phones show the waiting card, page pictures go only to the presenter, full size (243fc6f)
+- Info pages: phones see nothing of the page, and latecomers can still type their name (a2d8989)
+- Presenter: info pages show text or a full-screen picture whose buttons fade; "Question n of m" counts only questions (6a9ade7)
+- Picture pages: buttons stay up while the server is not responding; QR line fits (440e95e)
+- Report: info pages are listed by title, and question numbers skip scoreboards and pages (27c076e)
+- Docs, website, skill and samples explain info pages (d3689c5)
+- Info pages: report lists each break once without blank PDF pages; warnings for huge pictures and long text (92df36e)
+- Talk samples: a break page between the two parts shows how to use an info page (75c566f)
+- Picture pages stay clean and quiet: only Previous, Next and the status line, gone after 300 ms (3c39669)
+- Picture pages: the buttons stay up only while the mouse is on them (a7bd3e6)
+- Picture sample: a coffee break photo as the picture info page; --check says "1 question" (1698b12)
+- Picture pages: the status line is a small box under Previous, not a strip across the picture (e42f88c)
+- Picture pages: fix a stale style comment (249682c)
+- Picture pages: tunnel status under Previous, download counter under Next (9993f5c)
+- CLAUDE.md: info pages are on main (0cbc8ca)
+- Changelog: picture pages show no QR code (265a527)
+
+</details>
 
 ## 1.7.2 — 2026-12-14
 

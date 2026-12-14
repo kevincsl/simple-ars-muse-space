@@ -1,5 +1,5 @@
-# simple_ars 課堂範例（你認識的班級）繁體中文版。`audience: named` 讓每位學生輸入名字；
-# `name_check: false` 不用 AI 檢查名字，學生一輸入，名字就馬上出現在投影畫面，不用等待。
+# simple_ars 課堂範例（你認識的班級）繁體中文版。`audience: named` 讓每位聽眾輸入名字；
+# `name_check: false` 不用 AI 檢查名字，聽眾一輸入，名字就馬上出現在投影畫面，不用等待。
 # 有不認識的人加入時（例如派對），請保留 AI 名字檢查（不要寫 `name_check:`）：questions/sample-party.zh-TW.yaml
 # 複製一份、修改、再用你的版本啟動：cp questions/sample-classroom.zh-TW.yaml questions/my-class.yaml
 #   uv run simple-ars questions/my-class.yaml
@@ -10,7 +10,7 @@ title: "植物小複習"
 subtitle: "先輸入名字，再用手機作答"
 code: "0901"            # 場次代碼，每個畫面都會顯示
 language: zh-TW         # en | zh-TW | bilingual（中英並列）
-audience: named         # 學生輸入名字；標題頁會顯示已加入的人
+audience: named         # 聽眾輸入名字；標題頁會顯示已加入的人
 name_check: false       # 名字馬上顯示，不經 AI 檢查
 # 刪掉上面這一行，或在前面加上 # 變成註解，就會恢復名字檢查：預設是開啟的。
 

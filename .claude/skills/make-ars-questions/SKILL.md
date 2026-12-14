@@ -26,7 +26,7 @@ If their request already describes the event, skip the offer and go straight to 
 
 Before you draft any questions (on both paths), settle these four settings. Ask them in this order, **one per message**, never all at once. **Skip any that the request already answers** ("a wedding game in Chinese" settles 1 and 2; "our company blue" settles 3). Each message offers 2 to 4 choices with the recommended one first, marked "(recommended)", plus "or tell me in your own words".
 
-1. **Audience: named or anonymous.** Recommended: named for a party game (guest names, fastest-guests podium, scoreboards), anonymous for a talk or a quiz.
+1. **Audience: named or anonymous.** Recommended: named for a party game (audience names, a podium of the fastest, scoreboards), anonymous for a talk or a quiz.
    - **If named: name check, yes or no.** Always ask this in its own message right after, unless the request already says ("no name check", "names should show at once"). Never assume either answer, and mark neither as recommended. The two choices: **Yes**, the AI checks each name and a name shows only after its check, a few seconds later (longer in Muse), so rude names never reach the screen; **No**, names show the moment they are typed, which suits a class they know. Write `name_check: true` or `name_check: false` in the file either way.
 2. **Language: English, Traditional Chinese, or both (`bilingual`).** Recommended: the language the presenter is writing in.
 3. **Look: your own look (colors, a font style, a logo), or the default?** Recommended: the default, which is fine and quick; for the default, write no `theme:` block. Otherwise propose 2 or 3 color schemes that suit the event, each with its hex codes, or let them give their own colors or logo. See "Your own look" below for the rules.
@@ -43,7 +43,7 @@ Ask one question per message, in this order:
 1. What the event is: a talk, a party game or a quiz (see "The three kinds of file" in rules.md).
 2. The four settings from "Four settings first" (audience, language, look, anything in particular), one per message, skipping any already answered. Do not ask the language again later.
 3. The title, an optional subtitle, and a session code. Keep a code they give; otherwise propose a 4-digit one and say so.
-4. The items, one at a time. Offer three kinds: a choice question, an open text question, or an info page (text or a picture, projector only). For a question: the question, for a choice question whether guests pick one or tick all that apply, the options, and for a party or quiz the correct answer, or answers. For an info page: its title, and its text or its picture (see "Info pages" below).
+4. The items, one at a time. Offer three kinds: a choice question, an open text question, or an info page (text or a picture, projector only). For a question: the question, for a choice question whether the audience picks one or ticks all that apply, the options, and for a party or quiz the correct answer, or answers. For an info page: its title, and its text or its picture (see "Info pages" below).
 5. For a party: where the scoreboards go (suggest one halfway and one at the end).
 
 ## The presenter's own questions
@@ -135,7 +135,7 @@ Show the presenter the file as plain text, not YAML, and ask if it is right:
 - The look, if they chose one, in plain words with the hex codes: `Accent: deep blue #1f4e79 · Background: white #ffffff · Font: sans · Logo: logos/acme.png`. Otherwise "Look: default".
 - Each question in order: its type, title, options, and which option is correct (if any), marked with the word "(correct)", not a symbol or emoji. For a select-all question say "choice, select all that apply" and mark every correct option. Scoreboards as "Scoreboard: <title>". Info pages as "Info page (text): <title>" with the text, or "Info page (picture): <title>" with the picture's path.
 
-After the summary, add one reminder line: if they want a time limit on some questions (`time_limit`, for example 20 seconds), or quick-fire questions (`time_limit: [read, answer]`, for example `[5, 20]`: 5 seconds to read, then voting opens and stops by itself), speed rounds (`[0, 20]`: no reading time, the host can announce "next is a speed round"), select-all questions where guests tick every option that applies (`select: many`, or a list of answers), results hidden until Stop (`hide_results`), AI sorting of text answers (`sort_answers`), or other per-question settings, they can tell you and you will add them.
+After the summary, add one reminder line: if they want a time limit on some questions (`time_limit`, for example 20 seconds), or quick-fire questions (`time_limit: [read, answer]`, for example `[5, 20]`: 5 seconds to read, then voting opens and stops by itself), speed rounds (`[0, 20]`: no reading time, the host can announce "next is a speed round"), select-all questions where the audience ticks every option that applies (`select: many`, or a list of answers), results hidden until Stop (`hide_results`), AI sorting of text answers (`sort_answers`), or other per-question settings, they can tell you and you will add them.
 
 Save only after they agree.
 

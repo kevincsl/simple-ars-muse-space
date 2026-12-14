@@ -68,7 +68,7 @@ questions:
       - "Fire extinguishers"
       - "The printer"
       - "Alarm buttons"
-    answer: [1, 2, 4]   # more than one answer: guests tick all that apply; a point only for exactly these
+    answer: [1, 2, 4]   # more than one answer: the audience ticks all that apply; a point only for exactly these
     time_limit: 30      # seconds; the vote stops by itself
 
   - id: drill

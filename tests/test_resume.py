@@ -316,7 +316,7 @@ def test_players_survive_resume(engine_named):
     e2, _ = restart(e, text=NAMED)
     assert [(g.name, g.number, g.check) for g in e2.players.guests.values()] == [("Amy", 1, "ok"), ("Bo", 2, "rejected")]
     assert set(e2.players.records["q1"]["entries"]) == {"d1"}
-    assert e2.display("d2") == "Guest 2"
+    assert e2.display("d2") == "Audience 2"
 
 
 def test_resume_keeps_deadline(engine_timed):

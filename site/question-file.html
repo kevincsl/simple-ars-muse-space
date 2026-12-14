@@ -65,9 +65,9 @@ questions:
       <dt id="language">language:</dt>
       <dd>the fixed text on phones and the presenter screen, and the language of AI word-cloud labels: <code>en</code> | <code>zh-TW</code> | <code>bilingual</code> (the default: English and Chinese together). It does not translate your questions.</dd>
       <dt id="audience">audience:</dt>
-      <dd><code>anonymous</code> (the default) | <code>named</code>. Named: each guest types a name (1 to 20 characters) before answering, and can change it only while the title page is up (latecomers type theirs when they join). The AI checks each name; one that fails shows as "Guest 7". The title page lists who has joined, and after Stop the 5 fastest guests are shown.</dd>
+      <dd><code>anonymous</code> (the default) | <code>named</code>. Named: each audience member types a name (1 to 20 characters) before answering, and can change it only while the title page is up (latecomers type theirs when they join). The AI checks each name; one that fails shows as "Audience 7". The title page lists who has joined, and after Stop the 5 fastest are shown.</dd>
       <dt id="name_check">name_check:</dt>
-      <dd>named files only: <code>true</code> (the default) | <code>false</code>. False skips the AI name check, so each name shows on the projector the moment it is typed, with no wait. Good for a class of students you know. In an anonymous file it is ignored, with a warning.</dd>
+      <dd>named files only: <code>true</code> (the default) | <code>false</code>. False skips the AI name check, so each name shows on the projector the moment it is typed, with no wait. Good for a class you know. In an anonymous file it is ignored, with a warning.</dd>
       <dt id="theme">theme:</dt>
       <dd>optional. Your own colors, font style and logo; every key below is optional, and a file without <code>theme:</code> keeps the standard look. The layout never changes. More in <a href="#theme-details">Theme details</a>.
         <dl class="keys sub">
@@ -103,7 +103,7 @@ questions:
           <dt>text</dt>
           <dd>free answers up to 140 characters; the AI groups them into a word cloud and keeps each answer in its own language.</dd>
           <dt>scoreboard</dt>
-          <dd>named files only. No voting: the top 10 guests with a countdown. Takes only <code>id</code>, <code>type</code>, <code>title</code> and <code>subtitle</code>.</dd>
+          <dd>named files only. No voting: the top 10 with a countdown. Takes only <code>id</code>, <code>type</code>, <code>title</code> and <code>subtitle</code>.</dd>
           <dt>page</dt>
           <dd>an info page for the projector only: <code>text</code> or a full-screen picture (<code>image</code>), never both. No voting; phones show the waiting card. More in <a href="#info-pages">Info pages</a>.</dd>
         </dl></dd>
@@ -127,7 +127,7 @@ questions:
       <dd>choice only. The correct option, by number (<code>2</code> = the second option) or its exact text (an option that is only a picture: by number). Makes it a quiz question: after Stop each phone shows its own result, and points count correct answers only.<br>
         A list, <code>answer: [1, 3]</code> (numbers or exact texts, each option once, never empty): the correct options of a select-all question. A list with two or more entries makes the question select-all by itself.</dd>
       <dt id="select">select:</dt>
-      <dd>choice only; the only value is <code>many</code>. <code>select: many</code> lets each guest tick every option that applies. More than one <code>answer</code> does the same by itself. Points only for exactly the right set. Without <code>answer</code> it is a poll ("Which of these tools do you use?"); with a single <code>answer: 2</code> the one right set is option 2 alone. Guests must tick at least one option, so “none of them” can't be answered by ticking nothing: add an option such as “None of these” and make it the answer. Phones show "Select all that apply" above tick boxes and a [Send vote] button; the vote is final once sent. On the presenter screen each bar is the share of voters who ticked that option, so the bars can add up to more than 100%, and after Stop every correct option is marked.</dd>
+      <dd>choice only; the only value is <code>many</code>. <code>select: many</code> lets each audience member tick every option that applies. More than one <code>answer</code> does the same by itself. Points only for exactly the right set. Without <code>answer</code> it is a poll ("Which of these tools do you use?"); with a single <code>answer: 2</code> the one right set is option 2 alone. Audience members must tick at least one option, so “none of them” can't be answered by ticking nothing: add an option such as “None of these” and make it the answer. Phones show "Select all that apply" above tick boxes and a [Send vote] button; the vote is final once sent. On the presenter screen each bar is the share of voters who ticked that option, so the bars can add up to more than 100%, and after Stop every correct option is marked.</dd>
       <dt id="sort-answers">sort_answers:</dt>
       <dd>text only, up to 200 characters. After Stop the AI orders the answers by this instruction, for [Show answers]. Two kinds: a pick, <code>"pick the 3 most innovative answers"</code> (the picks come first, highlighted), or a ranking, <code>"most practical first"</code> (all answers numbered). The AI only orders the answers; it never adds, drops or rewords one.</dd>
     </dl>
@@ -184,7 +184,7 @@ questions:
     title: "How the pump works"     # not drawn on a picture page
     image: figures/my-talk/pump.png</code></pre>
     <ul class="notes">
-      <li>An info page is a slide for the projector: a break, a section title, a diagram. Phones keep showing the waiting card, with nothing of the page on them. In named files a guest without a name can still type one there.</li>
+      <li>An info page is a slide for the projector: a break, a section title, a diagram. Phones keep showing the waiting card, with nothing of the page on them. In named files an audience member without a name can still type one there.</li>
       <li><b>Text page:</b> the title, the optional subtitle and the text, with the QR code and [Previous] and [Next]. A page with only a title is a section title. In <code>math: true</code> files, <code>$...$</code> in the title and the text is a formula.</li>
       <li><b>Picture page:</b> the picture fills the screen, keeping its shape. It shows no QR code, session code, logo or credit line, only the Previous and Next buttons, a small tunnel-status box under Previous and, when the next question has pictures, the download counter under Next. They show briefly when the page opens and whenever the mouse moves, and stay while the mouse is on them; they fade 0.3 seconds after the mouse stops elsewhere. On a touch screen a tap shows them for 3 seconds. A tap while they are hidden only shows them. The title is not drawn on the screen, but the terminal and the report show it. Latecomers cannot see the QR code during a picture page, so show it on a text page or a question while people are still joining.</li>
       <li><b>Picture page pictures are never shrunk</b> and go only to the presenter screen, never to phones. Use a picture at the projector's size, about 1920×1080. PNG or JPEG, at most 20 MB. <code>--check</code> shows their total on its own line, for example <code>Info-page pictures: 1, 2.1 MB in all (presenter only, not shrunk)</code>.</li>
@@ -221,7 +221,7 @@ questions:
       <li>Colors need quotes: without them YAML reads everything after <code>#</code> as a comment. Color names such as <code>navy</code> are not accepted.</li>
       <li>An empty <code>theme:</code>, or one with only <code>logo:</code>, keeps the standard colors.</li>
       <li>Warnings: text on the background below 4.5:1, the accent below 3:1, or button text on the accent below 4.5:1 (WCAG contrast ratios). In files with <code>answer</code>, also an accent that looks like the correct-answer green or the error red. Deep teal, dark green, dark brown and gold-brown are fine in plain polls but warn in quizzes.</li>
-      <li>Logo sizes: up to 120 px tall and 360 px wide on the title page (72 px tall in named files, to leave room for the guest names); up to 40 × 160 px next to the code on other presenter screens; up to 36 px tall and 60% of the width on phones. Each phone downloads it once.</li>
+      <li>Logo sizes: up to 120 px tall and 360 px wide on the title page (72 px tall in named files, to leave room for the audience names); up to 40 × 160 px next to the code on other presenter screens; up to 36 px tall and 60% of the width on phones. Each phone downloads it once.</li>
       <li>Never changes: the layout, the correct-answer green, the error and warning colors, and the QR code (black on white, so every camera can read it).</li>
     </ul>
   </section>
@@ -233,7 +233,7 @@ questions:
     <table>
       <tr><th>File</th><th>For</th></tr>
       <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample.yaml">sample.yaml</a></td><td>A talk or class: choice questions, word clouds and a break page (<code>type: page</code>).</td></tr>
-      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-party.yaml">sample-party.yaml</a></td><td>A party game: guest names, scoreboards and a theme.</td></tr>
+      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-party.yaml">sample-party.yaml</a></td><td>A party game: audience names, scoreboards and a theme.</td></tr>
       <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-quiz.yaml">sample-quiz.yaml</a></td><td>An anonymous quiz: <code>answer:</code> on choice questions, one of them select-all, with a theme (no logo).</td></tr>
       <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pop-culture.yaml">sample-pop-culture.yaml</a></td><td>A fast quiz night where every question is quick-fire or a speed round.</td></tr>
       <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-math.yaml">sample-math.yaml</a></td><td>A math quiz with <code>math: true</code> formulas.</td></tr>

@@ -1,5 +1,5 @@
-# simple_ars sample for a party game (a wedding, a team night). `audience: named` makes guests
-# type a name before they answer; the `scoreboard` items show the standings with a countdown;
+# simple_ars sample for a party game (a wedding, a team night). `audience: named` makes the
+# audience type a name before they answer; the `scoreboard` items show the standings with a countdown;
 # `answer:` on a choice question makes it a quiz: points count correct answers only.
 # A quiz with pictures (figures, picture options): questions/sample-pictures.yaml
 # Copy it, edit it, run your copy: cp questions/sample-party.yaml questions/my-party.yaml
@@ -11,7 +11,7 @@ title: "Amy and Ben's Wedding Game"
 subtitle: "How well do you know the couple?"
 code: "0520"            # session code, shown on every screen
 language: en            # en | zh-TW (Traditional Chinese) | bilingual (both on every screen)
-audience: named         # guests give a name; the title page shows who has joined
+audience: named         # the audience gives a name; the title page shows who has joined
 # Name check is ON by default: the AI checks each name before it shows on the projector.
 # To skip it (a class you know), add name_check: false, as in questions/sample-classroom.yaml
 

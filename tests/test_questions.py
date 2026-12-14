@@ -152,7 +152,7 @@ def test_name_check_must_be_bool():
 
 
 def test_scoreboard_item_in_named_file():
-    qf, _ = parse_questions(NAMED_FILE + "  - id: halftime\n    type: scoreboard\n    title: Top guests so far\n")
+    qf, _ = parse_questions(NAMED_FILE + "  - id: halftime\n    type: scoreboard\n    title: Top audience so far\n")
     assert qf.questions[-1].type == "scoreboard" and qf.questions[-1].options == ()
 
 

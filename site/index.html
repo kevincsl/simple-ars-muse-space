@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>simple-ars — Free, open-source audience response from your laptop</title>
-<meta name="description" content="A free, open-source (MIT), self-hosted audience response system: live multiple-choice polls, AI-grouped word clouds and party games with guest names and scoreboards, run from your laptop and joined by phones.">
+<meta name="description" content="A free, open-source (MIT), self-hosted audience response system: live multiple-choice polls, AI-grouped word clouds and party games with audience names and scoreboards, run from your laptop and joined by phones.">
 <link rel="alternate" hreflang="zh-Hant-TW" href="zh-tw/">
 <link rel="alternate" hreflang="en" href="./">
 <link rel="stylesheet" href="style.css">
@@ -55,7 +55,7 @@
       <li><b>Multiple-choice polls</b>2–8 options, with a live bar chart on the projector.</li>
       <li><b>Word clouds</b>Open answers in English or Chinese, grouped by AI into circled terms and themes.</li>
       <li><b>Quizzes</b>Mark the correct option, or several. After Stop, each phone shows whether it got it right.</li>
-      <li><b>Party games</b>Guests type a name. The fastest guests and a scoreboard count down to first place.</li>
+      <li><b>Party games</b>The audience types a name. The fastest and a scoreboard count down to first place.</li>
       <li><b>Phones follow you</b>Move to the next question and every phone moves with you.</li>
       <li><b>Questions by Claude</b>Describe your event, and <code>/make-ars-questions</code> writes the question file.</li>
       <li><b>Runs on your laptop</b>Phones reach it through a free Cloudflare Quick Tunnel. No cloud database.</li>
@@ -66,7 +66,7 @@
 
   <section id="console">
     <h2>No terminal? Use the console</h2>
-    <p class="sub">The simple-ars console is simple-ars with a page instead of a terminal. Double-click a start file, and the page opens in your browser. Students answer on their phones, as always.</p>
+    <p class="sub">The simple-ars console is simple-ars with a page instead of a terminal. Double-click a start file, and the page opens in your browser. The audience answers on their phones, as always.</p>
     <div class="grid2">
       <div class="callout">
         <ul>
@@ -97,7 +97,7 @@
       <li><b>Open answer</b><code>type: text</code>. Short answers in English or Chinese become a word cloud, grouped by AI. Add <code>sort_answers</code> and the AI picks or ranks the answers after Stop.</li>
       <li><b>Quiz question</b>A multiple-choice question with <code>answer:</code>. The options stay on the projector, the results wait until Stop, and each phone then shows whether it was right.</li>
       <li><b>Select all that apply</b>A multiple-choice question with <code>select: many</code>, or more than one answer (<code>answer: [1, 3]</code>). Each person ticks every option that applies; in a quiz, a point only for exactly the right set.</li>
-      <li><b>Scoreboard</b><code>type: scoreboard</code>, in party games with guest names. A slide with the ranking so far, counting down to first place.</li>
+      <li><b>Scoreboard</b><code>type: scoreboard</code>, in party games with audience names. A slide with the ranking so far, counting down to first place.</li>
       <li><b>Info page</b><code>type: page</code>. A break, a section title or a slide on the projector between questions, with text or a full-screen picture. Phones just wait.</li>
     </ul>
     <h3>Ways to run a question</h3>
@@ -217,7 +217,7 @@ uv run simple-ars questions/sample.yaml
 # or with Google Antigravity
 uv run simple-ars questions/sample.yaml --ai antigravity</code></pre>
         <p class="note">Testing at home on one Wi-Fi network? Add <code>--no-tunnel</code>. Stop with Ctrl-C. Full guide: <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.md">user manual</a>.</p></li>
-      <li><b>Write your own questions.</b> The easiest way is to ask Claude: see <a href="#make-ars-questions">Make your questions with Claude</a> below. To do it by hand, pick the sample that fits, copy it, edit it, and run your file the same way: <code>questions/sample.yaml</code> for a talk or class, <code>questions/sample-party.yaml</code> for a <a href="#party">party game</a>, <code>questions/sample-quiz.yaml</code> for an anonymous quiz, <code>questions/sample-pop-culture.yaml</code> for a fast quiz night where every question is quick-fire or a speed round, <code>questions/sample-classroom.yaml</code> for a class you know, where student names show at once.
+      <li><b>Write your own questions.</b> The easiest way is to ask Claude: see <a href="#make-ars-questions">Make your questions with Claude</a> below. To do it by hand, pick the sample that fits, copy it, edit it, and run your file the same way: <code>questions/sample.yaml</code> for a talk or class, <code>questions/sample-party.yaml</code> for a <a href="#party">party game</a>, <code>questions/sample-quiz.yaml</code> for an anonymous quiz, <code>questions/sample-pop-culture.yaml</code> for a fast quiz night where every question is quick-fire or a speed round, <code>questions/sample-classroom.yaml</code> for a class you know, where names show at once.
 <pre><code>cp questions/sample.yaml questions/my-talk.yaml
 uv run simple-ars questions/my-talk.yaml</code></pre>
         A question file looks like this:
@@ -262,7 +262,7 @@ questions:
     <p>Two ways, and you can switch at any time: <b>describe it</b> in a few sentences and Claude drafts the whole file, then asks only what is missing (such as the correct answers); or go <b>step by step</b>, one question at a time.</p>
 <pre><code>You:    Make a wedding game for Amy and Ben: four questions about how
         they met, a scoreboard halfway and one at the end.
-Claude: Here is a draft: guests type their names, language English,
+Claude: Here is a draft: the audience types names, language English,
         session code 0520. Which option is correct for each question?
         I won't guess facts about Amy and Ben.
 You:    1 Through friends, 2 Taipei, 3 2019, 4 Ben
@@ -386,37 +386,37 @@ questions:
 
   <section id="party">
     <h2>Party games</h2>
-    <p class="sub">For a wedding, a year-end party or a team night: guests play under their own names, and the fastest make the scoreboard.</p>
+    <p class="sub">For a wedding, a year-end party or a team night: the audience plays under their own names, and the fastest make the scoreboard.</p>
     <div class="grid2">
       <figure>
         <img class="shot" src="img/en/presenter-party-lobby.png" width="1920" height="1080" loading="lazy"
-             alt="Title page of a wedding game listing 15 guests by name under the QR code and session code.">
-        <figcaption><b>Who's here.</b> Names appear on the title page as guests join.</figcaption>
+             alt="Title page of a wedding game listing 15 audience members by name under the QR code and session code.">
+        <figcaption><b>Who's here.</b> Names appear on the title page as the audience joins.</figcaption>
       </figure>
       <figure>
         <img class="shot" src="img/en/presenter-party-fastest.png" width="1920" height="1080" loading="lazy"
-             alt="Poll results after Stop, with a Fastest list of five guests and their times beside a smaller QR code.">
-        <figcaption><b>Fastest guests.</b> After Stop, the five fastest appear one by one, from 5th to 1st.</figcaption>
+             alt="Poll results after Stop, with a Fastest list of five audience members and their times beside a smaller QR code.">
+        <figcaption><b>Fastest five.</b> After Stop, the five fastest appear one by one, from 5th to 1st.</figcaption>
       </figure>
       <figure>
         <img class="shot" src="img/en/presenter-party-scoreboard.png" width="1920" height="1080" loading="lazy"
-             alt="Halftime scoreboard with the top 10 guests, their points and total time, first place highlighted.">
+             alt="Halftime scoreboard with the top 10 audience members, their points and total time, first place highlighted.">
         <figcaption><b>Scoreboard.</b> Put one in the question list wherever you like; it counts down to first place.</figcaption>
       </figure>
       <figure class="phone-cell">
-        <div class="phone"><img src="img/en/phone-party-name.png" width="780" height="1360" loading="lazy" alt="Phone asking for the guest's name, with a Join button and the note: Your name will be shown on the screen."></div>
-        <figcaption><b>On the phone.</b> Guests type a name once and can change it while the title page is up.</figcaption>
+        <div class="phone"><img src="img/en/phone-party-name.png" width="780" height="1360" loading="lazy" alt="Phone asking for a name, with a Join button and the note: Your name will be shown on the screen."></div>
+        <figcaption><b>On the phone.</b> Audience members type a name once and can change it while the title page is up.</figcaption>
       </figure>
       <figure class="phone-cell">
-        <div class="phone"><img src="img/en/phone-party-result.png" width="780" height="1360" loading="lazy" alt="Phone after voting closed, showing the guest's own result: Correct, with the time taken, and the guest's place and points."></div>
-        <figcaption><b>Their own result.</b> When a question has a correct answer, each phone shows only that guest's result after Stop.</figcaption>
+        <div class="phone"><img src="img/en/phone-party-result.png" width="780" height="1360" loading="lazy" alt="Phone after voting closed, showing that phone's own result: Correct, with the time taken, and its place and points."></div>
+        <figcaption><b>Their own result.</b> When a question has a correct answer, each phone shows only its own result after Stop.</figcaption>
       </figure>
     </div>
-    <p>Add <code>audience: named</code> to the question file, and <code>type: scoreboard</code> items where you want the standings. Add <code>answer:</code> to a choice question to give it a correct answer: the projector marks it after Stop, and each phone shows only its own result, never counts or other guests' names. Points are the correct answers (or, in a file with no <code>answer:</code>, the questions a guest answered); ties go to the faster total time. Each name is checked by the same AI as the word cloud, so a rude name never reaches the projector (on by default, <code>name_check: true</code>); for a class you know, <code>name_check: false</code> skips the check so names show at once. Names stay in <code>runs/</code> on your laptop. Try it with <code>questions/sample-party.yaml</code>:</p>
+    <p>Add <code>audience: named</code> to the question file, and <code>type: scoreboard</code> items where you want the standings. Add <code>answer:</code> to a choice question to give it a correct answer: the projector marks it after Stop, and each phone shows only its own result, never counts or other people's names. Points are the correct answers (or, in a file with no <code>answer:</code>, the questions each person answered); ties go to the faster total time. Each name is checked by the same AI as the word cloud, so a rude name never reaches the projector (on by default, <code>name_check: true</code>); for a class you know, <code>name_check: false</code> skips the check so names show at once. Names stay in <code>runs/</code> on your laptop. Try it with <code>questions/sample-party.yaml</code>:</p>
 <pre><code>title: "Amy and Ben's Wedding Game"
 code: "0520"
 language: en
-audience: named           # guests type a name before they answer
+audience: named           # the audience types a name before answering
 questions:
   - id: how-we-met
     type: choice
@@ -424,7 +424,7 @@ questions:
     options: ["At university", "At work", "Through friends", "On a trip"]
     answer: 3             # the correct option (first = 1); phones show their own result
   - id: halftime
-    type: scoreboard      # the top 10 guests so far
+    type: scoreboard      # the top 10 so far
     title: "Halftime standings"</code></pre>
     <p class="note">Without <code>audience: named</code> nothing changes: no names are asked for and answers stay anonymous.</p>
   </section>
@@ -480,7 +480,7 @@ Do you want to [r]esume the previous session, start a [n]ew session, or [q]uit? 
             <a class="btn primary prompt-file" href="https://github.com/samsonchen/simple-ars/blob/main/docs/muse-space/prompts/build-en.md">Open the build prompt (build-en.md)</a><br>
             Copy the text box in that file and paste it into a Muse conversation. Muse builds everything by itself and tests it. This takes a while; you only answer if it asks you something.</li>
           <li>In the space, make a question set yourself, or describe what you want and let AI write a new set or change one you already have (you can attach slides, textbook pages or a PDF). You see AI's suggestion first: ask for more changes as often as you like, then accept or reject it. Nothing is saved until you accept. Check the questions and answers before class.</li>
-          <li>Press the start button, then open the presenter page on a tablet connected to the projector. Its first page shows the QR code and the session code. Students scan the QR code and answer on their phones. The space also shows the student link, if you want to share it another way.</li>
+          <li>Press the start button, then open the presenter page on a tablet connected to the projector. Its first page shows the QR code and the session code. The audience scans the QR code and answers on their phones. The space also shows the link for the audience, if you want to share it another way.</li>
           <li>When you stop, the report (PDF) and the result files arrive in your Muse chat.</li>
         </ol>
         <p class="note">Good to know: phones reach the space through a free Pinggy tunnel (<a href="https://pinggy.io/">https://pinggy.io/</a>), so a class can last about an hour, the address changes every time you start, and answers travel without encryption (don't ask for private information). For classes with no time limit, buy Pinggy Pro, which also gives a fixed, encrypted address; then ask Muse how to make your space use it. Or use your own Cloudflare named tunnel (below). How it works, for the curious: <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/muse-space/README.md">docs/muse-space</a>.</p>

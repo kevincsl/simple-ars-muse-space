@@ -9,14 +9,14 @@ simple-ars runs live polls and word clouds for a talk of up to about 100 people.
 - **Select-all questions** let each person tick every option that applies.
 - **Info pages** show a break, a section title or a slide on the projector between questions.
 
-Results appear only on the projector, never on phones. The one exception is a quiz question (a choice question with an `answer:`): after Stop, each phone shows that guest's own result, never counts or other people's answers.
+Results appear only on the projector, never on phones. The one exception is a quiz question (a choice question with an `answer:`): after Stop, each phone shows its own result, never counts or other people's answers.
 
 **Pick a sample** to copy and edit. Each also comes in Traditional Chinese, with `.zh-TW` before `.yaml` (for example `questions/sample-party.zh-TW.yaml`):
 
 | Use | File | What it shows |
 |---|---|---|
 | A talk or lecture | `questions/sample.yaml` | Anonymous polls and word clouds, with AI grouping and sorted answers, and a break page between the two parts. |
-| A party game (wedding, team night) | `questions/sample-party.yaml` | Guests type a name; fastest guests after each question, scoreboards with a countdown. Choice questions have a correct answer. |
+| A party game (wedding, team night) | `questions/sample-party.yaml` | Audience members type a name; the fastest after each question, scoreboards with a countdown. Choice questions have a correct answer. |
 | A quiz for a class or training | `questions/sample-quiz.yaml` | Anonymous. Each choice question has a correct answer, one of them select-all; each phone shows its own result after Stop. |
 | A class you know | `questions/sample-classroom.yaml` | Named, with `name_check: false`: names show at once, without the AI check. Quiz questions, a word cloud and a scoreboard. |
 | A fast quiz night | `questions/sample-pop-culture.yaml` | Named. Pop culture from 1995 to 2005; every question is quick-fire or a speed round. The Chinese version is about Taiwan. |
@@ -330,7 +330,7 @@ Each question has three states. Only the buttons allowed in that state are shown
 Add `time_limit` (whole seconds, 5 to 600) to a choice or text question, for example `time_limit: 20`. It is an error on a scoreboard.
 
 - Before you press Start Vote, the projector says so under the question: "Time limit: 20 seconds", and each phone shows "Time limit: 20 seconds".
-- When you press Start Vote, the line under the question on the projector becomes "Time left", a large number and a bar that shrinks to zero (both turn amber in the last 5 seconds). Every phone shows a small line under the question ("12 s left", or "1:30 left" from 60 seconds), whether or not the guest has answered. After the vote, the projector still shows "Time limit: 20 seconds".
+- When you press Start Vote, the line under the question on the projector becomes "Time left", a large number and a bar that shrinks to zero (both turn amber in the last 5 seconds). Every phone shows a small line under the question ("12 s left", or "1:30 left" from 60 seconds), whether or not that phone has answered. After the vote, the projector still shows "Time limit: 20 seconds".
 - One second after zero the server stops the vote by itself, exactly as if you had pressed Stop Vote; answers tapped at the last moment still count.
 - Stop Vote still ends the vote early. Clear Vote, then Start Vote, gives a fresh countdown.
 - `events.jsonl` records who stopped the vote: `by` is `presenter` or `time`.
@@ -338,7 +338,7 @@ Add `time_limit` (whole seconds, 5 to 600) to a choice or text question, for exa
 
 ### Quick-fire questions
 
-Write `time_limit` with two numbers, `time_limit: [5, 20]`: seconds to read (0 to 60), then seconds to answer (5 to 600). Use it when the room must read the question first, then answer fast. With `[0, 20]` there is no reading time, and the question is a **speed round** (the Chinese screens call it by its Chinese name): the [Next] button reads "Next: Speed round ▶"; pressing it opens voting at once, and the line above the title says "Speed round · Voting". If you reach it with ◀ Previous, both screens say "Speed round: 20 s to answer". Phones need 1 to 3 seconds to follow you to a new question, so with 0 guests lose that much answer time; `simple-ars --check` warns when the answer time is under 10 seconds.
+Write `time_limit` with two numbers, `time_limit: [5, 20]`: seconds to read (0 to 60), then seconds to answer (5 to 600). Use it when the room must read the question first, then answer fast. With `[0, 20]` there is no reading time, and the question is a **speed round** (the Chinese screens call it by its Chinese name): the [Next] button reads "Next: Speed round ▶"; pressing it opens voting at once, and the line above the title says "Speed round · Voting". If you reach it with ◀ Previous, both screens say "Speed round: 20 s to answer". Phones need 1 to 3 seconds to follow you to a new question, so with 0 the audience loses that much answer time; `simple-ars --check` warns when the answer time is under 10 seconds.
 
 - The [Next] button before a quick-fire question reads "Next: Quick-fire ▶" (also on the title page and on scoreboards).
 - Pressing it shows the question at once. The projector shows "Voting starts in 5" with a bar (the small line above the title says "Quick-fire"); phones show the options grayed out and "Voting starts in 5 s".
@@ -381,14 +381,14 @@ Add `answer:` to a choice question and it has a correct answer. Start from `ques
 
 - **The answer.** A number counts from 1. A text must be exactly one option's text. `answer:` on a text question or a scoreboard is an error ("answer is only for choice questions"), and so is a number outside 1 to the number of options.
 - **While voting.** The projector shows the options (numbered, without bars), the response count and "results after Stop", like `hide_results`.
-- **After Stop Vote.** The correct option's bar is green, labeled "Correct". In a named file the "Fastest" panel reads "Fastest correct" and lists only guests who answered correctly.
-- **On phones.** After Stop, each phone shows only its own result: "Correct! 3.1 s", "Not this time. The answer was: …", or "You didn't answer this one. The answer was: …". In a named file it adds "You're #2 · 3 points". Phones never show counts, bars or other guests' names.
-- **Points.** If any question in the file has an `answer:`, points are correct answers only. Ties go to the lower total time over the correct answers, then to the guest who answered more. Text questions and choice questions without `answer:` never score. A file with no `answer:` keeps the old rule: one point per answered question. The scoreboard works as described under "Party games" below, but anonymous quiz files have no scoreboard; the result is on each phone and in the files.
+- **After Stop Vote.** The correct option's bar is green, labeled "Correct". In a named file the "Fastest" panel reads "Fastest correct" and lists only those who answered correctly.
+- **On phones.** After Stop, each phone shows only its own result: "Correct! 3.1 s", "Not this time. The answer was: …", or "You didn't answer this one. The answer was: …". In a named file it adds "You're #2 · 3 points". Phones never show counts, bars or other people's names.
+- **Points.** If any question in the file has an `answer:`, points are correct answers only. Ties go to the lower total time over the correct answers, then to the audience member who answered more. Text questions and choice questions without `answer:` never score. A file with no `answer:` keeps the old rule: one point per answered question. The scoreboard works as described under "Party games" below, but anonymous quiz files have no scoreboard; the result is on each phone and in the files.
 - **Files.** `answers.csv` has a trailing `correct` column (`yes` or `no`; blank for questions without an answer). `scores.csv` has a `correct` column after `answered`.
 
 #### Select all that apply
 
-A choice question can let each guest tick every option that applies. Write more than one answer, `answer: [1, 3]` (numbers or exact option texts), or write `select: many` (with or without `answer:`; without it, it is a plain poll):
+A choice question can let each audience member tick every option that applies. Write more than one answer, `answer: [1, 3]` (numbers or exact option texts), or write `select: many` (with or without `answer:`; without it, it is a plain poll):
 
 ```yaml
   - id: keep-clear
@@ -398,10 +398,10 @@ A choice question can let each guest tick every option that applies. Write more 
     answer: [1, 2, 4]
 ```
 
-- **On phones.** "Select all that apply" shows above the options. Guests tick one or more boxes and press [Send vote]; the vote cannot be changed after that. After Stop, a guest's own result lists all the right answers.
+- **On phones.** "Select all that apply" shows above the options. Audience members tick one or more boxes and press [Send vote]; the vote cannot be changed after that. After Stop, each phone's own result lists all the right answers.
 - **On the projector.** The same line shows under the title. Each bar shows what share of the people who answered ticked that option, so the bars can add up to more than 100%. The count is the number of people who answered. After Stop every correct option is green.
 - **Points.** A point only for exactly the right set: a missing or an extra tick scores nothing.
-- **"None of these".** Guests must tick at least one option, so "none of them" can't be answered by ticking nothing: add an option such as "None of these" and make it the answer.
+- **"None of these".** Audience members must tick at least one option, so "none of them" can't be answered by ticking nothing: add an option such as "None of these" and make it the answer.
 - **Files.** In `answers.csv` the `answer` column lists the ticked options joined with `; ` and `option` their numbers, such as `1;3`.
 
 ### Pictures
@@ -410,9 +410,9 @@ A choice or text question can have a picture, and options can be pictures (`imag
 
 - **Zoom on phones.** Tapping a picture opens it full screen inside the page, with pinch zoom; it never counts as a vote. Tap Close to go back. To choose a picture option, people tap its letter or the frame around the picture.
 - **When phones load them.** A phone first loads the pictures of the question you are on, then at once the next question's pictures, while people are still answering. On the title page it loads question 1's. A picture that fails to load is tried again about 2 seconds later. Phones never load further ahead than the next question.
-- **The next question is on the phones early.** During the current vote, the next question's pictures are already on the phones. Phones don't show them, but a determined student could find them in the browser's developer tools. For a graded test, you decide whether that matters.
+- **The next question is on the phones early.** During the current vote, the next question's pictures are already on the phones. Phones don't show them, but a determined audience member could find them in the browser's developer tools. For a graded test, you decide whether that matters.
 - **Preload counter.** When the next question has pictures (on the title page: question 1), the right end of the status line shows a small download icon and how many phones have all of them.
-  - Named file: `37 / 42`: 37 phones have the pictures, out of 42 guests with a name seen in the last 30 seconds.
+  - Named file: `37 / 42`: 37 phones have the pictures, out of 42 audience members with a name seen in the last 30 seconds.
   - Anonymous file: `37`: only the phones that have them.
 
   When the first number reaches the second, every phone has the next question's pictures, and you can press Next. A phone that leaves (closes the page or loses its connection) drops out of both numbers after 30 seconds. A slow phone that is still loading stays in the total, so you can see someone is not ready yet. The counter is shown only to you, never on phones, and only when the next question has pictures.
@@ -438,7 +438,7 @@ An info page (`type: page`) is a slide for the projector: a break, a section tit
 - **Picture page.** The picture fills the screen, keeping its shape. It shows no QR code, session code, logo or credit line, only the Previous and Next buttons, a small tunnel-status box under Previous and, when the next question has pictures, the download counter under Next. They show briefly when the page opens and whenever the mouse moves, and stay while the mouse is on them; they fade 0.3 seconds after the mouse stops elsewhere. On a touch screen a tap shows them for 3 seconds; a tap while they are hidden only shows them. The title is not drawn on the screen; the terminal and the report use it. Latecomers cannot see the QR code during a picture page, so when people are still joining, show it on a text page or a question.
 - **Picture size.** The picture is shown as it is, never shrunk. Use the projector's size, about 1920×1080. `--check` prints a line such as `Info-page pictures: 1, 2.1 MB in all (presenter only, not shrunk)`.
 - **Buttons.** Only ◀ Previous and Next ▶. Nothing is voted on a page, and it gives no points.
-- **Phones.** They show the waiting card and nothing of the page. Phones never download a page's picture. In a named file, a guest without a name can still type one.
+- **Phones.** They show the waiting card and nothing of the page. Phones never download a page's picture. In a named file, an audience member without a name can still type one.
 - **Report.** An info page is listed by its title only.
 
 ### Party games: named mode
@@ -455,14 +455,14 @@ questions:
     subtitle: "Who is ahead so far?"
 ```
 
-- **Names.** A phone asks for a name before anything else. It must be 1 to 20 characters. Two guests can have the same name; the second shows as "Amy (2)". A guest can tap "change" on the phone and pick another name while you are on the title page, and it changes everywhere at once. Once you move to the questions, names stay put. Guests who join late still type their name once, and a guest whose name was turned down can always pick another one. A phone with no name can't answer.
-- **Name check.** The same AI as the word cloud (Claude Code, Antigravity or the AI API you set up) checks new names in batches, with the same standard as answers: abusive, hateful, sexual or person-targeting names are refused. Until a name is checked, and if it is refused, the projector shows "Guest 7" instead; a refused guest sees "Please choose another name" on their phone. There is no button to hide a name by hand. If the AI fails three times in a row or isn't installed, names are shown unchecked and the status line says "Names are not being checked".
+- **Names.** A phone asks for a name before anything else. It must be 1 to 20 characters. Two audience members can have the same name; the second shows as "Amy (2)". An audience member can tap "change" on the phone and pick another name while you are on the title page, and it changes everywhere at once. Once you move to the questions, names stay put. Audience members who join late still type their name once, and one whose name was turned down can always pick another one. A phone with no name can't answer.
+- **Name check.** The same AI as the word cloud (Claude Code, Antigravity or the AI API you set up) checks new names in batches, with the same standard as answers: abusive, hateful, sexual or person-targeting names are refused. Until a name is checked, and if it is refused, the projector shows "Audience 7" instead; someone whose name is refused sees "Please choose another name" on their phone. There is no button to hide a name by hand. If the AI fails three times in a row or isn't installed, names are shown unchecked and the status line says "Names are not being checked".
 - **No name check.** The check is on by default (`name_check: true`). Add `name_check: false` under `audience: named` to skip the check: each name shows on the projector as soon as it is typed, with no wait and no warning. Use it for a class you know, where speed matters more than screening names. In an anonymous file the key is ignored, with a warning.
-- **Title page.** It lists the guests who have joined ("12 guests", up to 30 names, the newest fading in).
-- **After Stop Vote.** A "Fastest" panel shows the 5 fastest guests, from 5th to 1st, with 1st larger; the QR code gets smaller but stays. Time is measured by the server from Start Vote to the guest's answer. [Show answers] on a text question shows the name beside each answer.
+- **Title page.** It lists the audience members who have joined ("12 in the audience", up to 30 names, the newest fading in).
+- **After Stop Vote.** A "Fastest" panel shows the 5 fastest audience members, from 5th to 1st, with 1st larger; the QR code gets smaller but stays. Time is measured by the server from Start Vote to the answer. [Show answers] on a text question shows the name beside each answer.
 - **Scoreboard.** An item with `type: scoreboard` (a `title`, an optional `subtitle`, nothing else) shows the top 10 when you arrive on it: places 10 to 4 appear together, then 3, 2 and 1 one at a time, with 1st larger. Put one halfway and one at the end. Scoreboards are allowed only when `audience: named`. Phones show a short waiting message.
-- **Points.** One point for each question a guest answered (in a file with `answer:`, one point for each correct answer; see "Quiz questions"). Ties go to the lower total time. A question counts once: the first round you stop. If you press Clear and run it again, the new round counts instead; going back to a question without Clear gives no new points. [Clear Vote] removes that question's score, so the next stopped round counts (if you leave without stopping a new round, that question scores nobody).
-- **Files.** In `runs/<date-time>/` on your laptop only: `answers.csv` gets the guest's name in its `name` column, `names.csv` lists every name typed with its check result, and `scores.csv` is the scoreboard. Phones never see counts or other guests' names, only their own quiz result.
+- **Points.** One point for each question an audience member answered (in a file with `answer:`, one point for each correct answer; see "Quiz questions"). Ties go to the lower total time. A question counts once: the first round you stop. If you press Clear and run it again, the new round counts instead; going back to a question without Clear gives no new points. [Clear Vote] removes that question's score, so the next stopped round counts (if you leave without stopping a new round, that question scores nobody).
+- **Files.** In `runs/<date-time>/` on your laptop only: `answers.csv` gets the audience member's name in its `name` column, `names.csv` lists every name typed with its check result, and `scores.csv` is the scoreboard. Phones never see counts or other people's names, only their own quiz result.
 
 ### Status line
 
@@ -477,7 +477,7 @@ The bottom line of the presenter screen: the tunnel status on the left, the cred
 | Public URL may not pass votes — check the tunnel | Your own tunnel or proxy (`--public-url`, `--cloudflare-tunnel-config`) answers, but votes may not get through it. Send a test vote from a phone; if it doesn't arrive, check the tunnel's settings or use the Quick Tunnel. |
 | Same Wi-Fi only (--no-tunnel) | Only phones on the same network can join. |
 | AI grouping unavailable — showing raw answers | Text questions show answers as typed. See Troubleshooting. |
-| Names are not being checked | Named files only: the AI name check is not working, so guest names show unchecked. |
+| Names are not being checked | Named files only: the AI name check is not working, so audience names show unchecked. |
 | Server not responding… | The app stopped or the laptop is overloaded. |
 
 If the tunnel restarts, its address changes. The QR codes update by themselves and an amber banner says "Tunnel restarted — audience needs to rescan". Ask people to scan again.
@@ -524,7 +524,7 @@ Enter means no. Type `y` for a report with:
 - a short AI summary of the whole talk, and one for each question, marked as AI-written;
 - each poll's results as a bar chart, and each text question's themes and every answer, in the AI's order, with its picks highlighted.
 
-In a run with guest names, the report ends with a table for each question: every guest's name, answer, whether it was right (quiz questions only) and how many seconds they took, fastest first.
+In a run with audience names, the report ends with a table for each question: every audience member's name, answer, whether it was right (quiz questions only) and how many seconds they took, fastest first.
 
 The report is written in the question file's `language`: `en` in English, `zh-TW` in Traditional Chinese, `bilingual` in both (headings as "English / 中文", sentences in English with the Chinese below). The AI summary follows the same setting, also in a report made later.
 

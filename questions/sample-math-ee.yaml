@@ -1,5 +1,5 @@
 # simple_ars sample for a named class quiz with formulas and circuit pictures: one calculus question
-# (`math: true`) and two electricity questions with figures from a worksheet. Students give a name, so
+# (`math: true`) and two electricity questions with figures from a worksheet. The audience gives a name, so
 # there is a "Fastest" podium after each question and a scoreboard at the end. The last question has
 # picture-only options: they are shown as A, B, C, and `answer:` names them by number.
 # Copy it, edit it, run your copy: cp questions/sample-math-ee.yaml questions/my-class-quiz.yaml

@@ -16,7 +16,7 @@ The contract was added after 1.5.0 (decisions.md Q45). Everything here applies t
 A tunnel is working when both pass through `<base>`. One without the other is not enough:
 
 - `GET /api/healthz` proves the address reaches a running simple-ars.
-- `POST /api/echo` proves that POST bodies get through unchanged. Phones send every vote and every guest name as a JSON POST, and some proxies pass GET requests but block or rewrite POST bodies. Only the echo catches that before the audience does.
+- `POST /api/echo` proves that POST bodies get through unchanged. Phones send every vote and every audience name as a JSON POST, and some proxies pass GET requests but block or rewrite POST bodies. Only the echo catches that before the audience does.
 
 ## GET /api/healthz
 
@@ -67,7 +67,7 @@ Everything else gets `400` with `{"error": "invalid"}`: a nonce with other chara
 
 ## What they never reveal
 
-Both endpoints can be reached by anyone who has the tunnel address, so they return nothing about the run: no session code, no question, no counts, no guest names, no presenter key, no device cookie. They have no side effects: they don't create a device ID, don't count as a phone, and don't change anything simple-ars shows or saves.
+Both endpoints can be reached by anyone who has the tunnel address, so they return nothing about the run: no session code, no question, no counts, no audience names, no presenter key, no device cookie. They have no side effects: they don't create a device ID, don't count as a phone, and don't change anything simple-ars shows or saves.
 
 ## A complete check
 

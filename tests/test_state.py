@@ -474,7 +474,7 @@ def test_names_csv_has_history(engine_named, sink):
 def test_display_falls_back_to_guest_number(engine_named):
     e = engine_named
     e.set_name("d1", "Amy")
-    assert e.display("d1") == "Guest 1" and e.display("nobody") == ""
+    assert e.display("d1") == "Audience 1" and e.display("nobody") == ""
     e.ai_available = False
     assert e.names_unchecked and e.display("d1") == "Amy"
     e.ai_available = True
@@ -533,7 +533,7 @@ def test_ranking_cached_per_version(engine_named):
     named_round(e, ("d1", 0))
     first = e.ranking()
     assert e.ranking() is first
-    assert (first[0]["place"], first[0]["name"]) == (1, "Guest 1")
+    assert (first[0]["place"], first[0]["name"]) == (1, "Audience 1")
     e.bump()
     assert e.ranking() is not first
 

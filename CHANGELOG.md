@@ -6,6 +6,8 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+- Screens, the report and the docs now say "audience" instead of "guest" or "student". Names not yet checked show as "Audience 7", and the title page says "12 in the audience".
+
 ## 1.8.0 — 2026-12-14
 
 ### New

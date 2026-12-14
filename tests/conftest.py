@@ -62,7 +62,7 @@ def engine_sorting(qfile, sink):
 
 NAMED = SAMPLE.replace("language: en\n", "language: en\naudience: named\n") + """  - id: board
     type: scoreboard
-    title: Top guests
+    title: Top audience
 """
 
 

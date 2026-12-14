@@ -119,9 +119,9 @@ TEXT = {
     "select_all": ("Select all that apply", "可複選"),
     "option": ("Option {n}", "選項 {n}"),
     "minutes": ("{d} min", "{d} 分鐘"),
-    "by_name": ("Answers by name", "各來賓的回答"),
-    "by_name_note": ("Every guest's answer to each question, fastest first. Time is counted from the moment "
-                     "voting opened.", "每位來賓在每一題的回答，最快的排在最前面。時間從開放投票那一刻算起。"),
+    "by_name": ("Answers by name", "每位聽眾的回答"),
+    "by_name_note": ("Every audience member's answer to each question, fastest first. Time is counted from the moment "
+                     "voting opened.", "每位聽眾在每一題的回答，最快的排在最前面。時間從開放投票那一刻算起。"),
     "col_name": ("Name", "名字"),
     "col_answer": ("Answer", "回答"),
     "col_correct": ("Correct?", "答對了嗎"),

@@ -11,9 +11,9 @@ A small self-hosted audience response system for talks, classes and meetups of u
 - **Multiple-choice polls** with live bar charts.
 - **Open-text word clouds.** Answers that mean the same thing, in English or Chinese, are grouped by `claude -p` into words for the cloud and broader themes for the side list. Abusive answers are hidden from the projector (you can still see them under [Show answers] → Hidden).
 - **Quizzes.** Put `answer:` on a choice question and it has a correct answer: the projector marks it after Stop, and each phone shows its own result. For a class or a training check; also works in party games.
-- **Select all that apply.** `select: many`, or more than one `answer:` (`answer: [1, 3]`), lets each guest tick every option that applies; a quiz point only for exactly the right set.
+- **Select all that apply.** `select: many`, or more than one `answer:` (`answer: [1, 3]`), lets each audience member tick every option that applies; a quiz point only for exactly the right set.
 - **Info pages** (`type: page`). A break, a section title or a full-screen slide picture on the projector between questions; phones just wait.
-- **Party games** (`audience: named`). Guests type a name; the projector shows who joined, the fastest guests after each question, and scoreboards that count down to first place. For a wedding, a year-end party or a team night.
+- **Party games** (`audience: named`). Audience members type a name; the projector shows who joined, the fastest after each question, and scoreboards that count down to first place. For a wedding, a year-end party or a team night.
 
 **How to use it: [docs/user-manual.md](docs/user-manual.md).** Traditional Chinese: [docs/user-manual.zh-TW.md](docs/user-manual.zh-TW.md). What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
@@ -60,10 +60,10 @@ Start with a sample: there is a sample question file for each kind of event. Eac
 | Use | File | What it shows |
 |---|---|---|
 | A talk, class or meetup | `questions/sample.yaml` | Anonymous polls and word clouds, with AI grouping and sorted answers, and a break page between the two parts. Nobody gives a name. |
-| A party game (wedding, year-end party, team night) | `questions/sample-party.yaml` | Guests type a name; the title page lists who joined, the fastest guests appear after each question, and scoreboards count down to first place. Choice questions have a correct answer. |
+| A party game (wedding, year-end party, team night) | `questions/sample-party.yaml` | Audience members type a name; the title page lists who joined, the fastest appear after each question, and scoreboards count down to first place. Choice questions have a correct answer. |
 | A quiz for a class or a training session | `questions/sample-quiz.yaml` | Anonymous. Each choice question has a correct answer; after Stop, each phone shows its own result. |
-| A class you know | `questions/sample-classroom.yaml` | Named, with `name_check: false`: student names show on the projector as soon as they are typed. Quiz questions, a word cloud and a scoreboard. |
-| A fast quiz night (pop culture, 1995–2005) | `questions/sample-pop-culture.yaml` | Named. Every question is quick-fire or a speed round, so the fastest guests win; a word cloud and two scoreboards. The Chinese version is about Taiwan. |
+| A class you know | `questions/sample-classroom.yaml` | Named, with `name_check: false`: names show on the projector as soon as they are typed. Quiz questions, a word cloud and a scoreboard. |
+| A fast quiz night (pop culture, 1995–2005) | `questions/sample-pop-culture.yaml` | Named. Every question is quick-fire or a speed round, so the fastest in the audience win; a word cloud and two scoreboards. The Chinese version is about Taiwan. |
 
 Run it:
 
@@ -142,7 +142,7 @@ title: "My talk"        # required; shown on the title page
 subtitle: "Somewhere · 2026-12-04"
 code: "1810"            # session code, shown with the QR code; 4 digits, QUOTED
 language: en            # en | zh-TW | bilingual (default) — fixed UI text and AI theme labels
-audience: anonymous     # anonymous (default) | named — named: guests type a name (party games)
+audience: anonymous     # anonymous (default) | named — named: the audience types a name (party games)
 questions:
   - id: bubble          # unique, lowercase letters, digits, hyphens
     type: choice        # choice (2–8 options), text (up to 140 characters), page or scoreboard
@@ -159,11 +159,11 @@ questions:
 
 `sort_answers` (text questions only) is an instruction for the AI: a pick ("pick the 3 most innovative answers") or a ranking ("most practical first"). After Stop, [Show answers] lists the answers numbered in that order, picks highlighted, with a short line saying what the order means. The AI only orders them; it never adds, drops or rewrites an answer. It uses Sonnet with Claude (`gemini-4-hydrogen-medium` with Antigravity), one call per round ([AI sorting cost](#ai-sorting-cost)).
 
-`audience: named` is for party games. Guests type a name on their phone before they answer (1 to 20 characters; they can change it only while you are on the title page). The title page lists who has joined; after Stop, the fastest 5 guests appear one by one from 5th to 1st; [Show answers] shows who wrote what; and an item `type: scoreboard` (a `title`, optional `subtitle`, no options) shows the top 10 with a countdown. Scoreboards are allowed only in named files. Points = questions answered, ties to the lower total time (when a question has an `answer:`, see below, points = correct answers). Each name is checked by the same AI CLI as the word cloud (Claude Code or Antigravity); a name that fails shows as "Guest 7" on the projector. The check is on by default (`name_check: true`): a name shows only after its check, which takes a few seconds. For a class you know, `name_check: false` skips the check and names show at once. Names are kept only in `runs/` on your laptop. Try `questions/sample-party.yaml`.
+`audience: named` is for party games. Audience members type a name on their phone before they answer (1 to 20 characters; they can change it only while you are on the title page). The title page lists who has joined; after Stop, the fastest 5 appear one by one from 5th to 1st; [Show answers] shows who wrote what; and an item `type: scoreboard` (a `title`, optional `subtitle`, no options) shows the top 10 with a countdown. Scoreboards are allowed only in named files. Points = questions answered, ties to the lower total time (when a question has an `answer:`, see below, points = correct answers). Each name is checked by the same AI CLI as the word cloud (Claude Code or Antigravity); a name that fails shows as "Audience 7" on the projector. The check is on by default (`name_check: true`): a name shows only after its check, which takes a few seconds. For a class you know, `name_check: false` skips the check and names show at once. Names are kept only in `runs/` on your laptop. Try `questions/sample-party.yaml`.
 
-`answer:` (choice questions only) makes a question a quiz question. Write the number of the correct option (`answer: 2` is the second option) or the option's exact text. While voting, the projector shows only the count; after Stop, the correct option is marked green. Each phone then shows its own result only ("Correct! 3.1 s", or "Not this time. The answer was: …"; in a named file also "You're #2 · 3 points"). Phones still never show counts, bars or other guests' names. If a file has any `answer:`, points count correct answers only, ties go to the lower total time over the correct answers, and text questions and choice questions without `answer:` score nothing. Try `questions/sample-quiz.yaml`.
+`answer:` (choice questions only) makes a question a quiz question. Write the number of the correct option (`answer: 2` is the second option) or the option's exact text. While voting, the projector shows only the count; after Stop, the correct option is marked green. Each phone then shows its own result only ("Correct! 3.1 s", or "Not this time. The answer was: …"; in a named file also "You're #2 · 3 points"). Phones still never show counts, bars or other people's names. If a file has any `answer:`, points count correct answers only, ties go to the lower total time over the correct answers, and text questions and choice questions without `answer:` score nothing. Try `questions/sample-quiz.yaml`.
 
-A choice question becomes **select-all** with `select: many`, or with more than one answer, `answer: [1, 3]`. Phones show "Select all that apply", guests tick every option that applies and press [Send vote]. Each bar is the share of voters who ticked that option, so the bars can add up to more than 100%. In a quiz, a point only for exactly the right set. Try `questions/sample-quiz.yaml`.
+A choice question becomes **select-all** with `select: many`, or with more than one answer, `answer: [1, 3]`. Phones show "Select all that apply", the audience ticks every option that applies and press [Send vote]. Each bar is the share of voters who ticked that option, so the bars can add up to more than 100%. In a quiz, a point only for exactly the right set. Try `questions/sample-quiz.yaml`.
 
 An **info page** (`type: page`) shows a break, a section title or a slide on the projector, between questions. It has a `title` and either `text` (lines starting with `- ` are bullets; a text page keeps the QR code) or an `image` (the picture fills the screen, as it is, and only Previous and Next show when you move the mouse). Phones show the waiting card. Nothing is voted on, and "Question n of m" counts only choice and text questions. Try `questions/sample.yaml` (a break page) and `questions/sample-pictures.yaml` (a picture page).
 
@@ -231,7 +231,7 @@ Every run writes `runs/<YYYYMMDD-HHMMSS>/`:
 - `state.json`: current position, for crash recovery
 - `ars_report_<YYYYMMDD-HHMMSS>.pdf`: the PDF report, if you asked for one
 
-**PDF report.** When you press Ctrl-C, simple-ars asks `Make a PDF report of this run with an AI summary? [y/N]`. Enter means no. The report has every question's results, the AI themes, every text answer in the AI's order with its picks highlighted, and a short AI summary of the whole talk and of each question (one extra call with Sonnet, or Antigravity's sort model; marked in the report as AI-written). In a run with guest names, the report ends with a table for each question: every guest's name, answer, whether it was right (quiz questions only) and how many seconds they took, fastest first. It is written in the question file's `language` (en, zh-TW or bilingual), which the run folder keeps in `state.json`. To make one later, or again:
+**PDF report.** When you press Ctrl-C, simple-ars asks `Make a PDF report of this run with an AI summary? [y/N]`. Enter means no. The report has every question's results, the AI themes, every text answer in the AI's order with its picks highlighted, and a short AI summary of the whole talk and of each question (one extra call with Sonnet, or Antigravity's sort model; marked in the report as AI-written). In a run with audience names, the report ends with a table for each question: every audience member's name, answer, whether it was right (quiz questions only) and how many seconds they took, fastest first. It is written in the question file's `language` (en, zh-TW or bilingual), which the run folder keeps in `state.json`. To make one later, or again:
 
 ```bash
 uv run simple-ars-report runs/20261204-140544             # summary by the AI the run used
@@ -320,7 +320,7 @@ simple-ars normally runs on your own computer. If you don't have one, it can run
 
    Copy the text box in that file and paste it into a Muse conversation. Muse builds everything by itself and tests it. This takes a while; you only answer if it asks you something.
 2. In the space, make a question set yourself, or describe what you want and let AI write a new set or change one you already have (you can attach slides, textbook pages or a PDF). You see AI's suggestion first: ask for more changes as often as you like, then accept or reject it. Nothing is saved until you accept. Check the questions and answers before class.
-3. Press the start button, then open the presenter page on a tablet connected to the projector. Its first page shows the QR code and the session code. Students scan the QR code and answer on their phones. The space also shows the student link, if you want to share it another way.
+3. Press the start button, then open the presenter page on a tablet connected to the projector. Its first page shows the QR code and the session code. The audience scans the QR code and answers on their phones. The space also shows the link for the audience, if you want to share it another way.
 4. When you stop, the report (PDF) and the result files arrive in your Muse chat.
 
 ![The simple-ars space in Muse during a class: the join code and QR code, Open presenter screen and Stop class, then the Start class and Generate questions with AI panels](site/img/en/muse-space.png)

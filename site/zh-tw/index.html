@@ -55,7 +55,7 @@
       <li><b>選擇題投票</b>2 到 8 個選項，投影畫面即時顯示長條圖。</li>
       <li><b>文字雲</b>中英文的開放式回答，由 AI 合併成圈起來的詞與主題。</li>
       <li><b>小測驗</b>標出正確選項，也可以不只一個。停止投票後，每支手機會顯示自己是否答對。</li>
-      <li><b>派對遊戲</b>來賓輸入名字，公布最快答對的人，排行榜一路倒數到第一名。</li>
+      <li><b>派對遊戲</b>聽眾輸入名字，公布最快答對的人，排行榜一路倒數到第一名。</li>
       <li><b>手機跟著你走</b>你切到下一題，所有手機自動跟著切換。</li>
       <li><b>用 Claude 出題</b>描述你的活動，<code>/make-ars-questions</code> 就會寫好題目檔。</li>
       <li><b>在你的筆電上執行</b>手機透過免費的 Cloudflare Quick Tunnel 連進來，不需要雲端資料庫。</li>
@@ -66,7 +66,7 @@
 
   <section id="console">
     <h2>不想用終端機？改用主控台</h2>
-    <p class="sub">simple-ars 主控台就是用一個頁面取代終端機的 simple-ars。在啟動檔上點兩下，頁面就會在瀏覽器裡打開。學生一樣用手機作答。</p>
+    <p class="sub">simple-ars 主控台就是用一個頁面取代終端機的 simple-ars。在啟動檔上點兩下，頁面就會在瀏覽器裡打開。聽眾一樣用手機作答。</p>
     <div class="grid2">
       <div class="callout">
         <ul>
@@ -97,7 +97,7 @@
       <li><b>開放式問答</b><code>type: text</code>。中英文的簡短回答會變成文字雲，由 AI 分組。加上 <code>sort_answers</code>，停止投票後 AI 會挑選或排序回答。</li>
       <li><b>測驗題</b>選擇題加上 <code>answer:</code>。選項一直顯示在投影畫面上，結果等到停止投票才公布，每支手機會顯示自己是否答對。</li>
       <li><b>可複選題</b>選擇題加上 <code>select: many</code>，或寫不只一個答案（<code>answer: [1, 3]</code>）。每個人勾選所有符合的選項；測驗時要全部選對才得分。</li>
-      <li><b>排行榜</b><code>type: scoreboard</code>，用在有來賓名字的派對遊戲。顯示目前的排名，一路倒數到第一名。</li>
+      <li><b>排行榜</b><code>type: scoreboard</code>，用在有聽眾名字的派對遊戲。顯示目前的排名，一路倒數到第一名。</li>
       <li><b>資訊頁</b><code>type: page</code>。在題目之間，於投影畫面上顯示休息時間、段落標題或一張投影片，可以是文字或填滿畫面的圖片。手機只會等待。</li>
     </ul>
     <h3>一題的進行方式</h3>
@@ -385,29 +385,29 @@ questions:
 
   <section id="party">
     <h2>派對遊戲</h2>
-    <p class="sub">婚禮、尾牙或團隊聚會都適用：來賓用自己的名字參加，答得最快的人會登上排行榜。</p>
+    <p class="sub">婚禮、尾牙或團隊聚會都適用：聽眾用自己的名字參加，答得最快的人會登上排行榜。</p>
     <div class="grid2">
       <figure>
         <img class="shot" src="../img/zh-TW/presenter-party-lobby.png" width="1920" height="1080" loading="lazy"
-             alt="新人小遊戲的標題頁，在 QR code 與場次代碼旁列出 15 位來賓的名字。">
-        <figcaption><b>誰來了。</b>來賓加入時，名字會出現在標題頁上。</figcaption>
+             alt="新人小遊戲的標題頁，在 QR code 與場次代碼旁列出 15 位聽眾的名字。">
+        <figcaption><b>誰來了。</b>聽眾加入時，名字會出現在標題頁上。</figcaption>
       </figure>
       <figure>
         <img class="shot" src="../img/zh-TW/presenter-party-fastest.png" width="1920" height="1080" loading="lazy"
-             alt="結束投票後的長條圖，旁邊是較小的 QR code 與最快作答的五位來賓及秒數。">
-        <figcaption><b>最快的來賓。</b>結束投票後，最快的五位從第 5 名到第 1 名依序出現。</figcaption>
+             alt="結束投票後的長條圖，旁邊是較小的 QR code 與最快作答的五位聽眾及秒數。">
+        <figcaption><b>最快的五位。</b>結束投票後，最快的五位從第 5 名到第 1 名依序出現。</figcaption>
       </figure>
       <figure>
         <img class="shot" src="../img/zh-TW/presenter-party-scoreboard.png" width="1920" height="1080" loading="lazy"
-             alt="中場排行榜：前 10 名來賓的分數與總時間，第一名特別標示。">
+             alt="中場排行榜：前 10 名聽眾的分數與總時間，第一名特別標示。">
         <figcaption><b>排行榜。</b>放在題目清單中任何位置；會一路倒數揭曉到第一名。</figcaption>
       </figure>
       <figure class="phone-cell">
         <div class="phone"><img src="../img/zh-TW/phone-party-name.png" width="780" height="1360" loading="lazy" alt="手機要求輸入名字，下方是「加入」按鈕與說明：你的名字會顯示在投影畫面上。"></div>
-        <figcaption><b>手機上。</b>來賓輸入一次名字，在標題頁時可以修改。</figcaption>
+        <figcaption><b>手機上。</b>聽眾輸入一次名字，在標題頁時可以修改。</figcaption>
       </figure>
       <figure class="phone-cell">
-        <div class="phone"><img src="../img/zh-TW/phone-party-result.png" width="780" height="1360" loading="lazy" alt="投票結束後的手機畫面，顯示這位來賓自己的結果：答對了、花了幾秒，以及名次與分數。"></div>
+        <div class="phone"><img src="../img/zh-TW/phone-party-result.png" width="780" height="1360" loading="lazy" alt="投票結束後的手機畫面，顯示這支手機自己的結果：答對了、花了幾秒，以及名次與分數。"></div>
         <figcaption><b>自己的結果。</b>題目有正確答案時，停止投票後每支手機只顯示自己的結果。</figcaption>
       </figure>
     </div>
@@ -415,7 +415,7 @@ questions:
 <pre><code>title: "新人小遊戲"
 code: "0520"
 language: zh-TW
-audience: named           # 來賓作答前先輸入名字
+audience: named           # 聽眾作答前先輸入名字
 questions:
   - id: how-we-met
     type: choice
@@ -479,7 +479,7 @@ Do you want to [r]esume the previous session, start a [n]ew session, or [q]uit? 
             <a class="btn primary prompt-file" href="https://github.com/samsonchen/simple-ars/blob/main/docs/muse-space/prompts/build-zh-TW.md">打開建置提示詞（build-zh-TW.md）</a><br>
             把檔案裡的文字框整段複製，貼到 Muse 對話裡。Muse 會自己建好全部並測試，需要一段時間；它問你問題時再回答就好。</li>
           <li>在空間裡自己建立題目組，或描述你要的題目，讓 AI 出一組新的題目，或修改你已有的題目組（可以附上投影片、課本頁面或 PDF）。AI 會先給你看它的提案，你可以一直請它再改，最後再決定接受或不接受；接受之前不會存任何東西。開課前先檢查題目和答案。</li>
-          <li>按開課按鈕，然後在接投影機的平板上打開講者畫面。講者畫面的第一頁會顯示 QR code 和加入代碼，學生掃 QR code 用手機作答。空間裡也會顯示學生連結，想用其他方式分享時可以使用。</li>
+          <li>按開課按鈕，然後在接投影機的平板上打開講者畫面。講者畫面的第一頁會顯示 QR code 和加入代碼，聽眾掃 QR code 用手機作答。空間裡也會顯示給聽眾的連結，想用其他方式分享時可以使用。</li>
           <li>結束後，結案報告（PDF）和結果檔案會傳到你的 Muse 聊天室。</li>
         </ol>
         <p class="note">注意：手機是經由免費的 Pinggy tunnel（<a href="https://pinggy.io/">https://pinggy.io/</a>）連到空間，所以一堂課大約只能用一小時，每次開課的網址都不一樣，作答資料也沒有加密（請不要問私人資料）。如果需要沒有時間限制的課程，請購買 Pinggy Pro，它也會提供固定且加密的網址；買好後再問 Muse 怎麼讓你的空間改用它。也可以改用自己的 Cloudflare named tunnel（見下方）。想知道怎麼運作的：<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/muse-space/README.md">docs/muse-space</a>（英文）。</p>

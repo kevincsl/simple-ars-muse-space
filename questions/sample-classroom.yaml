@@ -1,4 +1,4 @@
-# simple_ars sample for a class you know: `audience: named` so each student types a name, and
+# simple_ars sample for a class you know: `audience: named` so each audience member types a name, and
 # `name_check: false` so names show on the projector the moment they are typed (no AI name check, no wait).
 # Keep the AI name check (leave `name_check:` out) when strangers join, for example at a party: questions/sample-party.yaml
 # Copy it, edit it, run your copy: cp questions/sample-classroom.yaml questions/my-class.yaml
@@ -10,7 +10,7 @@ title: "Plants Review"
 subtitle: "Type your name, then answer on your phone"
 code: "0901"            # session code, shown on every screen
 language: en            # en | zh-TW (Traditional Chinese) | bilingual (both on every screen)
-audience: named         # students type a name; the title page shows who has joined
+audience: named         # the audience types a name; the title page shows who has joined
 name_check: false       # names show at once, without the AI name check
 # Delete the line above or comment it out (put # in front) to turn the name check back on: it is ON by default.
 

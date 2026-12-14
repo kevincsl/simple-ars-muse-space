@@ -395,7 +395,7 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
                     read_time, time_limit = value
                     if read_time == 0 and time_limit < 10:
                         warnings.append(f"{label}: time_limit [0, {time_limit}] opens voting the moment you press "
-                                        "Next; phones may arrive 1-3 s late, so guests get less time to answer")
+                                        "Next; phones may arrive 1-3 s late, so the audience gets less time to answer")
                 else:
                     errors.append(f"{label}: time_limit must be one number (seconds to answer, 5 to 600) or two: "
                                   "[seconds to read, 0 to 60, seconds to answer, 5 to 600]")

@@ -401,7 +401,7 @@ def test_presenter_fastest_after_stop_only(client_named, engine_named):
     fast = p.get("/api/presenter/state").json()["session"]["fastest"]
     assert len(fast) == 5
     assert all(set(r) == {"name", "seconds"} and isinstance(r["seconds"], float) for r in fast)
-    assert all(r["name"].startswith("Guest ") for r in fast)  # names not checked yet
+    assert all(r["name"].startswith("Audience ") for r in fast)  # names not checked yet
     assert [r["seconds"] for r in fast] == sorted(r["seconds"] for r in fast)
 
 
@@ -605,7 +605,7 @@ questions:
     answer: 2
   - id: board
     type: scoreboard
-    title: Top guests
+    title: Top audience
 """
     e = Engine(parse_questions(text)[0], run_secret=b"s" * 32, presenter_key="k" * 24, sink=sink)
     e.public_url = "http://test.local"

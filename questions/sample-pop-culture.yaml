@@ -1,7 +1,7 @@
 # simple_ars sample for a pop-culture party quiz: happy US moments from 1995 to 2005. `audience: named`
-# makes guests type a name; every question is quick-fire (time_limit: [3, 5], 3 s to read, then 5 s
+# makes the audience type a name; every question is quick-fire (time_limit: [3, 5], 3 s to read, then 5 s
 # to answer) or a speed round (time_limit: [0, 10], voting opens the moment you press Next), so the
-# fastest guests win. The word cloud gets [3, 10]: typing takes longer than tapping. Two scoreboards show the standings.
+# fastest win. The word cloud gets [3, 10]: typing takes longer than tapping. Two scoreboards show the standings.
 # A quiz with pictures (figures, picture options): questions/sample-pictures.yaml
 # Copy it, edit it, run your copy: cp questions/sample-pop-culture.yaml questions/my-quiz-night.yaml
 #   uv run simple-ars questions/my-quiz-night.yaml
@@ -12,7 +12,7 @@ title: "Pop Culture Flashback: 1995–2005"
 subtitle: "The happiest hits of the US"
 code: "2000"            # session code, shown on every screen
 language: en
-audience: named         # guests give a name; the fastest guests are shown after each question
+audience: named         # the audience gives a name; the fastest are shown after each question
 # Name check is ON by default: the AI checks each name before it shows on the projector.
 # To skip it (a class you know), add name_check: false, as in questions/sample-classroom.yaml
 

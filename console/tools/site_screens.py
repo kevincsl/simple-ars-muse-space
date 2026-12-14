@@ -397,7 +397,6 @@ def run_lang(lang: str, p) -> None:
     browser = p.chromium.launch(args=["--lang=zh-TW" if lang == "zh-TW" else "--lang=en-US"])
     real = str(data.resolve())
     shown = "~/Library/Application Support/simple-ars-console"
-    paths = [[real, shown], [str(data), shown], [".dev0", ""]]
     context = browser.new_context(locale="zh-TW" if lang == "zh-TW" else "en-US",
                                   viewport={"width": 1280, "height": 860}, device_scale_factor=1)
     install_masks(context, hosts)
@@ -441,16 +440,6 @@ def run_lang(lang: str, p) -> None:
         # Question sets
         shot_page("sets", height=760)
 
-        # The editor, on the set with a picture
-        page.locator(f'tr[data-stem="{stems[T["editor_set"]]}"] [data-act="edit"]').click()
-        expect(page.locator("#editor-save")).to_be_visible()
-        card = page.locator(".question").first
-        expect(card.locator("img.thumb").first).to_be_visible()
-        page.wait_for_timeout(300)
-        shot_between(card, card, "editor", pad=8)
-        page.click("#editor-back")
-        expect(page.locator("#sets-list table")).to_be_visible()
-
         # Write with AI: a quiz sheet with figures cut out
         sheet = scratch / "circuits-quiz.pdf"
         make_sheet(sheet)
@@ -468,24 +457,11 @@ def run_lang(lang: str, p) -> None:
         page.click("#ai-accept")
         expect(page.locator("#ai-proposal")).to_contain_text(T["sheet_yaml"].split("\n")[0][7:])
 
-        # Change with AI, from Question sets
-        area("sets")
-        page.locator(f'tr[data-stem="{stems[T["change_set"]]}"] [data-act="change-ai"]').click()
-        expect(page.locator("#change-card")).to_be_visible()
-        page.fill("#change-prompt", T["change_prompt"])
-        page.click("#change-send")
-        expect(page.locator("#ai-accept")).to_be_visible(timeout=30000)
-        page.wait_for_timeout(300)
-        shot_between(page.locator("h1"), page.locator("#ai-decide"), "ai-change", full_width=True)
-        page.click("#ai-reject")
-        page.wait_for_timeout(300)
-
-        # Settings: how students join, AI, other (Quick Tunnel is the default)
+        # Settings: how students join and AI (Quick Tunnel is the default)
         area("settings")
         expect(page.locator("#settings-ai")).to_be_visible()
         shot_of(page.locator("#settings-tunnel"), "settings-join")
         shot_of(page.locator("#settings-ai"), "settings-ai")
-        shot_of(page.locator("#settings-other"), "settings-other")
 
         # Class: Quick Tunnel with no cloudflared shows the download card; then same Wi-Fi for the class
         area("class")
@@ -508,20 +484,6 @@ def run_lang(lang: str, p) -> None:
         shot_of(page.locator("#class-main"), "class-running")
 
         with context.expect_page() as info:
-            page.click("#class-phone-qr")
-        qr = info.value
-        qr.wait_for_load_state()
-        qr.set_viewport_size({"width": 1280, "height": 760})
-        qr.wait_for_timeout(500)
-        mask_dom(qr, hosts)
-        check_masked(qr, hosts)
-        b = qr.locator("main").bounding_box()
-        clip = {"x": max(0, b["x"] - 40), "y": max(0, b["y"] - 24), "width": min(1280, b["width"] + 80),
-                "height": b["height"] + 48}
-        save(qr.screenshot(clip=clip), out / "console-phone-qr.png")
-        qr.close()
-
-        with context.expect_page() as info:
             page.click("#class-open-presenter")
         pres = info.value
         pres.wait_for_load_state()
@@ -533,16 +495,6 @@ def run_lang(lang: str, p) -> None:
         page.click("#class-stop")
         page.locator("#class-running .confirm button.danger").click()
         expect(page.locator("#class-results")).to_be_visible(timeout=180000)
-        page.wait_for_timeout(500)
-        mask_dom(page, hosts, paths)
-        check_masked(page, hosts)
-        shot_of(page.locator("#class-main"), "class-results")
-
-        # About
-        area("about")
-        expect(page.locator("#about-core-version")).not_to_have_text("")
-        mask_dom(page, hosts, paths)
-        shot_of(page.locator("#about"), "about")
         if problems:
             raise AssertionError("errors in the page: " + "; ".join(problems))
     finally:

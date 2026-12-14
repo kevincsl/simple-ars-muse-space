@@ -82,15 +82,13 @@
 正在啟動主控台。第一次啟動會安裝 Python 和套件，需要幾分鐘。
 
 http://127.0.0.1:8300/
-上課時請保持此視窗開啟；關閉視窗即可結束。</code></pre>
-        <p class="note">訊息的語言跟著電腦的語言設定：設定成中文時顯示繁體中文，其他語言顯示英文。</p></li>
+上課時請保持此視窗開啟；關閉視窗即可結束。</code></pre></li>
       <li><b>保持視窗開啟。</b>
         <ul>
           <li>上課時請保持這個視窗開啟。關閉視窗即可結束主控台。</li>
           <li>上課時，simple-ars 本身的訊息也會顯示在這裡，開頭是 <code>[simple-ars]</code>。</li>
           <li>不小心關掉瀏覽器分頁？再到啟動檔上點兩下。主控台還在執行時，這只會打開它的頁面。</li>
           <li>如果視窗顯示「連接埠 8300 已被其他程式使用」，表示有其他程式占用了主控台的位址。請關閉那個程式再重新啟動，或請人協助（請看<a href="#help">如果出了問題</a>）。</li>
-          <li>如果顯示「主控台因錯誤而停止」，請看它上面的訊息。第一次啟動時沒有網路，就無法安裝 uv 和 Python：請連上網路再重新啟動。</li>
         </ul></li>
     </ol>
   </section>
@@ -107,7 +105,6 @@ http://127.0.0.1:8300/
           <li>「API 金鑰」：Anthropic 或相容 OpenAI 的服務的 API 金鑰；把欄位填好。金鑰只存在這台電腦上。</li>
           <li>「不使用 AI」：可以自己製作和編輯題組、匯入題目檔、帶領上課。文字雲會照學生輸入的樣子顯示答案，來賓名字也照輸入的樣子顯示。</li>
         </ul>
-        <p>還沒選擇之前，主控台會先用可以使用的 Claude Code，再來是 Gemini，然後是 API 金鑰。安裝好 AI 後，按「重新檢查」。「如何加入 AI」會列出安裝連結。</p>
         <figure><img class="shot narrow" src="../img/zh-TW/console-settings-ai.png" width="1052" height="381" loading="lazy"
              alt="設定的 AI：Claude Code（建議）可以使用；其他選項是 Gemini（Antigravity）、API 金鑰和不使用 AI。"></figure></li>
       <li><b>選擇學生如何加入。</b>打開「設定」→「學生如何加入」，選一個，再按「儲存」：
@@ -159,7 +156,6 @@ http://127.0.0.1:8300/
 
   <section id="update">
     <h2>更新</h2>
-    <p>有新版主控台時，頁面上會顯示「有新版的主控台（X.Y.Z）可以下載。」和「前往下載」連結。</p>
     <ol class="steps">
       <li>結束主控台（關閉它的視窗）。</li>
       <li>從<a href="https://github.com/samsonchen/simple-ars/releases">發行頁面</a>下載新版的 zip 檔並解壓縮。</li>
@@ -179,8 +175,6 @@ http://127.0.0.1:8300/
       <li>打開「設定」，在「其他」按「儲存問題回報記錄」。主控台會產生一個 zip 檔並告訴你它在哪裡；按「開啟資料夾」就能找到。檔案裡沒有 API 金鑰、題組或學生的答案。</li>
       <li>在 <a href="https://github.com/samsonchen/simple-ars/issues">github.com/samsonchen/simple-ars/issues</a> 開一個新的 issue，說明發生了什麼事，並附上這個 zip 檔。</li>
     </ol>
-    <figure><img class="shot narrow" src="../img/zh-TW/console-settings-other.png" width="1052" height="278" loading="lazy"
-         alt="設定的其他：有新版主控台時通知我、開啟主控台資料夾、儲存問題回報記錄。"></figure>
   </section>
 </main>
 

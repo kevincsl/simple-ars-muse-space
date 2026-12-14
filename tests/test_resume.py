@@ -99,6 +99,18 @@ def test_resume_multi_vote_round_trips_options(engine_multi):
     assert e.results(e.session, e.current) == {"counts": [1, 1, 1]}
 
 
+def test_resume_drops_multi_vote_with_duplicate_options(engine_multi):
+    act(engine_multi, "start")
+    vote(engine_multi, "d1", options=[0, 2])
+    snap = json.loads(json.dumps(engine_multi.sink.snapshot))
+    snap["session"]["votes"][0]["options"] = [0, 0]
+    e = Engine(parse_questions(MULTI)[0], run_secret=bytes.fromhex(snap["run_secret"]),
+               presenter_key=snap["presenter_key"], sink=NullStorage(), question_file=snap["question_file"],
+               generated_code=snap["generated_code"])
+    where = e.resume(snap)
+    assert not e.session.votes and "votes were not kept" in where
+
+
 def test_reload_single_to_multi_ends_round(engine):
     text = SAMPLE.replace("options: [A, B, C]", "options: [A, B, C]\n    select: many")
     act(engine, "start")

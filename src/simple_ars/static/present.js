@@ -472,8 +472,13 @@ function build() {
   // With a question picture, the title, subtitle and time line sit in a column left of the picture.
   const titleCol = q.image ? el("div", "qtext") : stage;
   titleCol.append(rich("h1", "title", q.title, q.title_rich));
-  if (q.subtitle) titleCol.append(rich("div", "subtitle", q.subtitle, q.subtitle_rich));
-  if (q.multi) titleCol.append(el("div", "select-all", inline("select_all")));
+  const sub = q.subtitle ? rich("div", "subtitle", q.subtitle, q.subtitle_rich) : null;
+  const sa = q.multi ? el("div", "select-all", inline("select_all")) : null;
+  if (sub && sa) { // one line: the subtitle gives way (ellipsis), the select-all hint stays whole
+    const row = el("div", "subline");
+    row.append(sub, sa);
+    titleCol.append(row);
+  } else if (sub || sa) titleCol.append(sub || sa);
   refs.timer = null;
   if (q.time_limit) titleCol.append(timeBox(q, state));
   if (q.image) {

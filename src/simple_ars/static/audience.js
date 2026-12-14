@@ -334,7 +334,7 @@ function render() {
   if (q.type === "choice") {
     const [list, btns] = optionButtons(q);
     btns.forEach((b) => { b.disabled = true; }); // pictures stay zoomable
-    if (q.multi) content.append(say(el("div", "hint"), "select_all"));
+    if (q.multi) content.append(say(el("div", "select-all"), "select_all"));
     content.append(list);
   }
   if (S.status !== "reading") content.append(say(el("div", "msg"), "waiting"));
@@ -419,7 +419,7 @@ function renderForm(q) {
         await submit({ options: [...selected].sort((a, b) => a - b) }, send);
         if (selected instanceof Set && selected.size === 0) send.disabled = true; // never on with no ticks
       };
-      content.append(say(el("div", "hint"), "select_all"));
+      content.append(say(el("div", "select-all"), "select_all"));
     } else {
       btns.forEach((b, i) => {
         b.setAttribute("aria-pressed", String(selected === i));

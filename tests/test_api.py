@@ -1071,6 +1071,27 @@ def test_presenter_answers_after_stop_multi(client_multi_quiz, engine_multi_quiz
     assert st["session"]["count"] == 1
 
 
+def test_named_multi_quiz_podium_only_exact(sink):
+    from conftest import MULTI_QUIZ, make_engine
+
+    e = make_engine(MULTI_QUIZ.replace("language: en\n", "language: en\naudience: named\nname_check: false\n"), sink)
+    app = create_app(e)
+    t = tok(e, "q1")
+    guests = {}
+    for name in ("Exact", "Partial", "Superset"):
+        c = phone(app)
+        c.get(f"/api/q/{t}/state")
+        assert _name(app, name, c)[1].status_code == 200
+        guests[name] = c
+    _start(e)
+    for name, opts in (("Exact", [0, 2]), ("Partial", [0]), ("Superset", [0, 1, 2])):
+        r = guests[name].post(f"/api/q/{t}/vote", json={"session_id": e.session.id, "options": opts})
+        assert r.status_code == 200, r.text
+    e.action("stop", e.session.id)
+    st = presenter(app).get("/api/presenter/state").json()
+    assert [f["name"] for f in st["session"]["fastest"]] == ["Exact"]
+
+
 def test_phone_you_multi(client_multi_quiz, engine_multi_quiz):
     e = engine_multi_quiz
     _start(e)

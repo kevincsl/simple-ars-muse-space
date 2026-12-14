@@ -47,6 +47,8 @@ label.lbl { display: block; margin-top: 28px; color: var(--sec); }
   background: var(--card); border: 1px solid var(--strong); border-radius: 10px; }
 .hint { margin-top: 8px; color: var(--muted); font-size: 14px; }
 .hint .sub { display: block; }
+.select-all { margin-top: 8px; color: var(--text); font-size: 16px; font-weight: 600; }
+.select-all .sub { display: block; font-weight: 400; }
 .me-line { margin-top: 6px; color: var(--sec); font-size: 15px; }
 .me-line .sub { margin-left: 0.4em; }
 .me-line button { font: inherit; color: var(--blue); background: none; border: 0; padding: 4px 2px; cursor: pointer; text-decoration: underline; }

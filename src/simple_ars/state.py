@@ -296,6 +296,7 @@ class Engine:
     def _votes_fit(s: Session, q: Question) -> bool:
         if q.type == "choice" and q.multi:
             return all(v.text is None and v.option is None and isinstance(v.options, list) and v.options
+                       and len(set(v.options)) == len(v.options)
                        and all(isinstance(o, int) and not isinstance(o, bool) and 0 <= o < len(q.options)
                                for o in v.options)
                        for v in s.votes.values())

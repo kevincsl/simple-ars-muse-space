@@ -137,7 +137,7 @@ class ClassRun:
     @staticmethod
     def _idle() -> dict:
         return {"state": "idle", "set": None, "attempt": 0, "presenter_url": None, "presenter_remote_url": None,
-                "audience_url": None, "ai": None, "started_at": None, "error": None, "gate": None,
+                "presenter_remote_qr_url": None, "audience_url": None, "ai": None, "started_at": None, "error": None, "gate": None,
                 "results": {"run_dir": None, "report": None, "zip": None, "report_error": None}}
 
     def status(self) -> dict:
@@ -151,7 +151,7 @@ class ClassRun:
     def _links(self, info: dict | None) -> None:
         info = info or {}
         self._set(presenter_url=info.get("presenter_url"), presenter_remote_url=info.get("presenter_remote_url"),
-                  audience_url=info.get("audience_url"))
+                  presenter_remote_qr_url=info.get("presenter_remote_qr_url"), audience_url=info.get("audience_url"))
 
     # ---- class.json ---------------------------------------------------------------------------------
 
@@ -178,6 +178,7 @@ class ClassRun:
                          run_dir=(info or {}).get("run_dir") or st["results"]["run_dir"],
                          presenter_url=(info or {}).get("presenter_url"),
                          presenter_remote_url=(info or {}).get("presenter_remote_url"),
+                         presenter_remote_qr_url=(info or {}).get("presenter_remote_qr_url"),
                          audience_url=(info or {}).get("audience_url"), ai=st["ai"], gate=st["gate"],
                          path_dirs=self._path_dirs, started_at=st["started_at"], report_pending=report_pending)
 
@@ -344,7 +345,8 @@ class ClassRun:
         with self._lock:
             if proc is not self._proc or self._st["state"] != "running":
                 return
-            self._st.update(state="checking", gate=None, presenter_remote_url=None, audience_url=None)
+            self._st.update(state="checking", gate=None, presenter_remote_url=None, presenter_remote_qr_url=None,
+                            audience_url=None)
         result = link_gate(info.get("public_url") or "", self.gate_budget_s, self.http, self.gate_interval_s,
                                self._cancel)
         with self._lock:

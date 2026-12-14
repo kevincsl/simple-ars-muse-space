@@ -114,6 +114,7 @@ def test_start_reads_ready_json_and_gates(env, tmp_path):
     assert st["gate"] == "ok" and st["attempt"] == 1 and st["set"] == stem and st["ai"] == "claude"
     assert st["presenter_url"].endswith("/present?key=SECRETKEY")
     assert st["audience_url"].endswith("/join?code=1234") and st["presenter_remote_url"].startswith("http://127.0.0.1:")
+    assert st["presenter_remote_qr_url"].endswith("/present/qr?key=SECRETKEY")
     assert st["started_at"] and st["error"] is None
 
     cmd, kw = fake.engine_calls()[0]

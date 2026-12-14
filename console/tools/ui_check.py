@@ -273,6 +273,14 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context) -> No
     popup.wait_for_timeout(1500)
     popup.close()
     steps.ok("Open presenter page opens the engine's presenter page (a vote started on question 1)")
+    with context.expect_page() as popup_info:
+        page.click("#class-phone-qr")
+    popup = popup_info.value
+    popup.wait_for_load_state()
+    assert "/present/qr" in popup.url and "key=" not in popup.url, popup.url  # 1.7.0 drops the key from the address bar
+    expect(popup.locator(".qr svg")).to_be_visible()
+    popup.close()
+    steps.ok("Run the class from my phone opens the engine's QR page for the presenter page")
     page.locator("#link-audience button").click()
     expect(page.locator("#link-audience button")).to_have_text("Copied")
     steps.ok("Copy copies the student link")

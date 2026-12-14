@@ -34,6 +34,8 @@ When it is ready, the console page opens in your browser. If you close the brows
 
 Keep the window open during class. Close the window to quit the console.
 
+To run the class from your phone, click **Run the class from my phone** in the **Class** tab, scan the QR code with your phone, and hold the phone sideways.
+
 ## 4. Students joining over the internet
 
 Students join through Cloudflare's `cloudflared`. If it is not on your computer, the **Class** tab shows a **Download cloudflared** button: click it once. You can also install it yourself:

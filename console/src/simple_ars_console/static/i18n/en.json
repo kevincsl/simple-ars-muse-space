@@ -232,6 +232,8 @@
   "class.set_line": "Set: {title}",
   "class.running": "Class running: {title}",
   "class.open_presenter": "Open presenter page",
+  "class.phone_qr": "Run the class from my phone",
+  "class.phone_qr_hint": "Opens a QR code on this computer. Scan it with your phone and hold the phone sideways to run the presenter page. Don't show the QR code on the projector.",
   "class.presenter_link": "Presenter page",
   "class.presenter_remote_link": "Presenter page from another device",
   "class.audience_link": "Student link",

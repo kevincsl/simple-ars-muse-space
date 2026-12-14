@@ -232,6 +232,8 @@
   "class.set_line": "題組：{title}",
   "class.running": "上課中：{title}",
   "class.open_presenter": "開啟簡報者頁面",
+  "class.phone_qr": "用手機操作課程",
+  "class.phone_qr_hint": "在這台電腦上開啟一個 QR code。用手機掃描，並把手機轉成橫向，就能操作簡報者頁面。請勿投影這個 QR code。",
   "class.presenter_link": "簡報者頁面",
   "class.presenter_remote_link": "從其他裝置開啟簡報者頁面",
   "class.audience_link": "學生連結",

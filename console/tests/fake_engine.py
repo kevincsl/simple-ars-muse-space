@@ -96,6 +96,7 @@ def engine(argv: list[str]) -> None:
     public = base  # with --no-tunnel the core gives its LAN address here
     info = {"version": "9.9.9", "port": port, "presenter_url": f"http://localhost:{port}/present?key=SECRETKEY",
             "presenter_remote_url": f"{public}/present?key=SECRETKEY",
+            "presenter_remote_qr_url": f"http://localhost:{port}/present/qr?key=SECRETKEY",
             "audience_url": f"{public}/join?code=1234",
             "public_url": public, "run_dir": str(run_dir.resolve())}
     print("simple-ars 9.9.9 ready", flush=True)

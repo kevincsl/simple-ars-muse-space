@@ -6,7 +6,34 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+## 1.8.1 — 2026-12-15
+
+### New
+- Select-all questions and info pages can now be added in the set editor in the console.
+
+### Changed
 - Screens, the report and the docs now say "audience" instead of "guest" or "student". Names not yet checked show as "Audience 7", and the title page says "12 in the audience".
+- In the docs, a select-all question needs at least one tick. Use a "None of these" option for that answer.
+
+### Fixed
+- In the presenter view, a question with a long title, a picture and 8 options now shows all 8 options.
+
+<details>
+<summary>All commits (11)</summary>
+
+- Website: select-all questions and info pages on the home page, with new screenshots (3de349f)
+- README, manuals and question-file pages: 1.8.0 select-all questions and info pages (a66a7a2)
+- Docs for AI agents: the READY_JSON example shows a version that prints it (f758193)
+- English docs: word-cloud examples use a Spanish word instead of a Chinese one (23313c8)
+- Docs: select-all questions need at least one tick; use a "None of these" option for that answer (5785a13)
+- Console screenshots: a select-all question and an info page in the demo sets, and a new set editor picture (6df8c2c)
+- Console web pages: select-all questions and info pages in the set editor, with the editor picture (79d4e7e)
+- Screens and docs say "audience" instead of "guest" or "student" (34f24c3)
+- Console pages and docs say "audience" instead of "guest" or "student" (f943d8c)
+- Chinese talk sample: add the closing question the English sample has (a0d11b9)
+- Presenter: a question with a long title, a picture and 8 options shows all 8 (80d1b85)
+
+</details>
 
 ## 1.8.0 — 2026-12-14
 

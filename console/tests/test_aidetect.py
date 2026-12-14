@@ -2,7 +2,8 @@ import asyncio
 
 import pytest
 
-from simple_ars_console.aidetect import AiStatus, detect, engine_args, pick
+from simple_ars_console import aidetect
+from simple_ars_console.aidetect import AiStatus, detect, engine_args, extra_path, pick
 
 KEY = "SIMPLE_ARS_AI_API_KEY"
 
@@ -84,6 +85,37 @@ def test_claude_found_outside_path():
     target = aidetect.claude_candidates()[-1]
     st = run(makers=makers, exists=lambda p: p == target)
     assert st.chosen == "claude" and calls == [("claude", target)]
+    from pathlib import Path
+    assert extra_path(st) == [Path(target).parent]
+
+
+def test_no_extra_path_when_on_path():
+    makers, _ = fakes(claude=(True, ""))
+    assert extra_path(run(which=lambda n: "/bin/" + n, makers=makers)) == []
+
+
+def test_slow_check_times_out_and_others_still_pass(monkeypatch):
+    import time
+    monkeypatch.setattr(aidetect, "CHECK_TIMEOUT_S", 0.2)
+    makers, _ = fakes(antigravity=(True, ""))
+
+    async def slow(env, exe):
+        await asyncio.sleep(5)
+        return True, ""
+    makers["claude"] = slow
+    t0 = time.monotonic()
+    st = run(which=lambda n: "/bin/" + n, makers=makers)
+    assert time.monotonic() - t0 < 2
+    assert st.chosen == "antigravity" and "no answer within" in st.details["claude"]
+
+
+def test_api_key_masked_in_details():
+    async def bad(env, exe):
+        return False, "401 for key sk-secret-1"
+    makers, _ = fakes()
+    makers["anthropic"] = bad
+    st = run({KEY: "sk-secret-1"}, makers=makers)
+    assert "sk-secret-1" not in st.details["anthropic"] and "***" in st.details["anthropic"]
 
 
 @pytest.mark.slow

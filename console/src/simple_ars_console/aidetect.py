@@ -4,6 +4,7 @@ The checks are the core's own (the same ones `simple-ars` runs at start); this m
 order and keeps a short reason for each AI that did not pass.
 """
 
+import asyncio
 import os
 import shutil
 from collections.abc import Awaitable, Callable, Mapping
@@ -15,6 +16,7 @@ from simple_ars.apirunners import ENV_API_KEY, ENV_BASE_URL, ENV_MODEL, make_api
 from simple_ars.grouping import ClaudeRunner, check_available
 
 ORDER = ("claude", "antigravity", "openai", "anthropic")
+CHECK_TIMEOUT_S = 120
 
 
 @dataclass
@@ -22,6 +24,7 @@ class AiStatus:
     chosen: str = "none"
     available: list[str] = field(default_factory=list)
     details: dict[str, str] = field(default_factory=dict)
+    exe_dirs: list[Path] = field(default_factory=list)
 
 
 Maker = Callable[[Mapping[str, str], str | None], Awaitable[tuple[bool, str]]]
@@ -90,40 +93,57 @@ def api_kind(env: Mapping[str, str]) -> str:
 async def detect(env: Mapping[str, str], which=shutil.which, makers: Mapping[str, Maker] = DEFAULT_MAKERS,
                  exists=os.path.isfile) -> AiStatus:
     status = AiStatus()
+    key = (env.get(ENV_API_KEY) or "").strip()
 
-    async def run(name: str, exe: str | None) -> None:
+    def note(name: str, why: str) -> None:
+        line = _one_line(why)
+        status.details[name] = line.replace(key, "***") if key else line
+
+    async def run(name: str, exe: str | None) -> tuple[str, bool, str]:
         try:
-            ok, why = await makers[name](env, exe)
+            ok, why = await asyncio.wait_for(makers[name](env, exe), CHECK_TIMEOUT_S)
+        except asyncio.TimeoutError:
+            ok, why = False, f"no answer within {CHECK_TIMEOUT_S:g} s"
         except Exception as e:  # a check must never stop the console from starting
             ok, why = False, str(e)
-        if ok:
-            status.available.append(name)
-        else:
-            status.details[name] = _one_line(why)
+        return name, ok, why
 
+    jobs = []
     claude = find_claude(which, exists)
     if claude:
-        await run("claude", claude)
+        jobs.append(run("claude", claude))
+        if not which("claude"):
+            status.exe_dirs.append(Path(claude).parent)
     else:
-        status.details["claude"] = "Claude Code not found"
-    if which("agy"):
-        await run("antigravity", which("agy"))
+        note("claude", "Claude Code not found")
+    agy = which("agy")
+    if agy:
+        jobs.append(run("antigravity", agy))
     else:
-        status.details["antigravity"] = "Antigravity (agy) not found"
+        note("antigravity", "Antigravity (agy) not found")
 
     api = api_kind(env)
-    for name in ("openai", "anthropic"):
-        if name != api:
-            continue
-        if not (env.get(ENV_API_KEY) or "").strip():
-            status.details[name] = "no API key in the AI settings"
-        elif name == "openai" and not (env.get(ENV_MODEL) or "").strip():
-            status.details[name] = "no model name in the AI settings"
-        else:
-            await run(name, None)
+    if not key:
+        note(api, "no API key in the AI settings")
+    elif api == "openai" and not (env.get(ENV_MODEL) or "").strip():
+        note(api, "no model name in the AI settings")
+    else:
+        jobs.append(run(api, None))
 
+    ok_names = set()
+    for name, ok, why in await asyncio.gather(*jobs):
+        if ok:
+            ok_names.add(name)
+        else:
+            note(name, why)
+    status.available = [n for n in ORDER if n in ok_names]
     status.chosen = status.available[0] if status.available else "none"
     return status
+
+
+def extra_path(status: AiStatus) -> list[Path]:
+    """Folders of CLIs found outside PATH; the engine's PATH gets them first."""
+    return list(status.exe_dirs)
 
 
 def engine_args(status: AiStatus) -> list[str]:

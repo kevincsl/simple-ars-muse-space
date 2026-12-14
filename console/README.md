@@ -27,7 +27,7 @@ uv run --directory console python tools/release.py [patch|minor|major] [--dry-ru
 ```
 
 The script writes the changelog section, commits `Console release X.Y.Z`, builds the teacher zip
-`console/dist/simple-ars-console-X.Y.Z.zip`, pushes, and makes the GitHub release. The usage is in the
+`console/dist/simple-ars-console-X.Y.Z.zip`, pushes, and makes the GitHub release. It runs only on main, with everything committed and main up to date with GitHub. The usage is in the
 docstring at the top of `tools/release.py`.
 
 ## Documents

@@ -16,7 +16,7 @@ The core test `test_stop_signals_windows` (in `tests/test_cli.py`) checks that t
 
 These need the network (Quick Tunnel, real `claude -p`), so pytest never runs them.
 
-1. AI proposals with real Claude Code: `uv run --directory console python console/tools/ai_live_check.py`
+1. AI proposals with real Claude Code: `uv run --directory console python tools/ai_live_check.py`
    (text, picture, modify and PDF attachments; every step prints PASS or FAIL).
 2. A class through a Quick Tunnel: start the console with a temporary `--data-dir`, make or import a set, start
    a class, open the audience link, vote on a choice question from a phone or a script, Stop, and confirm that

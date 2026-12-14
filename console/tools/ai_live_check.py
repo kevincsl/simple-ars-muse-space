@@ -1,6 +1,6 @@
 """Live check of AI proposals with the real `claude -p`. Run by hand, outside the sandbox (it needs the network):
 
-    uv run --directory console python console/tools/ai_live_check.py [path/to/picture.png]
+    uv run --directory console python tools/ai_live_check.py [path/to/picture.png]
 
 Proves what the offline tests cannot: that `--input-format stream-json` with `--output-format stream-json
 --verbose` returns a final `result` line with `structured_output`, that a picture attachment reaches the model,

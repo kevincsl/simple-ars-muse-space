@@ -11,6 +11,7 @@ STRINGS: dict[str, tuple[str, str]] = {
     "not_current": ("This question is not open right now.", "這個題目目前沒有開放"),
     "send_vote": ("Send vote", "送出投票"),
     "send": ("Send", "送出"),
+    "select_all": ("Select all that apply", "可複選"),
     "send_failed": ("Couldn't send — try again", "無法送出，請再試一次"),
     "round_changed": ("This round has changed", "這一輪已經更新"),
     "cookies_needed": ("Please allow cookies in this browser to vote.", "請允許這個瀏覽器使用 Cookie 才能投票"),

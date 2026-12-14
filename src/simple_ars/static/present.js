@@ -343,7 +343,7 @@ function render() {
   const k = [q.id, q.type, s && s.id, s && s.state, hideNow, S.public_url, S.current_index,
     S.questions.length, q.title, q.subtitle, q.options.join("\u0001"), !!q.title_rich, S.code, S.language,
     q.image && q.image.url, (q.option_images || []).map((p) => p && p.url).join(","),
-    !!S.named, q.answer, !!(s && s.fastest && s.fastest.length), q.time_limit, q.read_time].join("|");
+    !!S.named, q.answer, !!q.multi, (q.answers || []).join(","), !!(s && s.fastest && s.fastest.length), q.time_limit, q.read_time].join("|");
   if (k !== layoutKey) {
     layoutKey = k;
     if (q.type === "scoreboard") buildScoreboard(); else build();
@@ -473,6 +473,7 @@ function build() {
   const titleCol = q.image ? el("div", "qtext") : stage;
   titleCol.append(rich("h1", "title", q.title, q.title_rich));
   if (q.subtitle) titleCol.append(rich("div", "subtitle", q.subtitle, q.subtitle_rich));
+  if (q.multi) titleCol.append(el("div", "select-all", inline("select_all")));
   refs.timer = null;
   if (q.time_limit) titleCol.append(timeBox(q, state));
   if (q.image) {
@@ -547,7 +548,7 @@ function build() {
       const bars = el("div", pics ? "bars lettered" : "bars");
       refs.bars = q.options.map((o, i) => {
         const row = el("div", "bar");
-        const isRight = q.quiz && state === "stopped" && q.answer === i;
+        const isRight = q.quiz && state === "stopped" && (q.answers ? q.answers.includes(i) : q.answer === i);
         const lab = el("div", "lab");
         let words = lab;
         if (pics) {
@@ -633,7 +634,7 @@ function update() {
     if (refs.cloud && s.results && s.results.terms) updateText(s);
     if (refs.bars && s.results && s.results.counts) {
       const counts = s.results.counts;
-      const total = counts.reduce((a, b) => a + b, 0);
+      const total = s.count; // voters, not ticks: on a select-all question the percentages add up past 100
       const max = Math.max(1, ...counts);
       counts.forEach((n, i) => {
         const r = refs.bars[i];

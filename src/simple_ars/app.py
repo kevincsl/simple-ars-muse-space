@@ -317,7 +317,8 @@ def create_app(engine: Engine, pictures: PictureStore | None = None) -> FastAPI:
             "v": engine.v,
             "question": with_pictures(store, q, with_rich(engine.qfile, {
                 "title": q.title, "subtitle": q.subtitle, "type": q.type, "options": list(q.options),
-                "time_limit": q.time_limit, "read_time": q.read_time})),
+                "time_limit": q.time_limit, "read_time": q.read_time,
+                **({"multi": True} if q.multi else {})})),
             "status": status,
             "session_id": engine.session.id if status != "not_current" and engine.session else None,
             "has_voted": engine.has_voted(q, device),
@@ -372,6 +373,7 @@ def create_app(engine: Engine, pictures: PictureStore | None = None) -> FastAPI:
                     device_id=device,
                     session_id=data.get("session_id"),
                     option=data.get("option"),
+                    options=data.get("options"),
                     text=data.get("text"),
                     ip=client_ip(request),
                 )
@@ -572,7 +574,7 @@ def presenter_payload(engine: Engine, store: PictureStore) -> dict:
         }
     token = engine.token_for(q.id)
     session: dict | None = None
-    quiz = q.answer is not None
+    quiz = q.is_quiz
     if s is not None:
         session = {"id": s.id, "state": s.state, "count": len(s.votes), "hidden_terms": sorted(s.hidden_terms),
                    "ai_failed": s.ai_failures >= MAX_FAILURES, "sort": engine.sort_status(s, q)}
@@ -603,7 +605,9 @@ def presenter_payload(engine: Engine, store: PictureStore) -> dict:
             "time_left_ms": engine.time_left_ms(),
             "read_time": q.read_time,
             "read_left_ms": engine.read_left_ms(),
-            **({"answer": q.answer} if quiz and s is not None and s.state == "stopped" else {}),
+            **({"multi": True} if q.multi else {}),
+            **(({"answers": list(q.answers)} if q.multi else {"answer": q.answer})
+               if quiz and s is not None and s.state == "stopped" else {}),
         })),
         "session": session,
     }

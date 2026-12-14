@@ -1013,3 +1013,101 @@ def test_remote_qr_bilingual_marks_chinese_line(app, engine, sink):
     assert '<html lang="en">' in page_for("bilingual")
     assert '<html lang="zh-Hant-TW">' in page_for("zh-TW")
     assert "zh-Hant-TW" not in presenter(app).get("/present/qr").text
+
+
+# ---- select-all ------------------------------------------------------------
+
+
+@pytest.fixture
+def client_multi(engine_multi):
+    return create_app(engine_multi)
+
+
+@pytest.fixture
+def client_multi_quiz(engine_multi_quiz):
+    return create_app(engine_multi_quiz)
+
+
+def _multi_vote(app, engine, options):
+    c = phone(app)
+    t = tok(engine, "q1")
+    c.get(f"/api/q/{t}/state")
+    r = c.post(f"/api/q/{t}/vote", json={"session_id": engine.session.id, "options": options})
+    return c, r
+
+
+def test_vote_options_api(client_multi, engine_multi):
+    e = engine_multi
+    _start(e)
+    c, r = _multi_vote(client_multi, e, [0, 2])
+    assert r.status_code == 200
+    t = tok(e, "q1")
+    again = c.post(f"/api/q/{t}/vote", json={"session_id": e.session.id, "options": [1]})
+    assert again.status_code == 409 and again.json()["error"] == "already_voted"
+    _, bad = _multi_vote(client_multi, e, "x")
+    assert bad.status_code == 400 and bad.json()["error"] == "invalid"
+
+
+def test_question_json_multi_flag(client_multi, engine_multi, app, engine):
+    t = tok(engine_multi, "q1")
+    assert phone(client_multi).get(f"/api/q/{t}/state").json()["question"]["multi"] is True
+    assert presenter(client_multi).get("/api/presenter/state").json()["question"]["multi"] is True
+    t1 = tok(engine, "q1")
+    assert "multi" not in phone(app).get(f"/api/q/{t1}/state").json()["question"]
+    assert "multi" not in presenter(app).get("/api/presenter/state").json()["question"]
+
+
+def test_presenter_answers_after_stop_multi(client_multi_quiz, engine_multi_quiz):
+    e = engine_multi_quiz
+    _start(e)
+    _multi_vote(client_multi_quiz, e, [0, 2])
+    st = presenter(client_multi_quiz).get("/api/presenter/state").json()
+    assert st["question"]["quiz"] is True
+    assert "answers" not in st["question"] and "results" not in st["session"]
+    e.action("stop", e.session.id)
+    st = presenter(client_multi_quiz).get("/api/presenter/state").json()
+    assert st["question"]["answers"] == [0, 2]
+    assert "answer" not in st["question"]
+    assert st["session"]["count"] == 1
+
+
+def test_phone_you_multi(client_multi_quiz, engine_multi_quiz):
+    e = engine_multi_quiz
+    _start(e)
+    right, _ = _multi_vote(client_multi_quiz, e, [0, 2])
+    part, _ = _multi_vote(client_multi_quiz, e, [0])
+    e.action("stop", e.session.id)
+    t = tok(e, "q1")
+    you = right.get(f"/api/q/{t}/state").json()["you"]
+    assert you["answer"] == "Red, Blue" and you["correct"] is True and "letter" not in you
+    assert part.get(f"/api/q/{t}/state").json()["you"]["correct"] is False
+
+
+# Key sets of sample-quiz.yaml question 1, taken before select-all was added.
+_Q_IDLE = {"hide_results", "id", "options", "quiz", "read_left_ms", "read_time", "subtitle", "time_left_ms",
+           "time_limit", "title", "token", "type"}
+_TOP = {"ai_available", "ai_busy", "ai_off", "code", "current_index", "language", "named", "names_unchecked",
+        "public_host", "public_url", "qr", "question", "questions", "reload_error", "session", "title",
+        "title_page", "tunnel_restarts", "tunnel_status", "ui", "v"}
+
+
+def test_single_choice_json_unchanged(sink):
+    from pathlib import Path
+
+    from conftest import make_engine
+
+    e = make_engine((Path(__file__).parent.parent / "questions" / "sample-quiz.yaml").read_text("utf-8"), sink)
+    p = presenter(create_app(e))
+    t = tok(e, e.current.id)
+    phone_q = phone(create_app(e)).get(f"/api/q/{t}/state").json()["question"]
+    assert set(phone_q) == {"title", "subtitle", "type", "options", "time_limit", "read_time"}
+    s = p.get("/api/presenter/state").json()
+    assert set(s) == _TOP and set(s["question"]) == _Q_IDLE
+    assert set(s["session"]) == {"ai_failed", "count", "hidden_terms", "id", "results", "sort", "state"}
+    e.action("start", e.session.id)
+    s = p.get("/api/presenter/state").json()
+    assert set(s["question"]) == _Q_IDLE
+    assert set(s["session"]) == {"ai_failed", "count", "hidden_terms", "id", "sort", "state"}
+    e.action("stop", e.session.id)
+    s = p.get("/api/presenter/state").json()
+    assert set(s["question"]) == _Q_IDLE | {"answer"} and s["question"]["answer"] == 0

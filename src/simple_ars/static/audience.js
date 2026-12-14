@@ -317,7 +317,7 @@ function render() {
   // The name area has its own key, so a half-typed name survives the start of a new round.
   const mk = [named, me && me.name, me && me.rejected, me && me.can_change, showBox].join("|");
   if (mk !== meKey) { meKey = mk; renderMe(named, me, showBox); }
-  const k = [S.status, S.session_id, S.has_voted, JSON.stringify(S.you || null), q.type, q.options.join("\u0001"), !!q.options_rich, needName,
+  const k = [S.status, S.session_id, S.has_voted, JSON.stringify(S.you || null), q.type, !!q.multi, q.options.join("\u0001"), !!q.options_rich, needName,
     JSON.stringify([q.option_images, q.picture_only])].join("|");
   if (k === viewKey) return;
   if (S.session_id !== lastSession) { lastSession = S.session_id; selected = null; setNote(pendingNote); pendingNote = null; }
@@ -402,13 +402,28 @@ function renderForm(q) {
   if (q.type === "choice") {
     say(send, "send_vote");
     const [list, btns] = optionButtons(q);
-    btns.forEach((b, i) => {
-      b.setAttribute("aria-pressed", String(selected === i));
-      b.onclick = () => { selected = i; btns.forEach((x, j) => x.setAttribute("aria-pressed", String(j === i))); send.disabled = false; };
-    });
-    send.disabled = selected === null || needName;
+    if (q.multi) { // select-all: each tap ticks or unticks; the ticks survive a re-render and a retry
+      if (!(selected instanceof Set)) selected = new Set();
+      btns.forEach((b, i) => {
+        b.setAttribute("aria-pressed", String(selected.has(i)));
+        b.onclick = () => {
+          selected.has(i) ? selected.delete(i) : selected.add(i);
+          b.setAttribute("aria-pressed", String(selected.has(i)));
+          send.disabled = selected.size === 0 || sending;
+        };
+      });
+      send.disabled = selected.size === 0 || needName;
+      send.onclick = () => submit({ options: [...selected].sort((a, b) => a - b) }, send);
+      content.append(say(el("div", "hint"), "select_all"));
+    } else {
+      btns.forEach((b, i) => {
+        b.setAttribute("aria-pressed", String(selected === i));
+        b.onclick = () => { selected = i; btns.forEach((x, j) => x.setAttribute("aria-pressed", String(j === i))); send.disabled = false; };
+      });
+      send.disabled = selected === null || needName;
+      send.onclick = () => submit({ option: selected }, send);
+    }
     if (needName) btns.forEach((b) => { b.disabled = true; });
-    send.onclick = () => submit({ option: selected }, send);
     content.append(list, send);
   } else {
     say(send, "send");

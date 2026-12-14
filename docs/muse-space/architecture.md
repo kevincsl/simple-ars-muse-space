@@ -71,11 +71,11 @@ flowchart TB
 
 | Component | Where it runs | Role |
 |---|---|---|
-| **Muse space** (fullstack web artifact) | Muse space runtime | Question-set CRUD incl. **math toggle** and **picture uploads with thumbnails** (question image, option pictures, theme logo); simple-ars **YAML/zip-bundle** import/export + send-to-main-chat (via relay; no JSON import/export); AI question panel (create/modify prompt + images/PDF, proposal preview with picture thumbnails + math badge, revision rounds, accept/reject); tunnel panel (presenter-page button, AI status, elapsed time, stop, send-files, link gate error display; never QR/join code; clickable presenter/student URLs for sharing). Talks only to the relay. |
+| **Muse space** (fullstack web artifact) | Muse space runtime | Question-set CRUD incl. **math toggle** and **picture uploads with thumbnails** (question image, option pictures, theme logo); simple-ars **YAML/zip-bundle** import/export + send-to-main-chat (via relay; no JSON import/export); AI question panel (create/modify prompt + images/PDF, proposal preview with picture thumbnails + math badge, revision rounds, accept/reject); tunnel panel (presenter-page button, AI status, elapsed time, stop, send-files, link gate error display; never student QR/join code; clickable presenter, presenter-phone-QR (1.7.1) and student URLs for sharing). Talks only to the relay. |
 | **Relay daemon** `relay/relay.py` | systemd `ars-relay`, `127.0.0.1:8100` | Localhost control API. Converts a question set to simple-ars YAML (tunnel sessions and export), parses imported YAML / zip bundles back to the internal set shape, holds the content-addressed **asset store** (`assets/`, question/option pictures + theme logos as `asset:<sha256>.<ext>` refs), materializes `figures/`+`logos/` for tunnel sessions, records tunnel/AI requests as JSON files, and serves status. Stdlib-only Python (PyYAML from the venv). Unauthenticated — loopback only, never tunnelled. |
 | **Hooks** (5) | Muse hook poller | Wake Muse workers: tunnel start/stop, AI grouping, AI question generation, send report files, service health/repair. |
 | **Tunnel worker** `tunnel_session.py` + `launch_tunnel.py` + `proxy_connect.py` | Muse worker process (has proxy env) | Opens Pinggy tunnel through the egress proxy, launches the engine with `--public-url`, **link-gates the tunnel through the public URL** (`GET /api/healthz` ok+version AND `POST /api/echo` fresh-nonce round-trip, 1.5.1+ contract `docs/for-ai-agents.md`; modes ok/no_post/none, ≤1.5.0 fallback plain `/healthz`; retries/rebuilds ≤3 attempts within ~90 s; links published only after a pass), parses presenter/audience links + code from the log, reports status (incl. the `link_gate` diagnosis) to the relay. On stop: kills tunnel+engine, generates report, zips run files, requests chat delivery. |
-| **simple-ars engine** (1.6.0) | `127.0.0.1:8000`, tunnelled | Original presenter/audience UIs and APIs, incl. `math: true` LaTeX rendering and picture questions/options (engine shrinks pictures and preloads the next question's pictures). The only publicly exposed port; presenter side protected by its presenter key. |
+| **simple-ars engine** (1.7.1) | `127.0.0.1:8000`, tunnelled | Original presenter/audience UIs and APIs, incl. `math: true` LaTeX rendering and picture questions/options (engine shrinks pictures and preloads the next question's pictures). The only publicly exposed port; presenter side protected by its presenter key. |
 | **Muse AI bridge** `muse_ai_bridge.py` | systemd `muse-ai-bridge`, `127.0.0.1:8200` | OpenAI-compatible `POST /v1/chat/completions`. Queues each prompt as a file, waits up to ~280 s for a Muse worker's answer file, returns chat-completions JSON. |
 | **make-ars-questions skill** | Muse custom skill (or the instance's repo copy) | The repo's own skill (`.claude/skills/make-ars-questions`), adapted so chat requests import after teacher agreement while space AI-panel requests return `--check`-validated proposals only, never importing; the adaptation also carries the 1.5.0 math/picture rules (LaTeX quoting, picture embedding, proposal `assets` mapping — specification.md §1/§4, HOOKS.md hook 3), since an older skill copy may not know them. If a custom skill already exists (another instance's), it is **not overwritten** — merge the adaptation or point the hook at the instance's repo copy. |
 
@@ -147,15 +147,17 @@ Canonical filesystem layout (all components assume it):
    link_gate}` and the space shows the error/diagnosis, not dead links.
 6. Worker parses `Presenter Remote:`, `Audience:`, `Code:`, and
    `AI grouping ready` from the engine log and POSTs
-   `{state:"running", presenter_url, audience_url, code, ai_ready,
+   `{state:"running", presenter_url, presenter_qr_url, audience_url, code, ai_ready,
    started_at, expires_at, link_gate}` to relay `/tunnel/status`.
 7. Space polls `/tunnel/status` every ~3 s. When running, it shows a
    prominent **Open presenter page** button, AI-ready indicator, and
    elapsed session time — never an expiry countdown, because a Pinggy
    Pro tunnel has no fixed 60-minute expiry — and deliberately does
-   **not** show the student
-   QR code or join code. Below the presenter button it may show the
-   clickable presenter URL and student URL as plain text links, so
+   **not** show the student QR code or join code (a link to the presenter QR page,
+   1.7.1, is fine and required — it is not the student QR). Below
+   the presenter button it shows the
+   clickable presenter URL, presenter phone QR link and student URL
+   as plain text links, so
    the teacher can copy/send them to someone else; these links are
    secondary and must not replace opening the presenter lobby. The
    QR/code display belongs on the original

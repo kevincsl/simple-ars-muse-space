@@ -17,7 +17,7 @@ shape used between space actions and the relay. It is **not** a
 teacher-facing file format: question-set import/export is the native
 simple-ars format — **plain YAML, or a zip bundle in exactly the
 upstream layout when the set has pictures/a logo** (see "YAML and zip
-bundle import/export" below; engine: simple-ars **1.6.0**). There is
+bundle import/export" below; engine: simple-ars **1.7.1**). There is
 no JSON import/export and no Muse manifest inside the bundle.
 
 ```json
@@ -282,7 +282,7 @@ Tunnel session:
 | Action | Args | Behavior / returns |
 |---|---|---|
 | `tunnelstartsession` | `{setId}` | Loads set, POSTs relay `/tunnel/request` (payload §3). Returns starting status |
-| `tunnelstatus` | — | GET relay `/tunnel/status`, normalized for UI (state, title, presenter URL, audience/student URL, aiReady, startedAt, export/report paths, error, logTail, `link_gate` diagnosis on error/running). It must not return the join code, QR data, or expiry/countdown data to the space UI; on a link gate failure there are no URLs to return — the panel shows the error + link gate diagnosis instead |
+| `tunnelstatus` | — | GET relay `/tunnel/status`, normalized for UI (state, title, presenter URL, audience/student URL, aiReady, startedAt, export/report paths, error, logTail, `link_gate` diagnosis on error/running). It must not return the join code, student QR data, or expiry/countdown data to the space UI (the presenter phone QR link `presenterQrUrl` is returned — it is not student QR data); on a link gate failure there are no URLs to return — the panel shows the error + link gate diagnosis instead |
 | `tunnelstopsession` | — | POST relay `/tunnel/stop` |
 | `tunnelsendfiles` | — | POST relay `/tunnel/send-files`; ok → success copy says to check the **main chat** (en: "Sent — check your main chat"; zh-TW: 「已傳送，請到主聊天室查看」); 404 → no files yet |
 
@@ -328,7 +328,7 @@ UI behavior contract:
 - Main page header/footer shows the core engine version live
   from the relay (`GET /version` → `{version}`, sourced from the
   venv `simple-ars --version`; never hard-coded), e.g. zh-TW
-  「Simple-ARS 核心版本 1.6.0」 / en "Simple-ARS core 1.6.0".
+  「Simple-ARS 核心版本 1.7.1」 / en "Simple-ARS core 1.7.1".
   Relay unreachable → hide it or show unknown, never break the page.
 - Starting panel (session starting, links not yet published): show
   a permission hint, because free Pinggy tunnels get a new
@@ -358,8 +358,15 @@ UI behavior contract:
   about 60 minutes, but Pinggy Pro has no fixed session expiry, so
   elapsed time is the one display that is correct for both. It must **not** show a
   student QR code or join code. Below the presenter button, show
-  the clickable presenter URL and student URL as secondary text
+  the clickable presenter URL, the **presenter phone QR link**
+  (`presenter_qr_url`, 1.7.1 — opens a page with a QR code the
+  teacher scans with a phone to get the presenter page, phone held
+  sideways; label it e.g. en "Presenter phone QR link" / zh-TW
+  「講者手機 QR 連結」), and the student URL as secondary text
   links so the teacher can copy/send them to someone else. The
+  presenter QR *link* is allowed and required — it is not the
+  student QR code; the ban is only on showing the students' QR
+  code/join code in the space. The
   original
   simple-ars presenter first page is the joining screen: it displays
   the QR/code and joined audience members in real time in named sessions (anonymous sessions show just the QR and code). Duplicating
@@ -446,6 +453,7 @@ or `{ "action": "stop", "requested_at": ... }`.
 { "state": "starting", "title": "...", "requested_at": ... }
 { "state": "running", "title": "...", "started_at": ..., "expires_at": ...,
   "presenter_url": "http://host:port/present?key=...",
+  "presenter_qr_url": "http://host:port/present/qr?key=...",
   "audience_url": "http://host:port/join?code=9214",
   "code": "9214", "ai_ready": true,
   "link_gate": { "ok": true, "mode": "ok", "version": "1.5.1",
@@ -501,7 +509,17 @@ diagnostics. (The engine with `--public-url` also background-checks
 and warns on the presenter screen — `tunnel_status: no_post`,
 "Public URL may not pass votes" — warning only; the launcher gate
 above is what withholds links.)
-`expires_at` is internal diagnostics only (for a free tunnel, `started_at + 3600`; omit or ignore it for Pinggy Pro) and must never be displayed as a countdown. `code` may remain in this internal status file for diagnostics, but the space `tunnelstatus` action must strip it (and any QR data) before returning status to the UI; `presenter_url` and `audience_url` are returned for the clickable sharing links.
+`expires_at` is internal diagnostics only (for a free tunnel, `started_at + 3600`; omit or ignore it for Pinggy Pro) and must never be displayed as a countdown. `code` may remain in this internal status file for diagnostics, but the space `tunnelstatus` action must strip it (and any student QR data — the `presenter_qr_url`
+link is not covered by that rule and must be returned) before
+returning status to the UI; `presenter_url`, `presenter_qr_url` and `audience_url` are returned
+for the clickable sharing links. `presenter_qr_url` (1.7.1) is the
+public Presenter Remote QR page — the presenter link with `/present`
+changed to `/present/qr`; the teacher scans it with a phone to get
+the presenter page (phone held sideways), key out of the address
+bar. The launcher must hold back the engine's `Presenter Remote QR:`
+terminal line like the other key lines until the link gate passes —
+it contains the key and must not reach logs early. Never show the
+QR page on the projector.
 
 **Stop during start sends nothing:** `stop()` only reports a run
 folder created after this session's start request

@@ -57,7 +57,7 @@ Their wording is never changed silently. Their own text stays in their language 
 
 ## Drafting from a topic, slides, a PDF or notes
 
-You may draft questions from material they give you. Prefer questions the audience can answer in seconds on a phone: short titles, 2 to 5 options, an open text question for opinions. The presenter reviews and edits before anything is saved.
+You may draft questions from material they give you. Prefer questions the audience can answer in seconds on a phone: short titles, 2 to 5 options, an open text question for opinions. The presenter reviews and edits before anything is saved. When a question you take needs a figure from the material, cut it out as in "Pictures from a quiz sheet or document".
 
 ## Facts about real people
 
@@ -91,13 +91,30 @@ This is setting 3 of "Four settings first", asked before the questions are draft
 
 ## Pictures (optional)
 
-Offer pictures only when the presenter mentions them or has image files (a picture question, options as pictures). Never add them unasked. The rules are in the "Pictures" section of rules.md.
+Offer pictures only when the presenter mentions them, has image files (a picture question, options as pictures), or asks for questions from a sheet whose questions have figures. Never add them unasked. The rules are in the "Pictures" section of rules.md.
 
 - `image:` on a `choice` or `text` question gives it one picture; an option can be a string, `{image: path}` (picture only, shown as its letter) or `{text: "...", image: path}`. Only `.png`, `.jpg`, `.jpeg`.
 - Where you can write files, copy their pictures as given into `questions/figures/<name>/` (`<name>` is the question file's name without `.yaml`) and write paths like `figures/<name>/q3.png`. Never overwrite an existing file; pick another name. Do not resize them: simple_ars shrinks large pictures itself at start.
 - A picture-only option can be the `answer` only by its number.
 - Tell them that every phone downloads all the pictures during the talk, so many pictures need a fast network. After `--check`, pass on its `pictures:` line.
 - In a chat app (Claude Desktop chat, claude.ai), give one zip with `<name>.yaml` and `figures/<name>/...`, and tell them to unzip it into the `questions/` folder of simple-ars.
+
+## Pictures from a quiz sheet or document
+
+Often the presenter sends a whole quiz sheet, exam or handout (a PDF, a scan or a photo) and asks you to take questions from it, for example "pick 5 questions at random from this sheet". When a question you take has a figure, or its options are pictures, those pictures are only parts of the sheet. Cut each one out as its own picture file. This is cropping, not resizing: the rule against resizing is about picture files the presenter gives that can be used as they are.
+
+Where you can run commands:
+
+1. **Get the page as an image.** For a PDF, render the page at about 200 dpi in a scratch folder, not in `questions/figures/`. If the figure is a picture embedded in the PDF, take that picture out instead; it is sharper. For a photo or scan, use it as it is, rotated upright if it is sideways or upside down.
+2. **Crop each figure into its own file.** Look at the page, crop, then look at the crop and adjust until the figure is complete (labels, axes and captions that belong to it included) and nothing else is in it: no text or figures from nearby questions, no page edges.
+3. **Leave out the answer.** Sheets often show the answer: circled, ticked, filled in, highlighted or printed in an answer key. A crop must never show it. Also leave out the sheet's own question number and the question text; the title in the file carries the question.
+4. **Pictures as options.** When the options are pictures, crop each one into its own file and leave out the sheet's labels (A, B, ①...); simple_ars shows its own letters.
+5. **Name and save.** Save to `questions/figures/<name>/` with names like `q3.png` (question) and `q3-a.png`, `q3-b.png` (options), never over an existing file. PNG for drawings, diagrams and text; JPEG for photos. The presenter's sheet is never changed.
+6. **Show the crops before saving the file.** In the plain-text summary, list each crop with the question or option it belongs to, and show the pictures if you can. Fix any crop the presenter does not like.
+
+Tools: PyMuPDF renders PDF pages and takes out embedded pictures, Pillow crops and rotates (simple_ars already installs Pillow). For example `uv run --with pymupdf python -c "import fitz; fitz.open('sheet.pdf')[0].get_pixmap(dpi=200).save('page1.png')"`, then `Image.open('page1.png').crop((left, top, right, bottom)).save('questions/figures/<name>/q3.png')`. Without `uv`, use any Python with these packages.
+
+Where you cannot run commands (a chat app without code), do not pretend to crop. Write the question file with the picture paths, and tell the presenter, for each file name, which page and which part of the sheet to cut out (for example "`figures/<name>/q3.png`: page 2, the triangle under question 7, without the circled answer"), or ask for a screenshot of each figure.
 
 ## Before saving: a plain-text summary
 

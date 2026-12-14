@@ -18,14 +18,14 @@ https://github.com/samsonchen/simple-ars/tree/main/docs/muse-space
 - 題目組預設語言 zh-TW、具名模式；範例題目組也用繁體中文。
 
 其他要求：
-- 執行 clone 下來的 simple-ars 引擎與 tunnel（包含端到端測試開課）是我要求的建置內容的一部分。建置期間我會在場，以防出現核准卡片；如果卡片逾時，請告訴我哪一項測試未驗證，不要宣稱已通過。
+- 執行 clone 下來的 simple-ars 引擎與 tunnel（包含端到端測試開課）是我要求的建置內容的一部分。建置期間可能出現核准卡片——請把需要權限的步驟集中在開頭的一小段時間內，我只需要在那段時間在場；整個系統建好並自行測試完，最後最多請我用手機測一次；如果卡片逾時，請告訴我哪一項測試未驗證，不要宣稱已通過。
 - AI 文字雲分組、姓名檢查、結案報告摘要都用 Muse 自己的 AI（文件裡的 bridge 做法），不要要求我提供任何外部 API key。
 - 不要把任何密碼、token 或金鑰要求我貼在對話裡；真的需要時請用安全輸入方式。
 - 只有真的需要我做選擇時才問我，其他用文件裡的預設值，並告訴我你選了什麼。
-- 使用 simple-ars 1.6.0（simple-ars 不在 PyPI 上；一律從 git clone 安裝，不要 `pip install simple-ars`）。題目組只用 simple-ars 原生格式匯入／匯出（不要 JSON 匯入／匯出）：沒有圖片／logo 時是純 YAML，有圖片／logo 時是完全依照上游版式的 zip bundle（根目錄 `<stem>.yaml` + `figures/<stem>/...` + `logos/...`，不要加 Muse manifest）。匯入接受 `.yaml` 或 `.zip`；純 YAML 參照到缺少的圖片時，必須清楚報錯並列出缺少的檔案。space 主頁即時顯示 relay 回報的 simple-ars 核心版本（GET /version，不要寫死）。space 需要姓名檢查核取方塊（nameCheck，學校老師預設關閉，simple-ars 預設開啟；匯入時 YAML 未寫 name_check 視為 true 保留，匯出 named 題組明確寫出）、數學模式開關（`math: true` LaTeX 題目組）、題目／選項圖片上傳（含縮圖）與主題 logo。結案報告一律傳到我的主聊天室，space 按鈕請寫「傳到主聊天室」（題目組傳到主聊天室時，依情況附 YAML 或 ZIP）。
-- 發布主持人／學生連結之前，tunnel 啟動程式必須先透過公開 tunnel URL 執行連結把關（link gate），使用引擎的固定 self-test 合約（simple-ars docs/for-ai-agents.md）：GET /api/healthz → 200 {"ok": true, "version": ...}，且 POST /api/echo 帶每次新產生的隨機 nonce → 回傳相同 nonce；不要抓取／解析學生頁面 HTML。重試／重建 tunnel 最多 3 次、90 秒內；診斷模式 ok／no_post（GET 通、POST echo 失敗）／none；舊版引擎（≤1.5.0）退回純文字 GET /healthz "ok"（POST 未驗證）。通過才發布連結，失敗則在 space 顯示錯誤與 link gate 診斷、且不顯示任何連結。Pinggy Pro HTTPS 也要做同樣的驗證（沒有 token 時無法實測，請誠實標示為未驗證）。
+- 使用 simple-ars 1.7.1（simple-ars 不在 PyPI 上；一律從 git clone 安裝，不要 `pip install simple-ars`）。題目組只用 simple-ars 原生格式匯入／匯出（不要 JSON 匯入／匯出）：沒有圖片／logo 時是純 YAML，有圖片／logo 時是完全依照上游版式的 zip bundle（根目錄 `<stem>.yaml` + `figures/<stem>/...` + `logos/...`，不要加 Muse manifest）。匯入接受 `.yaml` 或 `.zip`；純 YAML 參照到缺少的圖片時，必須清楚報錯並列出缺少的檔案。space 主頁即時顯示 relay 回報的 simple-ars 核心版本（GET /version，不要寫死）。space 需要姓名檢查核取方塊（nameCheck，學校老師預設關閉，simple-ars 預設開啟；匯入時 YAML 未寫 name_check 視為 true 保留，匯出 named 題組明確寫出）、數學模式開關（`math: true` LaTeX 題目組）、題目／選項圖片上傳（含縮圖）與主題 logo。結案報告一律傳到我的主聊天室，space 按鈕請寫「傳到主聊天室」（題目組傳到主聊天室時，依情況附 YAML 或 ZIP）。
+- 發布講者／學生連結之前，tunnel 啟動程式必須先透過公開 tunnel URL 執行連結把關（link gate），使用引擎的固定 self-test 合約（simple-ars docs/for-ai-agents.md）：GET /api/healthz → 200 {"ok": true, "version": ...}，且 POST /api/echo 帶每次新產生的隨機 nonce → 回傳相同 nonce；不要抓取／解析學生頁面 HTML。重試／重建 tunnel 最多 3 次、90 秒內；診斷模式 ok／no_post（GET 通、POST echo 失敗）／none；舊版引擎（≤1.5.0）退回純文字 GET /healthz "ok"（POST 未驗證）。通過才發布連結，失敗則在 space 顯示錯誤與 link gate 診斷、且不顯示任何連結。Pinggy Pro HTTPS 也要做同樣的驗證（沒有 token 時無法實測，請誠實標示為未驗證）。
 - 上課中面板請顯示已進行時間，不要顯示到期倒數，因為 Pinggy Pro 沒有固定場次到期時間。
-- 開課後，space 不得顯示學生 QR code 或加入碼，但仍應顯示可點選的主持人與學生 URL 供分享；必須引導我開啟原版主持人畫面，由其第一頁顯示加入資訊，並在具名模式即時顯示加入的學生（匿名模式只顯示 QR 與加入碼）。
+- 開課後，space 不得顯示學生 QR code 或加入碼，但仍應顯示可點選的講者、講者手機 QR（1.7.1，用手機掃描開啟講者畫面）與學生 URL 供分享；必須引導我開啟原版講者畫面，由其第一頁顯示加入資訊，並在具名模式即時顯示加入的學生（匿名模式只顯示 QR 與加入碼）。
 - AI 新建題目組與修改現有題目組都要支援 prompt 加圖片／PDF 上傳，並先給我提案預覽、由我在 space 接受或不接受；我接受前不得建立或更動任何題目組；我選的新建／修改模式與目標題目組必須保持到最終接受為止，且我可以一輪一輪繼續下 prompt（含附件）修訂提案。AI 提案必須支援數學公式（LaTeX 規則，`--check` 要能抓出錯誤的 LaTeX）與圖片（附件先當作來源素材，只有我要求或圖明顯就是題目圖時才嵌入；提案要附 assets 對應表；預覽要顯示縮圖與數學標記；修訂時未更動的圖片要保留）。
-- 最後請實際跑完整個端到端測試（開課且 tunnel link gate 通過、模擬 link gate 失敗時顯示錯誤與診斷且不顯示連結、開啟主持人畫面、用手機掃該頁 QR 投票、AI 分組、結束、報告與壓縮檔送達主聊天室、重傳按鈕、無投票的空場次、數學題目組匯出／匯入往返與公式顯示、圖片 zip 匯入／匯出版式與圖片題目開課、AI 新建提案含 PDF 上傳並測試不接受與接受、AI 數學提案、AI 修改暫時題目組提案、AI 圖片修改提案），並誠實回報每一項的結果，不要只說「應該可以」。
+- 最後請實際跑完整個端到端測試（開課且 tunnel link gate 通過、模擬 link gate 失敗時顯示錯誤與診斷且不顯示連結、開啟講者畫面、用手機掃該頁 QR 投票、開啟講者手機 QR 連結並掃描確認手機開啟講者畫面、AI 分組、結束、報告與壓縮檔送達主聊天室、重傳按鈕、無投票的空場次、數學題目組匯出／匯入往返與公式顯示、圖片 zip 匯入／匯出版式與圖片題目開課、AI 新建提案含 PDF 上傳並測試不接受與接受、AI 數學提案、AI 修改暫時題目組提案、AI 圖片修改提案），並誠實回報每一項的結果，不要只說「應該可以」。
 ```

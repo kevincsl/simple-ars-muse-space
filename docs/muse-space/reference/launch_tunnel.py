@@ -90,7 +90,9 @@ LINK_GATE_FETCH_TIMEOUT = 15.0   # seconds per check (healthz + echo);
                                  # POSTs through egress proxy + Pinggy
                                  # are slow/flaky (observed 0.3->6s+)
 LINK_GATE_BUDGET_S = 90.0        # overall link gate/rebuild budget
-LINK_LINE = re.compile(r"^(Presenter:|Presenter Remote:|Audience:|Code:)")
+# Hold back every key-bearing line until the link gate passes —
+# including 1.7.0's Presenter Remote QR line (key in the URL).
+LINK_LINE = re.compile(r"^(Presenter:|Presenter Remote:|Presenter Remote QR:|Audience:|Code:)")
 
 
 class TunnelError(Exception):

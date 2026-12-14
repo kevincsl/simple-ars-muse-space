@@ -274,6 +274,14 @@ def start(yaml_path, title):
     if LOG.exists():
         update_available = (_parse_update_available(
             LOG.read_text(errors="replace")) or update_available)
+    # Public Presenter Remote QR page (1.7.0): presenter link with
+    # /present changed to /present/qr — teacher scans it with a phone
+    # to get the presenter page; the QR page keeps the key out of the
+    # address bar of the computer that opens it (on the phone, the
+    # presenter page hides the key itself).
+    if info.get("presenter_url") and "/present?" in info["presenter_url"]:
+        info["presenter_qr_url"] = info["presenter_url"].replace(
+            "/present?", "/present/qr?", 1)
     status = {"state": "running", "title": title,
               "started_at": time.time(), **info}
     if link_gate:

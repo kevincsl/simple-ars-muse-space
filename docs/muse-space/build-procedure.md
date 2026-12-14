@@ -12,15 +12,26 @@ Ask the teacher only when a real choice is needed (UI language is
 already decided by which prompt they pasted). Everything else has a
 sensible default below; state what you chose instead of asking.
 
-**Approval cards:** tell the teacher up front to **stay present
-during the build and the end-to-end test**. Muse may ask approval
-to run the cloned repo's code, install packages, or send requests
-to the public tunnel URL, and an unattended card can pause the
-build or silently time out (both happened in test builds). If an
-approval times out, report that leg as **unverified** — do not
-retry silently, work around it without saying so, or claim it
-passed. Prefer approaches that need **no new packages** (e.g. the
-presenter-page joining screen instead of duplicating QR/code in the space): every
+**Approval cards — batch them into one concentrated window.**
+User feedback: cards scattered across a long build are the worst
+part. So: tell the teacher up front there will be **one short
+window** (roughly the first stretch of the build) where approval
+cards may appear — running the cloned repo's code, installing
+packages, installing systemd units/hooks, and the first tunnel
+requests — and ask them to stay present **for that window**, choosing
+"always allow" / the widest scope offered each time. Front-load
+every permission-heavy step into that window: clone + install,
+services, hooks, and one tunnel start/stop, back to back, before
+any long quiet work. Do **not** ask the teacher to test anything
+preliminary mid-build; build the whole system, run every
+self-test you can yourself, and ask for exactly **one** teacher
+action at the very end (phone QR scan + vote) — or, if everything
+self-verifies, simply hand over the finished system and let them
+report back if something fails in real use. An unattended card can
+pause the build or silently time out (both happened in test
+builds); if one times out, report that leg as **unverified** — do
+not retry silently, work around it without saying so, or claim it
+passed. Prefer approaches that need **no new packages**: every
 install is another approval that can stall the build.
 
 ## Stage 0 — Verify platform assumptions
@@ -50,10 +61,10 @@ cd ~/workspace/ars-muse-space
 git clone https://github.com/samsonchen/simple-ars
 python3 -m venv venv
 ./venv/bin/pip install -e ./simple-ars weasyprint
-./venv/bin/simple-ars --version   # expect 1.6.0
+./venv/bin/simple-ars --version   # expect 1.7.1
 ```
 
-simple-ars must be **1.6.0** (math formulas, picture
+simple-ars must be **1.7.1** (presenter page on a phone held sideways, Presenter Remote QR, math formulas, picture
 questions/options, zip bundles, healthz+echo self-test contract; includes the 1.2+ `--ai openai`
 provider and the 1.2.1 localhost proxy fix). Install from the git
 clone as above. simple-ars is not on PyPI; always install from the
@@ -195,9 +206,10 @@ Create a fullstack space (name it in the UI language, e.g.
   panel shows the latency hint: AI
   grouping/name checks update in ~15–35 s steps, placeholder
   names resolve on their own.
-- **No joining information in the space:** do not render a student
-  QR code or join code in the running panel, and do not return code
-  or QR data from `tunnelstatus`. Do show clickable presenter and
+- **No joining information in the space:** do not render a student QR code or join code in the running panel, and do not
+  return code or student QR data from `tunnelstatus` (the presenter
+  phone QR link, 1.7.1, is allowed and required — not student QR).
+  Do show clickable presenter, presenter-phone-QR and
   student URLs as secondary text links for copying/sharing. The
   panel's job is to
   send the teacher to the original presenter page, whose first page
@@ -250,7 +262,7 @@ Verify:
       `false`/`null`), `answer` integer-or-null, `readTimeSec`
       integer-or-null, `hideResults`/`math` boolean, `image`/
       `theme.logo` string, `optionImages` parallel string array.
-- [ ] Running panel contains no QR code or join code, but does show clickable presenter/student URLs for sharing;
+- [ ] Running panel contains no student QR code or join code, but does show clickable presenter, presenter-phone-QR and student URLs for sharing; open `presenter_qr_url` and confirm a QR code page loads;
       its primary action opens the original presenter page, and the
       presenter first page shows QR/code plus, for the named sample set, joined audience.
 - [ ] Validation blocks: non-4-digit code, scoreboard + anonymous.
@@ -326,7 +338,8 @@ unverified rather than substituting a local-only check silently.
 1. **Tunnel start + link gate pass**: from the space, start the
    sample set. Expect `running` in ~25–60 s (link gate budget ~90 s
    worst case) with a presenter-page button and `ai_ready: true`,
-   with no QR/join code in the space panel and clickable
+   with no student QR/join code in the space panel (presenter phone
+   QR link shown) and clickable
    presenter/student URLs shown only as secondary links. Confirm in
    `tunnel/session.log`/status that the **link gate passed**
    (`mode: "ok"`, engine `version` recorded, echo round-trip ok —
@@ -352,7 +365,10 @@ unverified rather than substituting a local-only check silently.
    confirm a normal start passes again. (Pinggy **Pro HTTPS** runs
    the same verification, but without a Pro token that path is
    **untested live** — report it as unverified, never as passed.)
-2. **Presenter lobby + phone QR scan + vote**: open the presenter
+2. **Presenter lobby + phone QR scan + vote**: also open the
+   presenter phone QR link from the running panel, scan its QR code
+   with the phone, and confirm the presenter page opens on the phone
+   (held sideways). Then open the presenter
    page from the space, scan the QR **shown on its first page** with
    a real phone camera, confirm the joined student appears there in
    real time (the sample set is named; anonymous sessions show just
@@ -562,7 +578,7 @@ on 2026-12-11/12. Treat the pieces as follows:
   scrape audience-page markup), and `simple-ars-report`. If log
   wording, flags, schema, or bundle layout change, update the
   parser/launcher/relay and re-run Stage 7. Pin the tested version
-  (1.6.0) in your report to the teacher.
+  (1.7.1) in your report to the teacher.
 - **When something breaks after a platform upgrade**, check in
   this order: healthz endpoints → hook enablement/logs → relay
   status files → `tunnel/session.log` → space action errors. Most

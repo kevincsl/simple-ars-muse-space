@@ -52,8 +52,10 @@ TEXT = {
                  "time_limit": 20},
                 {"id": "closest", "type": "choice", "title": "Which planet is closest to the Sun?",
                  "options": ["Venus", "Mercury", "Mars"], "answer": 2},
-                {"id": "rings", "type": "choice", "title": "Which planet has the brightest rings?",
-                 "options": ["Neptune", "Uranus", "Saturn"], "answer": 3},
+                {"id": "rings", "type": "choice", "title": "Which of these planets have rings?",
+                 "options": ["Mercury", "Saturn", "Uranus", "Venus"], "select": "many", "answer": [2, 3]},
+                {"id": "outer", "type": "page", "title": "Next: the outer planets",
+                 "text": "Jupiter, Saturn, Uranus and Neptune are made mostly of gas and ice."},
                 {"id": "visit", "type": "text", "title": "Which planet would you visit, and why?"}]},
             {"title": "Class party warm-up", "language": "en", "audience": "named", "name_check": False,
              "questions": [
@@ -79,9 +81,14 @@ questions:
       - {text: "Left", image: figures/circuits/q2-a.png}
       - {text: "Right", image: figures/circuits/q2-b.png}
     answer: 2
+  - id: q3
+    type: choice
+    title: Which parts are in the circuit? Tick all that apply.
+    options: [Resistor, Battery, Bulb, Switch]
+    answer: [1, 2]
 """,
-        "sheet_summary": "Two questions from the sheet. I cut out the circuit for question 1 and the two bars for "
-                         "question 2. The sheet's answer key was left out.",
+        "sheet_summary": "Three questions from the sheet. I cut out the circuit for question 1 and the two bars for "
+                         "question 2; question 3 is select-all. The sheet's answer key was left out.",
         "changed_yaml": """title: "Week 3 review: plants"
 code: "3141"
 language: en
@@ -118,8 +125,10 @@ questions:
                  "time_limit": 20},
                 {"id": "closest", "type": "choice", "title": "哪一顆行星離太陽最近？",
                  "options": ["金星", "水星", "火星"], "answer": 2},
-                {"id": "rings", "type": "choice", "title": "哪一顆行星的環最明顯？",
-                 "options": ["海王星", "天王星", "土星"], "answer": 3},
+                {"id": "rings", "type": "choice", "title": "下列哪些行星有環？",
+                 "options": ["水星", "土星", "天王星", "金星"], "select": "many", "answer": [2, 3]},
+                {"id": "outer", "type": "page", "title": "接下來：外行星",
+                 "text": "木星、土星、天王星和海王星主要由氣體和冰組成。"},
                 {"id": "visit", "type": "text", "title": "你想去哪一顆行星？為什麼？"}]},
             {"title": "班級同樂會暖身", "language": "zh-TW", "audience": "named", "name_check": False,
              "questions": [
@@ -145,8 +154,13 @@ questions:
       - {text: "左", image: figures/circuits/q2-a.png}
       - {text: "右", image: figures/circuits/q2-b.png}
     answer: 2
+  - id: q3
+    type: choice
+    title: 電路中有哪些元件？請選出所有符合的選項。
+    options: [電阻, 電池, 燈泡, 開關]
+    answer: [1, 2]
 """,
-        "sheet_summary": "從考卷整理出兩題。第 1 題的電路圖和第 2 題的兩根長條都已剪下來。考卷上的答案沒有放進題目。",
+        "sheet_summary": "從考卷整理出三題。第 1 題的電路圖和第 2 題的兩根長條都已剪下來；第 3 題是複選題。考卷上的答案沒有放進題目。",
         "changed_yaml": """title: 第三週複習：植物
 code: "3141"
 language: zh-TW
@@ -235,7 +249,8 @@ def make_sheet(path: Path) -> None:
         bx0, by0, bx1, by1 = (v * S for v in SHEET_FIGURES[key])
         d.rectangle((bx0 + 25 * S, by1 - 10 * S - height * S, bx1 - 25 * S, by1 - 10 * S), fill=(40, 90, 200))
         d.line((bx0 + 10 * S, by1 - 10 * S, bx1 - 10 * S, by1 - 10 * S), fill=ink, width=2 * S)
-    d.text((40 * S, 800 * S), "Answers: 1-C 2-B", fill="black")
+    d.text((40 * S, 780 * S), "3. Which parts are in the circuit? Tick all that apply.", fill="black")
+    d.text((40 * S, 800 * S), "Answers: 1-C 2-B 3-A,B", fill="black")
     im.save(path, format="PDF", resolution=72 * S)
 
 
@@ -456,6 +471,16 @@ def run_lang(lang: str, p) -> None:
         shot_between(page.locator("#ai-proposal"), page.locator("#ai-decide"), "ai-sheet")
         page.click("#ai-accept")
         expect(page.locator("#ai-proposal")).to_contain_text(T["sheet_yaml"].split("\n")[0][7:])
+
+        # Set editor: a select-all question with its ticked answers, and an info page
+        area("sets")
+        page.locator(f'tr[data-stem="{stems[T["editor_set"]]}"] [data-act="edit"]').click()
+        expect(page.locator("#editor-save")).to_be_visible()
+        cards = page.locator(".question")
+        expect(cards.nth(2).locator('input[data-key="select"]')).to_be_checked()
+        page.wait_for_timeout(300)
+        shot_between(cards.nth(2), cards.nth(3), "editor")
+        page.click("#editor-back")
 
         # Settings: how students join and AI (Quick Tunnel is the default)
         area("settings")

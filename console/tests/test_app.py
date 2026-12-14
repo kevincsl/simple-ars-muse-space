@@ -399,6 +399,35 @@ def test_proposals_through_api(data):
     assert [x[0] for x in fake.calls] == ["start", "revise", "discard"]
 
 
+def test_change_proposal_cannot_be_accepted_once_a_class_uses_the_set(data):
+    from simple_ars_console.aiq import Proposals
+
+    async def claude(env, api=None):
+        return AiStatus(chosen="claude", available=["claude"])
+
+    def call_ai(text, attachments):
+        return {"summary": "Changed.", "embed": [],
+                "proposal_yaml": "title: New\nlanguage: en\nquestions:\n  - id: q1\n    type: choice\n"
+                                 "    title: Yes?\n    options: [\"Yes\", \"No\"]\n"}
+
+    store = SetStore(data)
+    stem = store.create("Old", "en")
+    proposals = Proposals(store, call_ai)
+    c = TestClient(app_module.create_app(data, detect=claude, proposals=proposals), base_url=BASE)
+    wait(lambda: c.get("/api/state").json()["ai"]["state"] == "done")
+    assert post(c, "/api/ai/propose", {"mode": "modify", "prompt": "change it", "target": stem}).status_code == 200
+    st = wait(lambda: (s := c.get("/api/state").json())["proposal"]["state"] == "ready" and s)
+    assert st["proposal"]["mode"] == "modify" and st["proposal"]["target"] == stem
+    store.lock(stem)  # what starting a class does
+    r = post(c, "/api/ai/accept")
+    assert r.status_code == 409 and r.json()["error"] == "set_locked"
+    assert store.get(stem)["title"] == "Old"
+    assert c.get("/api/state").json()["proposal"]["state"] == "ready"  # kept; can be accepted after the class
+    store.unlock(stem)
+    assert post(c, "/api/ai/accept").json() == {"stem": stem}
+    assert store.get(stem)["title"] == "New"
+
+
 def test_proposal_errors_keep_their_codes(data):
     from simple_ars_console.aiq import AttachmentsNeedClaude, Busy
 

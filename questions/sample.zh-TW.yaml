@@ -67,3 +67,8 @@ questions:
     title: "在台灣，AI 的規則該由誰來寫？"
     subtitle: "說出一個群體，並說明理由。"
     sort_answers: "挑出理由最清楚的 3 則回答"          # 挑選
+
+  - id: closing-forward-or-back
+    type: text
+    title: "AI 會推動你的未來，還是拖慢它？"
+    subtitle: "先寫一個詞，再用一句話說明原因。"

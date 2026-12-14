@@ -1,0 +1,445 @@
+import base64
+import io
+import time
+import zipfile
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from simple_ars_console import app as app_module
+from simple_ars_console.aidetect import AiStatus
+from simple_ars_console.classrun import ClassRun
+from simple_ars_console.paths import data_dir
+from simple_ars_console.sets import SetStore
+from test_classrun import FAST, FakePopen
+
+BASE = "http://127.0.0.1:8300"
+H = {"X-Console": "1"}
+
+
+async def no_ai(env):
+    return AiStatus()
+
+
+def b64(raw: bytes) -> str:
+    return base64.b64encode(raw).decode("ascii")
+
+
+def wait(cond, timeout=20.0):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        value = cond()
+        if value:
+            return value
+        time.sleep(0.05)
+    raise AssertionError("timed out")
+
+
+@pytest.fixture
+def data(tmp_path):
+    return data_dir(str(tmp_path / "data"))
+
+
+@pytest.fixture
+def client(data):
+    app = app_module.create_app(data, detect=no_ai)
+    c = TestClient(app, base_url=BASE)
+    wait(lambda: c.get("/api/state").json()["ai"]["state"] == "done")
+    return c
+
+
+def post(c, path, body=None):
+    return c.post(path, json=body or {}, headers=H)
+
+
+# ---- who may talk to the console --------------------------------------------------------------------------
+
+def test_post_without_header_refused(client):
+    r = client.post("/api/sets/create", json={"title": "A", "language": "en"})
+    assert r.status_code == 403 and r.json()["error"] == "forbidden"
+    assert post(client, "/api/sets/create", {"title": "A", "language": "en"}).status_code == 200
+
+
+def test_bad_host_refused(client):
+    for host in ("evil.example:8300", "127.0.0.1:9999", "127.0.0.1", "localhost.evil.example:8300"):
+        r = client.get("/api/state", headers={"Host": host})
+        assert r.status_code == 403, host
+        assert r.json()["error"] == "forbidden"
+    assert client.get("/", headers={"Host": "evil.example:8300"}).status_code == 403
+    assert client.get("/api/state", headers={"Host": "localhost:8300"}).status_code == 200
+
+
+def test_cross_site_form_post_refused(client):
+    r = client.post("/api/sets/create", content="title=A&language=en",
+                    headers={**H, "Content-Type": "application/x-www-form-urlencoded"})
+    assert r.status_code == 403
+    r = client.post("/api/sets/create", content='{"title": "A", "language": "en"}',
+                    headers={**H, "Content-Type": "text/plain"})
+    assert r.status_code == 403
+    assert client.get("/api/state").json()["sets"] == []
+
+
+def test_no_cors_no_cookies_no_framing(client):
+    r = client.get("/api/state", headers={"Origin": "http://evil.example"})
+    assert not any(k.lower().startswith("access-control-") for k in r.headers)
+    assert "set-cookie" not in r.headers
+    assert r.headers["x-frame-options"] == "DENY"
+    r = client.options("/api/sets/create", headers={"Origin": "http://evil.example",
+                                                    "Access-Control-Request-Method": "POST"})
+    assert r.status_code == 403
+
+
+def test_body_too_large_refused(client, monkeypatch):
+    monkeypatch.setattr(app_module, "MAX_BODY", 1000)
+    r = post(client, "/api/import", {"filename": "a.yaml", "data": "A" * 2000})
+    assert r.status_code == 413 and r.json()["error"] == "too_large"
+
+
+# ---- versions and look -------------------------------------------------------------------------------------
+
+def test_healthz(client):
+    j = client.get("/api/healthz").json()
+    assert j["ok"] is True and j["app"] == "simple-ars-console"
+    assert j["version"] and j["core_version"] and j["core_ok"] is True
+
+
+def test_core_version_too_old_reported(client, monkeypatch):
+    monkeypatch.setattr(app_module, "core_version", lambda: "1.5.0")
+    j = client.get("/api/healthz").json()
+    assert j["core_version"] == "1.5.0" and j["core_ok"] is False
+    assert client.get("/api/state").json()["versions"]["core_ok"] is False
+
+
+def test_version_compare():
+    assert app_module.version_at_least("1.6.0", "1.6.0")
+    assert app_module.version_at_least("1.10.0", "1.6.0")
+    assert not app_module.version_at_least("1.5.9", "1.6.0")
+    assert not app_module.version_at_least("1.6.0.dev0", "1.6.0")
+    assert not app_module.version_at_least("unknown", "1.6.0")
+
+
+def test_tokens_css_is_root_block_only(client):
+    r = client.get("/core/tokens.css")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/css")
+    text = r.text.strip()
+    assert text.startswith(":root {") and text.endswith("}")
+    assert text.count("{") == 1 and text.count("}") == 1
+    assert "--surface-slide" in text
+
+
+def test_index_served(client):
+    r = client.get("/")
+    assert r.status_code == 200 and "<html" in r.text.lower()
+
+
+# ---- opening folders ---------------------------------------------------------------------------------------
+
+def test_open_refuses_paths_outside_data(client, data, monkeypatch, tmp_path):
+    opened = []
+    monkeypatch.setattr(app_module, "open_path", lambda p: opened.append(Path(p)))
+    run = data / "runs" / "20261214-100000"
+    run.mkdir()
+    (run / "report.pdf").write_bytes(b"%PDF")
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    for body in ({"what": "results", "path": str(outside)},
+                 {"what": "results", "path": str(data / "runs" / ".." / "sets")},
+                 {"what": "results", "path": str(data)},
+                 {"what": "report", "path": str(tmp_path / "x.pdf")},
+                 {"what": "report", "path": "/etc/passwd"}):
+        r = post(client, "/api/open", body)
+        assert r.status_code == 400 and r.json()["error"] == "outside_data", body
+    (run / "tool.sh").write_text("echo hi\n")
+    assert post(client, "/api/open", {"what": "report", "path": str(run / "tool.sh")}).json()["error"] == "outside_data"
+    link = data / "runs" / "link"
+    link.symlink_to(outside)
+    assert post(client, "/api/open", {"what": "results", "path": str(link)}).json()["error"] == "outside_data"
+    assert opened == []
+    assert post(client, "/api/open", {"what": "results", "path": str(run)}).status_code == 200
+    assert post(client, "/api/open", {"what": "report", "path": str(run / "report.pdf")}).status_code == 200
+    assert post(client, "/api/open", {"what": "exports"}).status_code == 200
+    assert post(client, "/api/open", {"what": "data"}).status_code == 200
+    assert post(client, "/api/open", {"what": "anything"}).status_code == 400
+    assert [p.resolve() for p in opened] == [run.resolve(), (run / "report.pdf").resolve(),
+                                              (data / "exports").resolve(), data.resolve()]
+
+
+# ---- state and settings ------------------------------------------------------------------------------------
+
+def test_state_shape(client):
+    j = client.get("/api/state").json()
+    assert set(j) >= {"sets", "class", "ai", "proposal", "settings", "ai_env", "update", "recovery",
+                      "cloudflared", "report", "versions"}
+    assert j["ai"] == {"state": "done", "chosen": "none", "available": [], "details": {}, "picked": "none"}
+    assert j["class"]["state"] == "idle"
+    assert j["proposal"]["state"] == "idle"
+    assert j["settings"] == {"ui_language": None, "ai": None, "tunnel": "quick", "public_url": "",
+                             "update_check": True}
+    assert j["ai_env"]["key_set"] is False
+    assert j["update"] is None and j["recovery"] is None
+    assert set(j["cloudflared"]) >= {"found", "state", "done", "total", "error"}
+    assert j["report"]["state"] == "idle"
+
+
+def test_update_notice_in_state(data):
+    app = app_module.create_app(data, detect=no_ai, update_notice=lambda: "1.2.0")
+    assert TestClient(app, base_url=BASE).get("/api/state").json()["update"] == "1.2.0"
+
+
+def test_ai_checking_then_picked(data):
+    gate = []
+
+    async def slow(env):
+        import asyncio
+        while not gate:
+            await asyncio.sleep(0.02)
+        return AiStatus(chosen="claude", available=["claude", "openai"])
+
+    c = TestClient(app_module.create_app(data, detect=slow), base_url=BASE)
+    assert c.get("/api/state").json()["ai"]["state"] == "checking"
+    gate.append(1)
+    ai = wait(lambda: (a := c.get("/api/state").json()["ai"])["state"] == "done" and a)
+    assert ai["picked"] == "claude"
+    assert post(c, "/api/settings", {"ai": "openai"}).status_code == 200
+    assert c.get("/api/state").json()["ai"]["picked"] == "openai"
+
+
+def test_settings_saved_and_validated(client, data):
+    r = post(client, "/api/settings", {"ui_language": "zh-TW", "tunnel": "public_url",
+                                       "public_url": "https://ars.example.org"})
+    assert r.status_code == 200
+    s = client.get("/api/state").json()["settings"]
+    assert s["ui_language"] == "zh-TW" and s["tunnel"] == "public_url"
+    assert '"zh-TW"' in (data / "settings.json").read_text(encoding="utf-8")
+    for bad in ({"ui_language": "zh-CN"}, {"tunnel": "ngrok"}, {"ai": "gpt"}, {"update_check": "yes"},
+                {"nonsense": 1}):
+        r = post(client, "/api/settings", bad)
+        assert r.status_code == 400 and r.json()["error"] == "bad_request", bad
+    assert post(client, "/api/settings", {"ui_language": None}).status_code == 200
+    assert client.get("/api/state").json()["settings"]["ui_language"] is None
+
+
+def test_ai_env_key_never_echoed(client, data):
+    r = post(client, "/api/settings/ai-env", {"base_url": "https://api.example.org/v1", "api_key": "sk-SECRET",
+                                              "model": "m1"})
+    assert r.status_code == 200 and "sk-SECRET" not in r.text
+    j = client.get("/api/state")
+    assert "sk-SECRET" not in j.text
+    env = j.json()["ai_env"]
+    assert env["key_set"] is True and env["model"] == "m1" and env["base_url"] == "https://api.example.org/v1"
+    assert "sk-SECRET" in (data / ".env").read_text(encoding="utf-8")
+    post(client, "/api/settings/ai-env", {"model": "m2"})  # no api_key: the key is kept
+    assert "sk-SECRET" in (data / ".env").read_text(encoding="utf-8")
+    post(client, "/api/settings/ai-env", {"api_key": ""})
+    assert client.get("/api/state").json()["ai_env"]["key_set"] is False
+    r = post(client, "/api/settings/ai-env", {"model": "a\nb"})
+    assert r.status_code == 400 and r.json()["error"] == "bad_request"
+
+
+# ---- sets --------------------------------------------------------------------------------------------------
+
+PNG = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8"
+                    "cfc0f01f0005000201ffa7c2d6f30000000049454e44ae426082")
+
+
+def test_set_crud_through_api(client, data):
+    stem = post(client, "/api/sets/create", {"title": "Week 1", "language": "en"}).json()["stem"]
+    assert stem == "week-1"
+    one = client.get(f"/api/sets/{stem}").json()
+    assert one["data"]["title"] == "Week 1" and one["check"]["ok"] is True and one["locked"] is False
+    data_ = one["data"]
+    data_["questions"][0]["title"] = "How are you?"
+    r = post(client, "/api/sets/save", {"stem": stem, "data": data_})
+    assert r.status_code == 200 and r.json()["check"]["ok"] is True
+    assert client.get(f"/api/sets/{stem}").json()["data"]["questions"][0]["title"] == "How are you?"
+    assert len(list((data / "backups" / stem).glob("*.yaml"))) == 1
+
+    broken = {**data_, "questions": []}
+    r = post(client, "/api/sets/check", {"stem": stem, "data": broken})
+    assert r.json()["ok"] is False and r.json()["errors"]
+    assert post(client, "/api/sets/check", {"stem": stem}).json()["ok"] is True  # the saved file is unchanged
+
+    path = post(client, "/api/sets/picture", {"stem": stem, "name": "cat.png", "data": b64(PNG)}).json()["path"]
+    assert path == f"figures/{stem}/cat.png"
+    r = client.get(f"/api/sets/{stem}/picture", params={"path": path})
+    assert r.status_code == 200 and r.content == PNG
+    assert client.get(f"/api/sets/{stem}/picture", params={"path": "../../settings.json"}).status_code == 404
+    r = post(client, "/api/sets/picture", {"stem": stem, "name": "x.png", "data": b64(b"not a picture")})
+    assert r.status_code == 400 and r.json()["error"] == "bad_picture"
+
+    copy = post(client, "/api/sets/duplicate", {"stem": stem}).json()["stem"]
+    assert copy != stem
+    assert {s["stem"] for s in client.get("/api/state").json()["sets"]} == {stem, copy}
+    assert post(client, "/api/sets/delete", {"stem": copy}).status_code == 200
+    assert [s["stem"] for s in client.get("/api/state").json()["sets"]] == [stem]
+
+    for route in ("/api/sets/save", "/api/sets/delete", "/api/sets/duplicate", "/api/sets/check"):
+        body = {"stem": "no-such-set", **({"data": data_} if route.endswith(("save", "check")) else {})}
+        r = post(client, route, body)
+        assert r.status_code == 404 and r.json()["error"] == "set_not_found", route
+    r = post(client, "/api/sets/delete", {"stem": "../sets"})
+    assert r.status_code == 404 and r.json()["error"] == "set_not_found"
+    assert client.get("/api/sets/no-such-set").json()["error"] == "set_not_found"
+
+
+def test_import_export_through_api(client, data):
+    yaml_text = "title: Imported\nlanguage: en\nquestions:\n  - id: q1  # first\n    type: text\n    title: Hi\n"
+    r = post(client, "/api/import", {"filename": "my-set.yaml", "data": b64(yaml_text.encode())})
+    assert r.status_code == 200
+    j = r.json()
+    assert j["stem"] == "my-set" and j["check"]["ok"] is True and j["had_comments"] is True
+
+    r = client.get("/api/export/my-set")
+    assert r.status_code == 200 and r.content.decode() == yaml_text
+    assert 'filename="my-set.yaml"' in r.headers["content-disposition"]
+
+    r = post(client, "/api/export/save", {"stem": "my-set"})
+    assert r.json()["name"] == "my-set.yaml"
+    assert (data / "exports" / "my-set.yaml").read_text(encoding="utf-8") == yaml_text
+    assert post(client, "/api/export/save", {"stem": "my-set"}).json()["name"] == "my-set-2.yaml"
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("../evil.yaml", "title: x\n")
+    r = post(client, "/api/import", {"filename": "bad.zip", "data": b64(buf.getvalue())})
+    assert r.status_code == 400 and r.json()["error"] == "import_refused" and "unsafe path" in r.json()["detail"]
+    r = post(client, "/api/import", {"filename": "a.yaml", "data": "%%% not base64"})
+    assert r.status_code == 400 and r.json()["error"] == "bad_request"
+    assert client.get("/api/export/no-such-set").json()["error"] == "set_not_found"
+
+
+# ---- AI proposals ------------------------------------------------------------------------------------------
+
+class FakeProposals:
+    def __init__(self):
+        self.calls = []
+
+    def status(self):
+        return {"state": "idle", "round": 0, "mode": None, "target": None, "summary": "", "set": None,
+                "check": None, "error": ""}
+
+    def start(self, mode, prompt, target=None, attachments=None):
+        self.calls.append(("start", mode, prompt, target, attachments))
+
+    def revise(self, prompt, attachments=None):
+        self.calls.append(("revise", prompt, attachments))
+
+    def accept(self):
+        return "new-set"
+
+    def discard(self):
+        self.calls.append(("discard",))
+
+
+def test_proposals_need_an_ai(client):
+    r = post(client, "/api/ai/propose", {"mode": "create", "prompt": "a quiz"})
+    assert r.status_code == 409 and r.json()["error"] == "no_ai"
+
+
+def test_proposals_through_api(data):
+    async def claude(env):
+        return AiStatus(chosen="claude", available=["claude"])
+
+    fake = FakeProposals()
+    c = TestClient(app_module.create_app(data, detect=claude, proposals=fake), base_url=BASE)
+    wait(lambda: c.get("/api/state").json()["ai"]["state"] == "done")
+    att = [{"name": "page.png", "mime": "image/png", "data": b64(PNG)}]
+    assert post(c, "/api/ai/propose", {"mode": "create", "prompt": "a quiz", "attachments": att}).status_code == 200
+    _, mode, prompt, target, atts = fake.calls[0]
+    assert (mode, prompt, target) == ("create", "a quiz", None) and atts[0].raw == PNG and atts[0].mime == "image/png"
+    assert post(c, "/api/ai/revise", {"prompt": "shorter"}).status_code == 200
+    assert post(c, "/api/ai/accept").json() == {"stem": "new-set"}
+    assert post(c, "/api/ai/discard").status_code == 200
+    assert [x[0] for x in fake.calls] == ["start", "revise", "discard"]
+
+
+def test_proposal_errors_keep_their_codes(data):
+    from simple_ars_console.aiq import AttachmentsNeedClaude, Busy
+
+    async def api(env):
+        return AiStatus(chosen="openai", available=["openai"])
+
+    class Refusing(FakeProposals):
+        def start(self, *a, **k):
+            raise AttachmentsNeedClaude("attachments_need_claude")
+
+        def revise(self, *a, **k):
+            raise Busy("a proposal is already being written")
+
+    c = TestClient(app_module.create_app(data, detect=api, proposals=Refusing()), base_url=BASE)
+    wait(lambda: c.get("/api/state").json()["ai"]["state"] == "done")
+    assert post(c, "/api/ai/propose", {"mode": "create", "prompt": "x"}).json()["error"] == "attachments_need_claude"
+    assert post(c, "/api/ai/revise", {"prompt": "x"}).json()["error"] == "busy"
+
+
+def test_error_codes_listed():
+    for code in ("forbidden", "too_large", "bad_request", "not_found", "set_not_found", "set_locked",
+                 "import_refused", "no_ai", "busy", "attachments_need_claude", "class_running", "set_has_errors",
+                 "no_public_url", "nothing_to_reconnect", "no_pending_report", "outside_data"):
+        assert code in app_module.ERROR_CODES
+
+
+# ---- class -------------------------------------------------------------------------------------------------
+
+def test_class_start_stop_with_fake_engine(data):
+    store = SetStore(data)
+    stem = store.create("Week 1", "en")
+    fake = FakePopen()
+    cr = ClassRun(data, store, popen=fake, **FAST)
+    c = TestClient(app_module.create_app(data, detect=no_ai, classrun=cr), base_url=BASE)
+    try:
+        wait(lambda: c.get("/api/state").json()["ai"]["state"] == "done")
+        assert post(c, "/api/settings", {"tunnel": "none"}).status_code == 200
+        assert post(c, "/api/class/stop").json()["error"] == "no_class"
+        assert post(c, "/api/class/start", {"stem": stem}).status_code == 200
+        st = wait(lambda: (s := c.get("/api/state").json())["class"]["state"] == "running" and s)
+        assert st["class"]["ai"] == "none" and st["class"]["presenter_url"]
+        assert next(s for s in st["sets"] if s["stem"] == stem)["locked"] is True
+        cmd = fake.engine_calls()[0][0]
+        assert cmd[cmd.index("--ai") + 1] == "none" and "--no-tunnel" in cmd
+        assert post(c, "/api/class/start", {"stem": stem}).json()["error"] == "class_running"
+        r = post(c, "/api/sets/save", {"stem": stem, "data": store.get(stem)})
+        assert r.status_code == 409 and r.json()["error"] == "set_locked"
+
+        t0 = time.monotonic()
+        assert post(c, "/api/class/stop").status_code == 200
+        assert time.monotonic() - t0 < 2  # the stop runs in the background
+        st = wait(lambda: (s := c.get("/api/state").json())["class"]["state"] == "finished" and s)
+        assert st["class"]["results"]["report"] and st["class"]["results"]["zip"]
+        assert next(s for s in st["sets"] if s["stem"] == stem)["locked"] is False
+    finally:
+        for p in fake.procs:
+            if p.poll() is None:
+                p.kill()
+
+
+def test_class_start_errors(client):
+    r = post(client, "/api/class/start", {"stem": "no-such-set"})
+    assert r.status_code == 404 and r.json()["error"] == "set_not_found"
+    assert post(client, "/api/class/reconnect").json()["error"] == "nothing_to_reconnect"
+    assert post(client, "/api/report/make").json()["error"] == "no_pending_report"
+
+
+# ---- cloudflared -------------------------------------------------------------------------------------------
+
+def test_cloudflared_download_in_background(client, monkeypatch, data):
+    def fake_download(d, progress=None):
+        progress(5, 10)
+        progress(10, 10)
+        return Path(d) / "bin" / "cloudflared"
+
+    monkeypatch.setattr(app_module.cloudflared, "download", fake_download)
+    assert post(client, "/api/cloudflared/download").status_code == 200
+    cf = wait(lambda: (x := client.get("/api/state").json()["cloudflared"])["state"] == "done" and x)
+    assert cf["done"] == 10 and cf["total"] == 10 and cf["error"] is None
+
+
+def test_cloudflared_download_error_shown(client, monkeypatch):
+    def broken(d, progress=None):
+        raise app_module.cloudflared.CloudflaredError("Could not get cloudflared (offline). brew install cloudflared")
+
+    monkeypatch.setattr(app_module.cloudflared, "download", broken)
+    post(client, "/api/cloudflared/download")
+    cf = wait(lambda: (x := client.get("/api/state").json()["cloudflared"])["state"] == "error" and x)
+    assert "brew install cloudflared" in cf["error"]

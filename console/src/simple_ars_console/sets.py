@@ -119,6 +119,14 @@ def check_text(text: str, base_dir: Path) -> CheckResult:
     return CheckResult(True, warnings=[*warnings, *picture_warnings, *total_warnings], pictures=line or None)
 
 
+def set_yaml(data: dict) -> str:
+    """The YAML text the store writes for a set (the session code always stays a string)."""
+    data = dict(data)
+    if "code" in data and data["code"] is not None:
+        data["code"] = _Quoted(str(data["code"]))
+    return yaml.dump(data, Dumper=_Dumper, allow_unicode=True, sort_keys=False, width=1000)
+
+
 def _safe_name(name: str, ext: str) -> str:
     base = re.sub(r"[^A-Za-z0-9]+", "-", Path(name.replace("\\", "/")).stem).strip("-")[:60]
     return f"{base or 'picture'}.{ext}"
@@ -167,10 +175,7 @@ class SetStore:
         return data if isinstance(data, dict) else {}
 
     def _write(self, stem: str, data: dict) -> None:
-        data = dict(data)
-        if "code" in data and data["code"] is not None:
-            data["code"] = _Quoted(str(data["code"]))
-        text = yaml.dump(data, Dumper=_Dumper, allow_unicode=True, sort_keys=False, width=1000)
+        text = set_yaml(data)
         path = self.yaml_path(stem)
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".yaml.tmp")

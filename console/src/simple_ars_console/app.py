@@ -1,0 +1,740 @@
+"""The console's local web API, reachable only from this computer.
+
+Every request must name this console in its Host header (no DNS rebinding), and every request that changes
+something must carry `X-Console: 1` and a JSON body (no cross-site forms). No CORS headers, no cookies.
+Long work (stopping a class, making a report, fetching cloudflared) runs in the background; the page follows
+it through `GET /api/state`.
+"""
+from __future__ import annotations
+
+import asyncio
+import base64
+import binascii
+import os
+import re
+import subprocess
+import sys
+import threading
+from collections.abc import Callable
+from dataclasses import asdict, is_dataclass
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+from typing import Any, Literal
+
+import simple_ars
+from simple_ars.apirunners import (
+    ENV_API_KEY, ENV_BASE_URL, ENV_MODEL, ENV_REASONING, ENV_SORT_MODEL, ENV_TIMEOUT,
+)
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict, StrictBool
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from . import MIN_CORE_VERSION, __version__, aidetect, aiq, cloudflared
+from .aidetect import AiStatus
+from .bundle import ImportRefused, export_set, import_file
+from .classrun import BUSY, ClassRun, ClassRunError
+from .sets import SetLocked, SetStore, check_text, set_yaml
+from .settings import ENV_KEYS, LANGUAGES, TUNNELS, Settings, log, read_env, write_env
+
+MAX_BODY = 120 * 1024 * 1024
+MAX_PICTURE_BYTES = 20 * 1024 * 1024
+STATIC = Path(__file__).parent / "static"
+SAFE_METHODS = ("GET", "HEAD")
+REPORT_SUFFIXES = (".pdf", ".html", ".zip", ".csv")  # never a program: the system would run it
+
+ERROR_CODES = (
+    "forbidden", "too_large", "bad_request", "not_found",
+    "set_not_found", "set_locked", "import_refused", "bad_picture",
+    "outside_data", "open_failed",
+    "ai_checking", "no_ai", "busy", "attachments_need_claude", "bad_attachment", "no_proposal", "unsupported",
+    "proposal_error",
+    "class_running", "set_has_errors", "no_public_url", "nothing_to_reconnect", "no_pending_report", "no_class",
+    "report_busy", "download_busy",
+)
+
+# The AI settings form's fields, and the .env keys they are kept under.
+ENV_FIELDS = {"base_url": ENV_BASE_URL, "api_key": ENV_API_KEY, "model": ENV_MODEL,
+              "sort_model": ENV_SORT_MODEL, "timeout": ENV_TIMEOUT, "reasoning_effort": ENV_REASONING}
+assert set(ENV_FIELDS.values()) == set(ENV_KEYS)
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, code: str, detail: str = ""):
+        super().__init__(detail)
+        assert code in ERROR_CODES, code
+        self.status, self.code, self.detail = status, code, detail
+
+
+def _error(status: int, code: str, detail: str = "") -> JSONResponse:
+    return JSONResponse({"error": code, "detail": detail}, status_code=status)
+
+
+# ---- versions -------------------------------------------------------------------------------------------------
+
+def core_version() -> str:
+    try:
+        return version("simple-ars")
+    except PackageNotFoundError:
+        return "unknown"
+
+
+def version_at_least(have: str, need: str) -> bool:
+    """Plain X.Y.Z comparison; anything after the numbers (a dev or pre-release) counts as older."""
+    def parts(v: str):
+        m = re.match(r"^(\d+(?:\.\d+)*)(.*)$", v.strip())
+        if not m:
+            return None
+        nums = [int(x) for x in m.group(1).split(".")]
+        return (nums + [0] * 3)[:3], bool(m.group(2))
+
+    h, n = parts(have), parts(need)
+    if h is None or n is None:
+        return False
+    if h[0] != n[0]:
+        return h[0] > n[0]
+    return not h[1] or n[1]
+
+
+def _versions() -> dict:
+    core = core_version()
+    return {"version": __version__, "core_version": core, "core_ok": version_at_least(core, MIN_CORE_VERSION),
+            "min_core_version": MIN_CORE_VERSION}
+
+
+def tokens_css() -> str:
+    """The first `:root { ... }` block of the core's app.css: the shared design tokens."""
+    text = (Path(simple_ars.__file__).parent / "static" / "app.css").read_text(encoding="utf-8")
+    m = re.search(r":root\s*\{[^{}]*\}", text)
+    return (m.group(0) if m else ":root {}") + "\n"
+
+
+# ---- opening files with the system ------------------------------------------------------------------------------
+
+def open_path(path: Path) -> None:
+    if sys.platform == "win32":
+        os.startfile(str(path))  # type: ignore[attr-defined]
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", str(path)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+    else:
+        subprocess.Popen(["xdg-open", str(path)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+
+
+def _inside(path: Path, folder: Path) -> bool:
+    return path.resolve().is_relative_to(folder.resolve())
+
+
+# ---- request bodies ---------------------------------------------------------------------------------------------
+
+class _Body(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class CreateBody(_Body):
+    title: str
+    language: str = "bilingual"
+
+
+class StemBody(_Body):
+    stem: str
+
+
+class SaveBody(_Body):
+    stem: str
+    data: dict[str, Any]
+
+
+class CheckBody(_Body):
+    stem: str
+    data: dict[str, Any] | None = None
+
+
+class PictureBody(_Body):
+    stem: str
+    name: str
+    data: str
+
+
+class ImportBody(_Body):
+    filename: str
+    data: str
+
+
+class OpenBody(_Body):
+    what: Literal["results", "report", "exports", "data"]
+    path: str | None = None
+
+
+class AttachmentBody(_Body):
+    name: str
+    mime: str
+    data: str
+
+
+class ProposeBody(_Body):
+    mode: str
+    prompt: str
+    target: str | None = None
+    attachments: list[AttachmentBody] = []
+
+
+class ReviseBody(_Body):
+    prompt: str
+    attachments: list[AttachmentBody] = []
+
+
+class SettingsBody(_Body):
+    ui_language: Literal["en", "zh-TW"] | None = None
+    ai: Literal["claude", "antigravity", "openai", "anthropic"] | None = None
+    tunnel: Literal["quick", "public_url", "none"] | None = None
+    public_url: str | None = None
+    update_check: StrictBool | None = None
+
+
+class AiEnvBody(_Body):
+    base_url: str | None = None
+    api_key: str | None = None
+    model: str | None = None
+    sort_model: str | None = None
+    timeout: str | None = None
+    reasoning_effort: str | None = None
+
+
+# The literals above must stay the same as the settings module's lists and the detection order.
+assert set(LANGUAGES) == {"en", "zh-TW"} and set(TUNNELS) == {"quick", "public_url", "none"}
+assert set(aidetect.ORDER) == {"claude", "antigravity", "openai", "anthropic"}
+
+
+def _b64(text: str, limit: int) -> bytes:
+    try:
+        raw = base64.b64decode(text, validate=True)
+    except (binascii.Error, ValueError):
+        raise ApiError(400, "bad_request", "the file data is not valid base64") from None
+    if len(raw) > limit:
+        raise ApiError(413, "too_large", f"larger than {limit // (1024 * 1024)} MB")
+    return raw
+
+
+def _plain(value):
+    return asdict(value) if is_dataclass(value) else value
+
+
+# ---- the guard on every request ---------------------------------------------------------------------------------
+
+_EXTRA_HEADERS = [(b"x-frame-options", b"DENY"), (b"content-security-policy", b"frame-ancestors 'none'"),
+                  (b"cache-control", b"no-store"), (b"x-content-type-options", b"nosniff")]
+
+
+class Guard:
+    """Host check, `X-Console: 1` + JSON on every non-GET, body size limit, no cookies, no framing."""
+
+    def __init__(self, app, port: int):
+        self.app = app
+        self.hosts = {f"127.0.0.1:{port}".encode(), f"localhost:{port}".encode()}
+
+    @staticmethod
+    def _refusal(scope, headers: dict, hosts: set) -> str | None:
+        if headers.get(b"host", b"").lower() not in hosts:
+            return "this console answers only to this computer's own address"
+        if scope["method"] not in SAFE_METHODS:
+            ctype = headers.get(b"content-type", b"").split(b";")[0].strip().lower()
+            if headers.get(b"x-console") != b"1" or ctype != b"application/json":
+                return "requests that change something must come from the console page"
+        return None
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "lifespan":
+            return await self.app(scope, receive, send)
+        if scope["type"] != "http":
+            return  # no websockets
+
+        async def guarded_send(message):
+            if message["type"] == "http.response.start":
+                kept = [h for h in message.get("headers", []) if h[0].lower() != b"set-cookie"]
+                message = {**message, "headers": kept + _EXTRA_HEADERS}
+            await send(message)
+
+        headers = dict(scope["headers"])
+        refused = self._refusal(scope, headers, self.hosts)
+        if refused:
+            return await _error(403, "forbidden", refused)(scope, receive, guarded_send)
+        if scope["method"] in SAFE_METHODS:
+            return await self.app(scope, receive, guarded_send)
+
+        too_large = _error(413, "too_large", "the request is too large")
+        try:
+            declared = int(headers.get(b"content-length", b"0") or 0)
+        except ValueError:
+            declared = 0
+        if declared > MAX_BODY:
+            return await too_large(scope, receive, guarded_send)
+        chunks, size = [], 0
+        while True:
+            message = await receive()
+            if message["type"] != "http.request":
+                return  # the browser went away
+            chunks.append(message.get("body", b""))
+            size += len(chunks[-1])
+            if size > MAX_BODY:
+                return await too_large(scope, receive, guarded_send)
+            if not message.get("more_body"):
+                break
+        body = b"".join(chunks)
+        given = False
+
+        async def replay():
+            nonlocal given
+            if not given:
+                given = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay, guarded_send)
+
+
+# ---- the console ------------------------------------------------------------------------------------------------
+
+class Console:
+    """Everything the routes share. Background work reports through `state()`."""
+
+    def __init__(self, data: Path, detect, classrun: ClassRun | None, proposals,
+                 update_notice: Callable[[], str | None]):
+        self.data = Path(data)
+        self.detect = detect
+        self.update_notice = update_notice
+        if classrun is None:
+            store = proposals.store if proposals is not None and hasattr(proposals, "store") else SetStore(data)
+            classrun = ClassRun(self.data, store,
+                                extra_path=lambda: [d for d in [cloudflared.cloudflared_dir(self.data)] if d])
+        self.classrun = classrun
+        self.store: SetStore = classrun.store
+        self.own_proposals = proposals is None
+        self.proposals = aiq.Proposals(self.store, None) if proposals is None else proposals
+        self.lock = threading.RLock()
+        self.settings = Settings.load(self.data)
+        self.ai_state = "checking"
+        self.ai_status: AiStatus | None = None
+        self._detecting = False
+        self.cf = {"state": "idle", "done": 0, "total": None, "error": None}
+        self.report = {"state": "idle", "error": None}
+        self.recovery = self.classrun.recover()
+        self.check_ai()
+
+    # -- AI ----------------------------------------------------------------------------------------------------
+
+    def env(self) -> dict[str, str]:
+        return {**os.environ, **read_env(self.data)}
+
+    def check_ai(self) -> None:
+        with self.lock:
+            if self._detecting:
+                return
+            self._detecting, self.ai_state = True, "checking"
+        threading.Thread(target=self._detect, daemon=True).start()
+
+    def _detect(self) -> None:
+        try:
+            status = asyncio.run(self.detect(self.env()))
+        except Exception as e:  # detection must never take the console down
+            status = AiStatus(details={"error": str(e)[:200]})
+        with self.lock:
+            self.ai_status, self.ai_state, self._detecting = status, "done", False
+        log(self.data, f"ai: chosen {status.chosen}, available {', '.join(status.available) or 'none'}")
+
+    def picked(self) -> str | None:
+        with self.lock:
+            if self.ai_state != "done" or self.ai_status is None:
+                return None
+            return aidetect.pick(self.ai_status, self.settings.ai)
+
+    def _ai_block(self) -> dict:
+        with self.lock:
+            st = self.ai_status if self.ai_state == "done" else None
+            return {"state": self.ai_state, "chosen": st.chosen if st else None,
+                    "available": list(st.available) if st else [], "details": dict(st.details) if st else {},
+                    "picked": aidetect.pick(st, self.settings.ai) if st else None}
+
+    def ready_proposals(self) -> None:
+        """Proposals use the picked AI; refuse when there is none."""
+        picked = self.picked()
+        if picked is None:
+            raise ApiError(409, "ai_checking", "the console is still looking for an AI")
+        if picked == "none":
+            raise ApiError(409, "no_ai", "AI question writing needs an AI on this computer")
+        if self.own_proposals and self.proposals.status()["state"] != "working":
+            self.proposals.call_ai = aiq.make_call_ai(AiStatus(chosen=picked), env=self.env())
+
+    # -- background jobs ---------------------------------------------------------------------------------------
+
+    def download_cloudflared(self) -> None:
+        with self.lock:
+            if self.cf["state"] == "downloading":
+                raise ApiError(409, "download_busy", "cloudflared is already being downloaded")
+            self.cf = {"state": "downloading", "done": 0, "total": None, "error": None}
+
+        def progress(done, total):
+            with self.lock:
+                self.cf.update(done=done, total=total)
+
+        def work():
+            try:
+                cloudflared.download(self.data, progress)
+                result = {"state": "done", "error": None}
+            except cloudflared.CloudflaredError as e:
+                result = {"state": "error", "error": str(e)}
+            except Exception as e:
+                result = {"state": "error", "error": f"{e} {cloudflared.manual_hint()}"}
+            with self.lock:
+                self.cf.update(result)
+            log(self.data, f"cloudflared: download {result['state']}")
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def make_report(self) -> None:
+        with self.lock:
+            if self.report["state"] == "working":
+                raise ApiError(409, "report_busy", "the report is already being made")
+            if not self.recovery or self.recovery.get("kind") != "report_pending":
+                raise ApiError(409, "no_pending_report", "There is no report waiting to be made.")
+            self.report = {"state": "working", "error": None}
+
+        def work():
+            try:
+                self.classrun.make_pending_report()
+                result = {"state": "done", "error": None}
+            except Exception as e:
+                result = {"state": "error", "error": str(e)}
+            with self.lock:
+                self.report = result
+                self.recovery = self.classrun.recover()
+
+        threading.Thread(target=work, daemon=False).start()
+
+    def stop_class(self) -> None:
+        if self.classrun.status()["state"] not in BUSY:
+            raise ApiError(409, "no_class", "No class is running.")
+        threading.Thread(target=self.classrun.stop, daemon=False).start()
+
+    # -- state -------------------------------------------------------------------------------------------------
+
+    def state(self) -> dict:
+        sets = [{**asdict(s), "locked": self.store.locked(s.stem)} for s in self.store.list()]
+        proposal = {k: _plain(v) for k, v in self.proposals.status().items()}
+        env = read_env(self.data)
+        ai_env = {field: env.get(key, "") for field, key in ENV_FIELDS.items() if field != "api_key"}
+        ai_env["key_set"] = bool(env.get(ENV_API_KEY))
+        with self.lock:
+            settings = asdict(self.settings)
+            cf = {**self.cf, "found": cloudflared.find(self.data) is not None}
+            report = dict(self.report)
+            recovery = self.recovery
+        return {"sets": sets, "class": self.classrun.status(), "ai": self._ai_block(), "proposal": proposal,
+                "settings": settings, "ai_env": ai_env, "update": self.update_notice(), "recovery": recovery,
+                "cloudflared": cf, "report": report, "versions": _versions()}
+
+
+# ---- the app ----------------------------------------------------------------------------------------------------
+
+def _set_call(fn, *args, **kwargs):
+    """Run a set-store call, turning its exceptions into API errors."""
+    try:
+        return fn(*args, **kwargs)
+    except (KeyError, FileNotFoundError):
+        raise ApiError(404, "set_not_found", "There is no such question set.") from None
+    except SetLocked:
+        raise ApiError(409, "set_locked", "This set is in use by the running class.") from None
+
+
+def _attachments(items: list[AttachmentBody]) -> list[aiq.Attachment]:
+    return [aiq.Attachment(a.name, a.mime, _b64(a.data, aiq.MAX_ATTACHMENT_BYTES)) for a in items]
+
+
+def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None = None, proposals=None,
+               update_notice: Callable[[], str | None] = lambda: None, port: int = 8300) -> FastAPI:
+    data = Path(data)
+    con = Console(data, detect, classrun, proposals, update_notice)
+    tokens = tokens_css()
+    api = FastAPI(title="simple-ars-console", docs_url=None, redoc_url=None, openapi_url=None)
+    api.state.console = con
+
+    @api.exception_handler(ApiError)
+    async def _api_error(request: Request, e: ApiError):
+        return _error(e.status, e.code, e.detail)
+
+    @api.exception_handler(ClassRunError)
+    async def _class_error(request: Request, e: ClassRunError):
+        return _error(409, e.code, str(e))
+
+    @api.exception_handler(aiq.ProposalError)
+    async def _proposal_error(request: Request, e: aiq.ProposalError):
+        code = "proposal_error" if e.code == "error" else e.code
+        return _error(409, code, str(e))
+
+    @api.exception_handler(RequestValidationError)
+    async def _bad_request(request: Request, e: RequestValidationError):
+        problems = "; ".join(f"{'.'.join(str(x) for x in err['loc'][1:])}: {err['msg']}" for err in e.errors())
+        return _error(400, "bad_request", problems[:500])
+
+    @api.exception_handler(StarletteHTTPException)
+    async def _http_error(request: Request, e: StarletteHTTPException):
+        if e.status_code == 404:
+            return _error(404, "not_found", "no such page")
+        return _error(e.status_code, "bad_request", str(e.detail))
+
+    # -- versions, state, look ----------------------------------------------------------------------------------
+
+    @api.get("/api/healthz")
+    def healthz():
+        v = _versions()
+        return {"ok": True, "app": "simple-ars-console", "version": v["version"], "core_version": v["core_version"],
+                "core_ok": v["core_ok"]}
+
+    @api.get("/api/state")
+    def state():
+        return con.state()
+
+    @api.get("/core/tokens.css")
+    def core_tokens():
+        return Response(tokens, media_type="text/css")
+
+    # -- settings ----------------------------------------------------------------------------------------------
+
+    @api.post("/api/settings")
+    def save_settings(body: SettingsBody):
+        given = body.model_fields_set
+        if "tunnel" in given and body.tunnel is None:
+            raise ApiError(400, "bad_request", "tunnel: choose quick, public_url or none")
+        if "update_check" in given and body.update_check is None:
+            raise ApiError(400, "bad_request", "update_check: true or false")
+        if body.public_url is not None and len(body.public_url) > 500:
+            raise ApiError(400, "bad_request", "public_url: too long")
+        with con.lock:
+            for name in given:
+                value = getattr(body, name)
+                setattr(con.settings, name, "" if name == "public_url" and value is None else value)
+            con.settings.save(data)
+            return asdict(con.settings)
+
+    @api.post("/api/settings/ai-env")
+    def save_ai_env(body: AiEnvBody):
+        values = read_env(data)
+        for name in body.model_fields_set:
+            value = (getattr(body, name) or "").strip()
+            key = ENV_FIELDS[name]
+            if value:
+                values[key] = value
+            else:
+                values.pop(key, None)
+        try:
+            write_env(data, values)
+        except ValueError as e:
+            raise ApiError(400, "bad_request", str(e).replace(values.get(ENV_API_KEY) or "\0", "***")) from None
+        return {"ok": True, "key_set": bool(values.get(ENV_API_KEY))}
+
+    # -- sets --------------------------------------------------------------------------------------------------
+
+    @api.get("/api/sets/{stem}")
+    def get_set(stem: str):
+        return {"stem": stem, "data": _set_call(con.store.get, stem), "check": asdict(_set_call(con.store.check, stem)),
+                "locked": con.store.locked(stem)}
+
+    @api.get("/api/sets/{stem}/picture")
+    def get_picture(stem: str, path: str):
+        folder = _set_call(con.store.yaml_path, stem).parent
+        target = folder / path
+        if (not _inside(target, folder) or not target.is_file()
+                or target.suffix.lower() not in (".png", ".jpg", ".jpeg")):
+            raise ApiError(404, "not_found", "no such picture")
+        mime = "image/png" if target.suffix.lower() == ".png" else "image/jpeg"
+        return Response(target.read_bytes(), media_type=mime)
+
+    @api.post("/api/sets/create")
+    def create_set(body: CreateBody):
+        return {"stem": con.store.create(body.title.strip() or "Untitled", body.language)}
+
+    @api.post("/api/sets/save")
+    def save_set(body: SaveBody):
+        if not _exists(con, body.stem):
+            _missing()
+        return {"stem": body.stem, "check": asdict(_set_call(con.store.save, body.stem, body.data))}
+
+    @api.post("/api/sets/duplicate")
+    def duplicate_set(body: StemBody):
+        return {"stem": _set_call(con.store.duplicate, body.stem)}
+
+    @api.post("/api/sets/delete")
+    def delete_set(body: StemBody):
+        if not _exists(con, body.stem):
+            _missing()
+        _set_call(con.store.delete, body.stem)
+        return {"ok": True}
+
+    @api.post("/api/sets/check")
+    def check_set(body: CheckBody):
+        if not _exists(con, body.stem):
+            _missing()
+        if body.data is None:
+            return asdict(con.store.check(body.stem))
+        return asdict(check_text(set_yaml(body.data), con.store.yaml_path(body.stem).parent))
+
+    @api.post("/api/sets/picture")
+    def add_picture(body: PictureBody):
+        raw = _b64(body.data, MAX_PICTURE_BYTES)
+        if not _exists(con, body.stem):
+            _missing()
+        try:
+            return {"path": _set_call(con.store.add_picture, body.stem, body.name, raw)}
+        except ValueError as e:
+            raise ApiError(400, "bad_picture", str(e)) from None
+
+    # -- import and export -------------------------------------------------------------------------------------
+
+    @api.post("/api/import")
+    def import_set(body: ImportBody):
+        raw = _b64(body.data, MAX_BODY)
+        try:
+            result = import_file(con.store, body.filename, raw)
+        except ImportRefused as e:
+            raise ApiError(400, "import_refused", str(e)) from None
+        log(data, f"sets: imported {result.stem}")
+        return {"stem": result.stem, "check": asdict(result.check), "had_comments": result.had_comments}
+
+    @api.get("/api/export/{stem}")
+    def export(stem: str):
+        if not _exists(con, stem):
+            _missing()
+        name, raw = _set_call(export_set, con.store, stem)
+        mime = "application/zip" if name.endswith(".zip") else "application/x-yaml"
+        return Response(raw, media_type=mime, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+    @api.post("/api/export/save")
+    def export_save(body: StemBody):
+        if not _exists(con, body.stem):
+            _missing()
+        name, raw = _set_call(export_set, con.store, body.stem)
+        folder = data / "exports"
+        folder.mkdir(parents=True, exist_ok=True)
+        base, dot, ext = name.rpartition(".")
+        target, n = folder / name, 2
+        while target.exists():
+            target = folder / f"{base}-{n}.{ext}"
+            n += 1
+        target.write_bytes(raw)
+        return {"name": target.name, "path": str(target)}
+
+    # -- class -------------------------------------------------------------------------------------------------
+
+    @api.post("/api/class/start")
+    def class_start(body: StemBody):
+        if not _exists(con, body.stem):
+            _missing()
+        picked = con.picked()
+        if picked is None:
+            raise ApiError(409, "ai_checking", "the console is still looking for an AI")
+        with con.lock:
+            tunnel = Settings(**asdict(con.settings))
+            dirs = aidetect.extra_path(con.ai_status) if con.ai_status else []
+        con.classrun.start(body.stem, ["--ai", picked], tunnel, ai_dirs=dirs)
+        return {"ok": True}
+
+    @api.post("/api/class/stop")
+    def class_stop():
+        con.stop_class()
+        return {"ok": True}
+
+    @api.post("/api/class/reconnect")
+    def class_reconnect():
+        con.classrun.reconnect()
+        with con.lock:
+            con.recovery = None
+        return {"ok": True}
+
+    @api.post("/api/report/make")
+    def report_make():
+        con.make_report()
+        return {"ok": True}
+
+    @api.post("/api/report/discard")
+    def report_discard():
+        con.classrun.discard_pending()
+        with con.lock:
+            con.recovery = con.classrun.recover()
+        return {"ok": True}
+
+    @api.post("/api/open")
+    def open_(body: OpenBody):
+        runs = data / "runs"
+        if body.what in ("results", "report"):
+            target = Path(body.path or "")
+            is_kind = (target.is_dir() if body.what == "results"
+                       else target.is_file() and target.suffix.lower() in REPORT_SUFFIXES)
+            if not body.path or not _inside(target, runs) or target.resolve() == runs.resolve() or not is_kind:
+                raise ApiError(400, "outside_data", "only files in the console's results folder can be opened")
+        else:
+            target = data / "exports" if body.what == "exports" else data
+            target.mkdir(parents=True, exist_ok=True)
+        try:
+            open_path(target.resolve())
+        except OSError as e:
+            raise ApiError(500, "open_failed", str(e)) from None
+        return {"ok": True}
+
+    # -- AI ----------------------------------------------------------------------------------------------------
+
+    @api.post("/api/ai/check")
+    def ai_check():
+        con.check_ai()
+        return {"ok": True}
+
+    @api.post("/api/ai/propose")
+    def ai_propose(body: ProposeBody):
+        attachments = _attachments(body.attachments)
+        con.ready_proposals()
+        if body.mode == "modify" and body.target and not _exists(con, body.target):
+            _missing()
+        _set_call(con.proposals.start, body.mode, body.prompt, target=body.target, attachments=attachments)
+        return {"ok": True}
+
+    @api.post("/api/ai/revise")
+    def ai_revise(body: ReviseBody):
+        attachments = _attachments(body.attachments)
+        con.ready_proposals()
+        con.proposals.revise(body.prompt, attachments=attachments)
+        return {"ok": True}
+
+    @api.post("/api/ai/accept")
+    def ai_accept():
+        stem = _set_call(con.proposals.accept)
+        log(data, f"ai: proposal accepted as {stem}")
+        return {"stem": stem}
+
+    @api.post("/api/ai/discard")
+    def ai_discard():
+        con.proposals.discard()
+        return {"ok": True}
+
+    # -- cloudflared -------------------------------------------------------------------------------------------
+
+    @api.post("/api/cloudflared/download")
+    def cloudflared_download():
+        con.download_cloudflared()
+        return {"ok": True}
+
+    api.mount("/", StaticFiles(directory=STATIC, html=True), name="static")
+    api.add_middleware(Guard, port=port)
+    return api
+
+
+def _exists(con: Console, stem: str) -> bool:
+    try:
+        return con.store.yaml_path(stem).is_file()
+    except KeyError:
+        return False
+
+
+def _missing():
+    raise ApiError(404, "set_not_found", "There is no such question set.")

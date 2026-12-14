@@ -238,8 +238,11 @@ simple-ars-console-1.0.0/
 First run of a start file: if `uv` is missing, install it for the current user with Astral's official
 installer (no admin), then `uv run --project app/console simple-ars-console` from the unzipped folder (uv fetches
 Python 3.12 and the packages; a few minutes, needs internet), then open the browser. Later runs: a few
-seconds. If the console is already running, just open the browser. The window that stays open says in both
-languages "Keep this window open during class; close it to quit".
+seconds. If the console is already running, just open the browser. The window that stays open says "Keep this window open during class; close it to quit". The start
+files and the console's own lines in that window follow the system language (macOS: the first of the
+preferred languages, else `LANG`; Windows: the display language): any Chinese setting gives Traditional Chinese,
+anything else English. The start files pass it on as `SIMPLE_ARS_CONSOLE_LANG` (`zh-TW` or `en`). Added
+2026-12-14 (Samson).
 
 Quick starts (`console/docs/quick-start.md`, `quick-start.zh-TW.md`, also in the zip as HTML) cover:
 extract first (Windows: right-click → Extract All; not a OneDrive-synced folder), the one-time security

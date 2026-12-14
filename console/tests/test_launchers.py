@@ -38,11 +38,38 @@ def test_command_is_lf_bash_and_installs_uv_for_the_user():
     assert "read -r" in text
 
 
-def test_start_files_speak_both_languages():
+def test_start_files_speak_the_system_language():
     for path in (BAT, COMMAND):
         text = path.read_text(encoding="utf-8")
         assert "uv" in text and any("一" <= c <= "鿿" for c in text), path.name
         assert not {c for c in text if c in SIMPLIFIED_ONLY}, path.name
+        assert 'SIMPLE_ARS_CONSOLE_LANG=zh-TW' in text.replace('"', ""), path.name
+        assert 'SIMPLE_ARS_CONSOLE_LANG=en' in text.replace('"', ""), path.name
+        # no line shows both languages at once
+        for line in text.splitlines():
+            if any("一" <= c <= "鿿" for c in line):
+                assert "Console" not in line.split("=", 1)[-1].replace("Simple-ARS 主控台", ""), (path.name, line)
+    assert "AppleLanguages" in COMMAND.read_text(encoding="utf-8")
+    assert "Get-UICulture" in BAT.read_text(encoding="utf-8")
+
+
+def test_command_picks_chinese_for_a_chinese_system(tmp_path):
+    import subprocess
+    import shutil
+    import sys
+    if sys.platform == "win32" or not shutil.which("bash"):
+        return
+    app = tmp_path / "start.command"
+    text = COMMAND.read_text(encoding="utf-8")
+    # stop right after the messages are chosen
+    cut = text.index('echo "$M_TITLE"')
+    body = text[:cut] + 'echo "$SIMPLE_ARS_CONSOLE_LANG|$M_START"\n'
+    app.write_text(body.replace("defaults read -g AppleLanguages", "false"), encoding="utf-8")
+    for lang, want in (("zh_TW.UTF-8", "zh-TW|正在啟動主控台"), ("zh_CN.UTF-8", "zh-TW|正在啟動主控台"),
+                       ("en_US.UTF-8", "en|Starting the console")):
+        out = subprocess.run(["bash", str(app)], env={"LANG": lang, "PATH": "/usr/bin:/bin"},
+                             capture_output=True, text=True).stdout
+        assert out.startswith(want), (lang, out)
 
 
 def test_no_simplified_in_quick_start_zh():

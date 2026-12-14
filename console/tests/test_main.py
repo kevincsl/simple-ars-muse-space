@@ -56,14 +56,15 @@ def test_second_start_opens_browser_and_exits(console, monkeypatch):
     assert proc.poll() is None
 
 
-def test_port_taken_by_other_program(tmp_path, capsys):
+def test_port_taken_by_other_program(tmp_path, capsys, monkeypatch):
+    monkeypatch.setenv("SIMPLE_ARS_CONSOLE_LANG", "zh-TW")
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         s.listen()
         port = s.getsockname()[1]
         assert cli.main(["--port", str(port), "--data-dir", str(tmp_path), "--no-browser"]) == 2
     err = capsys.readouterr().err
-    assert "already used" in err and "已被其他程式使用" in err and "；" not in err.split("\n")[0]
+    assert "已被其他程式使用" in err and "already used" not in err
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
@@ -73,7 +74,7 @@ def test_shutdown_called_on_exit_signal(console):
     assert proc.wait(timeout=20) == 0
     assert "console: closing" in (data / "console.log").read_text(encoding="utf-8")
     out = proc.stdout.read()
-    assert "Keep this window open" in out and "保持此視窗開啟" in out
+    assert ("Keep this window open" in out) != ("保持此視窗開啟" in out)  # one language, the system's
     with pytest.raises(Exception):
         urllib.request.urlopen(f"http://127.0.0.1:{port}/api/healthz", timeout=1)
 
@@ -84,3 +85,16 @@ def test_sighup_also_closes(console):
     proc.send_signal(signal.SIGHUP)
     assert proc.wait(timeout=20) == 0
     assert "console: closing" in (data / "console.log").read_text(encoding="utf-8")
+
+
+def test_terminal_lines_follow_the_system_language(monkeypatch, capsys):
+    from simple_ars_console import __main__ as cli
+    monkeypatch.setenv("SIMPLE_ARS_CONSOLE_LANG", "zh-TW")
+    cli.say(cli.KEEP_OPEN)
+    monkeypatch.setenv("SIMPLE_ARS_CONSOLE_LANG", "en")
+    cli.say(cli.KEEP_OPEN)
+    monkeypatch.delenv("SIMPLE_ARS_CONSOLE_LANG")
+    monkeypatch.setattr(cli.locale, "getlocale", lambda: ("Chinese (Traditional)_Taiwan", "950"))
+    cli.say(cli.ALREADY_RUNNING, url="http://127.0.0.1:8300/")
+    out = capsys.readouterr().out.splitlines()
+    assert out == [cli.KEEP_OPEN[1], cli.KEEP_OPEN[0], "simple-ars-console 已在執行：http://127.0.0.1:8300/"]

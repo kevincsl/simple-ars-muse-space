@@ -3,6 +3,7 @@
 import argparse
 import contextlib
 import json
+import locale
 import os
 import signal
 import socket
@@ -24,6 +25,25 @@ KEEP_OPEN = ("Keep this window open during class; close it to quit.",
              "上課時請保持此視窗開啟；關閉視窗即可結束。")
 PORT_TAKEN = ("Port {port} is already used by another program. Close it, or start with --port <number>.",
               "連接埠 {port} 已被其他程式使用。請關閉該程式，或以 --port <數字> 重新啟動。")
+ALREADY_RUNNING = ("simple-ars-console is already running: {url}", "simple-ars-console 已在執行：{url}")
+
+
+def system_is_chinese() -> bool:
+    """The language of the terminal lines: the start files pass the system language in
+    SIMPLE_ARS_CONSOLE_LANG; otherwise the locale. Any Chinese setting shows Traditional Chinese."""
+    wanted = os.environ.get("SIMPLE_ARS_CONSOLE_LANG", "")
+    if wanted in ("en", "zh-TW"):
+        return wanted == "zh-TW"
+    name = ""
+    with contextlib.suppress(Exception):
+        name = locale.getlocale()[0] or ""
+    name = name or os.environ.get("LC_ALL") or os.environ.get("LANG") or ""
+    return name.lower().startswith(("zh", "chinese"))
+
+
+def say(pair: tuple[str, str], file=None, **kw) -> None:
+    """Print one of the (English, Traditional Chinese) lines, in the system's language."""
+    print(pair[1 if system_is_chinese() else 0].format(**kw), file=file or sys.stdout)
 
 
 def running_console(port: int) -> bool:
@@ -101,12 +121,10 @@ def main(argv: list[str] | None = None) -> int:
     if running_console(args.port):
         if not args.no_browser:
             open_browser(url)
-        print(f"simple-ars-console is already running: {url}")
-        print(f"simple-ars-console 已在執行：{url}")
+        say(ALREADY_RUNNING, url=url)
         return 0
     if not port_free(args.port):
-        print(PORT_TAKEN[0].format(port=args.port), file=sys.stderr)
-        print(PORT_TAKEN[1].format(port=args.port), file=sys.stderr)
+        say(PORT_TAKEN, file=sys.stderr, port=args.port)
         return 2
 
     data = data_dir(args.data_dir)
@@ -120,8 +138,7 @@ def main(argv: list[str] | None = None) -> int:
             threading.Event().wait(0.05)
         if server.started:
             print(url)
-            print(KEEP_OPEN[0])
-            print(KEEP_OPEN[1])
+            say(KEEP_OPEN)
             if not args.no_browser:
                 open_browser(url)
 

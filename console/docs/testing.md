@@ -30,6 +30,7 @@ Use a clean Windows user account or machine without uv.
 - [ ] Unzip `simple-ars-console-X.Y.Z.zip` with Extract All, into a folder outside OneDrive.
 - [ ] Double-click the `.bat`: SmartScreen shows "Windows protected your PC"; More info, Run anyway.
 - [ ] First run installs uv, Python and the packages; the browser opens the console page.
+- [ ] With Windows display language 中文（台灣）, the start window's messages are in Traditional Chinese; with English, in English.
 - [ ] Language menu: switch English and 繁體中文; reload the page and the choice stays; the other browser sees it too.
 - [ ] AI detection without Claude Code installed: the page says no AI and the non-AI features work.
 - [ ] AI detection with Claude Code installed and signed in: detected; a proposal with a PDF attachment works.

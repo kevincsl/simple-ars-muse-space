@@ -6,6 +6,44 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+## 1.7.0 — 2026-12-14
+
+### New
+- You can now run the presenter page on a phone held sideways. The buttons are touch-sized and sit at the sides of the screen. Held upright, the page asks you to turn the phone. It shows the current question's title above that message.
+- New terminal line `Presenter Remote QR`. It opens a QR code. Scan it with your phone to get the presenter page. The page keeps the key out of the address bar.
+
+### Changed
+- The Muse version's docs now cover the name-check checkbox, the engine version shown in the space, the update procedure, report formulas in the PDF, and how `Stop` works while a class is starting.
+- The user manuals now describe the `Presenter Remote QR` line and presenting from a phone held sideways.
+
+### Fixed
+- On a phone, the presenter page now rebuilds the stage when you turn the phone, so long lists fit again.
+- On a phone, word cloud screens keep their themes list in place.
+- The projector page no longer gets extra parts from the phone layout.
+
+<details>
+<summary>All commits (17)</summary>
+
+- Muse version docs follow simple-ars 1.6.0: a name-check checkbox (off by default in the space, imported files keep simple-ars's default of on), the space shows the engine version and any newer release, a documented update procedure, report formulas drawn properly in the PDF, and a Stop pressed while a class is starting is never lost and never resends an old report (b2797c9)
+- Website: new English screenshot of the Muse space, showing the engine version, the finished-session panel and the AI panel (1cbfa92)
+- Design for using the presenter screen on a phone held sideways (issue #2): touch-sized buttons at the sides, and a turn-sideways message when held upright (932956e)
+- Build plan for the presenter screen on a phone (issue #2) (ad7a3ea)
+- Presenter text asking to turn the phone sideways (84593e6)
+- On a phone held sideways the presenter buttons are touch-sized at the sides of the screen; held upright, the page asks you to turn it (issue #2) (96c6e4a)
+- Presenter page on a phone: the stage is rebuilt when the phone is turned, so long lists fit again (41a300c)
+- Docs: the presenter page works on a phone held sideways (e4689cb)
+- Presenter page on a phone: word cloud screens keep their themes list in place, and the projector page gets no extra parts (895d1c9)
+- Design for a Presenter Remote QR link in the terminal, to open the presenter page on a phone by scanning (ac48288)
+- Build plan for the Presenter Remote QR line (8451923)
+- New terminal line Presenter Remote QR: opens a QR code to scan with your phone to get the presenter page (f16b916)
+- Docs: the Presenter Remote QR line (bc3232b)
+- Docs: user manuals show the Presenter Remote QR line and presenting from a phone held sideways (f46c9ee)
+- Presenter Remote QR page keeps the key out of the address bar and marks its Chinese line as Traditional Chinese (f90d9d9)
+- Presenter page on a phone held upright shows the current question's title above the turn-sideways message (2678ce4)
+- Presenter page on a phone held upright: the turn-sideways message is the large line, the question title smaller above it (1ca495b)
+
+</details>
+
 ## 1.6.0 — 2026-12-13
 
 ### New

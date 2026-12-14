@@ -482,7 +482,7 @@ def run_lang(lang: str, p) -> None:
         shot_between(cards.nth(2), cards.nth(3), "editor")
         page.click("#editor-back")
 
-        # Settings: how students join and AI (Quick Tunnel is the default)
+        # Settings: how the audience joins and AI (Quick Tunnel is the default)
         area("settings")
         expect(page.locator("#settings-ai")).to_be_visible()
         shot_of(page.locator("#settings-tunnel"), "settings-join")

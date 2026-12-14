@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The console pages and docs now say "audience" instead of "guest" or "student", for example "Audience link" and "How the audience joins".
+
 ## 1.1.0 (2026-12-15)
 
 ### New

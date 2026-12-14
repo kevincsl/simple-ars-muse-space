@@ -25,8 +25,8 @@ KEEP_OPEN = ("Keep this window open during class; close it to quit.",
              "上課時請保持此視窗開啟；關閉視窗即可結束。")
 PORT_TAKEN = ("Port {port} is already used by another program. Close it, or start with --port <number>.",
               "連接埠 {port} 已被其他程式使用。請關閉該程式，或以 --port <數字> 重新啟動。")
-CF_FETCHING = ("Downloading cloudflared, which students need to join over the internet. This happens only once.",
-               "正在下載 cloudflared（學生透過網路加入時需要），只會下載這一次。")
+CF_FETCHING = ("Downloading cloudflared, which the audience needs to join over the internet. This happens only once.",
+               "正在下載 cloudflared（聽眾透過網路加入時需要），只會下載這一次。")
 CF_DONE = ("cloudflared is ready.", "cloudflared 已下載完成。")
 CF_FAILED = ("cloudflared could not be downloaded: {error} You can try again with the Download cloudflared button "
              "in the Class tab.",

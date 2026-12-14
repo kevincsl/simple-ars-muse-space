@@ -1,6 +1,6 @@
 # Simple-ARS Console: quick start
 
-The console lets you make question sets and run classes from a page in your browser. Students answer on their phones.
+The console lets you make question sets and run classes from a page in your browser. The audience answers on their phones.
 
 ## 1. Download
 
@@ -36,18 +36,18 @@ Keep the window open during class. Close the window to quit the console.
 
 To run the class from your phone, click **Run the class from my phone** in the **Class** tab, scan the QR code with your phone, and hold the phone sideways.
 
-## 4. Students joining over the internet
+## 4. Joining over the internet
 
-Students join through Cloudflare's `cloudflared`. The console downloads it by itself at the first start (the window shows "Downloading cloudflared"). If that download fails, for example on a network that blocks GitHub, the **Class** tab shows a **Download cloudflared** button: click it to try again. You can also install it yourself:
+The audience joins through Cloudflare's `cloudflared`. The console downloads it by itself at the first start (the window shows "Downloading cloudflared"). If that download fails, for example on a network that blocks GitHub, the **Class** tab shows a **Download cloudflared** button: click it to try again. You can also install it yourself:
 
 - Windows (PowerShell): `winget install --id Cloudflare.cloudflared -e`
 - macOS (Terminal, with [Homebrew](https://brew.sh/)): `brew install cloudflared`
 
-If students are on the same Wi-Fi as your computer, you can choose **Same Wi-Fi only** under **Settings** → **How students join** instead.
+If the audience is on the same Wi-Fi as your computer, you can choose **Same Wi-Fi only** under **Settings** → **How the audience joins** instead.
 
 ## 5. AI (optional)
 
-With an AI, the console can write question sets for you, group word cloud answers, and check guest names. Install one of these and sign in once:
+With an AI, the console can write question sets for you, group word cloud answers, and check audience names. Install one of these and sign in once:
 
 - [Claude Code](https://claude.com/product/claude-code) (recommended). It can also read pictures and PDFs when writing questions.
 - Gemini through [Antigravity](https://antigravity.google) from Google.
@@ -83,7 +83,7 @@ Then open **Settings** → **AI**, choose the AI (for an API key, also fill in i
 
 To turn a quiz sheet you already have into a question set, open **Write with AI**, attach the sheet as a PDF or a photo (PNG, JPEG, HEIC and other pictures; up to 4 files), and write "Convert this quiz sheet into a question set." The AI types each question and its options, and cuts out each figure a question needs (a diagram, a chart, a photo). Check every picture in the preview before you press **Accept**; if one is cut badly, say so in the box below the preview (for example "the picture for question 2 cuts off the battery"), without attaching the sheet again. Word and PowerPoint files: save them as PDF first. This needs Claude Code.
 
-Without an AI, everything else works: you make and edit sets yourself, import question files, and run classes. Word clouds show the answers as typed, and guest names are shown as typed.
+Without an AI, everything else works: you make and edit sets yourself, import question files, and run classes. Word clouds show the answers as typed, and audience names are shown as typed.
 
 ## 6. Your sets and results
 
@@ -104,4 +104,4 @@ Your sets and results stay where they are. The first start of a new version take
 
 ## If something goes wrong
 
-Open **Settings**, find **Other**, and press **Save logs for support**. The console makes one zip file and shows where it is; press **Open folder** to find it. Send that file when you ask for help, for example in a new issue at https://github.com/samsonchen/simple-ars/issues. It holds no API keys, sets or students' answers.
+Open **Settings**, find **Other**, and press **Save logs for support**. The console makes one zip file and shows where it is; press **Open folder** to find it. Send that file when you ask for help, for example in a new issue at https://github.com/samsonchen/simple-ars/issues. It holds no API keys, sets or the audience's answers.

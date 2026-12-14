@@ -33,7 +33,7 @@
 <main class="wrap">
   <div class="hero">
     <h1>Console quick start</h1>
-    <p class="lead">From the download to your first class, on Windows or macOS. The <a href="console.html">console</a> runs on your computer and opens in your browser; students answer on their phones.</p>
+    <p class="lead">From the download to your first class, on Windows or macOS. The <a href="console.html">console</a> runs on your computer and opens in your browser; the audience answers on their phones.</p>
   </div>
 
   <section id="install">
@@ -77,12 +77,12 @@
             </ol>
           </div>
         </div></li>
-      <li><b>Wait for the first start.</b> A window with text opens (on macOS, a Terminal window). The first time, it installs uv, Python and the packages for your user account, and downloads Cloudflare's <code>cloudflared</code>, which students need to join over the internet. When the console is ready, its page opens in your browser.
+      <li><b>Wait for the first start.</b> A window with text opens (on macOS, a Terminal window). The first time, it installs uv, Python and the packages for your user account, and downloads Cloudflare's <code>cloudflared</code>, which the audience needs to join over the internet. When the console is ready, its page opens in your browser.
 <pre class="window"><code>Simple-ARS Console
 
 Installing uv for this user. This happens only once and needs the internet.
 Starting the console. The first start installs Python and the packages and takes a few minutes.
-Downloading cloudflared, which students need to join over the internet. This happens only once.
+Downloading cloudflared, which the audience needs to join over the internet. This happens only once.
 http://127.0.0.1:8300/
 Keep this window open during class; close it to quit.
 cloudflared is ready.</code></pre></li>
@@ -106,7 +106,7 @@ cloudflared is ready.</code></pre></li>
           <li><b>Claude Code (recommended)</b>: install <a href="https://claude.com/product/claude-code">Claude Code</a> and sign in once (commands below). It can also read pictures and PDFs.</li>
           <li><b>Gemini (Antigravity)</b>: install Google's <a href="https://antigravity.google">Antigravity</a> and sign in once with your Google account (commands below).</li>
           <li><b>API key</b>: an API key from Anthropic or an OpenAI-compatible service; fill in its fields. The key is kept only on this computer.</li>
-          <li><b>No AI</b>: you make and edit sets yourself, import question files and run classes. Word clouds show the answers as typed, and guest names are shown as typed.</li>
+          <li><b>No AI</b>: you make and edit sets yourself, import question files and run classes. Word clouds show the answers as typed, and audience names are shown as typed.</li>
         </ul>
         <p><b>Install and sign in.</b> On Windows, open <b>PowerShell</b> from the Start menu; on macOS, open <b>Terminal</b> (in Applications → Utilities). Paste the lines for the AI you want, press Enter, and follow what it says. The console uses that sign-in; it never asks for a password.</p>
         <div class="os">Claude Code</div>
@@ -128,18 +128,18 @@ agy       # choose Google OAuth, sign in, then quit</code></pre>
         <p>Then press <b>Check again</b> in <b>Settings</b> → <b>AI</b>.</p>
         <figure><img class="shot narrow" src="img/en/console-settings-ai.png" width="1052" height="381" loading="lazy"
              alt="Settings, AI: Claude Code (recommended) is ready; Gemini (Antigravity), API key and No AI are the other choices."></figure></li>
-      <li><b>Choose how students join.</b> Open <b>Settings</b> → <b>How students join</b>, choose one and press <b>Save</b>:
+      <li><b>Choose how the audience joins.</b> Open <b>Settings</b> → <b>How the audience joins</b>, choose one and press <b>Save</b>:
         <ul>
           <li><b>Quick Tunnel (internet)</b>, the default: works on any network, with a new address for every class. It needs Cloudflare's <code>cloudflared</code>, which the console downloads by itself at the first start. If that download fails (for example, a network that blocks GitHub):
             <ul>
               <li>The <b>Class</b> tab shows a <b>Download cloudflared</b> button. Click it to try again.</li>
               <li>Or install it yourself. Windows (PowerShell): <code>winget install --id Cloudflare.cloudflared -e</code>. macOS (Terminal, with <a href="https://brew.sh/">Homebrew</a>): <code>brew install cloudflared</code>.</li>
             </ul></li>
-          <li><b>Same Wi-Fi only</b>: the students' phones must be on the same Wi-Fi as your computer. Needs no internet.</li>
+          <li><b>Same Wi-Fi only</b>: the audience's phones must be on the same Wi-Fi as your computer. Needs no internet.</li>
           <li><b>My own address</b>: a fixed address you set up yourself, for example a named Cloudflare tunnel, which was much faster than the Quick Tunnel in our tests.</li>
         </ul>
         <figure><img class="shot narrow" src="img/en/console-settings-join.png" width="1052" height="399" loading="lazy"
-             alt="Settings, How students join: Quick Tunnel (internet) is chosen; My own address and Same Wi-Fi only are the other choices."></figure></li>
+             alt="Settings, How the audience joins: Quick Tunnel (internet) is chosen; My own address and Same Wi-Fi only are the other choices."></figure></li>
     </ol>
   </section>
 
@@ -149,7 +149,7 @@ agy       # choose Google OAuth, sign in, then quit</code></pre>
     <ol class="steps">
       <li><b>By hand.</b> In <b>Question sets</b>, under <b>New set</b>, type a title and press <b>Create</b>. The editor opens: add questions with <b>Add multiple choice</b> or <b>Add free text</b>, fill in the fields and press <b>Save</b>. The <b>Check</b> box says when the set is ready for class.
         <ul>
-          <li><b>Select all that apply</b> lets students tick several options. The correct answers become tick boxes: tick every correct one, or none for a poll. Students must tick at least one option, so add an option such as "None of these" if that can be the answer.</li>
+          <li><b>Select all that apply</b> lets the audience tick several options. The correct answers become tick boxes: tick every correct one, or none for a poll. At least one option must be ticked, so add an option such as "None of these" if that can be the answer.</li>
           <li><b>Add info page</b> adds a page with no voting, shown on the projector while phones wait. Under <b>Page shows</b>, choose <b>Text</b> or <b>Picture</b>; a picture page has no subtitle.</li>
         </ul>
         <figure><img class="shot narrow" src="img/en/console-editor.png" width="1034" height="1565" loading="lazy"
@@ -170,7 +170,7 @@ agy       # choose Google OAuth, sign in, then quit</code></pre>
   <section id="run">
     <h2>Run a class</h2>
     <ol class="steps">
-      <li><b>Start.</b> Open the <b>Class</b> tab, choose the <b>Question set</b> and press <b>Start class</b>. The console checks the student link; this takes a few seconds.
+      <li><b>Start.</b> Open the <b>Class</b> tab, choose the <b>Question set</b> and press <b>Start class</b>. The console checks the audience link; this takes a few seconds.
         <figure><img class="shot narrow" src="img/en/console-class-start.png" width="1052" height="266" loading="lazy"
              alt="The Class tab with a question set chosen and the Start class button."></figure></li>
       <li><b>Open the presenter page.</b>
@@ -180,7 +180,7 @@ agy       # choose Google OAuth, sign in, then quit</code></pre>
         </ul>
         <figure><img class="shot narrow" src="img/en/console-class-running.png" width="1052" height="501" loading="lazy"
              alt="A running class: Open presenter page, Run the class from my phone, the links, and Stop class."></figure></li>
-      <li><b>Students join.</b> They scan the QR code on the presenter page's first page, or open the student link. Then go through the questions on the presenter page: <b>Next</b>, <b>Start Vote</b>, <b>Stop Vote</b>. The <a href="./#presenter">presenter screen</a> section of the simple-ars website shows each screen.</li>
+      <li><b>The audience joins.</b> They scan the QR code on the presenter page's first page, or open the audience link. Then go through the questions on the presenter page: <b>Next</b>, <b>Start Vote</b>, <b>Stop Vote</b>. The <a href="./#presenter">presenter screen</a> section of the simple-ars website shows each screen.</li>
       <li><b>Stop.</b> Press <b>Stop class</b>, then <b>Yes</b>. The console makes the report, then shows <b>Open results folder</b>, <b>Open report</b> and <b>Open results file (CSV zip)</b>.</li>
     </ol>
   </section>
@@ -203,7 +203,7 @@ agy       # choose Google OAuth, sign in, then quit</code></pre>
   <section id="help">
     <h2>If something goes wrong</h2>
     <ol class="steps">
-      <li>Open <b>Settings</b>, find <b>Other</b>, and press <b>Save logs for support</b>. The console makes one zip file and shows where it is; <b>Open folder</b> opens it. It holds no API keys, sets or students' answers.</li>
+      <li>Open <b>Settings</b>, find <b>Other</b>, and press <b>Save logs for support</b>. The console makes one zip file and shows where it is; <b>Open folder</b> opens it. It holds no API keys, sets or the audience's answers.</li>
       <li>Open a new issue at <a href="https://github.com/samsonchen/simple-ars/issues">github.com/samsonchen/simple-ars/issues</a>, say what happened, and attach the zip.</li>
     </ol>
   </section>

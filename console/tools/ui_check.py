@@ -777,7 +777,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     assert audience.startswith("http"), audience
     expect(page.locator("#class-running")).to_contain_text("None")  # AI in use
     expect(page.locator("#class-elapsed")).not_to_have_text("")
-    steps.ok("class started: presenter and student links, AI in use, time since start")
+    steps.ok("class started: presenter and audience links, AI in use, time since start")
     with context.expect_page() as popup_info:
         page.click("#class-open-presenter")
     popup = popup_info.value
@@ -798,7 +798,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     steps.ok("Run the class from my phone opens the engine's QR page for the presenter page")
     page.locator("#link-audience button").click()
     expect(page.locator("#link-audience button")).to_have_text("Copied")
-    steps.ok("Copy copies the student link")
+    steps.ok("Copy copies the audience link")
     steps.shot(page, "class-running-en")
     lang("zh-TW")
     expect(page.locator("#class-open-presenter")).to_have_text("開啟簡報者頁面")

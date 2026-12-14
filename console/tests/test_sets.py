@@ -193,7 +193,7 @@ def test_list_counts_only_choice_and_text_as_questions(store):
     data["audience"] = "named"
     data["questions"] += [
         {"id": "q2", "type": "text", "title": "One word?"},
-        {"id": "board", "type": "scoreboard", "title": "Top guests"},
+        {"id": "board", "type": "scoreboard", "title": "Top audience"},
         {"id": "break", "type": "page", "title": "Break", "text": "Back at 10:30\n- get a coffee"},
         {"id": "end", "type": "page", "title": "Thanks"},
     ]

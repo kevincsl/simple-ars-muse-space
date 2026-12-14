@@ -62,7 +62,7 @@ QUICK_STARTS = (("quick-start.md", "Quick start.html", "en"), ("quick-start.zh-T
 
 AI_PROMPT = """You write the changelog section for one release of the Simple-ARS Console, a program
 teachers start by double-clicking. In a browser page on their own computer they make and edit question
-sets, write them with AI, and run classes with simple_ars (students answer polls, word clouds and
+sets, write them with AI, and run classes with simple_ars (the audience answers polls, word clouds and
 quizzes on their phones). The readers are teachers who use the console, not its developers.
 
 Below are the hand-written release notes (if any) and the subject lines of every commit in this

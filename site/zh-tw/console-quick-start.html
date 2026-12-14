@@ -33,7 +33,7 @@
 <main class="wrap">
   <div class="hero">
     <h1>主控台快速入門</h1>
-    <p class="lead">從下載到第一堂課，Windows 和 macOS 都適用。<a href="console.html">主控台</a>在你的電腦上執行，用瀏覽器打開；學生用手機作答。</p>
+    <p class="lead">從下載到第一堂課，Windows 和 macOS 都適用。<a href="console.html">主控台</a>在你的電腦上執行，用瀏覽器打開；聽眾用手機作答。</p>
   </div>
 
   <section id="install">
@@ -77,12 +77,12 @@
             </ol>
           </div>
         </div></li>
-      <li><b>等第一次啟動完成。</b>會出現一個顯示文字的視窗（macOS 是「終端機」視窗）。第一次啟動會為你的使用者帳號安裝 uv、Python 和套件，並下載學生透過網路加入時需要的 Cloudflare <code>cloudflared</code>。主控台準備好後，瀏覽器會打開它的頁面。
+      <li><b>等第一次啟動完成。</b>會出現一個顯示文字的視窗（macOS 是「終端機」視窗）。第一次啟動會為你的使用者帳號安裝 uv、Python 和套件，並下載聽眾透過網路加入時需要的 Cloudflare <code>cloudflared</code>。主控台準備好後，瀏覽器會打開它的頁面。
 <pre class="window"><code>Simple-ARS 主控台
 
 正在為這個使用者安裝 uv。只有第一次需要，而且要連上網路。
 正在啟動主控台。第一次啟動會安裝 Python 和套件，需要幾分鐘。
-正在下載 cloudflared（學生透過網路加入時需要），只會下載這一次。
+正在下載 cloudflared（聽眾透過網路加入時需要），只會下載這一次。
 http://127.0.0.1:8300/
 上課時請保持此視窗開啟；關閉視窗即可結束。
 cloudflared 已下載完成。</code></pre></li>
@@ -106,7 +106,7 @@ cloudflared 已下載完成。</code></pre></li>
           <li>「Claude Code（建議）」：安裝 <a href="https://claude.com/product/claude-code">Claude Code</a> 並登入一次（指令在下面）。出題時也能讀圖片和 PDF。</li>
           <li>「Gemini（Antigravity）」：安裝 Google 的 <a href="https://antigravity.google">Antigravity</a>，用你的 Google 帳號登入一次（指令在下面）。</li>
           <li>「API 金鑰」：Anthropic 或相容 OpenAI 的服務的 API 金鑰；把欄位填好。金鑰只存在這台電腦上。</li>
-          <li>「不使用 AI」：可以自己製作和編輯題組、匯入題目檔、帶領上課。文字雲會照學生輸入的樣子顯示答案，來賓名字也照輸入的樣子顯示。</li>
+          <li>「不使用 AI」：可以自己製作和編輯題組、匯入題目檔、帶領上課。文字雲會照聽眾輸入的樣子顯示答案，聽眾名字也照輸入的樣子顯示。</li>
         </ul>
         <p><b>安裝並登入。</b>Windows 從「開始」選單打開 <b>PowerShell</b>；macOS 打開<b>終端機</b>（在「應用程式」→「工具程式」裡）。貼上你要的 AI 那幾行，按 Enter，照畫面的說明做。主控台會使用這個登入，不會要你輸入密碼。</p>
         <div class="os">Claude Code</div>
@@ -128,18 +128,18 @@ agy       # 選 Google OAuth，登入後離開</code></pre>
         <p>接著在「設定」→「AI」按「重新檢查」。</p>
         <figure><img class="shot narrow" src="../img/zh-TW/console-settings-ai.png" width="1052" height="381" loading="lazy"
              alt="設定的 AI：Claude Code（建議）可以使用；其他選項是 Gemini（Antigravity）、API 金鑰和不使用 AI。"></figure></li>
-      <li><b>選擇學生如何加入。</b>打開「設定」→「學生如何加入」，選一個，再按「儲存」：
+      <li><b>選擇聽眾如何加入。</b>打開「設定」→「聽眾如何加入」，選一個，再按「儲存」：
         <ul>
           <li>「Quick Tunnel（網路）」是預設值：任何網路都可以用，每堂課的網址都不同。它需要 Cloudflare 的 <code>cloudflared</code>，主控台第一次啟動時會自己下載。如果下載失敗（例如網路擋住了 GitHub）：
             <ul>
               <li>「上課」分頁會出現「下載 cloudflared」按鈕，按一下再試一次。</li>
               <li>或自己安裝。Windows（PowerShell）：<code>winget install --id Cloudflare.cloudflared -e</code>。macOS（終端機，需要 <a href="https://brew.sh/">Homebrew</a>）：<code>brew install cloudflared</code>。</li>
             </ul></li>
-          <li>「只限相同 Wi-Fi」：學生的手機要連上和這台電腦相同的 Wi-Fi，不需要網路。</li>
+          <li>「只限相同 Wi-Fi」：聽眾的手機要連上和這台電腦相同的 Wi-Fi，不需要網路。</li>
           <li>「我自己的網址」：你自己設定好的固定網址，例如具名的 Cloudflare tunnel，實測比 Quick Tunnel 快很多。</li>
         </ul>
         <figure><img class="shot narrow" src="../img/zh-TW/console-settings-join.png" width="1052" height="399" loading="lazy"
-             alt="設定的學生如何加入：已選 Quick Tunnel（網路）；其他選項是我自己的網址和只限相同 Wi-Fi。"></figure></li>
+             alt="設定的聽眾如何加入：已選 Quick Tunnel（網路）；其他選項是我自己的網址和只限相同 Wi-Fi。"></figure></li>
     </ol>
   </section>
 
@@ -149,7 +149,7 @@ agy       # 選 Google OAuth，登入後離開</code></pre>
     <ol class="steps">
       <li><b>自己製作。</b>在「題組」的「新增題組」輸入標題，按「建立」。編輯畫面會打開：用「新增選擇題」或「新增文字回答題」加入題目，填好欄位再按「儲存」。「檢查結果」會告訴你題組是否可以上課使用。
         <ul>
-          <li>勾選「可複選」，學生就可以勾選多個選項。正確答案會變成勾選框：勾選每個正確答案，不勾就是單純投票。學生至少要勾一個選項，如果「都不是」也可能是答案，請加一個像「以上皆非」的選項。</li>
+          <li>勾選「可複選」，聽眾就可以勾選多個選項。正確答案會變成勾選框：勾選每個正確答案，不勾就是單純投票。至少要勾一個選項，如果「都不是」也可能是答案，請加一個像「以上皆非」的選項。</li>
           <li>「新增資訊頁」會加入一頁不用投票的頁面，只在投影機上顯示，手機會等待下一題。在「頁面內容」選「文字」或「圖片」；圖片頁沒有副標題。</li>
         </ul>
         <figure><img class="shot narrow" src="../img/zh-TW/console-editor.png" width="1034" height="1565" loading="lazy"
@@ -170,7 +170,7 @@ agy       # 選 Google OAuth，登入後離開</code></pre>
   <section id="run">
     <h2>帶領上課</h2>
     <ol class="steps">
-      <li><b>開始。</b>打開「上課」分頁，選好「題組」，按「開始上課」。主控台會檢查學生連結，大約要幾秒鐘。
+      <li><b>開始。</b>打開「上課」分頁，選好「題組」，按「開始上課」。主控台會檢查聽眾連結，大約要幾秒鐘。
         <figure><img class="shot narrow" src="../img/zh-TW/console-class-start.png" width="1052" height="266" loading="lazy"
              alt="「上課」分頁，已選好題組，旁邊是「開始上課」按鈕。"></figure></li>
       <li><b>打開簡報者頁面。</b>
@@ -180,7 +180,7 @@ agy       # 選 Google OAuth，登入後離開</code></pre>
         </ul>
         <figure><img class="shot narrow" src="../img/zh-TW/console-class-running.png" width="1052" height="499" loading="lazy"
              alt="上課中：「開啟簡報者頁面」、「用手機操作課程」、連結和「結束上課」。"></figure></li>
-      <li><b>學生加入。</b>學生掃描簡報者頁面第一頁的 QR code，或開啟學生連結。接著在簡報者頁面一題一題進行：「下一題」、「開始投票」、「停止投票」。每個畫面的樣子請看 simple-ars 網站的<a href="./#presenter">講者畫面</a>。</li>
+      <li><b>聽眾加入。</b>聽眾掃描簡報者頁面第一頁的 QR code，或開啟聽眾連結。接著在簡報者頁面一題一題進行：「下一題」、「開始投票」、「停止投票」。每個畫面的樣子請看 simple-ars 網站的<a href="./#presenter">講者畫面</a>。</li>
       <li><b>結束。</b>按「結束上課」，再按「是」。主控台會產生報告，接著顯示「開啟結果資料夾」、「開啟報告」和「開啟結果檔（CSV zip）」。</li>
     </ol>
   </section>
@@ -203,7 +203,7 @@ agy       # 選 Google OAuth，登入後離開</code></pre>
   <section id="help">
     <h2>如果出了問題</h2>
     <ol class="steps">
-      <li>打開「設定」，在「其他」按「儲存問題回報記錄」。主控台會產生一個 zip 檔並告訴你它在哪裡；按「開啟資料夾」就能找到。檔案裡沒有 API 金鑰、題組或學生的答案。</li>
+      <li>打開「設定」，在「其他」按「儲存問題回報記錄」。主控台會產生一個 zip 檔並告訴你它在哪裡；按「開啟資料夾」就能找到。檔案裡沒有 API 金鑰、題組或聽眾的答案。</li>
       <li>在 <a href="https://github.com/samsonchen/simple-ars/issues">github.com/samsonchen/simple-ars/issues</a> 開一個新的 issue，說明發生了什麼事，並附上這個 zip 檔。</li>
     </ol>
   </section>

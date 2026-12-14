@@ -50,5 +50,7 @@ Use a clean Windows user account or machine without uv.
 
 ## Before releasing
 
-- Before console 1.0.0: set `MIN_CORE_VERSION` in `console/src/simple_ars_console/__init__.py` to the released
-  core version (after the core patch release that adds `--ai none`).
+- Order: merge the console branch, release the core as 1.7.2 (it brings the start line, the stop signals and
+  `--ai none`), set `MIN_CORE_VERSION` in `console/src/simple_ars_console/__init__.py` to `"1.7.2"` and the
+  README's "Needs simple-ars" line to 1.7.2, then release console 1.0.0. Until then the console page would show
+  its "core too old" notice with the branch's own core (1.7.1), so the value stays 1.6.0 while testing.

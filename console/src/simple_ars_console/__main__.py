@@ -1,14 +1,136 @@
-import sys
+"""The simple-ars-console command: one console at a time, on this computer only."""
 
-from . import __version__
+import argparse
+import contextlib
+import json
+import os
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import urllib.request
+import webbrowser
+
+import uvicorn
+
+from . import __version__, updates
+from .app import create_app
+from .paths import data_dir
+from .settings import Settings, log
+
+HOST = "127.0.0.1"
+KEEP_OPEN = ("Keep this window open during class; close it to quit.",
+             "上課時請保持此視窗開啟；關閉視窗即可結束。")
+PORT_TAKEN = ("Port {port} is already used by another program. Close it, or start with --port <number>.",
+              "連接埠 {port} 已被其他程式使用。請關閉該程式，或以 --port <數字> 重新啟動。")
+
+
+def running_console(port: int) -> bool:
+    """True when the console is already answering on this port."""
+    try:
+        with urllib.request.urlopen(f"http://{HOST}:{port}/api/healthz", timeout=2) as r:
+            return json.loads(r.read().decode("utf-8")).get("app") == "simple-ars-console"
+    except Exception:
+        return False
+
+
+def port_free(port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind((HOST, port))
+        except OSError:
+            return False
+    return True
+
+
+def open_browser(url: str) -> None:
+    try:
+        if sys.platform == "darwin":
+            subprocess.Popen(["open", url])
+        else:
+            webbrowser.open(url)
+    except Exception:
+        pass
+
+
+def _start_update_check(found: list[str], data) -> None:
+    if not Settings.load(data).update_check or os.environ.get("SIMPLE_ARS_CONSOLE_NO_UPDATE_CHECK") == "1":
+        return
+    def work():
+        v = updates.latest()
+        if v and updates.newer(__version__, v):
+            found.append(v)
+
+    threading.Thread(target=work, daemon=True).start()
+
+
+class ConsoleServer(uvicorn.Server):
+    """uvicorn's server, but every way of closing (Ctrl-C, SIGTERM, SIGHUP, SIGBREAK) is a quiet exit.
+
+    uvicorn would re-raise the signal after stopping, which kills the process before the class is stopped.
+    """
+
+    @contextlib.contextmanager
+    def capture_signals(self):
+        if threading.current_thread() is not threading.main_thread():
+            yield
+            return
+        names = ("SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK")
+        sigs = [getattr(signal, n) for n in names if hasattr(signal, n)]
+        old = {s: signal.signal(s, lambda *_: setattr(self, "should_exit", True)) for s in sigs}
+        try:
+            yield
+        finally:
+            for s, h in old.items():
+                signal.signal(s, h)
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = sys.argv[1:] if argv is None else argv
-    if "--version" in args:
+    p = argparse.ArgumentParser(prog="simple-ars-console")
+    p.add_argument("--port", type=int, default=8300)
+    p.add_argument("--data-dir", default=None)
+    p.add_argument("--no-browser", action="store_true")
+    p.add_argument("--version", action="store_true")
+    args = p.parse_args(sys.argv[1:] if argv is None else argv)
+    if args.version:
         print(f"simple-ars-console {__version__}")
         return 0
-    print("simple-ars-console: nothing to run yet (use --version).")
+
+    url = f"http://{HOST}:{args.port}/"
+    if running_console(args.port):
+        if not args.no_browser:
+            open_browser(url)
+        print(f"simple-ars-console is already running: {url}")
+        print(f"simple-ars-console 已在執行：{url}")
+        return 0
+    if not port_free(args.port):
+        print(PORT_TAKEN[0].format(port=args.port), file=sys.stderr)
+        print(PORT_TAKEN[1].format(port=args.port), file=sys.stderr)
+        return 2
+
+    data = data_dir(args.data_dir)
+    found: list[str] = []
+    app = create_app(data, update_notice=lambda: found[0] if found else None, port=args.port)
+    _start_update_check(found, data)
+    server = ConsoleServer(uvicorn.Config(app, host=HOST, port=args.port, log_level="warning"))
+
+    def when_started():
+        while not server.started and not server.should_exit:
+            threading.Event().wait(0.05)
+        if server.started:
+            print(url)
+            print(KEEP_OPEN[0])
+            print(KEEP_OPEN[1])
+            if not args.no_browser:
+                open_browser(url)
+
+    threading.Thread(target=when_started, daemon=True).start()
+    try:
+        server.run()
+    finally:
+        log(data, "console: closing")
+        app.state.console.classrun.shutdown()
     return 0
 
 

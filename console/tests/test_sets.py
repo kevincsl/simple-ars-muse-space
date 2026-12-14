@@ -123,3 +123,49 @@ def test_has_comments():
     assert has_comments("# hi\na: 1")
     assert has_comments("a: 1  # note")
     assert not has_comments('a: "x # y"\nb: 2')
+
+
+def _pic(tmp_path):
+    import struct, zlib
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+    raw = b"\x00\xff\x00\x00"
+    p = tmp_path / "outside.png"
+    p.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+                  + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+    return p
+
+
+def _yaml(image="", logo=""):
+    theme = f'theme:\n  logo: "{logo}"\n' if logo else ""
+    img = f'    image: "{image}"\n' if image else ""
+    return (f'title: "T"\nlanguage: en\n{theme}questions:\n  - id: q1\n    type: choice\n    title: "Q"\n{img}'
+            '    options: ["A", "B"]\n')
+
+
+def test_absolute_picture_path_refused(tmp_path):
+    from simple_ars_console.sets import check_text
+    pic = _pic(tmp_path)
+    res = check_text(_yaml(str(pic)), tmp_path / "set")
+    assert not res.ok and "picture paths must be inside the set's folder" in res.errors[0]
+
+
+def test_home_and_dotdot_picture_paths_refused(tmp_path):
+    from simple_ars_console.sets import check_text
+    _pic(tmp_path)
+    for bad in ("~/x.png", "../outside.png", "figures/../../outside.png", "figures\\\\x.png", "C:/x.png"):
+        res = check_text(_yaml(bad), tmp_path / "set")
+        assert not res.ok and "inside the set's folder" in res.errors[0], bad
+
+
+def test_logo_outside_folder_refused(tmp_path):
+    from simple_ars_console.sets import check_text
+    pic = _pic(tmp_path)
+    res = check_text(_yaml(logo=str(pic)), tmp_path / "set")
+    assert not res.ok and res.errors[0].startswith("theme: logo")
+
+
+def test_option_image_outside_folder_refused(tmp_path):
+    from simple_ars_console.sets import picture_path_errors
+    data = {"questions": [{"options": ["A", {"image": "/etc/x.png"}, {"text": "B", "image": "../y.png"}]}]}
+    assert len(picture_path_errors(data)) == 2

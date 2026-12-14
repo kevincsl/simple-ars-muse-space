@@ -24,7 +24,7 @@ import simple_ars
 from simple_ars.pictures import sniff
 
 from .aidetect import AiStatus
-from .sets import CheckResult, SetStore, check_text
+from .sets import CheckResult, SetStore, check_text, picture_values
 
 MAX_ATTACHMENTS = 4
 MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
@@ -339,9 +339,10 @@ class Proposals:
                     raise SetLocked(stem)
             else:
                 stem = self.store.create(str(data.get("title") or "Untitled"), str(data.get("language") or "bilingual"))
+            used = {v for _, v in picture_values(data) if isinstance(v, str)}
             try:
                 for path, raw in pictures.items():
-                    if path in self._yaml_text():
+                    if path in used:
                         data = _replace_strings(data, path, self.store.add_picture(stem, PurePosixPath(path).name, raw))
                 self.store.save(stem, data)
             except Exception:
@@ -364,9 +365,6 @@ class Proposals:
             t.join(timeout)
 
     # -- inside ---------------------------------------------------------
-
-    def _yaml_text(self) -> str:
-        return self._yaml
 
     def _require_ai(self, attachments: list[Attachment]) -> None:
         if self.call_ai is None:
@@ -421,7 +419,7 @@ class Proposals:
             n = item.get("attachment") if isinstance(item, dict) else None
             if path is None:
                 problems.append(f"embed path {item.get('path') if isinstance(item, dict) else item!r} must be a relative png or jpg path like figures/name/q1.png")
-            elif not isinstance(n, int) or not 1 <= n <= len(attachments):
+            elif not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= len(attachments):
                 problems.append(f"embed {path}: attachment {n!r} does not exist")
             elif sniff(attachments[n - 1].raw) is None:
                 problems.append(f"embed {path}: attachment {n} is not a PNG or JPEG picture")

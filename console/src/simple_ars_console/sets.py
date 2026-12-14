@@ -62,8 +62,52 @@ def has_comments(text: str) -> bool:
     return False
 
 
+def picture_values(data) -> list[tuple[str, object]]:
+    """Every picture value in a set: (where, value), for question and option images and the theme logo."""
+    found: list[tuple[str, object]] = []
+    if not isinstance(data, dict):
+        return found
+    theme = data.get("theme")
+    if isinstance(theme, dict) and "logo" in theme:
+        found.append(("theme: logo", theme["logo"]))
+    questions = data.get("questions")
+    for i, q in enumerate(questions if isinstance(questions, list) else [], 1):
+        if not isinstance(q, dict):
+            continue
+        label = f"question {i}"
+        if "image" in q:
+            found.append((f"{label}: image", q["image"]))
+        options = q.get("options")
+        for j, opt in enumerate(options if isinstance(options, list) else [], 1):
+            if isinstance(opt, dict) and "image" in opt:
+                found.append((f"{label}: option {j} image", opt["image"]))
+    return found
+
+
+def _outside_folder(value: str) -> bool:
+    v = value.strip()
+    return (v.startswith(("/", "~", "\\")) or "\\" in v or ":" in v
+            or ".." in v.replace("\\", "/").split("/"))
+
+
+def picture_path_errors(data) -> list[str]:
+    """Picture paths must stay inside the set's own folder (the core would also accept absolute paths)."""
+    errors = []
+    for where, value in picture_values(data):
+        if isinstance(value, str) and _outside_folder(value):
+            errors.append(f"{where}: picture paths must be inside the set's folder (figures/... or logos/...)")
+    return errors
+
+
 def check_text(text: str, base_dir: Path) -> CheckResult:
-    """The same steps as the engine's `simple-ars --check`."""
+    """The same steps as the engine's `simple-ars --check`, plus: pictures only from the set's own folder."""
+    try:
+        loaded = yaml.safe_load(text)
+    except yaml.YAMLError:
+        loaded = None  # the core reports the YAML error
+    path_errors = picture_path_errors(loaded)
+    if path_errors:
+        return CheckResult(False, errors=path_errors)
     try:
         qfile, warnings = parse_questions(text, base_dir)
     except QuestionFileError as e:

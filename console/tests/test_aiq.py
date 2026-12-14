@@ -314,3 +314,26 @@ def test_make_call_ai_picks_by_chosen():
     assert aiq.make_call_ai(AiStatus(chosen="claude"), find_claude=lambda: None) is None
     a = aiq.make_call_ai(AiStatus(chosen="anthropic"), env={"SIMPLE_ARS_AI_API_KEY": "k"})
     assert a.supports_attachments is False
+
+
+def test_absolute_picture_path_from_ai_refused(store, tmp_path):
+    pic = tmp_path / "private.png"
+    pic.write_bytes(png())
+    bad = ans(WITH_PIC.replace("figures/planets/q1.png", str(pic)))
+    fake = Fake(bad)
+    st = run(Proposals(store, fake), "create", "x", None, [])
+    assert st["state"] == "error" and len(fake.prompts) == 3
+    assert "inside the set's folder" in st["error"] and store.list() == []
+
+
+def test_embed_attachment_number_cannot_be_bool(store):
+    fake = Fake(ans(WITH_PIC, embed=[{"path": "figures/planets/q1.png", "attachment": True}]))
+    st = run(Proposals(store, fake), "create", "x", None, [Attachment("a.png", "image/png", png())])
+    assert st["state"] == "error"
+
+
+def test_unused_embed_not_saved(store):
+    p = Proposals(store, Fake(ans(GOOD, embed=[{"path": "figures/planets/q1.png", "attachment": 1}])))
+    run(p, "create", "x", None, [Attachment("a.png", "image/png", png())])
+    stem = p.accept()
+    assert not list(store.yaml_path(stem).parent.glob("figures/**/*.png"))

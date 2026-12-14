@@ -16,6 +16,7 @@ from typing import Callable
 
 import httpx
 
+from . import winjob
 from .settings import Settings, _atomic_write, log, mask
 
 ATTEMPTS = 3
@@ -73,15 +74,7 @@ def link_gate(base: str, budget_s: float = 75, http=httpx.Client, interval_s: fl
 
 def pid_alive(pid: int) -> bool:
     if os.name == "nt":
-        import ctypes
-        k = ctypes.windll.kernel32
-        h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
-        if not h:
-            return False
-        code = ctypes.c_ulong()
-        ok = k.GetExitCodeProcess(h, ctypes.byref(code))
-        k.CloseHandle(h)
-        return bool(ok) and code.value == 259  # STILL_ACTIVE
+        return winjob.pid_alive(pid)
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -133,6 +126,7 @@ class ClassRun:
         self._cancel = threading.Event()
         self._proc = None
         self._worker: threading.Thread | None = None
+        self._jobs: dict[int, winjob.Job] = {}  # Windows: each engine's kill-on-close job, by pid
         self._live = False  # the engine passed its first start (later exits are a class that died)
         self._env: dict[str, str] = {}
         self._path_dirs: list[str] = []
@@ -189,7 +183,7 @@ class ClassRun:
 
     # ---- start --------------------------------------------------------------------------------------
 
-    def start(self, stem: str, ai_args: list[str], tunnel: Settings, ai_dirs: list[Path] = []) -> None:
+    def start(self, stem: str, ai_args: list[str], tunnel: Settings, ai_dirs: tuple[Path, ...] | list[Path] = ()) -> None:
         with self._lock:
             if self._st["state"] in BUSY:
                 raise ClassRunError("class_running", "A class is already running. Stop it first.")
@@ -263,6 +257,9 @@ class ClassRun:
                               env=self._env, cwd=str(self.data), text=True, encoding="utf-8", errors="replace",
                               bufsize=1, **kw)
             self._proc = proc
+            job = winjob.Job.for_process(proc.pid)
+            if job is not None:
+                self._jobs[proc.pid] = job
             self._class_record(proc, port, None)
         threading.Thread(target=self._read, args=(proc, ready, holder), daemon=True).start()
 
@@ -271,6 +268,7 @@ class ClassRun:
             if self._cancel.is_set():
                 return "stopped"
             if proc.poll() is not None:
+                self._end_group(proc)
                 return f"simple-ars stopped before it was ready (exit code {proc.returncode})"
             if time.monotonic() > end:
                 self._halt(proc, 5)
@@ -292,20 +290,33 @@ class ClassRun:
         with self._lock:
             if self._cancel.is_set():
                 return "stopped"
-            self._st["state"] = "running"
-            self._links(info)
-            self._live = True
-            self._class_record(proc, port, info)
+            died = proc.poll() is not None  # died after its link passed: not a running class
+            if not died:
+                self._st["state"] = "running"
+                self._links(info)
+                self._live = True
+                self._class_record(proc, port, info)
+        if died:
+            self._end_group(proc)
+            return f"simple-ars stopped before the class began (exit code {proc.returncode})"
         log(self.data, f"class: running on port {port}")
         return ""
 
     def _read(self, proc, ready: threading.Event, holder: dict) -> None:
         """Drain the engine's output into the run log (masked) and pick up its READY_JSON lines."""
         name = f"console-{datetime.now().strftime('%Y%m%d-%H%M%S')}-{proc.pid}.log"
-        with open(self.data / "runs" / name, "a", encoding="utf-8") as out:
+        try:
+            out = open(self.data / "runs" / name, "a", encoding="utf-8")
+        except OSError:
+            out = None
+        try:
             for line in proc.stdout:
-                out.write(mask(line))
-                out.flush()
+                if out is not None:
+                    try:
+                        out.write(mask(line))
+                        out.flush()
+                    except OSError:
+                        pass  # keep draining: a full pipe would freeze the engine
                 if not line.startswith("READY_JSON "):
                     continue
                 try:
@@ -319,6 +330,12 @@ class ClassRun:
                     ready.set()
                 else:
                     threading.Thread(target=self._address_changed, args=(proc, info), daemon=True).start()
+        finally:
+            if out is not None:
+                try:
+                    out.close()
+                except OSError:
+                    pass
         proc.wait()
         self._exited(proc)
 
@@ -327,8 +344,7 @@ class ClassRun:
         with self._lock:
             if proc is not self._proc or self._st["state"] != "running":
                 return
-            self._st.update(state="checking", gate=None)
-            self._links(None)
+            self._st.update(state="checking", gate=None, presenter_remote_url=None, audience_url=None)
         result = link_gate(info.get("public_url") or "", self.gate_budget_s, self.http, self.gate_interval_s,
                                self._cancel)
         with self._lock:
@@ -341,7 +357,20 @@ class ClassRun:
                 self._class_record(proc, info.get("port"), info)
         log(self.data, f"class: public address changed, link check {result}")
 
+    def _end_group(self, proc) -> None:
+        """The engine has ended: end whatever it started and left behind (cloudflared). Safe to repeat."""
+        if os.name != "nt":
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except OSError:
+                pass  # the group is already gone
+        with self._lock:
+            job = self._jobs.pop(proc.pid, None)
+        if job is not None:
+            job.close(kill=True)
+
     def _exited(self, proc) -> None:
+        self._end_group(proc)
         with self._lock:
             if proc is not self._proc or not self._live or self._st["state"] not in ("running", "checking"):
                 return

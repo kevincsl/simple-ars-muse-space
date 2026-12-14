@@ -5,13 +5,17 @@ Engine: fake_engine.py <yaml> --port N --runs-dir DIR [other flags...]
   and on SIGINT (SIGBREAK on Windows) writes sessions.csv and answers.csv and exits 0.
   Env: FAKE_NO_POST=1 (POST /api/echo answers 404), FAKE_NEVER_READY=1 (never prints READY_JSON),
   FAKE_DIE_AFTER=<s> (exits with code 3 after s seconds, writing nothing),
-  FAKE_CHANGE_AFTER=<s> (prints READY_JSON again with "changed": true after s seconds).
+  FAKE_CHANGE_AFTER=<s> (prints READY_JSON again with "changed": true after s seconds),
+  FAKE_DIE_AFTER_ECHO=1 (exits with code 3 right after answering POST /api/echo),
+  FAKE_GRANDCHILD=<file> (starts a long-sleeping child in its own process group, like cloudflared, and
+  appends that child's pid to <file>).
 Report: fake_engine.py report <run_dir> [flags...]  -- writes ars_report_<run>.pdf and prints "Report: <path>".
 """
 
 import json
 import os
 import signal
+import subprocess
 import sys
 import threading
 import time
@@ -62,8 +66,18 @@ def engine(argv: list[str]) -> None:
             body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
             if self.path == "/api/echo" and not no_post:
                 self._send(200, {"nonce": json.loads(body)["nonce"]})
+                if os.environ.get("FAKE_DIE_AFTER_ECHO"):
+                    self.wfile.flush()
+                    os._exit(3)
             else:
                 self._send(404, {"error": "not found"})
+
+    pid_file = os.environ.get("FAKE_GRANDCHILD")
+    if pid_file:
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"], stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        with open(pid_file, "a", encoding="utf-8") as f:
+            f.write(f"{child.pid}\n")
 
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()

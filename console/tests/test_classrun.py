@@ -1,5 +1,6 @@
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -9,7 +10,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from simple_ars_console.classrun import ClassRun, ClassRunError, link_gate
+from simple_ars_console import classrun, winjob
+from simple_ars_console.classrun import ClassRun, ClassRunError, link_gate, pid_alive
 from simple_ars_console.paths import data_dir
 from simple_ars_console.sets import SetStore
 from simple_ars_console.settings import Settings
@@ -61,6 +63,22 @@ def env(tmp_path):
         if p.poll() is None:
             p.kill()
             p.wait()
+    for pid in grandchildren(tmp_path / "grandchildren.txt"):
+        if pid_alive(pid):
+            os.kill(pid, signal.SIGKILL)
+
+
+def grandchildren(pid_file: Path) -> list[int]:
+    return [int(x) for x in pid_file.read_text().split()] if pid_file.exists() else []
+
+
+def all_gone(pids: list[int], timeout: float = 5.0) -> bool:
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if not any(pid_alive(p) for p in pids):
+            return True
+        time.sleep(0.05)
+    return False
 
 
 def wait_state(cr, *states, timeout=20.0):
@@ -349,3 +367,96 @@ def test_real_engine_no_tunnel(tmp_path):
         assert Path(st["results"]["zip"]).exists()
     finally:
         cr.shutdown()
+
+
+posix_only = pytest.mark.skipif(os.name == "nt", reason="process groups are POSIX; Windows uses a job (winjob.py)")
+
+
+@posix_only
+def test_unclean_death_midclass_ends_what_the_engine_started(env, tmp_path, monkeypatch):
+    data, store, stem, fake, make = env
+    pid_file = tmp_path / "grandchildren.txt"
+    monkeypatch.setenv("FAKE_GRANDCHILD", str(pid_file))
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    wait_state(cr, "running")
+    kids = grandchildren(pid_file)
+    assert len(kids) == 1 and pid_alive(kids[0])
+    os.kill(fake.procs[0].pid, signal.SIGKILL)
+    wait_state(cr, "error")
+    assert all_gone(kids)
+
+
+@posix_only
+def test_death_before_ready_ends_what_the_engine_started(env, tmp_path, monkeypatch):
+    data, store, stem, fake, make = env
+    pid_file = tmp_path / "grandchildren.txt"
+    monkeypatch.setenv("FAKE_GRANDCHILD", str(pid_file))
+    monkeypatch.setenv("FAKE_NEVER_READY", "1")
+    monkeypatch.setenv("FAKE_DIE_AFTER", "0.5")
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    st = wait_state(cr, "error", timeout=40)
+    assert "before it was ready" in st["error"]
+    kids = grandchildren(pid_file)
+    assert len(kids) == 3 and all_gone(kids)
+
+
+def test_engine_dies_right_after_the_link_check(env, monkeypatch):
+    data, store, stem, fake, make = env
+    monkeypatch.setenv("FAKE_DIE_AFTER_ECHO", "1")
+    real_gate = classrun.link_gate
+
+    def gate_then_wait_for_death(*a, **kw):
+        result = real_gate(*a, **kw)
+        fake.procs[-1].wait(timeout=10)
+        return result
+    monkeypatch.setattr(classrun, "link_gate", gate_then_wait_for_death)
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    st = wait_state(cr, "error", timeout=40)
+    assert st["attempt"] == 3 and "before the class began" in st["error"]
+    assert st["presenter_url"] is None and not store.locked(stem) and class_json(data) is None
+
+
+def test_failed_recheck_hides_only_the_public_links(env, monkeypatch):
+    data, store, stem, fake, make = env
+    monkeypatch.setenv("FAKE_CHANGE_AFTER", "0.5")
+    results = iter(["ok", "none"])
+    monkeypatch.setattr(classrun, "link_gate", lambda *a, **kw: next(results))
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    wait_state(cr, "running")
+    end = time.monotonic() + 10
+    while cr.status()["gate"] != "none" and time.monotonic() < end:
+        time.sleep(0.05)
+    st = cr.status()
+    assert st["state"] == "running" and st["gate"] == "none" and st["error"]
+    assert st["presenter_url"].endswith("key=SECRETKEY")
+    assert st["presenter_remote_url"] is None and st["audience_url"] is None
+    cr.stop()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="checks the off-Windows path")
+def test_windows_job_is_a_no_op_elsewhere():
+    assert winjob.Job.for_process(os.getpid()) is None
+
+
+def test_engine_job_is_closed_when_the_engine_ends(env, monkeypatch):
+    data, store, stem, fake, make = env
+    made = []
+
+    class FakeJob:
+        def __init__(self, pid):
+            self.pid, self.closed = pid, []
+
+        def close(self, kill=False):
+            self.closed.append(kill)
+    monkeypatch.setattr(winjob.Job, "for_process", classmethod(lambda cls, pid: made.append(FakeJob(pid)) or made[-1]))
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    wait_state(cr, "running")
+    fake.procs[0].kill()
+    wait_state(cr, "error")
+    assert [j.pid for j in made] == [fake.procs[0].pid]
+    assert made[0].closed == [True]

@@ -313,10 +313,10 @@ body.fatal #turn { display: none; }
   padding: var(--slide-pad-y) var(--slide-pad-x) 28px; opacity: 1; transition: opacity 300ms ease-out; }
 .overlay-fade.hidden { opacity: 0; pointer-events: none; }
 .overlay-fade .ov-mid { flex: 1; min-height: 0; display: flex; justify-content: flex-end; align-items: flex-end; }
-.ov-qr { width: 200px; background: var(--surface-card); border: 1px solid var(--border-hairline);
+.ov-qr { width: max-content; max-width: 460px; background: var(--surface-card); border: 1px solid var(--border-hairline);
   border-radius: var(--radius-md); padding: 10px; }
 .ov-qr .qrbox { width: 178px; height: 178px; padding: 10px; }
-.ov-qr .joinline { font-size: 13px; margin-top: 6px; }
+.ov-qr .joinline { font-size: 13px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .overlay-fade .status { background: var(--surface-card); border-radius: var(--radius-sm); padding: 4px 10px; }
 /* Formulas (`math: true`, decisions.md Q41): math fonts run small next to the sans text. */
 math { font-size: 1.1em; }

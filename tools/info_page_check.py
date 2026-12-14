@@ -214,6 +214,23 @@ async def main() -> int:
             shots.append(SHOTS / "info_page_picture_hidden.png")
             await pres.screenshot(path=str(shots[-1]))
 
+            one_line = await pres.evaluate("""() => { const j = document.querySelector('.ov-qr .joinline');
+              return j.getClientRects().length === 1 && j.scrollWidth <= j.clientWidth; }""")
+            check("overlay QR join line on one line, not cut", one_line)
+
+            # Server not responding: the overlay comes back and stays up; it fades again once polls succeed.
+            await pres.route("**/api/presenter/state", lambda route: route.abort())
+            ok = await wait_until(pres, "() => getComputedStyle(document.querySelector('.overlay-fade')).opacity === '1'"
+                                  " && document.querySelector('.status').textContent.includes('Server not responding')", 9000)
+            check("server not responding: overlay shown with the warning", ok)
+            await asyncio.sleep(4.0)
+            op = await pres.evaluate("() => getComputedStyle(document.querySelector('.overlay-fade')).opacity")
+            check("server not responding: overlay still up 4 s later", float(op) == 1.0, op)
+            await pres.unroute("**/api/presenter/state")
+            ok = await wait_until(pres, "() => getComputedStyle(document.querySelector('.overlay-fade')).opacity === '0'", 9000)
+            check("polls succeed again: overlay fades", ok)
+            await asyncio.sleep(0.5)
+
             before = (await state(api))["current_index"]
             cx, cy = next_box["x"] + next_box["width"] / 2, next_box["y"] + next_box["height"] / 2
             await pres.mouse.click(cx, cy)

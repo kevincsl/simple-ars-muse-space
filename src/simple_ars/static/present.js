@@ -725,7 +725,7 @@ function updateStatus() {
   if (!refs.status || !S) return;
   refs.status.textContent = "";
   const add = (text, cls) => refs.status.append(el("span", cls, text));
-  if (Date.now() - lastOk > 4000) add("Server not responding…", "warn");
+  if (serverSilent()) { add("Server not responding…", "warn"); if (refs.overlay) showOverlay(); }
   const ts = S.tunnel_status;
   if (ts === "ready") add("Public URL ready", "ok");
   else if (ts === "unverified") add("Public URL not reachable from this laptop yet", "warn");
@@ -945,14 +945,20 @@ function buildPicturePage(q) {
 // Fading overlay. While it is hidden it takes no pointer events, and the pointerdown that brings it back
 // (or one right after a pointer move brought it back) is swallowed with its click, so a button that was
 // not visible is never pressed.
+// While the server is not responding the overlay stays up (the status line says so), and fades again
+// 3 s after polls succeed.
 let overlayTimer = null, overlayShownAt = 0, swallowClick = false;
-const OVERLAY_GRACE_MS = 350;
+const OVERLAY_GRACE_MS = 350;  // a bit longer than the 300 ms fade-in (.overlay-fade transition in app.css)
+const serverSilent = () => Date.now() - lastOk > 4000;
 function showOverlay() {
   const ov = refs.overlay;
   if (!ov) return;
   if (ov.classList.contains("hidden")) { ov.classList.remove("hidden"); overlayShownAt = performance.now(); }
   clearTimeout(overlayTimer);
-  overlayTimer = setTimeout(() => { if (refs.overlay === ov) ov.classList.add("hidden"); }, OVERLAY_MS);
+  overlayTimer = setTimeout(() => {
+    if (refs.overlay !== ov) return;
+    if (serverSilent()) showOverlay(); else ov.classList.add("hidden");
+  }, OVERLAY_MS);
 }
 function stopOverlay() {
   clearTimeout(overlayTimer);

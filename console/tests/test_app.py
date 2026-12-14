@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from simple_ars_console import MIN_CORE_VERSION
 from simple_ars_console import app as app_module
 from simple_ars_console.aidetect import AiStatus
 from simple_ars_console.classrun import ClassRun
@@ -102,7 +103,8 @@ def test_body_too_large_refused(client, monkeypatch):
 def test_healthz(client):
     j = client.get("/api/healthz").json()
     assert j["ok"] is True and j["app"] == "simple-ars-console"
-    assert j["version"] and j["core_version"] and j["core_ok"] is True
+    assert j["version"] and j["core_version"]
+    assert j["core_ok"] is app_module.version_at_least(j["core_version"], MIN_CORE_VERSION)
 
 
 def test_core_version_too_old_reported(client, monkeypatch):

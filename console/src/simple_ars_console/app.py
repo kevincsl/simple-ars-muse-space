@@ -11,6 +11,7 @@ import asyncio
 import base64
 import binascii
 import os
+import platform
 import re
 import subprocess
 import sys
@@ -39,6 +40,7 @@ from .aidetect import AiStatus
 from .bundle import ImportRefused, export_set, import_file
 from .classrun import BUSY, ClassRun, ClassRunError
 from .sets import SetLocked, SetStore, check_text, set_yaml
+from . import support
 from .settings import ENV_KEYS, LANGUAGES, TUNNELS, Settings, log, mask, read_env, write_env
 
 MAX_BODY = 120 * 1024 * 1024
@@ -352,6 +354,8 @@ class Console:
         with self.lock:
             self.ai_status, self.ai_state, self._detecting = status, "done", False
         log(self.data, f"ai: chosen {status.chosen}, available {', '.join(status.available) or 'none'}")
+        for line in aidetect.describe(status):
+            log(self.data, f"ai: {line}")
 
     def picked(self) -> str | None:
         with self.lock:
@@ -375,7 +379,10 @@ class Console:
         if picked == "none":
             raise ApiError(409, "no_ai", "AI question writing needs an AI on this computer")
         if self.own_proposals and self.proposals.status()["state"] != "working":
-            self.proposals.call_ai = aiq.make_call_ai(AiStatus(chosen=picked), env=self.env())
+            env = self.env()
+            self.proposals.call_ai = aiq.make_call_ai(AiStatus(chosen=picked), env=env)
+            model = "sonnet" if picked == "claude" else (env.get(ENV_MODEL) or "").strip()
+            self.proposals.ai_label = picked + (f" ({model})" if model else "")
 
     # -- background jobs ---------------------------------------------------------------------------------------
 
@@ -466,6 +473,8 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
     data = Path(data)
     con = Console(data, detect, classrun, proposals, update_notice)
     tokens = tokens_css()
+    if isinstance(con.proposals, aiq.Proposals) and con.proposals.log is None:
+        con.proposals.log = lambda msg: log(data, msg)
     api = FastAPI(title="simple-ars-console", docs_url=None, redoc_url=None, openapi_url=None)
     api.state.console = con
 
@@ -532,6 +541,9 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
                 value = getattr(body, name)
                 setattr(con.settings, name, "" if name == "public_url" and value is None else value)
             con.settings.save(data)
+            shown = [f"{n}={getattr(con.settings, n)}" if n in ("tunnel", "ai", "update_check", "ui_language") else n
+                     for n in sorted(given)]
+            log(data, "settings: changed " + ", ".join(shown))
             return asdict(con.settings)
 
     @api.post("/api/settings/ai-env")
@@ -548,6 +560,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
             write_env(data, values)
         except ValueError as e:
             raise ApiError(400, "bad_request", str(e).replace(values.get(ENV_API_KEY) or "\0", "***")) from None
+        log(data, "settings: AI settings changed: " + ", ".join(sorted(body.model_fields_set)) + " (values not logged)")
         return {"ok": True, "key_set": bool(values.get(ENV_API_KEY))}
 
     # -- sets --------------------------------------------------------------------------------------------------
@@ -696,6 +709,22 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         except OSError as e:
             raise ApiError(500, "open_failed", str(e)) from None
         return {"ok": True}
+
+    # -- support logs ------------------------------------------------------------------------------------------
+
+    @api.post("/api/support/logs")
+    def support_logs():
+        with con.lock:
+            st = con.ai_status if con.ai_state == "done" else None
+            settings = Settings(**asdict(con.settings))
+        about = support.about_text(
+            data, console_version=__version__, core_version=core_version(), port=port, os_name=platform.platform(),
+            python=sys.version.split()[0], ai_choice=settings.ai or (f"automatic ({st.chosen})" if st else "automatic"),
+            ai_lines=aidetect.describe(st) if st else ["not checked yet"], tunnel=settings.tunnel,
+            public_url=settings.public_url)
+        target = support.make_zip(data, about, secrets=[read_env(data).get(ENV_API_KEY, "")])
+        log(data, f"support: made {target.name}")
+        return {"name": target.name, "path": str(target)}
 
     # -- AI ----------------------------------------------------------------------------------------------------
 

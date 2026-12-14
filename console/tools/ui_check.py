@@ -503,6 +503,17 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     assert json.loads((data / "settings.json").read_text(encoding="utf-8"))["tunnel"] == "none"
     steps.ok("settings: same Wi-Fi only saved")
 
+    # -- support logs ----------------------------------------------------------------------------------------
+    page.click("#support-logs")
+    expect(page.locator("#support-path")).to_contain_text("support-logs-")
+    zips = list((data / "exports").glob("support-logs-*.zip"))
+    assert len(zips) == 1, zips
+    expect(page.locator("#support-path")).to_contain_text(str(zips[0]))
+    with zipfile.ZipFile(zips[0]) as z:
+        assert "about.txt" in z.namelist() and "console.log" in z.namelist(), z.namelist()
+    expect(page.locator("#support-open")).to_be_visible()
+    steps.ok("settings: Save logs for support makes a zip in the exports folder and shows its path and Open folder")
+
     area("class")
     page.select_option("#class-set", stem)
     page.click("#class-start")

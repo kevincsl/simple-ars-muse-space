@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -206,13 +207,18 @@ def make_claude_call(exe: str, timeout: float = CLAUDE_TIMEOUT_S) -> Callable[[s
             except OSError as e:
                 raise ProposalError(f"cannot start Claude Code: {e}") from e
         out = done.stdout.decode("utf-8", errors="replace")
-        if done.returncode != 0:
-            try:
-                return parse_claude_output(out)
-            except ProposalError:
-                tail = (done.stderr or done.stdout).decode("utf-8", errors="replace").strip().splitlines()
-                raise ProposalError(f"Claude Code exited with {done.returncode}: {tail[0] if tail else 'no output'}")
-        return parse_claude_output(out)
+        err_lines = (done.stderr or b"").decode("utf-8", errors="replace").strip().splitlines()
+        try:
+            if done.returncode != 0:
+                try:
+                    return parse_claude_output(out)
+                except ProposalError:
+                    tail = err_lines or out.strip().splitlines()
+                    raise ProposalError(f"Claude Code exited with {done.returncode}: {tail[0] if tail else 'no output'}")
+            return parse_claude_output(out)
+        except ProposalError as e:
+            e.stderr = "\n".join(err_lines[-20:])  # type: ignore[attr-defined]  # for the support log only
+            raise
     call.supports_attachments = True  # type: ignore[attr-defined]
     return call
 
@@ -253,6 +259,11 @@ def make_call_ai(status: AiStatus, env: Mapping[str, str] | None = None, find_cl
 
 
 # ---- proposals ------------------------------------------------------------
+
+def _cut(text: str, n: int = 2000) -> str:
+    text = str(text).strip()
+    return text if len(text) <= n else text[:n] + "..."
+
 
 def _safe_embed_path(path: str) -> str | None:
     """The relative path if it is a plain png/jpg path inside the set's folder, else None."""
@@ -296,6 +307,8 @@ class Proposals:
         self.call_ai = call_ai
         self._lock = threading.RLock()
         self._thread: threading.Thread | None = None
+        self.log: Callable[[str], None] | None = None  # the console's support log (already masked there)
+        self.ai_label = "AI"  # which AI (and model), for the log
         self._reset()
 
     def _reset(self) -> None:
@@ -426,6 +439,7 @@ class Proposals:
         try:
             result = self._ask_until_valid(prompt, pages, current)
         except Exception as e:
+            self._note(f"ai: write ended with an error: {_cut(str(e) or type(e).__name__)}")
             with self._lock:
                 self._error = str(e) or type(e).__name__
                 if self._set is not None:  # a failed revise: the earlier proposal stays, and can still be accepted
@@ -442,24 +456,44 @@ class Proposals:
         errors: list[str] | None = None
         last_errors: list[str] = []
         sent = page_attachments(pages)
-        for _ in range(RETRIES + 1):
+        for attempt in range(1, RETRIES + 2):
             text = build_prompt(self._mode, current, prompt, pages, errors, sorted(kept))
-            answer = self.call_ai(text, sent)
+            t0 = time.monotonic()
+            head = (f"ai: write {self._mode}, {self.ai_label}, request {len(prompt)} characters, "
+                    f"{len(sent)} attachment pages, try {attempt}")
+            try:
+                answer = self.call_ai(text, sent)
+            except Exception as e:
+                self._note(f"{head}: failed after {time.monotonic() - t0:.1f} s: {_cut(str(e) or type(e).__name__)}"
+                           + (f"\nstderr: {_cut(getattr(e, 'stderr', ''))}" if getattr(e, "stderr", "") else ""))
+                raise
+            took = f"{time.monotonic() - t0:.1f} s"
             yaml_text = answer.get("proposal_yaml") if isinstance(answer, dict) else None
             if not isinstance(yaml_text, str) or not yaml_text.strip():
                 errors = last_errors = ["proposal_yaml is missing or empty"]
+                self._note(f"{head}: {took}, answer had no set")
                 continue
             pictures, problems = self._resolve_embeds(answer.get("embed"), pages, kept)
             if problems:
                 errors = last_errors = problems
+                self._note(f"{head}: {took}, {len(problems)} picture problems, first: {_cut(problems[0], 300)}")
                 continue
             check = self._check_with_pictures(yaml_text, pictures)
             if not check.ok:
                 errors = last_errors = check.errors
+                self._note(f"{head}: {took}, {len(check.errors)} check errors, first: {_cut(check.errors[0], 300)}")
                 continue
+            self._note(f"{head}: {took}, ok (set {len(yaml_text)} characters)")
             data = yaml.safe_load(yaml_text)
             return str(answer.get("summary") or ""), yaml_text, data, check, pictures
         raise ProposalError("the AI's set still broke the rules after retries: " + "; ".join(last_errors[:5]))
+
+    def _note(self, msg: str) -> None:
+        if self.log is not None:
+            try:
+                self.log(msg)
+            except Exception:
+                pass  # a log problem must never break writing questions
 
     @staticmethod
     def _resolve_embeds(embed, pages: list[SourcePage], kept: dict[str, bytes]):

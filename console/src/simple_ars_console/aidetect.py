@@ -165,3 +165,14 @@ def pick(status: AiStatus, wanted: str | None) -> str:
     if wanted is None:
         return status.chosen
     return wanted if wanted in status.available else "none"
+
+
+def describe(status: AiStatus) -> list[str]:
+    """One plain line per AI that was looked for: ready, or why not (never a key; details are already masked)."""
+    out = []
+    for name in ("claude", "antigravity", status.api):
+        if name in status.available:
+            out.append(f"{name}: ready")
+        else:
+            out.append(f"{name}: not ready ({status.details.get(name) or 'no reason given'})")
+    return out

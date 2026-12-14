@@ -49,6 +49,7 @@ Use a clean Windows user account or machine without uv.
 - [ ] Stop the engine with SIGBREAK or by closing the engine's own console window (run `simple-ars` by hand
       for this): results are saved in `sessions.csv`.
 - [ ] Stop a class from the page, then open the results folder and the report.
+- [ ] Settings > Other > Save logs for support: a zip appears in the exports folder, and Open folder opens it.
 - [ ] A Windows user name with Chinese characters (user folder such as `C:\Users\王小明`): the console starts,
       saves sets and results, and makes the report.
 - [ ] `uv run pytest tests/test_cli.py::test_stop_signals_windows` passes on Windows (and the rest of

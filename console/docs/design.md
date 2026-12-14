@@ -268,6 +268,21 @@ page; no icons or emoji.
 except uv's environment. All settings live here; the page keeps nothing in the browser (no localStorage,
 sessionStorage, IndexedDB or cookies), so another browser or a cleared browser sees the same settings.
 
+**Logs.** `console.log` (masked: presenter keys, join codes and the API key never appear) records AI detection
+per AI (ready or why not), settings changes (the keys, and the values of `tunnel`, `ai`, `update_check`,
+`ui_language`; never secrets or addresses), every AI call for writing questions (which AI and model, new or
+change, request length, number of attachment pages, time, result: ok, number of check errors with the first one,
+or the failure with the AI's error text and the last stderr lines, cut to 2000 characters), class start, stop and
+failures, and unexpected errors. The teacher's request text and the proposal's YAML are never logged, only their
+length. Past 2 MB the file becomes `console.log.1` (replacing an older one) and a new one starts; a lock keeps
+two threads from mixing lines. Settings > Other > Save logs for support (`POST /api/support/logs`) writes
+`exports/support-logs-<time>.zip` (`support.py`): `about.txt` (time, system, versions, AI choice and detection,
+tunnel setting with only the address's host, data folder, port), both console logs, the newest 5
+`runs/console-*.log`, and for the newest 3 runs a cleaned `events.jsonl` (only event types without students'
+text, and without names, answers, device ids and addresses). Never in it: `.env`, sets, figures, backups,
+`class.json`, `answers.csv`, `sessions.csv`, `names.csv`, `ai_calls.jsonl`, `state.json`, reports. Every text
+file is masked again on the way in.
+
 ### 6.8 cloudflared
 
 If `cloudflared` is not on PATH or in `bin/`, the console offers to download Cloudflare's own release

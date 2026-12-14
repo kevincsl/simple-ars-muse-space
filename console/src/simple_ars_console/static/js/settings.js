@@ -3,7 +3,7 @@
 import {S, t, el, clear, put, post, errorText, message, field, aiName} from "./core.js";
 
 const ENV_FIELDS = ["base_url", "model", "sort_model", "timeout", "reasoning_effort"];
-const G = {sig: "", aiSig: "", tunnel: null, ai: null, key: "", aiMsg: null, help: false};
+const G = {sig: "", aiSig: "", tunnel: null, ai: null, logs: null, key: "", aiMsg: null, help: false};
 
 export function build(main, st) {
   G.sig = G.aiSig = "";
@@ -241,6 +241,20 @@ function drawOther(box, st) {
         if (!r.ok) slotSay("other-message", errorText(r.data), "error");
       }}, t("settings.open_data"))),
     el("p", {class: "hint"}, t("settings.data_hint")),
+    el("div", {class: "row"},
+      el("button", {id: "support-logs", onclick: async () => {
+        const r = await post("/api/support/logs");
+        if (!r.ok) return slotSay("other-message", errorText(r.data), "error");
+        G.logs = r.data.path;
+        drawOther(box, st);
+      }}, t("settings.support_logs"))),
+    el("p", {class: "hint"}, t("settings.support_logs_hint")),
+    G.logs ? el("div", {class: "row", id: "support-result"},
+      el("span", {id: "support-path"}, t("settings.support_saved", {path: G.logs})),
+      el("button", {id: "support-open", onclick: async () => {
+        const r = await post("/api/open", {what: "exports"});
+        if (!r.ok) slotSay("other-message", errorText(r.data), "error");
+      }}, t("settings.support_open"))) : null,
     el("p", {class: "hint"}, t("settings.versions", {console: v.version, core: v.core_version})),
     el("div", {id: "other-message"}));
 }

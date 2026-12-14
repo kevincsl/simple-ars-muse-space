@@ -4,6 +4,7 @@ import json
 import os
 import re
 import tempfile
+import threading
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
@@ -96,6 +97,7 @@ def write_env(dir: Path, values: dict[str, str]) -> None:
 
 
 _QUERY_SECRET = re.compile(r"\b(key|code)=[^&\s\"']*", re.IGNORECASE)
+_JSON_SECRET = re.compile(r'("[A-Za-z_]*(?:key|code)"\s*:\s*)"[^"]*"', re.IGNORECASE)
 
 
 def mask(text: str, secrets=()) -> str:
@@ -103,11 +105,23 @@ def mask(text: str, secrets=()) -> str:
     for s in secrets:
         if s:
             text = text.replace(s, "***")
+    text = _JSON_SECRET.sub(lambda m: m.group(1) + '"***"', text)
     return _QUERY_SECRET.sub(lambda m: m.group(1) + "=***", text)
+
+
+LOG_LIMIT = 2 * 1024 * 1024  # console.log passes this: it becomes console.log.1 and a new file starts
+_log_lock = threading.Lock()
 
 
 def log(dir: Path, msg: str) -> None:
     secrets = [read_env(dir).get(ENV_API_KEY, "")]
     line = f"{datetime.now().isoformat(timespec='seconds')} {mask(msg, secrets)}\n"
-    with open(Path(dir) / "console.log", "a", encoding="utf-8") as f:
-        f.write(line)
+    path = Path(dir) / "console.log"
+    with _log_lock:
+        try:
+            if path.stat().st_size > LOG_LIMIT:
+                os.replace(path, path.with_name("console.log.1"))
+        except OSError:
+            pass
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(line)

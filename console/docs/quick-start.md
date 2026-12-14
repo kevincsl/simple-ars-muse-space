@@ -75,3 +75,7 @@ The console tells you when a newer version is available. To update:
 3. Delete the old folder and use the new one.
 
 Your sets and results stay where they are. The first start of a new version takes a little longer.
+
+## If something goes wrong
+
+Open **Settings**, find **Other**, and press **Save logs for support**. The console makes one zip file and shows where it is; press **Open folder** to find it. Send that file when you ask for help, for example in a new issue at https://github.com/samsonchen/simple-ars/issues. It holds no API keys, sets or students' answers.

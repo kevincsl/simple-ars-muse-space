@@ -288,8 +288,13 @@ class Engine:
         self._changed()
         if s is None:
             where = "title page"
+        elif self.current.type == "page":
+            where = f"info page: {self.current.title}"
+        elif self.current.type == "scoreboard":
+            where = "scoreboard"
         else:
-            where = f"question {self.current_index + 1} of {len(self.qfile.questions)}, {s.state}, {len(s.votes)} vote{'s' if len(s.votes) != 1 else ''}"
+            where = (f"question {self.qfile.number_of(self.current_index)} of {self.qfile.question_count}, "
+                     f"{s.state}, {len(s.votes)} vote{'s' if len(s.votes) != 1 else ''}")
         return where + note
 
     @staticmethod
@@ -442,8 +447,8 @@ class Engine:
             # double-tapped Start (idle → reading) can't skip the reading time.
             raise ActionError("not_allowed")
         if action == "start":
-            if s.state != "idle" or (self.current is not None and self.current.type == "scoreboard"):
-                raise ActionError("not_allowed")
+            if s.state != "idle" or (self.current is not None and self.current.type in ("scoreboard", "page")):
+                raise ActionError("not_allowed")  # nothing to answer on a scoreboard or an info page
             if self.current is not None and self.current.quick_fire:
                 self._begin_reading()
             else:
@@ -678,7 +683,7 @@ class Engine:
 
     def ranking(self) -> list[dict]:
         if self._ranking is None or self._ranking[0] != self.v:
-            ids = {q.id for q in self.qfile.questions if q.type != "scoreboard"}
+            ids = {q.id for q in self.qfile.questions if q.type in ("choice", "text")}
             answers = ({q.id: q.answers if q.multi else q.answer for q in self.qfile.questions if q.is_quiz}
                        if self.qfile.has_quiz else None)
             rows = self.players.ranking(ids, answers)

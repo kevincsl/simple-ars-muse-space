@@ -307,7 +307,7 @@ function render() {
     if (old) old.remove();
     if (q.image) sub.after(picButton(q.image, "qpic", 40));
   }
-  const named = !!S.named && q.type !== "scoreboard";
+  const named = !!S.named && q.type !== "scoreboard" && q.type !== "page";
   const me = S.me || null;
   needName = named && (!me || me.rejected);
   if (!(me && me.can_change)) editingName = false; // names stay put during the questions
@@ -323,7 +323,7 @@ function render() {
   if (S.session_id !== lastSession) { lastSession = S.session_id; selected = null; setNote(pendingNote); pendingNote = null; }
   viewKey = k;
 
-  if (q.type === "scoreboard") return showOnly("waiting"); // nothing to answer on a scoreboard
+  if (q.type === "scoreboard" || q.type === "page") return showOnly("waiting"); // nothing to answer here
   if (S.status === "voting" && !S.has_voted) return renderForm(q);
   if (S.status === "voting" && S.has_voted) return showOnly("voted", "ok");
   if (S.status === "stopped" && S.you) return showResult(S.you);

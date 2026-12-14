@@ -253,6 +253,8 @@ class PictureStore:
         written relative to base_dir (the question file's folder)."""
         store, warnings = cls(), []
         for i, q in enumerate(questions):
+            if q.type == "page":
+                continue  # info-page pictures go only to the presenter, as they are (PagePictures)
             labelled = [(f"question {i + 1}", q.image),
                         *((f"question {i + 1}, option {j + 1}", p) for j, p in enumerate(q.option_images))]
             for where, pic in labelled:
@@ -291,6 +293,8 @@ class PictureStore:
 
     def urls(self, q: Question) -> list[str]:
         out: list[str] = []
+        if q.type == "page":
+            return out
         for pic in (q.image, *q.option_images):
             ref = self.ref(pic)
             if ref and ref["url"] not in out:
@@ -323,3 +327,59 @@ class PictureStore:
             warnings.append(f"the pictures add up to {_size_text(total)} as sent; "
                             f"every phone downloads all of them, so over 10 MB can be slow on a weak network")
         return "\n".join([line, *details]), warnings
+
+
+PAGE_PIC_PREFIX = "/present/page-pic/"
+
+
+class PagePictures:
+    """Info-page pictures: read once at start and kept as they are, for the presenter page only."""
+
+    def __init__(self) -> None:
+        self._by_path: dict[Path, tuple[str, Picture, bytes]] = {}  # resolved path -> (name, picture, bytes)
+        self._by_name: dict[str, tuple[bytes, str]] = {}  # name -> (bytes, kind)
+        self.errors: list[str] = []  # files that cannot be read; the question file can't be used
+
+    @classmethod
+    def load(cls, questions: Iterable[Question],
+             base_dir: Path | None = None) -> tuple[PagePictures, list[str]]:
+        store = cls()
+        failed: set[Path] = set()
+        for i, q in enumerate(questions):
+            pic = q.image if q.type == "page" else None
+            if pic is None or not pic.kind or pic.path in store._by_path or pic.path in failed:
+                continue
+            where, shown = f"question {i + 1}", _shown(pic.path, base_dir)
+            try:
+                data = pic.path.read_bytes()
+            except OSError as e:
+                store.errors.append(f"{where}: picture {shown}: cannot read it: {e.strerror or e}")
+                failed.add(pic.path)
+                continue
+            found = sniff(data)
+            if found is None:
+                store.errors.append(f"{where}: picture {shown}: not a PNG or JPEG file")
+                failed.add(pic.path)
+                continue
+            kind, width, height = found
+            name = f"{hashlib.sha256(data).hexdigest()[:10]}.{kind}"
+            store._by_path[pic.path] = (name, Picture(pic.path, kind, width, height, len(data)), data)
+            store._by_name[name] = (data, kind)
+        return store, []
+
+    def ref(self, pic: Picture | None) -> dict | None:
+        found = self._by_path.get(pic.path) if pic else None
+        if found is None:
+            return None
+        name, kept, _ = found
+        return {"url": f"{PAGE_PIC_PREFIX}{name}", "w": kept.width, "h": kept.height}
+
+    def get(self, name: str) -> tuple[bytes, str] | None:
+        found = self._by_name.get(name)
+        return (found[0], MEDIA_TYPES[found[1]]) if found else None
+
+    def summary(self) -> str | None:
+        if not self._by_path:
+            return None
+        total = sum(len(data) for _, _, data in self._by_path.values())
+        return f"Info-page pictures: {len(self._by_path)}, {_size_text(total)} in all (presenter only, not shrunk)"

@@ -356,3 +356,53 @@ def test_resume_after_reading_and_answering_passed(engine_quick):
     e2.clock = engine_quick.clock
     e2.clock.advance(20)  # 35 s after Next: both over
     assert e2.check_deadline() is True and e2.session.state == "stopped"
+
+
+PAGES = """
+title: Pages
+language: en
+questions:
+  - id: c1
+    type: choice
+    title: Pick?
+    options: [A, B]
+  - id: p1
+    type: page
+    title: Read me
+    text: Hello
+  - id: p2
+    type: page
+    title: Break
+"""
+
+
+def test_resume_on_info_page():
+    e0 = Engine(parse_questions(PAGES)[0], run_secret=b"s" * 32, presenter_key="k" * 24, sink=NullStorage())
+    e0.start()
+    e0.action("next", None)
+    act(e0, "next"); act(e0, "next")
+    assert e0.current_index == 2
+    e, where = restart(e0, PAGES)
+    assert e.current.id == "p2" and e.session.state == "idle"
+    assert where == "info page: Break"
+
+
+def test_status_line_numbers():
+    text = NAMED.replace("""  - id: q3
+    type: choice
+    title: Third?
+    hide_results: true
+    options: [Yes, No]
+""", "").replace("  - id: q2\n    type: text\n    title: Second?\n", "") + """  - id: q4
+    type: choice
+    title: Fourth?
+    options: [Yes, No]
+"""
+    e0 = Engine(parse_questions(text)[0], run_secret=b"s" * 32, presenter_key="k" * 24, sink=NullStorage())
+    e0.start()
+    e0.action("next", None)
+    assert [q.type for q in e0.qfile.questions] == ["choice", "scoreboard", "choice"]
+    act(e0, "next")
+    assert restart(e0, text)[1] == "scoreboard"
+    act(e0, "next")
+    assert restart(e0, text)[1] == "question 2 of 2, idle, 0 votes"

@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 
 from conftest import jpeg_bytes, line_drawing_png, png_bytes
-from simple_ars.pictures import Picture, PictureStore, check_picture, letter, shrink, sniff
+from simple_ars.pictures import PagePictures, Picture, PictureStore, check_picture, letter, shrink, sniff
 
 
 def test_sniff_png_and_jpeg():
@@ -155,8 +155,8 @@ def test_truncated_big_file_is_value_error():
         shrink(noise_jpeg(2000, 1500)[:200 * 1024])
 
 
-def _q(image=None, option_images=()):
-    return SimpleNamespace(image=image, option_images=tuple(option_images))
+def _q(image=None, option_images=(), type="choice"):
+    return SimpleNamespace(image=image, option_images=tuple(option_images), type=type)
 
 
 def _pic(path):
@@ -261,3 +261,43 @@ def test_strange_exif_is_a_clean_error(tmp_path, monkeypatch, exc):
     store, _ = PictureStore.load([_q(_pic(path))], tmp_path)
     assert len(store.errors) == 1 and store.errors[0].startswith("question 1: picture p.png: cannot read the picture")
     assert pictures.data_url(_pic(path)) is None
+
+
+# ---- info-page pictures: kept as they are, for the presenter only
+
+def test_page_pictures_kept_as_is_and_skipped_by_the_store(tmp_path):
+    big = tmp_path / "big.png"
+    big.write_bytes(line_drawing_png(6000, 4000))
+    jpg = tmp_path / "s.jpg"
+    jpg.write_bytes(small_jpeg())
+    qs = [_q(_pic(big), type="page"), _q(_pic(jpg), type="page"), _q(_pic(big), type="page")]
+    store, _ = PictureStore.load(qs)
+    assert store.summary() == (None, []) and store.all_urls(qs) == [] and store.urls(qs[0]) == []
+    pages, warnings = PagePictures.load(qs)
+    assert warnings == [] and pages.errors == []
+    ref = pages.ref(_pic(big))
+    name = ref["url"].removeprefix("/present/page-pic/")
+    assert ref["url"].startswith("/present/page-pic/") and name.endswith(".png") and len(name.split(".")[0]) == 10
+    assert (ref["w"], ref["h"]) == (6000, 4000)
+    assert pages.get(name) == (big.read_bytes(), "image/png")
+    jref = pages.ref(_pic(jpg))
+    assert jref["url"].endswith(".jpg") and pages.get(jref["url"].rsplit("/", 1)[1])[1] == "image/jpeg"
+    total = big.stat().st_size + jpg.stat().st_size
+    from simple_ars.pictures import _size_text
+    assert pages.summary() == f"Info-page pictures: 2, {_size_text(total)} in all (presenter only, not shrunk)"
+    assert pages.get("nope.png") is None and pages.ref(None) is None
+
+
+def test_page_pictures_ignore_questions_and_report_errors(tmp_path):
+    big = tmp_path / "big.png"
+    big.write_bytes(line_drawing_png(600, 400))
+    pages, _ = PagePictures.load([_q(_pic(big)), _q(None, [_pic(big)])])
+    assert pages.summary() is None and pages.ref(_pic(big)) is None
+    gone = Picture(tmp_path / "figs" / "gone.png", "png", 10, 10, 30)
+    broken = tmp_path / "b.png"
+    broken.write_bytes(b"not a picture")
+    pages, _ = PagePictures.load([_q(), _q(gone, type="page"), _q(Picture(broken, "png", 1, 1, 13), type="page")],
+                                 tmp_path)
+    assert pages.errors[0].startswith("question 2: picture figs/gone.png: cannot read it")
+    assert pages.errors[1] == "question 3: picture b.png: not a PNG or JPEG file"
+    assert pages.summary() is None

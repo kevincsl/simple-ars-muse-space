@@ -1025,3 +1025,93 @@ def test_fastest_multi_exact_only(engine_multi_quiz):
     q = e.current
     got = e.players.fastest(e.session, 5, correct=lambda v: q.is_correct(v.option, v.options))
     assert [d for d, _ in got] == ["d1", "d4"]
+
+
+# ---- info pages (`type: page`)
+
+PAGES = """
+title: Pages
+language: en
+questions:
+  - id: p1
+    type: page
+    title: Welcome
+    text: |
+      - one
+      - two
+  - id: c1
+    type: choice
+    title: Pick?
+    options: [A, B]
+  - id: p2
+    type: page
+    title: Break
+  - id: p3
+    type: page
+    title: Thanks
+"""
+
+
+def _pages_engine(sink):
+    from simple_ars.questions import parse_questions
+    e = Engine(parse_questions(PAGES)[0], run_secret=b"s" * 32, presenter_key="k" * 24, sink=sink)
+    e.start()
+    return e
+
+
+def test_page_start_not_allowed(tmp_path):
+    from simple_ars.questions import parse_questions
+    from simple_ars.storage import RunStorage
+    sink = RunStorage(tmp_path / "run")
+    e = Engine(parse_questions(PAGES)[0], run_secret=b"s" * 32, presenter_key="k" * 24, sink=sink)
+    e.start()
+    e.action("next", None)
+    assert e.current.id == "p1" and e.session.state == "idle"
+    for action in ("start", "stop", "clear"):
+        with pytest.raises(ActionError) as err:
+            act(e, action)
+        assert err.value.args[0] == "not_allowed"
+    act(e, "next")
+    assert e.current.id == "c1"
+    act(e, "prev")
+    assert e.current.id == "p1"
+    act(e, "next"); act(e, "next")  # through c1 (never started) onto p2
+    e.shutdown()
+    assert not (tmp_path / "run" / "sessions.csv").exists()
+
+
+def test_info_page_navigation_edges(sink):
+    e = _pages_engine(sink)
+    e.action("next", None)
+    assert e.current.id == "p1"
+    act(e, "prev")
+    assert e.on_title and e.session is None
+    e.action("next", None)
+    act(e, "next"); act(e, "next")
+    assert e.current.id == "p2"
+    act(e, "next")
+    assert e.current.id == "p3"
+    with pytest.raises(ActionError) as err:
+        act(e, "next")
+    assert err.value.args[0] == "not_allowed"
+
+
+def test_pages_write_no_scores_and_are_not_ranked(sink):
+    from simple_ars.questions import parse_questions
+    text = PAGES.replace("language: en\n", "language: en\naudience: named\n")
+    e = Engine(parse_questions(text)[0], run_secret=b"s" * 32, presenter_key="k" * 24, sink=sink)
+    e.start()
+    written = []
+    e._write_scores = lambda: written.append(e.current.id)
+    e.action("next", None)
+    act(e, "next"); act(e, "next"); act(e, "next")
+    assert written == []
+    seen = {}
+    orig = e.players.ranking
+
+    def spy(ids, answers):
+        seen["ids"] = ids
+        return orig(ids, answers)
+    e.players.ranking = spy
+    e.ranking()
+    assert seen["ids"] == {"c1"}

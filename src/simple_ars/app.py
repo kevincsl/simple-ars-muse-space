@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from .grouping import MAX_FAILURES
 from .i18n import ui_strings
 from .identity import client_ip, is_https, new_device_id, read_device, set_device_cookie
-from .pictures import PictureStore
+from .pictures import PagePictures, PictureStore
 from .preload import PreloadTracker, next_key
 from .qr import qr_svg
 from .state import ActionError, Engine, VoteError
@@ -35,6 +35,7 @@ LOGO_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", 
               ".svg": "image/svg+xml"}
 SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
 IMMUTABLE = "public, max-age=31536000, immutable"
+PRIVATE_IMMUTABLE = "private, max-age=31536000, immutable"  # info-page pictures: presenter only
 STYLESHEET_LINK = re.compile(r'<link rel="stylesheet" href="/static/[a-z]+\.css">')
 
 
@@ -72,7 +73,10 @@ def with_rich(qf, d: dict) -> dict:
 
 
 def with_pictures(store: PictureStore, q, d: dict) -> dict:
-    """Add `image`, `option_images` and `picture_only` to a question dict; none for questions without pictures."""
+    """Add `image`, `option_images` and `picture_only` to a question dict; none for questions without pictures.
+    Info pages never get these: their picture is the presenter's `page_image`."""
+    if q.type == "page":
+        return d
     ref = store.ref(q.image)
     if ref:
         d["image"] = ref
@@ -80,6 +84,20 @@ def with_pictures(store: PictureStore, q, d: dict) -> dict:
         d["option_images"] = [store.ref(p) for p in q.option_images]
         if q.picture_only:
             d["picture_only"] = list(q.picture_only)
+    return d
+
+
+def with_page(qf, pages: PagePictures, q, d: dict) -> dict:
+    """The presenter's info page: `text_lines` (with `rich` in math files) or `page_image`."""
+    if q.type != "page":
+        return d
+    if q.text_lines:
+        d["text_lines"] = [{"bullet": bullet, "text": text,
+                            **({"rich": qf.rich_of(text)} if qf.math else {})}
+                           for bullet, text in q.text_lines]
+    ref = pages.ref(q.image)
+    if ref:
+        d["page_image"] = ref
     return d
 
 
@@ -102,9 +120,11 @@ def _not_modified(request: Request, etag: str) -> bool:
     return request.headers.get("if-none-match") == etag
 
 
-def create_app(engine: Engine, pictures: PictureStore | None = None) -> FastAPI:
+def create_app(engine: Engine, pictures: PictureStore | None = None,
+               page_pictures: PagePictures | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     store = pictures if pictures is not None else PictureStore.load(engine.qfile.questions)[0]
+    pages = page_pictures if page_pictures is not None else PagePictures.load(engine.qfile.questions)[0]
     app.state.engine = engine
     tracker = PreloadTracker()
     app.state.preload = tracker
@@ -164,6 +184,17 @@ def create_app(engine: Engine, pictures: PictureStore | None = None) -> FastAPI:
         data, media_type = found
         return Response(data, media_type=media_type,
                         headers={"Cache-Control": IMMUTABLE, "X-Content-Type-Options": "nosniff"})
+
+    @app.get("/present/page-pic/{name}")
+    async def page_picture(name: str, request: Request) -> Response:
+        if not check_key(request):
+            return PlainTextResponse("forbidden", status_code=403)
+        found = pages.get(name)
+        if found is None:
+            return PlainTextResponse("not found", status_code=404)
+        data, media_type = found
+        return Response(data, media_type=media_type,
+                        headers={"Cache-Control": PRIVATE_IMMUTABLE, "X-Content-Type-Options": "nosniff"})
 
     @app.get("/theme/logo.{name}")
     async def theme_logo(name: str) -> Response:
@@ -316,7 +347,8 @@ def create_app(engine: Engine, pictures: PictureStore | None = None) -> FastAPI:
         body: dict = {
             "v": engine.v,
             "question": with_pictures(store, q, with_rich(engine.qfile, {
-                "title": q.title, "subtitle": q.subtitle, "type": q.type, "options": list(q.options),
+                "title": q.title, **({} if q.type == "page" else {"subtitle": q.subtitle}),  # phones: waiting card
+                "type": q.type, "options": list(q.options),
                 "time_limit": q.time_limit, "read_time": q.read_time,
                 **({"multi": True} if q.multi else {})})),
             "status": status,
@@ -431,7 +463,7 @@ def create_app(engine: Engine, pictures: PictureStore | None = None) -> FastAPI:
         etag = f'"{engine.v}-{preload["ready"]}-{preload["total"]}"' if preload else f'"{engine.v}"'
         if _not_modified(request, etag):
             return Response(status_code=304, headers={**NO_STORE, "ETag": etag})
-        payload = presenter_payload(engine, store)
+        payload = presenter_payload(engine, store, pages)
         if preload:
             payload["preload"] = preload
         return _json(payload, etag=etag)
@@ -528,7 +560,7 @@ def current_info(engine: Engine) -> dict:
     return {"token": engine.token_for(q.id), "title": q.title, "state": s.state if s else "idle"}
 
 
-def presenter_payload(engine: Engine, store: PictureStore) -> dict:
+def presenter_payload(engine: Engine, store: PictureStore, pages: PagePictures) -> dict:
     q = engine.current
     s = engine.session
     public = engine.public_url or ""
@@ -592,7 +624,7 @@ def presenter_payload(engine: Engine, store: PictureStore) -> dict:
         **extra,
         **base,
         "title_page": None,
-        "question": with_pictures(store, q, with_rich(qf, {
+        "question": with_page(qf, pages, q, with_pictures(store, q, with_rich(qf, {
             "id": q.id,
             "type": q.type,
             "title": q.title,
@@ -608,6 +640,6 @@ def presenter_payload(engine: Engine, store: PictureStore) -> dict:
             **({"multi": True} if q.multi else {}),
             **(({"answers": list(q.answers)} if q.multi else {"answer": q.answer})
                if quiz and s is not None and s.state == "stopped" else {}),
-        })),
+        }))),
         "session": session,
     }

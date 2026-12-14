@@ -25,7 +25,7 @@ from .antigravity import DEFAULT_MODEL as AGY_DEFAULT_MODEL, SORT_MODEL as AGY_S
 from .antigravity import AgyRunner, tools_locked
 from .apirunners import ENV_MODEL, ApiSettings, load_env_file, make_api_runner
 from .grouping import ClaudeRunner, Grouper, check_available, console
-from .pictures import PictureStore
+from .pictures import PagePictures, PictureStore
 from .questions import QuestionFileError, load_questions
 from .report import offer_report
 from .state import Engine
@@ -155,9 +155,10 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(2)
     base_dir = Path(args.questions).resolve().parent
     pictures, picture_warnings = PictureStore.load(qfile.questions, base_dir)
-    if pictures.errors:
+    page_pictures, _ = PagePictures.load(qfile.questions, base_dir)
+    if pictures.errors or page_pictures.errors:
         print(f"Question file {args.questions} has errors:", file=sys.stderr)
-        for err in pictures.errors:
+        for err in [*pictures.errors, *page_pictures.errors]:
             print(f"  - {err}", file=sys.stderr)
         sys.exit(2)
     picture_line, total_warnings = pictures.summary(base_dir)
@@ -177,6 +178,8 @@ def main(argv: list[str] | None = None) -> None:
               f"language {qfile.language}")
         if picture_line:
             print(picture_line)
+        if page_pictures.summary():
+            print(page_pictures.summary())
         for w in warnings:
             print(f"  warning: {w}")
         sys.exit(0)
@@ -246,7 +249,7 @@ def main(argv: list[str] | None = None) -> None:
             engine.tunnel_restarts += 1  # a fixed address (--public-url, named tunnel, --no-tunnel) different from before
     else:
         engine.start()
-    app = create_app(engine, pictures=pictures)
+    app = create_app(engine, pictures=pictures, page_pictures=page_pictures)
     app.state.resumed = resumed
 
     def on_term(signum, frame):  # another program stops us, or the terminal closes: shut down like Ctrl-C

@@ -1132,3 +1132,72 @@ def test_single_choice_json_unchanged(sink):
     e.action("stop", e.session.id)
     s = p.get("/api/presenter/state").json()
     assert set(s["question"]) == _Q_IDLE | {"answer"} and s["question"]["answer"] == 0
+
+
+# ---- info pages
+
+TEXT_PAGE = """
+title: Pages
+language: en
+{math}questions:
+  - id: c1
+    type: choice
+    title: Pick?
+    subtitle: Small print
+    options: [A, B]
+  - id: p1
+    type: page
+    title: Break
+    subtitle: Ten minutes
+    text: |
+      Back at $x$ o'clock
+
+      - Coffee
+      - Tea
+"""
+
+
+def _text_page_app(sink, math=False):
+    from simple_ars.questions import parse_questions
+    from simple_ars.state import Engine
+    qf = parse_questions(TEXT_PAGE.format(math="math: true\n" if math else ""))[0]
+    e = Engine(qf, run_secret=b"s" * 32, presenter_key=KEY, sink=sink)
+    e.public_url = "http://test.local"
+    e.start()
+    e.action("next", None)
+    return e, create_app(e)
+
+
+def test_phone_on_info_page_sees_waiting_only(sink):
+    e, app = _text_page_app(sink)
+    a = phone(app)
+    q = a.get(f"/api/q/{tok(e, 'c1')}/state").json()["question"]
+    assert set(q) == {"title", "subtitle", "type", "options", "time_limit", "read_time"}
+    act(app, "next")
+    s = a.get(f"/api/q/{tok(e, 'p1')}/state").json()
+    assert s["question"]["type"] == "page" and s["question"]["title"] == "Break"
+    assert not any(k in s["question"] for k in ("text_lines", "page_image", "subtitle", "subtitle_rich"))
+    assert s["status"] == "idle"
+    vote = a.post(f"/api/q/{tok(e, 'p1')}/vote", json={"session_id": s["session_id"], "option": 0})
+    assert vote.status_code == 409
+
+
+def test_presenter_text_page_json(sink):
+    e, app = _text_page_app(sink)
+    p = presenter(app)
+    assert "text_lines" not in p.get("/api/presenter/state").json()["question"]
+    act(app, "next")
+    q = p.get("/api/presenter/state").json()["question"]
+    assert q["type"] == "page" and q["title"] == "Break" and q["subtitle"] == "Ten minutes"
+    assert q["token"] == tok(e, "p1") and "page_image" not in q and "image" not in q
+    assert q["text_lines"] == [{"bullet": False, "text": "Back at $x$ o'clock"}, {"bullet": False, "text": ""},
+                               {"bullet": True, "text": "Coffee"}, {"bullet": True, "text": "Tea"}]
+    for action in ("start", "stop", "clear"):
+        assert act(app, action).json()["error"] == "not_allowed"
+
+
+def test_presenter_text_page_rich_with_math(sink):
+    e, app = _text_page_app(sink, math=True)
+    act(app, "next")
+    lines = presenter(app).get("/api/presenter/state").json()["question"]["text_lines"]
+    assert _is_math(lines[0]["rich"]) and lines[2]["rich"] == [{"t": "Coffee"}]

@@ -324,6 +324,9 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(page.locator("#ai-preview")).to_contain_text("What do roots take in?", timeout=20000)
     expect(page.locator("#ai-preview")).to_contain_text("Added a question about roots.")
     expect(page.locator("#ai-accept")).to_have_text('Accept: save over "Plants review"')
+    preview_box = page.locator("#ai-preview").bounding_box()
+    decide_box = page.locator("#ai-decide").bounding_box()
+    assert decide_box["y"] > preview_box["y"] + preview_box["height"] - 1, (preview_box, decide_box)  # Accept/Reject below the proposal
     steps.shot(page, "change-proposal-en")
     lang("zh-TW")
     expect(page.locator("#ai-accept")).to_have_text("接受：覆蓋「Plants review」")

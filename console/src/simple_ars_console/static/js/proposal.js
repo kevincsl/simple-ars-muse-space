@@ -79,15 +79,17 @@ export function proposalPart(st, P, ui) {
   else if (p.error) put(box, errorPart(p, "ai.revise_failed"));  // a failed revise: the proposal below is unchanged
   if (!p.set) return box;
   const locked = p.mode === "modify" && Boolean(st.sets.find((s) => s.stem === p.target)?.locked);
+  // The proposal first, then what to do with it: Accept or Reject at its end, then the revise form.
+  put(box, preview(p));
   if (locked) put(box, el("p", {class: "message info", id: "ai-target-locked"}, t("change.locked_accept")));
-  put(box, el("div", {class: "row"},
+  put(box, el("div", {class: "row", id: "ai-decide"},
     p.state === "ready" ? el("button", {class: "primary", id: "ai-accept", disabled: P.sending || locked,
                                         onclick: () => send(P, ui, "/api/ai/accept", {}, (d) => ui.accepted(d.stem))},
       p.mode === "modify" ? t("ai.accept_modify", {title: setTitle(p.target)}) : t("ai.accept_create")) : null,
     el("button", {id: "ai-reject", disabled: P.sending,
                   onclick: () => send(P, ui, "/api/ai/discard", {}, () => ui.say(note("ai.rejected"), "info"))},
        t("ai.reject"))));
-  put(box, preview(p), reviseForm(st, P, ui));
+  put(box, reviseForm(st, P, ui));
   return box;
 }
 

@@ -1,5 +1,5 @@
 // The Settings area: how students join (tunnel), which AI to use (API settings go in .env in the data folder),
-// the update check, the data folder and versions. Everything is saved by the console in its data folder.
+// the update check, the data folder and support logs. Everything is saved by the console in its data folder.
 import {S, t, el, clear, put, post, errorText, message, field, aiName} from "./core.js";
 
 const ENV_FIELDS = ["base_url", "model", "sort_model", "timeout", "reasoning_effort"];
@@ -230,7 +230,6 @@ function drawOther(box, st) {
     if (!r.ok) slotSay("other-message", errorText(r.data), "error");
     await S.refresh();
   });
-  const v = st.versions;
   put(box, 
     el("h2", {}, t("settings.other_title")),
     el("label", {class: "toggle"}, update, el("span", {}, t("settings.update_check")),
@@ -255,7 +254,6 @@ function drawOther(box, st) {
         const r = await post("/api/open", {what: "exports"});
         if (!r.ok) slotSay("other-message", errorText(r.data), "error");
       }}, t("settings.support_open"))) : null,
-    el("p", {class: "hint"}, t("settings.versions", {console: v.version, core: v.core_version})),
     el("div", {id: "other-message"}));
 }
 

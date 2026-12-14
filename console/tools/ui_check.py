@@ -561,10 +561,23 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     steps.ok("class stopped: results with Open results folder" + (" and Open report" if status["results"]["report"] else ""))
     steps.shot(page, "class-finished-en")
 
+    # -- about ---------------------------------------------------------------------------------------------
+    area("about")
+    from simple_ars_console import __version__ as console_version
+    expect(page.locator("#about-console-version")).to_have_text(console_version)
+    expect(page.locator("#about-core-version")).not_to_have_text("")
+    expect(page.locator("#about-repo")).to_have_attribute("href", "https://github.com/samsonchen/simple-ars")
+    expect(page.locator("#about")).to_contain_text("Samson Chen")
+    expect(page.locator("#about")).not_to_contain_text("null")
+    lang("zh-TW")
+    expect(page.locator("#about-site")).to_have_attribute("href", "https://samsonchen.github.io/simple-ars/zh-tw/")
+    lang("en")
+    steps.ok("About: what it is, the author, the source code, the website and both versions")
+
     # -- every area in both languages ----------------------------------------------------------------------
     for code in ("en", "zh-TW"):
         lang(code)
-        for name in ("sets", "ai", "class", "settings"):
+        for name in ("sets", "ai", "class", "settings", "about"):
             area(name)
             steps.shot(page, f"area-{name}-{code}")
     steps.ok("screenshots of every area in English and Traditional Chinese")

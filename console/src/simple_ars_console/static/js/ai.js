@@ -157,6 +157,7 @@ function drawProposal(box, st) {
     return;
   }
   if (p.state === "error") put(box, errorPart(p));
+  else if (p.error) put(box, errorPart(p, "ai.revise_failed"));  // a failed revise: the proposal below is unchanged
   if (p.set) {
     put(box, el("div", {class: "row"},
       p.state === "ready" ? el("button", {class: "primary", id: "ai-accept", disabled: A.sending, onclick: accept},
@@ -167,8 +168,8 @@ function drawProposal(box, st) {
   }
 }
 
-function errorPart(p) {
-  return el("div", {}, el("p", {class: "message error", role: "alert"}, t("ai.failed")),
+function errorPart(p, key = "ai.failed") {
+  return el("div", {}, el("p", {class: "message error", role: "alert"}, t(key)),
             el("p", {class: "hint mono"}, p.error || ""));
 }
 

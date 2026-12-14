@@ -182,6 +182,7 @@
   "ai.mode_create_new": "Proposal for a new set",
   "ai.mode_modify_of": "Proposal to change \"{title}\"",
   "ai.failed": "The AI could not write the set.",
+  "ai.revise_failed": "The AI could not make that change. The proposal below is unchanged and can still be accepted.",
   "ai.summary": "What the AI says",
   "ai.accept_create": "Accept: save as a new set",
   "ai.accept_modify": "Accept: save over \"{title}\"",

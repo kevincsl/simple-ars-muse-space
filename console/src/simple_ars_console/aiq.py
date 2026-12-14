@@ -381,7 +381,11 @@ class Proposals:
             result = self._ask_until_valid(prompt, attachments, current)
         except Exception as e:
             with self._lock:
-                self._state, self._error = "error", str(e) or type(e).__name__
+                self._error = str(e) or type(e).__name__
+                if self._set is not None:  # a failed revise: the earlier proposal stays, and can still be accepted
+                    self._state, self._round = "ready", self._round - 1
+                else:
+                    self._state = "error"
             return
         with self._lock:
             self._summary, self._yaml, self._set, self._check, self._pictures = result

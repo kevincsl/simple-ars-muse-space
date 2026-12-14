@@ -182,6 +182,7 @@
   "ai.mode_create_new": "新題組的提案",
   "ai.mode_modify_of": "修改「{title}」的提案",
   "ai.failed": "AI 沒能寫好這個題組。",
+  "ai.revise_failed": "AI 沒能做這個修改。下面的提案沒有變，仍然可以接受。",
   "ai.summary": "AI 的說明",
   "ai.accept_create": "接受：存成新題組",
   "ai.accept_modify": "接受：覆蓋「{title}」",

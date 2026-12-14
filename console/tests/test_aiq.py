@@ -115,6 +115,19 @@ def test_revise_increments_round(store):
     assert 'title: "Planets"' in fake.prompts[1] and "Mode: modify" in fake.prompts[1] and "make it moons" in fake.prompts[1]
 
 
+def test_failed_revise_keeps_the_ready_proposal(store):
+    bad = ans("title: x\nquestions: []\n")
+    p = Proposals(store, Fake(ans(), bad))
+    run(p, "create", "planets", None, [])
+    p.revise("break it")
+    p.wait(10)
+    st = p.status()
+    assert st["state"] == "ready" and st["error"] and st["round"] == 1
+    assert st["set"]["title"] == "Planets"
+    stem = p.accept()
+    assert store.get(stem)["title"] == "Planets"
+
+
 def test_revise_without_proposal(store):
     with pytest.raises(NoProposal):
         Proposals(store, Fake(ans())).revise("x")

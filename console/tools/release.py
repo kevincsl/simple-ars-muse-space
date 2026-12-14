@@ -54,7 +54,8 @@ RELEASE_SUBJECT = re.compile(r"^Console release \d+\.\d+\.\d+$")
 AI_TIMEOUT = 300  # seconds; one Sonnet call over a few dozen commit subjects
 
 # Left out of app/ in the teacher zip: not needed to run anything.
-EXCLUDE = (".github", ".superpowers", "site", "variants", "tests", "console/tests", "docs/muse-space")
+EXCLUDE = (".github", ".superpowers", "site", "variants", "tests", "console/tests", "docs/muse-space",
+           "docs/superpowers", "tools/site", "CLAUDE.md")
 LAUNCHERS = ("Start Simple-ARS Console.bat", "Start Simple-ARS Console.command")
 QUICK_STARTS = (("quick-start.md", "Quick start.html", "en"), ("quick-start.zh-TW.md", "快速入門.html", "zh-Hant-TW"))
 
@@ -339,7 +340,38 @@ def build_zip(commit: str, version: str, out_dir: Path, root: Path = ROOT) -> Pa
     return out
 
 
-def main(argv: list[str] | None = None, root: Path = ROOT) -> None:
+def commit_release(root: Path, new: str, pyproject_text: str, changelog_text: str,
+                   run: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> None:
+    """Write the new version and changelog, lock, and commit "Console release <new>". If any step
+    fails, put the files back as they were and stop: nothing is changed."""
+    pyproject_path = root / "console" / "pyproject.toml"
+    changelog_path = root / "console" / "CHANGELOG.md"
+    lock_path = root / "console" / "uv.lock"
+    old_pyproject = pyproject_path.read_text(encoding="utf-8")
+    old_changelog = changelog_path.read_text(encoding="utf-8")
+    files = ["console/pyproject.toml", "console/CHANGELOG.md"] + (["console/uv.lock"] if lock_path.exists() else [])
+    try:
+        pyproject_path.write_text(pyproject_text, encoding="utf-8")
+        changelog_path.write_text(changelog_text, encoding="utf-8")
+        if lock_path.exists():
+            run(["uv", "lock", "--project", "console", "--quiet"], cwd=root, check=True)
+        run(["git", "add", *files], cwd=root, check=True, capture_output=True)
+        run(["git", "commit", "-q", "-m", f"Console release {new}"], cwd=root, check=True, capture_output=True)
+    except (subprocess.CalledProcessError, OSError) as e:
+        pyproject_path.write_text(old_pyproject, encoding="utf-8")
+        changelog_path.write_text(old_changelog, encoding="utf-8")
+        subprocess.run(["git", "reset", "-q", "--", *files], cwd=root, capture_output=True)
+        if lock_path.exists():
+            subprocess.run(["git", "checkout", "--", "console/uv.lock"], cwd=root, capture_output=True)
+        fail(f"the release commit could not be made ({e}); the files were put back, nothing was changed.")
+
+
+def main(argv: list[str] | None = None, root: Path = ROOT, *,
+         run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
+         build: Callable[..., Path] = build_zip,
+         check_github: Callable[..., list[str] | None] = missing_from_github,
+         which: Callable[[str], str | None] = shutil.which) -> None:
+    """The release. run, build, check_github and which are only swapped in tests."""
     p = argparse.ArgumentParser(description="Release the console: changelog, commit, teacher zip, push, GitHub release.")
     p.add_argument("part", nargs="?", choices=("patch", "minor", "major"), default="patch")
     p.add_argument("--since", metavar="COMMIT", help="start of the commit list (default: the last Console release commit)")
@@ -361,14 +393,14 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> None:
     if dirty:
         fail("commit or stash these first (only console/CHANGELOG.md may have uncommitted edits):\n  "
              + "\n  ".join(dirty))
-    missing = missing_from_github(g)
+    missing = check_github(g)
     if missing is None:
         print("release: couldn't check GitHub (offline, or main has no upstream). If a pull request was merged "
               "there and not pulled, the push at the end will fail.", file=sys.stderr)
     elif missing:
         fail(f"GitHub has {len(missing)} commit(s) this main doesn't have (merged pull requests?):\n  "
              + "\n  ".join(missing) + "\nRun `git pull --rebase`, then try again.")
-    if not args.dry_run and shutil.which("gh") is None:
+    if not args.dry_run and which("gh") is None:
         fail("the GitHub CLI `gh` is needed for the GitHub release; install it and sign in (`gh auth login`).")
 
     pyproject_path = root / "console" / "pyproject.toml"
@@ -421,30 +453,28 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> None:
             print("Stopped; nothing changed.")
             return
 
-    pyproject_path.write_text(VERSION_LINE.sub(f'version = "{new}"', pyproject, count=1), encoding="utf-8")
-    changelog_path.write_text(f"{before}{UNRELEASED}\n\n{section}\n\n{rest}", encoding="utf-8")
-    files = ["console/pyproject.toml", "console/CHANGELOG.md"]
-    if (root / "console" / "uv.lock").exists():
-        subprocess.run(["uv", "lock", "--project", "console", "--quiet"], cwd=root, check=True)
-        files.append("console/uv.lock")
-    g("add", *files)
-    g("commit", "-m", f"Console release {new}")
+    commit_release(root, new, VERSION_LINE.sub(f'version = "{new}"', pyproject, count=1),
+                   f"{before}{UNRELEASED}\n\n{section}\n\n{rest}", run)
     print(g("log", "--oneline", "-1"))
 
-    zip_path = build_zip(g("rev-parse", "HEAD"), new, root / "console" / "dist", root)
+    try:
+        zip_path = build(g("rev-parse", "HEAD"), new, root / "console" / "dist", root)
+    except Exception as e:  # noqa: BLE001 - any failure: say how to recover
+        fail(f"the zip could not be built ({e}). The commit \"Console release {new}\" is made here but not "
+             "pushed. Fix the cause, then undo the commit with `git reset --hard HEAD~1` and run the script again.")
     print(f"Built {zip_path}")
 
     has_upstream = subprocess.run(["git", "rev-parse", "--abbrev-ref", "@{u}"], cwd=root,
                                   capture_output=True).returncode == 0
     push = ["git", "push"] if has_upstream else ["git", "push", "-u", "origin", "main"]
-    if subprocess.run(push, cwd=root).returncode != 0:
+    if run(push, cwd=root).returncode != 0:
         fail(f"console {new} is committed and the zip is built, but the push failed. Fix the problem "
              "(e.g. `git pull --rebase`), `git push`, then create the GitHub release by hand.")
     notes_body = section.split("\n", 1)[1].strip()
     tag = f"console-v{new}"
     gh = ["gh", "release", "create", tag, str(zip_path), "--target", "main",
           "--title", f"Simple-ARS Console {new}", "--notes", notes_body]
-    if subprocess.run(gh, cwd=root).returncode != 0:
+    if run(gh, cwd=root).returncode != 0:
         fail(f"pushed, but `gh release create {tag}` failed. Run it again by hand with {zip_path}.")
     print(f"Released console {new}: GitHub release {tag} with {zip_path.name}.")
 

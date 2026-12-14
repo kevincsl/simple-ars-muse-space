@@ -123,8 +123,11 @@ def test_zip_layout(tmp_path):
                           "Quick start.html", "快速入門.html", "app"}
         assert top + "app/console/pyproject.toml" in names and top + "app/pyproject.toml" in names
         assert top + "app/console/src/simple_ars_console/__main__.py" in names
-        for gone in ("tests/", "console/tests/", ".github/", "site/", "variants/", "docs/muse-space/"):
+        for gone in ("tests/", "console/tests/", ".github/", "site/", "variants/", "docs/muse-space/",
+                     "docs/superpowers/", "tools/site/", "CLAUDE.md"):
             assert not any(n.startswith(top + "app/" + gone) for n in names), gone
+        # read at run time by the console's AI question writing
+        assert top + "app/.claude/skills/make-ars-questions/rules.md" in names
         info = z.getinfo(top + "Start Simple-ARS Console.command")
         assert (info.external_attr >> 16) & stat.S_IXUSR
         assert b"\r\n" in z.read(top + "Start Simple-ARS Console.bat")
@@ -163,3 +166,62 @@ def test_refuses_when_github_has_more():
     def git_fn(*args):
         return "abc1234 Merged pull request" if args[0] == "log" else ""
     assert release.missing_from_github(git_fn) == ["abc1234 Merged pull request"]
+
+
+def ready_repo(repo: Path, with_lock: bool = True) -> str:
+    (repo / "console").mkdir()
+    (repo / "console" / "pyproject.toml").write_text('[project]\nname = "c"\nversion = "1.0.0.dev0"\n')
+    (repo / "console" / "CHANGELOG.md").write_text("# Changelog\n\n## Unreleased\n\n- First release.\n")
+    if with_lock:
+        (repo / "console" / "uv.lock").write_text("lock v1\n")
+    sh(repo, "git", "add", ".")
+    sh(repo, "git", "commit", "-q", "-m", "Console: start")
+    return sh(repo, "git", "rev-parse", "HEAD")
+
+
+def guarded_run(fail_on: str | None = None):
+    """subprocess.run that fails on the command containing fail_on, and never pushes or calls gh."""
+    calls = []
+
+    def run(args, **kw):
+        calls.append(args)
+        assert args[0] != "gh" and "push" not in args, args
+        if fail_on and fail_on in args:
+            if fail_on == "lock":  # uv lock changes the file before it fails
+                (Path(kw["cwd"]) / "console" / "uv.lock").write_text("half written\n")
+            raise subprocess.CalledProcessError(1, args)
+        return subprocess.run(args, **kw)
+    return run, calls
+
+
+@pytest.mark.parametrize("step", ["lock", "commit"])
+def test_failed_lock_or_commit_puts_everything_back(repo, capsys, step):
+    head = ready_repo(repo)
+    run, _ = guarded_run(step)
+    with pytest.raises(SystemExit):
+        release.main(["--yes", "--no-ai"], root=repo, run=run, which=lambda _: "/usr/bin/gh")
+    assert "nothing was changed" in capsys.readouterr().err
+    assert sh(repo, "git", "rev-parse", "HEAD") == head
+    assert sh(repo, "git", "status", "--porcelain") == ""
+
+
+def test_failed_zip_says_how_to_recover(repo, capsys):
+    ready_repo(repo, with_lock=False)
+    run, calls = guarded_run()
+
+    def build(*a, **kw):
+        raise OSError("disk full")
+    with pytest.raises(SystemExit):
+        release.main(["--yes", "--no-ai"], root=repo, run=run, build=build, which=lambda _: "/usr/bin/gh")
+    err = capsys.readouterr().err
+    assert "disk full" in err and "not pushed" in err and "git reset --hard HEAD~1" in err
+    assert sh(repo, "git", "log", "-1", "--format=%s") == "Console release 1.0.0"
+    assert not any("push" in c or c[0] == "gh" for c in calls)
+
+
+def test_main_refuses_when_github_has_more(repo, capsys):
+    head = ready_repo(repo)
+    with pytest.raises(SystemExit):
+        release.main(["--dry-run", "--no-ai"], root=repo, check_github=lambda g: ["abc1234 Merged pull request"])
+    assert "git pull --rebase" in capsys.readouterr().err
+    assert sh(repo, "git", "rev-parse", "HEAD") == head

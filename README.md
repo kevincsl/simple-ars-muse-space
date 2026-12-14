@@ -59,7 +59,7 @@ Start with a sample: there is a sample question file for each kind of event. Eac
 
 | Use | File | What it shows |
 |---|---|---|
-| A talk, class or meetup | `questions/sample.yaml` | Anonymous polls and word clouds, with AI grouping and sorted answers. Nobody gives a name. |
+| A talk, class or meetup | `questions/sample.yaml` | Anonymous polls and word clouds, with AI grouping and sorted answers, and a break page between the two parts. Nobody gives a name. |
 | A party game (wedding, year-end party, team night) | `questions/sample-party.yaml` | Guests type a name; the title page lists who joined, the fastest guests appear after each question, and scoreboards count down to first place. Choice questions have a correct answer. |
 | A quiz for a class or a training session | `questions/sample-quiz.yaml` | Anonymous. Each choice question has a correct answer; after Stop, each phone shows its own result. |
 | A class you know | `questions/sample-classroom.yaml` | Named, with `name_check: false`: student names show on the projector as soon as they are typed. Quiz questions, a word cloud and a scoreboard. |
@@ -92,7 +92,7 @@ Results:          runs/20261204-140512/
 Press Ctrl-C to stop. Results are saved when it stops.
 ```
 
-Put the presenter page on the projector. It opens on a title page with a QR code and the session code. The same QR code and code stay on every screen, so latecomers can join any time. The `Audience` address in the terminal is the QR code's address, with the session code in it, so you can also paste it into a chat. After that, phones follow you: when you go to a question, every phone with the page open moves there by itself and waits for **Start Vote**.
+Put the presenter page on the projector. It opens on a title page with a QR code and the session code. The same QR code and code stay on every screen except picture info pages, so latecomers can join any time. The `Audience` address in the terminal is the QR code's address, with the session code in it, so you can also paste it into a chat. After that, phones follow you: when you go to a question, every phone with the page open moves there by itself and waits for **Start Vote**.
 
 `Presenter Remote` is the same presenter page through the public address. Open it on another device to run the screen from there, for example when simple-ars runs on a computer with a better connection than the venue's. Anyone with this link controls the screen, so send it privately. If the Quick Tunnel restarts, the address changes and the terminal prints the new `Presenter Remote` link; a stable address (`--cloudflare-tunnel-config` or `--public-url`) avoids that. You can also open it on a phone held sideways; the buttons then sit at the sides of the screen. To get the presenter page onto your phone without typing the link, open the `Presenter Remote QR` link on the laptop and scan the QR code with your phone. Don't show that page on the projector.
 
@@ -131,6 +131,8 @@ Each question is in one of three states:
 
 Leaving a question and coming back, or pressing Clear Vote, starts a fresh round: everyone can vote again. Results never appear on phones.
 
+Scoreboards and info pages have only Previous and Next. "Question n of m" at the top counts only choice and text questions.
+
 If the Quick Tunnel restarts, its URL changes. The presenter screen and QR codes update by themselves and show "audience needs to rescan".
 
 ## Question file
@@ -138,12 +140,12 @@ If the Quick Tunnel restarts, its URL changes. The presenter screen and QR codes
 ```yaml
 title: "My talk"        # required; shown on the title page
 subtitle: "Somewhere · 2026-12-04"
-code: "1810"            # session code, shown on every screen; 4 digits, QUOTED
+code: "1810"            # session code, shown with the QR code; 4 digits, QUOTED
 language: en            # en | zh-TW | bilingual (default) — fixed UI text and AI theme labels
 audience: anonymous     # anonymous (default) | named — named: guests type a name (party games)
 questions:
   - id: bubble          # unique, lowercase letters, digits, hyphens
-    type: choice        # choice (2–8 options) or text (up to 140 characters)
+    type: choice        # choice (2–8 options), text (up to 140 characters), page or scoreboard
     title: "Bubble, or the price of building infrastructure?"
     subtitle: "Pick one."
     options: ["Bubble", "Infrastructure", "Both", "Not sure"]
@@ -160,6 +162,23 @@ questions:
 `audience: named` is for party games. Guests type a name on their phone before they answer (1 to 20 characters; they can change it only while you are on the title page). The title page lists who has joined; after Stop, the fastest 5 guests appear one by one from 5th to 1st; [Show answers] shows who wrote what; and an item `type: scoreboard` (a `title`, optional `subtitle`, no options) shows the top 10 with a countdown. Scoreboards are allowed only in named files. Points = questions answered, ties to the lower total time (when a question has an `answer:`, see below, points = correct answers). Each name is checked by the same AI CLI as the word cloud (Claude Code or Antigravity); a name that fails shows as "Guest 7" on the projector. The check is on by default (`name_check: true`): a name shows only after its check, which takes a few seconds. For a class you know, `name_check: false` skips the check and names show at once. Names are kept only in `runs/` on your laptop. Try `questions/sample-party.yaml`.
 
 `answer:` (choice questions only) makes a question a quiz question. Write the number of the correct option (`answer: 2` is the second option) or the option's exact text. While voting, the projector shows only the count; after Stop, the correct option is marked green. Each phone then shows its own result only ("Correct! 3.1 s", or "Not this time. The answer was: …"; in a named file also "You're #2 · 3 points"). Phones still never show counts, bars or other guests' names. If a file has any `answer:`, points count correct answers only, ties go to the lower total time over the correct answers, and text questions and choice questions without `answer:` score nothing. Try `questions/sample-quiz.yaml`.
+
+A choice question becomes **select-all** with `select: many`, or with more than one answer, `answer: [1, 3]`. Phones show "Select all that apply", guests tick every option that applies and press [Send vote]. Each bar is the share of voters who ticked that option, so the bars can add up to more than 100%. In a quiz, a point only for exactly the right set. Try `questions/sample-quiz.yaml`.
+
+An **info page** (`type: page`) shows a break, a section title or a slide on the projector, between questions. It has a `title` and either `text` (lines starting with `- ` are bullets; a text page keeps the QR code) or an `image` (the picture fills the screen, as it is, and only Previous and Next show when you move the mouse). Phones show the waiting card. Nothing is voted on, and "Question n of m" counts only choice and text questions. Try `questions/sample.yaml` (a break page) and `questions/sample-pictures.yaml` (a picture page).
+
+```yaml
+  - id: tools
+    type: choice
+    title: "Which of these do you use?"
+    select: many        # tick all that apply; or answer: [1, 3] in a quiz
+    options: ["Email", "Chat", "Video calls"]
+  - id: break
+    type: page
+    title: "Break · back at 10:30"
+    text: |
+      - Coffee is in room 204
+```
 
 List order is presentation order. There is one code for the whole talk; questions don't have their own. Leave out `code` and a random one is made up at each start (printed in the terminal), so set it if you print it on a handout. Full rules: [docs/design-plan.md §5](docs/design-plan.md#5-question-file).
 

@@ -10,7 +10,7 @@
 
 title: "看圖回答"
 subtitle: "三題，每題都有圖"
-code: "0808"            # 場次代碼，每個畫面都會顯示
+code: "0808"            # 場次代碼，和 QR code 一起顯示（圖片頁除外）
 language: zh-TW         # en | zh-TW | bilingual（中英並列）
 
 questions:

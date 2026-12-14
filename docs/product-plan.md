@@ -96,7 +96,7 @@ Each question, while the presenter is on it, is in one of three states:
 | **Voting** | Question, live results (or count only if `hide_results`), response count, QR code + session code in a right-hand column | [Stop Vote] |
 | **Stopped** | Question, final results, response count, QR code + session code in a right-hand column | [Clear Vote] (tap twice) · [Previous] · [Next] |
 
-- The QR code and the session code are the same on every screen and visible in **every** state, so people still opening the link can join at any time. It's largest in Idle and moves to a right-hand column, still scannable from the back of the room, once results are on screen.
+- The QR code and the session code are the same on every screen and visible in **every** state (except picture info pages, decisions.md Q54), so people still opening the link can join at any time. It's largest in Idle and moves to a right-hand column, still scannable from the back of the room, once results are on screen.
 
 - [Previous] is hidden on the first question. [Next] is hidden on the last.
 - The server enforces these rules too. A Next request while voting is rejected, even if a stale screen sends it.

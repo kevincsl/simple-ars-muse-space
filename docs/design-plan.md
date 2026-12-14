@@ -478,7 +478,7 @@ All screens follow [§11](#11-visual-design-course-deck). The presenter screen i
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **The QR code is always on screen, in every state.** In Voting and Stopped it moves to a fixed right-hand column (about 280px wide, QR about 240px, still easy to scan from the back of the room), with the join URL and code under it. Results use the remaining width (about 840px).
+- **The QR code is always on screen, in every state** (except picture info pages, decisions.md Q54). In Voting and Stopped it moves to a fixed right-hand column (about 280px wide, QR about 240px, still easy to scan from the back of the room), with the join URL and code under it. Results use the remaining width (about 840px).
 - `hide_results: true`, or a quiz question (`answer`): "42 responses" and "Results will show when voting stops" on one line, then the numbered options without counts or bars (two columns for 5 to 8 options); a text question keeps the large count only. After Stop, a quiz question marks the correct option's bar green with "Correct · 正確"; in named files the Fastest panel reads "Fastest correct · 最快答對" and lists only correct guests.
 - Text question: in the results area, cloud on the left (about 560×400), themes list on the right (about 260px wide, theme label + count, sorted by count, `mono` numbers). A small "Grouping…" caption while a call is in flight.
 - No Previous or Next buttons are rendered at all.

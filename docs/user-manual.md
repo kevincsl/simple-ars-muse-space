@@ -6,6 +6,8 @@ simple-ars runs live polls and word clouds for a talk of up to about 100 people.
 
 - **Multiple-choice polls** show live bar charts on the projector.
 - **Open-text questions** show a word cloud. Answers that mean the same thing are grouped by Claude, in English or Chinese.
+- **Select-all questions** let each person tick every option that applies.
+- **Info pages** show a break, a section title or a slide on the projector between questions.
 
 Results appear only on the projector, never on phones. The one exception is a quiz question (a choice question with an `answer:`): after Stop, each phone shows that guest's own result, never counts or other people's answers.
 
@@ -13,9 +15,9 @@ Results appear only on the projector, never on phones. The one exception is a qu
 
 | Use | File | What it shows |
 |---|---|---|
-| A talk or lecture | `questions/sample.yaml` | Anonymous polls and word clouds, with AI grouping and sorted answers. |
+| A talk or lecture | `questions/sample.yaml` | Anonymous polls and word clouds, with AI grouping and sorted answers, and a break page between the two parts. |
 | A party game (wedding, team night) | `questions/sample-party.yaml` | Guests type a name; fastest guests after each question, scoreboards with a countdown. Choice questions have a correct answer. |
-| A quiz for a class or training | `questions/sample-quiz.yaml` | Anonymous. Each choice question has a correct answer; each phone shows its own result after Stop. |
+| A quiz for a class or training | `questions/sample-quiz.yaml` | Anonymous. Each choice question has a correct answer, one of them select-all; each phone shows its own result after Stop. |
 | A class you know | `questions/sample-classroom.yaml` | Named, with `name_check: false`: names show at once, without the AI check. Quiz questions, a word cloud and a scoreboard. |
 | A fast quiz night | `questions/sample-pop-culture.yaml` | Named. Pop culture from 1995 to 2005; every question is quick-fire or a speed round. The Chinese version is about Taiwan. |
 
@@ -416,7 +418,7 @@ A choice or text question can have a picture, and options can be pictures (`imag
 
 ### Info pages
 
-An info page (`type: page`) is a slide for the projector: a break, a section title, a diagram. It has a `title` and either `text` or an `image`, never both. See the [question-file reference](https://samsonchen.github.io/simple-ars/question-file.html#info-pages) and `questions/sample-pictures.yaml`.
+An info page (`type: page`) is a slide for the projector: a break, a section title, a diagram. It has a `title` and either `text` or an `image`, never both. See the [question-file reference](https://samsonchen.github.io/simple-ars/question-file.html#info-pages), `questions/sample.yaml` (a break page) and `questions/sample-pictures.yaml` (a picture page and a text page).
 
 ```yaml
 - id: break
@@ -432,7 +434,7 @@ An info page (`type: page`) is a slide for the projector: a break, a section tit
 ```
 
 - **Text page.** The title, an optional subtitle and the text, with the QR code and ◀ Previous and Next ▶. A line starting with `- ` is a bullet. A page with only a title works as a section title.
-- **Picture page.** The picture fills the screen, keeping its shape. It shows no QR code, session code, logo or credit line, only the Previous and Next buttons and the status line. They show briefly when the page opens and whenever the mouse moves, and stay while the mouse is on them; they fade 0.3 seconds after the mouse stops elsewhere. On a touch screen a tap shows them for 3 seconds; a tap while they are hidden only shows them. The title is not drawn on the screen; the terminal and the report use it. Latecomers cannot see the QR code during a picture page, so when people are still joining, show it on a text page or a question.
+- **Picture page.** The picture fills the screen, keeping its shape. It shows no QR code, session code, logo or credit line, only the Previous and Next buttons, a small tunnel-status box under Previous and, when the next question has pictures, the download counter under Next. They show briefly when the page opens and whenever the mouse moves, and stay while the mouse is on them; they fade 0.3 seconds after the mouse stops elsewhere. On a touch screen a tap shows them for 3 seconds; a tap while they are hidden only shows them. The title is not drawn on the screen; the terminal and the report use it. Latecomers cannot see the QR code during a picture page, so when people are still joining, show it on a text page or a question.
 - **Picture size.** The picture is shown as it is, never shrunk. Use the projector's size, about 1920×1080. `--check` prints a line such as `Info-page pictures: 1, 2.1 MB in all (presenter only, not shrunk)`.
 - **Buttons.** Only ◀ Previous and Next ▶. Nothing is voted on a page, and it gives no points.
 - **Phones.** They show the waiting card and nothing of the page. Phones never download a page's picture. In a named file, a guest without a name can still type one.
@@ -485,7 +487,7 @@ If the tunnel restarts, its address changes. The QR codes update by themselves a
 
 1. They scan the QR code (or open the address and type the session code). The phone goes to the question you are on, or waits if you are still on the title page.
 2. While you are on a question but haven't started: the question and "Waiting for the presenter to open voting".
-3. While voting: options to tap, or a text box, then a Send button.
+3. While voting: options to tap, or a text box, then a Send button. On a select-all question they tick every option that applies, then press Send vote.
 4. After sending: "Vote received. Thank you."
 5. When you move to another question, their page follows.
 6. On a scoreboard or an info page: a waiting card.

@@ -69,7 +69,7 @@ An item with `type: scoreboard` has only `id`, `type`, `title` and an optional `
 An item with `type: page` is a slide for the projector only: a break, a section title, a diagram. It has `id`, `type`, `title`, and either `text` or `image`, never both. A page with only a title (and an optional `subtitle`) is fine: a section title. Info pages work in every kind of file, named or anonymous.
 
 - **Text page** (`text`): the title, the optional subtitle and the text, with the QR code and the Previous and Next buttons as on other screens. In `math: true` files, `$...$` in the title and the text is a formula.
-- **Picture page** (`image`): the picture fills the screen, keeping its shape. The title is not drawn on the screen; it is shown in the terminal, the report and the "turn your phone sideways" message, so still write a clear one. No `subtitle`. It shows no QR code, session code, logo or credit line, only the Previous and Next buttons and the status line, which show briefly when the page opens and whenever the mouse moves, stay while the mouse is on them, and fade 0.3 seconds after the mouse stops elsewhere (on a touch screen a tap shows them for 3 seconds).
+- **Picture page** (`image`): the picture fills the screen, keeping its shape. The title is not drawn on the screen; it is shown in the terminal, the report and the "turn your phone sideways" message, so still write a clear one. No `subtitle`. It shows no QR code, session code, logo or credit line, only the Previous and Next buttons, a small tunnel-status box under Previous and (when the next question has pictures) the download counter under Next, which show briefly when the page opens and whenever the mouse moves, stay while the mouse is on them, and fade 0.3 seconds after the mouse stops elsewhere (on a touch screen a tap shows them for 3 seconds).
 - Picture page pictures are **never shrunk** and go only to the presenter's screen, as they are. Suggest pictures at the projector's size, about 1920×1080 (16:9). Same files as for pictures: `.png`, `.jpg` or `.jpeg`, at most 20 MB, in `questions/figures/<name>/`.
 - Phones show only the waiting card on a page: no title, text or picture. In a named file a guest without a name can still type one there.
 - Not allowed on a page: `options`, `answer`, `select`, `hide_results`, `sort_answers`, `time_limit`. Nothing is voted on a page, and points ignore it.
@@ -220,7 +220,7 @@ Seven samples, each in English and in Traditional Chinese (Taiwan), so fourteen 
 
 | File | For |
 |---|---|
-| `sample.yaml` | A talk: choice polls, text questions, `hide_results`, `sort_answers`. |
+| `sample.yaml` | A talk: choice polls, text questions, `hide_results`, `sort_answers`, and a text info page as a break between the two parts. |
 | `sample.zh-TW.yaml` | The same talk in Traditional Chinese. |
 | `sample-party.yaml` | A wedding game: `audience: named`, quiz answers, a text question, two scoreboards, a theme with a logo, one timed question (`time_limit: 20`) and one quick-fire question (`[5, 20]`). |
 | `sample-party.zh-TW.yaml` | The same party game in Traditional Chinese. |

@@ -10,7 +10,7 @@
 
 title: "Look and Answer"
 subtitle: "Three questions with pictures"
-code: "0808"            # session code, shown on every screen
+code: "0808"            # session code, shown with the QR code (not on picture pages)
 language: en            # en | zh-TW (Traditional Chinese) | bilingual (both on every screen)
 
 questions:

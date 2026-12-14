@@ -503,3 +503,13 @@ def test_unexpected_error_answers_internal(data):
     assert r.status_code == 500 and r.json()["error"] == "internal"  # not set_not_found
     logged = (data / "console.log").read_text(encoding="utf-8")
     assert "Traceback" in logged and "RuntimeError" in logged and "sk-SECRET" not in logged
+
+
+def test_stray_set_folders_do_not_break_state(client, data):
+    sets = data / "sets"
+    sets.mkdir(exist_ok=True)
+    (sets / "My Set").mkdir()
+    (sets / "my_quiz").mkdir()
+    (sets / "empty-folder").mkdir()
+    r = client.get("/api/state")
+    assert r.status_code == 200 and r.json()["sets"] == []

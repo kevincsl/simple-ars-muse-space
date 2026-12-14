@@ -44,7 +44,7 @@ def import_file(store: SetStore, filename: str, raw: bytes) -> ImportResult:
     else:
         raise ImportRefused("only .yaml, .yml and .zip files can be imported")
     store._sets.mkdir(parents=True, exist_ok=True)
-    stem = slugify(old_stem, store._stems())
+    stem = slugify(old_stem, store._taken())
     if stem != old_stem:
         text = re.sub(rf"figures/{re.escape(old_stem)}/", f"figures/{stem}/", text)
     tmp = Path(tempfile.mkdtemp(prefix=".import-", dir=store.root))

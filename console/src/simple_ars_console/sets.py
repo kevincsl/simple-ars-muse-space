@@ -13,6 +13,7 @@ from simple_ars.pictures import PictureStore, sniff
 from simple_ars.questions import QuestionFileError, parse_questions
 
 KEEP_BACKUPS = 20
+_STEM = re.compile(r"[a-z0-9][a-z0-9-]*")  # a set's folder name, and its YAML file's name without .yaml
 
 
 class SetLocked(Exception):
@@ -142,7 +143,7 @@ class SetStore:
         return self.root / "sets"
 
     def _dir(self, stem: str) -> Path:
-        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", stem):
+        if not _STEM.fullmatch(stem):
             raise KeyError(stem)
         return self._sets / stem
 
@@ -150,7 +151,14 @@ class SetStore:
         return self._dir(stem) / f"{stem}.yaml"
 
     def _stems(self) -> set[str]:
-        return {p.name for p in self._sets.iterdir() if p.is_dir()} if self._sets.is_dir() else set()
+        """Folders that can be sets: other folders a teacher puts in sets/ (any other name) are left alone."""
+        if not self._sets.is_dir():
+            return set()
+        return {p.name for p in self._sets.iterdir() if p.is_dir() and _STEM.fullmatch(p.name)}
+
+    def _taken(self) -> set[str]:
+        """Every name already in sets/, in lower case (a new set must not land in a stray `Quiz` folder)."""
+        return {p.name.lower() for p in self._sets.iterdir()} if self._sets.is_dir() else set()
 
     def list(self) -> list[SetSummary]:
         out = []
@@ -183,7 +191,7 @@ class SetStore:
         tmp.replace(path)
 
     def create(self, title: str, language: str) -> str:
-        stem = slugify(title, self._stems())
+        stem = slugify(title, self._taken())
         self._write(stem, {
             "title": title, "language": language,
             "questions": [{"id": "q1", "type": "choice", "title": "Question 1", "options": ["Yes", "No"]}],
@@ -213,7 +221,7 @@ class SetStore:
 
     def duplicate(self, stem: str) -> str:
         title = f"{self.get(stem).get('title', stem)} copy"
-        new = slugify(title, self._stems())
+        new = slugify(title, self._taken())
         shutil.copytree(self._dir(stem), self._dir(new))
         (self._dir(new) / f"{stem}.yaml").rename(self.yaml_path(new))
         figures = self._dir(new) / "figures" / stem

@@ -169,3 +169,19 @@ def test_option_image_outside_folder_refused(tmp_path):
     from simple_ars_console.sets import picture_path_errors
     data = {"questions": [{"options": ["A", {"image": "/etc/x.png"}, {"text": "B", "image": "../y.png"}]}]}
     assert len(picture_path_errors(data)) == 2
+
+
+def test_stray_folders_do_not_break_list(store, tmp_path):
+    stem = store.create("Real", "en")
+    for bad in ("My Set", "my_quiz", "Upper", ".hidden"):
+        (tmp_path / "sets" / bad).mkdir()
+        (tmp_path / "sets" / bad / f"{bad}.yaml").write_text("title: x\nquestions: []\n", encoding="utf-8")
+    (tmp_path / "sets" / "empty-folder").mkdir()  # well-named, but no YAML in it
+    (tmp_path / "sets" / "loose.yaml").write_text("title: y\n", encoding="utf-8")
+    assert [s.stem for s in store.list()] == [stem]
+
+
+def test_new_set_does_not_land_in_a_stray_folder(store, tmp_path):
+    (tmp_path / "sets" / "Quiz").mkdir()
+    stem = store.create("Quiz", "en")
+    assert stem == "quiz-2" and (tmp_path / "sets" / "Quiz").is_dir() and not any((tmp_path / "sets" / "Quiz").iterdir())

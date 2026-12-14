@@ -267,3 +267,13 @@ def test_sighup_writes_results(tmp_path):
         if proc.poll() is None:
             proc.kill()
             proc.wait()
+
+
+def test_check_counts_select_all(tmp_path, capsys):
+    f = tmp_path / "f.yaml"
+    f.write_text("title: T\nquestions:\n"
+                 "  - {id: a, type: choice, title: A, options: [x, y, z], answer: [1, 3]}\n"
+                 "  - {id: b, type: choice, title: B, options: [x, y], answer: 1}\n"
+                 "  - {id: c, type: choice, title: C, options: [x, y]}\n", encoding="utf-8")
+    assert _run_check(["--check", str(f)]) == 0
+    assert f"OK: {f}: 3 questions (quiz), 1 select-all, language " in capsys.readouterr().out

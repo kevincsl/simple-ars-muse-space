@@ -526,3 +526,72 @@ def test_text_answer_skips_picture_only_letter(tmp_path):
 def test_out_of_range_number_in_lettered_question(tmp_path):
     e = _pic_errs(tmp_path, "options: [{image: f/a.png}, b], answer: 5")
     assert len(e) == 1 and "picture options are given by number" in e[0]
+
+
+def _choice(extra, opts="[Red, Green, Blue]"):
+    return f"title: X\nquestions:\n  - {{id: q, type: choice, title: T, options: {opts}, {extra}}}\n"
+
+
+def test_answer_list_makes_multi():
+    q = parse_questions(_choice("answer: [3, 1]"))[0].questions[0]
+    assert q.multi is True and q.answers == (0, 2) and q.answer is None and q.is_quiz
+
+
+def test_answer_list_by_text():
+    q = parse_questions(_choice('answer: ["Blue", "Red"]'))[0].questions[0]
+    assert q.multi and q.answers == (0, 2)
+
+
+def test_select_many_without_answer():
+    qf, _ = parse_questions(_choice("select: many"))
+    q = qf.questions[0]
+    assert q.multi is True and q.answers == () and not q.is_quiz and not qf.has_quiz
+
+
+def test_select_many_with_single_answer():
+    for a in ("2", "[2]"):
+        q = parse_questions(_choice(f"select: many, answer: {a}"))[0].questions[0]
+        assert q.multi and q.answers == (1,) and q.answer is None
+
+
+def test_single_entry_list_without_select_is_single():
+    q = parse_questions(_choice("answer: [2]"))[0].questions[0]
+    assert q.multi is False and q.answer == 1 and q.answers == ()
+
+
+def test_single_questions_unchanged_by_select_all_fields():
+    q = parse_questions(_choice("answer: 2"))[0].questions[0]
+    assert not q.multi and q.answers == () and q.is_quiz
+
+
+@pytest.mark.parametrize("extra, needle", [
+    ("select: one", "select must be 'many'"),
+    ("select: [many]", "select must be 'many'"),
+    ("answer: []", "answer list must not be empty"),
+    ("answer: [1, 1]", "answer lists an option twice"),
+    ("answer: [1, 9]", "answer must be 1–3"),
+])
+def test_select_errors(extra, needle):
+    assert needle in errs(_choice(extra))
+
+
+@pytest.mark.parametrize("qtype", ["text", "scoreboard"])
+def test_select_only_for_choice(qtype):
+    text = f"title: X\naudience: named\nquestions:\n  - {{id: q, type: {qtype}, title: T, select: many}}\n"
+    assert "select is only for choice questions" in errs(text)
+
+
+def test_list_answer_by_text_on_picture_only_option(tmp_path):
+    e = _pic_errs(tmp_path, 'options: [{image: f/a.png}, b], answer: ["A", 2]')
+    assert len(e) == 1 and "picture options are given by number" in e[0]
+
+
+def test_is_correct():
+    from simple_ars.questions import Question
+    m = Question(id="m", type="choice", title="T", options=("a", "b", "c"), multi=True, answers=(0, 2))
+    assert m.is_correct(None, [2, 0]) and not m.is_correct(None, [0]) and not m.is_correct(None, [0, 1, 2])
+    assert not m.is_correct(None, None)
+    s = Question(id="s", type="choice", title="T", options=("a", "b"), answer=1)
+    assert s.is_correct(1, None) and not s.is_correct(0, None)
+    n = Question(id="n", type="choice", title="T", options=("a", "b"), multi=True)
+    assert not n.is_correct(None, []) and not n.is_correct(0, None)

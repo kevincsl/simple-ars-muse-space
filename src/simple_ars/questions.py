@@ -20,7 +20,7 @@ ID_RE = re.compile(r"^[a-z0-9-]{1,40}$")
 CODE_RE = re.compile(r"^[0-9]{4}$")
 
 TOP_KEYS = {"title", "subtitle", "code", "language", "audience", "name_check", "questions", "theme", "math"}
-QUESTION_KEYS = {"id", "type", "title", "subtitle", "options", "hide_results", "sort_answers", "answer", "time_limit", "image"}
+QUESTION_KEYS = {"id", "type", "title", "subtitle", "options", "hide_results", "sort_answers", "answer", "time_limit", "image", "select"}
 RETIRED_KEYS = {"cloud_language": "cloud_language is no longer used: AI theme labels follow the top-level `language`"}
 # Per-question codes were dropped on 2026-12-02: phones follow the presenter, so one session code is enough.
 QUESTION_CODE_RETIRED = ("per-question `code` is no longer used (ignored in {where}); people join with the one "
@@ -52,10 +52,24 @@ class Question:
     sort_answers: str = ""  # AI instruction for ordering revealed text answers; "" = no sort
     time_limit: int | None = None  # seconds (5-600) after which the vote stops by itself
     answer: int | None = None  # quiz: 0-based index of the correct option (choice questions only)
+    multi: bool = False  # select-all: guests may tick several options
+    answers: tuple[int, ...] = ()  # multi quiz: sorted 0-based indexes of the correct options (`answer` stays None)
     read_time: int | None = None  # quick-fire: seconds (0-60) to read before voting opens by itself; 0 opens it at once
     image: Picture | None = None  # one picture shown with the question
     option_images: tuple[Picture | None, ...] = ()  # () when no option has a picture, else one entry per option
     picture_only: tuple[int, ...] = ()  # 0-based indexes of options without text (their text is the letter A, B, ...)
+
+    @property
+    def is_quiz(self) -> bool:
+        return self.answer is not None or bool(self.answers)
+
+    def is_correct(self, option: int | None, options: list[int] | None) -> bool:
+        """Exact match: the one option, or exactly the set of correct options of a select-all question."""
+        if not self.is_quiz:
+            return False
+        if self.multi:
+            return sorted(options or []) == list(self.answers)
+        return option == self.answer
 
     @property
     def lettered(self) -> bool:
@@ -99,7 +113,7 @@ class QuestionFile:
 
     @property
     def has_quiz(self) -> bool:
-        return any(q.answer is not None for q in self.questions)
+        return any(q.is_quiz for q in self.questions)
 
     def index_of(self, question_id: str) -> int | None:
         for i, q in enumerate(self.questions):
@@ -338,22 +352,48 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
             else:
                 errors.append(f"{label}: time_limit must be a whole number of seconds from 5 to 600")
 
+        multi = False
+        if "select" in raw:
+            if qtype != "choice":
+                errors.append(f"{label}: select is only for choice questions")
+            elif raw["select"] != "many":
+                errors.append(f"{label}: select must be 'many'")
+            else:
+                multi = True
+
         answer: int | None = None
+        answers: tuple[int, ...] = ()
         if "answer" in raw:
             value = raw["answer"]
             if qtype != "choice":
                 errors.append(f"{label}: answer is only for choice questions")
             elif opts:
-                if isinstance(value, int) and not isinstance(value, bool):
-                    if 1 <= value <= len(opts):
-                        answer = value - 1
-                elif isinstance(value, str):
-                    answer = next((j for j, o in enumerate(opts)
-                                   if j not in picture_only and o == value.strip()), None)
-                if answer is None and option_images:
-                    errors.append(f"{label}: answer must be 1–{len(opts)}; picture options are given by number")
-                elif answer is None:
-                    errors.append(f"{label}: answer must be 1–{len(opts)} or one of the options")
+                def one_answer(v) -> int | None:
+                    if isinstance(v, int) and not isinstance(v, bool):
+                        return v - 1 if 1 <= v <= len(opts) else None
+                    if isinstance(v, str):
+                        return next((j for j, o in enumerate(opts)
+                                     if j not in picture_only and o == v.strip()), None)
+                    return None
+
+                is_list = isinstance(value, list)
+                if is_list and not value:
+                    errors.append(f"{label}: answer list must not be empty")
+                else:
+                    found = [one_answer(v) for v in (value if is_list else [value])]
+                    if any(f is None for f in found):
+                        if option_images:
+                            errors.append(f"{label}: answer must be 1–{len(opts)}; "
+                                          "picture options are given by number")
+                        else:
+                            errors.append(f"{label}: answer must be 1–{len(opts)} or one of the options")
+                    elif len(set(found)) != len(found):
+                        errors.append(f"{label}: answer lists an option twice")
+                    elif multi or len(found) >= 2:
+                        multi = True
+                        answers = tuple(sorted(found))
+                    else:
+                        answer = found[0]
 
         questions.append(
             Question(
@@ -366,6 +406,8 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
                 sort_answers=sort_answers,
                 time_limit=time_limit,
                 answer=answer,
+                multi=multi,
+                answers=answers,
                 read_time=read_time,
                 image=image,
                 option_images=option_images,
@@ -378,7 +420,7 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
     if old_codes:
         warnings.append(QUESTION_CODE_RETIRED.format(where=", ".join(old_codes)))
     theme, theme_errors, theme_warnings = parse_theme(
-        data.get("theme"), base_dir, has_quiz=any(q.answer is not None for q in questions))
+        data.get("theme"), base_dir, has_quiz=any(q.is_quiz for q in questions))
     errors += theme_errors
     warnings += theme_warnings
     rich_map: dict[str, list[Segment]] = {}

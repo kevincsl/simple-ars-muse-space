@@ -209,6 +209,10 @@ table.sets .actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .preview-q p { margin-bottom: 2px; }
 .preview-options { padding-left: 18px; margin: 4px 0; }
 .preview-options li.correct { font-weight: 600; }
+.preview-picture { display: block; max-width: 360px; max-height: 260px; margin: 6px 0;
+  border: 1px solid var(--border-hairline); background: var(--surface-slide); }
+.preview-option-picture { display: block; max-width: 200px; max-height: 150px; margin: 4px 0 8px;
+  border: 1px solid var(--border-hairline); background: var(--surface-slide); }
 .summary { background: var(--surface-card-raised); border-radius: var(--radius-sm); padding: var(--space-3); margin-bottom: var(--space-3); }
 .revise { border-top: 1px solid var(--border-hairline); padding-top: var(--space-3); }
 

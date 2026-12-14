@@ -4,6 +4,9 @@
 import {S, t, el, put, post, note, failed, checkBox, field, fileToBase64, setTitle} from "./core.js";
 
 export const MAX_ATTACHMENTS = 4;
+// PDF and pictures; the server reads the content, so a file the browser does not know is still checked there.
+const ACCEPT = "application/pdf,image/png,image/jpeg,image/webp,image/gif,image/bmp,image/tiff,image/heic,image/heif," +
+  ".pdf,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,.heic,.heif";
 
 // An AI is in use and ready for writing questions.
 export function usable(st) {
@@ -22,7 +25,7 @@ export function errorPart(p, key = "ai.failed") {
 }
 
 export function attachPart(list, onchange) {
-  const input = el("input", {type: "file", multiple: true, accept: "image/png,image/jpeg,application/pdf",
+  const input = el("input", {type: "file", multiple: true, accept: ACCEPT,
                              "data-key": "attachments"});
   input.addEventListener("change", () => {
     for (const f of input.files) if (list.length < MAX_ATTACHMENTS) list.push(f);
@@ -136,10 +139,33 @@ export function preview(p) {
     el("h3", {}, String(set.title ?? "")),
     set.subtitle ? el("p", {class: "hint"}, String(set.subtitle)) : null,
     el("p", {class: "hint"}, facts.join(" · ")),
-    el("ol", {class: "preview-list"}, qs.map((q) => previewQuestion(q))));
+    el("ol", {class: "preview-list"}, qs.map((q) => previewQuestion(q, p))));
 }
 
-function previewQuestion(q) {
+// Where a picture of the proposal can be seen: a picture cut by the AI (saved on Accept), or, when a set is
+// being changed, one the set already has. null when there is none.
+function pictureUrl(p, path) {
+  if (typeof path !== "string" || !path) return null;
+  if (Array.isArray(p.pictures) && p.pictures.includes(path)) {
+    return `/api/ai/proposal/picture?path=${encodeURIComponent(path)}&round=${encodeURIComponent(p.round)}`;
+  }
+  if (p.mode === "modify" && p.target) {
+    return `/api/sets/${encodeURIComponent(p.target)}/picture?path=${encodeURIComponent(path)}`;
+  }
+  return null;
+}
+
+function picturePart(p, path, cls) {
+  const url = pictureUrl(p, path);
+  const label = t("preview.picture", {path: String(path)});
+  if (!url) return el("p", {class: "hint"}, t("preview.picture_missing", {path: String(path)}));
+  const img = el("img", {class: cls, src: url, alt: label, title: label, loading: "lazy"});
+  img.addEventListener("error", () => img.replaceWith(el("p", {class: "hint"},
+    t("preview.picture_missing", {path: String(path)}))));
+  return img;
+}
+
+function previewQuestion(q, p) {
   if (!q || typeof q !== "object") return el("li", {}, JSON.stringify(q));
   const opts = Array.isArray(q.options) ? q.options : [];
   const letters = opts.some((o) => o && typeof o === "object" && o.image !== undefined);
@@ -151,12 +177,13 @@ function previewQuestion(q) {
     el("p", {class: "strong"}, String(q.title ?? "")),
     q.subtitle ? el("p", {class: "hint"}, String(q.subtitle)) : null,
     el("p", {class: "hint"}, extra.join(" · ")),
-    q.image ? el("p", {class: "hint"}, t("preview.picture", {path: String(q.image)})) : null,
+    q.image ? picturePart(p, q.image, "preview-picture") : null,
     opts.length ? el("ul", {class: "preview-options"}, opts.map((o, j) => {
       const name = letters ? String.fromCharCode(65 + j) : String(j + 1);
-      const pic = o && typeof o === "object" && o.image ? ` [${t("preview.picture", {path: String(o.image)})}]` : "";
-      return el("li", {class: j === answer ? "correct" : ""}, `${name}. ${optionText(o)}${pic}`,
-                j === answer ? el("span", {class: "tag ok"}, t("preview.correct")) : null);
+      const image = o && typeof o === "object" && o.image ? o.image : null;
+      return el("li", {class: j === answer ? "correct" : ""}, `${name}. ${optionText(o)}`,
+                j === answer ? el("span", {class: "tag ok"}, t("preview.correct")) : null,
+                image ? picturePart(p, image, "preview-option-picture") : null);
     })) : null,
     q.sort_answers ? el("p", {class: "hint"}, t("preview.sort", {text: String(q.sort_answers)})) : null);
 }

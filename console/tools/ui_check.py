@@ -3,7 +3,7 @@
 Runs the real console in this process on a free port with a fresh data folder and a fake AI (no network), then
 drives the page with Chromium: switch language (saved in settings.json, kept after a reload), create a set, add
 a choice question with a picture, see a check error in both languages, export, import, write a new set with the
-(fake) AI and accept it, change a set with AI from Question sets (and from the editor) and accept it, choose the AI in Settings (API fields, No AI, an AI that is not ready), see the no-AI
+(fake) AI and accept it, convert an attached quiz sheet PDF (the preview shows the cut-out pictures) and accept it, change a set with AI from Question sets (and from the editor) and accept it, choose the AI in Settings (API fields, No AI, an AI that is not ready), see the no-AI
 note, start a class on the same Wi-Fi (no tunnel, no AI) and stop it,
 and take a screenshot of each area in both languages. Prints OK per step and the screenshot folder at the end.
 
@@ -72,8 +72,56 @@ CHANGED = PROPOSAL.replace("title: Plants review", "title: Plants review, change
 """
 
 
+SHEET_PROPOSAL = """title: Circuits sheet
+language: en
+questions:
+  - id: q1
+    type: choice
+    title: How many resistors are in the circuit?
+    image: figures/circuits/q1.png
+    options: ["1", "2", "3"]
+    answer: 2
+  - id: q2
+    type: choice
+    title: Which bar is tallest?
+    options:
+      - {text: "Left", image: figures/circuits/q2-a.png}
+      - {text: "Right", image: figures/circuits/q2-b.png}
+"""
+
+# The quiz sheet the check attaches: an A4 page (595 x 842 points) with a red figure and two blue bars.
+SHEET_FIGURES = {"q1": (150, 200, 350, 400), "q2-a": (100, 560, 200, 760), "q2-b": (300, 600, 400, 760)}
+
+
+def make_sheet(path: Path) -> None:
+    from PIL import ImageDraw
+    im = Image.new("RGB", (595, 842), "white")
+    d = ImageDraw.Draw(im)
+    d.text((40, 40), "Quiz sheet", fill="black")
+    d.text((40, 170), "1. How many resistors are in the circuit?", fill="black")
+    x0, y0, x1, y1 = SHEET_FIGURES["q1"]
+    d.rectangle((x0, y0, x1, y1), outline=(220, 0, 0), width=4)
+    d.line((x0 + 40, y0 + 60, x0 + 60, y0 + 48, x0 + 80, y0 + 72, x0 + 100, y0 + 60), fill=(220, 0, 0), width=4)
+    d.text((40, 520), "2. Which bar is tallest?", fill="black")
+    for key in ("q2-a", "q2-b"):
+        d.rectangle(SHEET_FIGURES[key], fill=(0, 60, 220))
+    im.save(path, format="PDF", resolution=72)
+
+
+def sheet_answer(text: str) -> dict:
+    m = re.search(r"Page 1: .*?(\d+) x (\d+) pixels", text)
+    w, h = int(m.group(1)), int(m.group(2))
+    s = h / 842
+    embed = [{"path": f"figures/circuits/{k}.png", "page": 1, "box": [round(v * s) for v in box]}
+             for k, box in SHEET_FIGURES.items()]
+    return {"summary": "Two questions from the sheet, with their figures cut out.", "proposal_yaml": SHEET_PROPOSAL,
+            "embed": embed}
+
+
 def fake_call_ai(text, attachments):
     time.sleep(0.5)
+    if attachments and "Convert this quiz sheet" in text:
+        return sheet_answer(text)
     if "Mode: modify" in text:
         return {"summary": "Added a question about roots.", "proposal_yaml": CHANGED, "embed": []}
     return {"summary": "Two questions about plants.", "proposal_yaml": PROPOSAL, "embed": []}
@@ -317,6 +365,47 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     store.unlock(plants)
     expect(page.locator(f'tr[data-stem="{plants}"] [data-act="change-ai"]')).to_have_count(1, timeout=20000)
     steps.ok("a set a class is using has no Change with AI")
+
+    # -- convert a quiz sheet (PDF) with pictures cut out ---------------------------------------------------
+    sheet = scratch / "quiz-sheet.pdf"
+    make_sheet(sheet)
+    area("ai")
+    expect(page.locator("#area")).to_contain_text("Up to 4 files: PDF or pictures (PNG, JPEG, HEIC and others).")
+    page.set_input_files("#area [data-key=attachments]", str(sheet))
+    expect(page.locator("#area .attachments li")).to_contain_text("quiz-sheet.pdf")
+    page.fill("#ai-prompt", "Convert this quiz sheet into a question set.")
+    page.click("#ai-send")
+    expect(page.locator("#ai-preview")).to_contain_text("How many resistors are in the circuit?", timeout=20000)
+    pics = page.locator("#ai-preview img")
+    expect(pics).to_have_count(3)
+    for i in range(3):
+        expect(pics.nth(i)).to_have_js_property("complete", True)
+        assert pics.nth(i).evaluate("img => img.naturalWidth") > 0, i
+    first = page.locator("#ai-preview img.preview-picture")
+    assert first.get_attribute("src").startswith("/api/ai/proposal/picture?path=figures%2Fcircuits%2Fq1.png")
+    expect(page.locator("#ai-preview img.preview-option-picture")).to_have_count(2)
+    steps.shot(page, "ai-sheet-pictures-en")
+    lang("zh-TW")
+    expect(page.locator("#area")).to_contain_text("最多 4 個檔案：PDF 或圖片（PNG、JPEG、HEIC 等）。")
+    expect(page.locator("#ai-preview img")).to_have_count(3)
+    steps.shot(page, "ai-sheet-pictures-zh-TW")
+    lang("en")
+    steps.ok("a quiz sheet PDF: the preview shows each cut-out picture next to its question and options")
+    page.click("#ai-accept")
+    expect(page.locator("#ai-proposal")).to_contain_text('Saved as "Circuits sheet"')
+    stem = next(s.stem for s in store.list() if s.title == "Circuits sheet")
+    saved = store.get(stem)
+    folder = store.yaml_path(stem).parent
+    q1 = Image.open(folder / saved["questions"][0]["image"])
+    scale = 1600 / 842
+    side = round(200 * scale) + 2 * max(8, round(0.02 * 1600))
+    assert abs(q1.width - side) <= 2 and abs(q1.height - side) <= 2, q1.size
+    for opt in saved["questions"][1]["options"]:
+        assert (folder / opt["image"]).is_file() and opt["image"].startswith(f"figures/{stem}/")
+    assert store.check(stem).ok
+    steps.ok(f"Accept saves the cut-out pictures ({q1.width} x {q1.height} for question 1) and the set points to them")
+    page.get_by_role("button", name="Write another").click()
+    expect(page.locator("#ai-prompt")).to_be_visible()
 
     # -- Settings: choose the AI -------------------------------------------------------------------------
     area("settings")

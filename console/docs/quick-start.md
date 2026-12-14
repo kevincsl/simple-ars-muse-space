@@ -1,0 +1,71 @@
+# Simple-ARS Console: quick start
+
+The console lets you make question sets and run classes from a page in your browser. Students answer on their phones.
+
+## 1. Download
+
+1. Open the [simple-ars Releases page](https://github.com/samsonchen/simple-ars/releases) on GitHub.
+2. Find the newest release named "Simple-ARS Console" and download `simple-ars-console-X.Y.Z.zip` (X.Y.Z is the version).
+
+## 2. Extract the zip
+
+- Windows: right-click the zip, choose **Extract All**, then **Extract**. Don't double-click files inside the zip without extracting first.
+- Windows: put the folder somewhere that is not synced by OneDrive, for example `C:\simple-ars-console`.
+- macOS: double-click the zip. A folder appears next to it.
+
+The folder has two start files, this quick start, and a folder named `app`.
+
+## 3. Start the console
+
+Windows:
+
+1. Double-click **Start Simple-ARS Console.bat**.
+2. The first time, Windows may show "Windows protected your PC". Click **More info**, then **Run anyway**.
+
+macOS:
+
+1. The first time, right-click **Start Simple-ARS Console.command** and choose **Open**, then **Open** again.
+2. If macOS still refuses, open **System Settings** → **Privacy & Security**, scroll down and click **Open Anyway**.
+3. Later, a double-click is enough.
+
+A window with text opens. The first start installs uv, Python and the packages for your user account. This needs the internet and takes a few minutes. Later starts take a few seconds.
+
+When it is ready, the console page opens in your browser. If you close the browser tab, start the file again: it opens the page of the console that is already running.
+
+Keep the window open during class. Close the window to quit the console.
+
+## 4. Students joining over the internet
+
+Students join through Cloudflare's `cloudflared`. If it is not on your computer, the **Class** tab shows a **Download cloudflared** button: click it once. You can also install it yourself:
+
+- Windows: `winget install --id Cloudflare.cloudflared`
+- macOS: `brew install cloudflared`
+
+If students are on the same Wi-Fi as your computer, you can choose **Same Wi-Fi only** under **Settings** → **How students join** instead.
+
+## 5. AI (optional)
+
+With an AI, the console can write question sets for you, group word cloud answers, and check guest names. Install one of these and sign in once, then press **Check again** in the **Write with AI** tab:
+
+- [Claude Code](https://claude.com/product/claude-code) (recommended). It can also read pictures and PDFs when writing questions.
+- [Antigravity](https://antigravity.google) from Google.
+- An API key from Anthropic or an OpenAI-compatible service: enter it under **Settings** → **AI API settings**.
+
+Without an AI, everything else works: you make and edit sets yourself, import question files, and run classes. Word clouds show the answers as typed, and guest names are shown as typed.
+
+## 6. Your sets and results
+
+Your sets, results and settings are kept in your user folder, not in the console folder:
+
+- Windows: `%APPDATA%\simple-ars-console`
+- macOS: `~/Library/Application Support/simple-ars-console`
+
+## 7. Updating
+
+The console tells you when a newer version is available. To update:
+
+1. Quit the console (close its window).
+2. Download the newer zip from the Releases page and extract it.
+3. Delete the old folder and use the new one.
+
+Your sets and results stay where they are. The first start of a new version takes a little longer.

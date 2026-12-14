@@ -1,0 +1,71 @@
+# Simple-ARS 主控台：快速入門
+
+主控台讓你在瀏覽器的頁面上製作題組、帶領上課。學生用手機作答。
+
+## 1. 下載
+
+1. 打開 GitHub 上的 [simple-ars 發行頁面（Releases）](https://github.com/samsonchen/simple-ars/releases)。
+2. 找到最新一個名為「Simple-ARS Console」的版本，下載 `simple-ars-console-X.Y.Z.zip`（X.Y.Z 是版本號碼）。
+
+## 2. 解壓縮
+
+- Windows：在 zip 檔上按右鍵，選「解壓縮全部」（Extract All），再按「解壓縮」。請先解壓縮，不要直接在 zip 檔裡面點兩下開檔案。
+- Windows：資料夾請不要放在 OneDrive 會同步的地方，例如可以放在 `C:\simple-ars-console`。
+- macOS：在 zip 檔上點兩下，旁邊會出現一個資料夾。
+
+資料夾裡有兩個啟動檔、這份快速入門，以及一個名為 `app` 的資料夾。
+
+## 3. 啟動主控台
+
+Windows：
+
+1. 在「Start Simple-ARS Console.bat」上點兩下。
+2. 第一次可能會出現 SmartScreen 的「Windows 已保護您的電腦」。按「其他資訊」，再按「仍要執行」。
+
+macOS：
+
+1. 第一次請在「Start Simple-ARS Console.command」上按右鍵，選「打開」，再按一次「打開」。
+2. 如果 macOS 還是不讓它執行，請打開「系統設定」→「隱私權與安全性」，往下捲，按「強制打開」。
+3. 之後點兩下就可以了。
+
+會出現一個顯示文字的視窗。第一次啟動會為你的使用者帳號安裝 uv、Python 和套件，需要連上網路，大約要幾分鐘。之後每次啟動只要幾秒鐘。
+
+準備好後，瀏覽器會打開主控台的頁面。如果你關掉了瀏覽器分頁，再啟動一次啟動檔，就會打開正在執行的主控台頁面。
+
+上課時請保持這個視窗開啟。關閉視窗即可結束主控台。
+
+## 4. 學生透過網路加入
+
+學生透過 Cloudflare 的 `cloudflared` 加入。如果你的電腦還沒有它，「上課」分頁會出現「下載 cloudflared」按鈕，按一次即可。也可以自己安裝：
+
+- Windows：`winget install --id Cloudflare.cloudflared`
+- macOS：`brew install cloudflared`
+
+如果學生和你的電腦在同一個 Wi-Fi，也可以到「設定」→「學生如何加入」選「只限相同 Wi-Fi」。
+
+## 5. AI（可不用）
+
+有 AI 的話，主控台可以幫你寫題組、把文字雲的答案分組，以及檢查來賓的名字。安裝下面其中一個並登入一次，再到「AI 出題」分頁按「重新檢查」：
+
+- [Claude Code](https://claude.com/product/claude-code)（建議）。出題時也能讀圖片和 PDF。
+- Google 的 [Antigravity](https://antigravity.google)。
+- Anthropic 或 OpenAI 相容服務的 API 金鑰：到「設定」→「AI API 設定」填入。
+
+沒有 AI，其他功能都能用：自己製作和編輯題組、匯入題目檔、帶領上課。文字雲會照學生輸入的樣子顯示答案，來賓名字也照輸入的樣子顯示。
+
+## 6. 你的題組和結果
+
+題組、結果和設定都存在你的使用者資料夾，不在主控台的資料夾裡：
+
+- Windows：`%APPDATA%\simple-ars-console`
+- macOS：`~/Library/Application Support/simple-ars-console`
+
+## 7. 更新
+
+有新版本時，主控台會告訴你。更新的方法：
+
+1. 結束主控台（關閉它的視窗）。
+2. 從發行頁面下載新版的 zip 檔並解壓縮。
+3. 刪掉舊的資料夾，改用新的資料夾。
+
+你的題組和結果都會保留。新版本第一次啟動會稍微久一點。

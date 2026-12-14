@@ -118,3 +118,30 @@ def test_binary_without_version_gives_hint(tmp_path, monkeypatch):
 def test_manual_hint():
     assert "winget install --id Cloudflare.cloudflared" in cloudflared.manual_hint("win32")
     assert "brew install cloudflared" in cloudflared.manual_hint("darwin")
+
+
+@POSIX
+def test_truncated_tgz_gives_hint(tmp_path, monkeypatch):
+    _as(monkeypatch, "darwin", "arm64")
+    body = _tgz([("cloudflared", SCRIPT * 200)])
+    cut = body[: len(body) // 2]
+    with pytest.raises(cloudflared.CloudflaredError) as e:
+        cloudflared.download(tmp_path, client=_client(lambda req: httpx.Response(200, content=cut)))
+    assert "brew install cloudflared" in str(e.value)
+    assert list((tmp_path / "bin").iterdir()) == []
+
+
+@POSIX
+def test_size_mismatch_refused(tmp_path, monkeypatch):
+    _as(monkeypatch, "linux", "x86_64")
+    client = _client(lambda req: httpx.Response(
+        200, content=SCRIPT, headers={"content-length": str(len(SCRIPT) + 50)}))
+    with pytest.raises(cloudflared.CloudflaredError) as e:
+        cloudflared.download(tmp_path, client=client)
+    assert "developers.cloudflare.com" in str(e.value)
+    assert list((tmp_path / "bin").iterdir()) == []
+
+
+def test_windows_temp_file_ends_in_exe():
+    assert cloudflared._part_suffix("win32").endswith(".exe")
+    assert not cloudflared._part_suffix("linux").endswith(".exe")

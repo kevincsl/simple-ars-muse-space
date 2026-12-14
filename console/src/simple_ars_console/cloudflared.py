@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import zlib
 from pathlib import Path
 
 import httpx
@@ -63,6 +64,11 @@ def download_url(platform_name: str, machine: str) -> str:
     return BASE_URL + asset
 
 
+def _part_suffix(platform_name: str) -> str:
+    # CreateProcess only runs files that end in .exe
+    return ".part.exe" if platform_name == "win32" else ".part"
+
+
 def _extract_tgz(archive: Path, target: Path) -> None:
     """Write the archive's single `cloudflared` file to target; refuse anything else."""
     with tarfile.open(archive, "r:gz") as tar:
@@ -92,7 +98,7 @@ def download(data: Path, progress=None, client: httpx.Client | None = None) -> P
     tmp_paths: list[Path] = []
 
     def temp() -> Path:
-        fd, name = tempfile.mkstemp(dir=bin_dir, prefix=".cloudflared-", suffix=".part")
+        fd, name = tempfile.mkstemp(dir=bin_dir, prefix=".cloudflared-", suffix=_part_suffix(plat))
         os.close(fd)
         tmp_paths.append(Path(name))
         return Path(name)
@@ -109,6 +115,8 @@ def download(data: Path, progress=None, client: httpx.Client | None = None) -> P
                     done += len(chunk)
                     if progress:
                         progress(done, total)
+            if total is not None and done != total:
+                raise CloudflaredError("The download ended early.")
         ready = raw
         if url.endswith(".tgz"):
             ready = temp()
@@ -126,7 +134,8 @@ def download(data: Path, progress=None, client: httpx.Client | None = None) -> P
         return final
     except CloudflaredError as e:
         raise CloudflaredError(f"{e} {manual_hint(plat)}") from e
-    except (httpx.HTTPError, OSError, tarfile.TarError, subprocess.SubprocessError) as e:
+    except (httpx.HTTPError, OSError, EOFError, zlib.error, tarfile.TarError,
+            subprocess.SubprocessError) as e:
         raise CloudflaredError(f"Could not get cloudflared ({e}). {manual_hint(plat)}") from e
     finally:
         for p in tmp_paths:

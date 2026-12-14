@@ -383,6 +383,23 @@ Add `answer:` to a choice question and it has a correct answer. Start from `ques
 - **Points.** If any question in the file has an `answer:`, points are correct answers only. Ties go to the lower total time over the correct answers, then to the guest who answered more. Text questions and choice questions without `answer:` never score. A file with no `answer:` keeps the old rule: one point per answered question. The scoreboard works as described under "Party games" below, but anonymous quiz files have no scoreboard; the result is on each phone and in the files.
 - **Files.** `answers.csv` has a trailing `correct` column (`yes` or `no`; blank for questions without an answer). `scores.csv` has a `correct` column after `answered`.
 
+#### Select all that apply
+
+A choice question can let each guest tick every option that applies. Write more than one answer, `answer: [1, 3]` (numbers or exact option texts), or write `select: many` (with or without `answer:`; without it, it is a plain poll):
+
+```yaml
+  - id: keep-clear
+    type: choice
+    title: "Which of these must never be blocked?"
+    options: ["Fire exits", "Fire extinguishers", "The printer", "Alarm buttons"]
+    answer: [1, 2, 4]
+```
+
+- **On phones.** "Select all that apply" shows above the options. Guests tick one or more boxes and press [Send vote]; the vote cannot be changed after that.
+- **On the projector.** The same line shows under the title. Each bar is the share of the people who answered that ticked that option, so the bars can add up to more than 100%. The count is the number of people who answered. After Stop every correct option is green.
+- **Points.** A point only for exactly the right set: a missing or an extra tick scores nothing.
+- **Files.** In `answers.csv` the `answer` column lists the ticked options joined with `; ` and `option` their numbers, such as `1;3`.
+
 ### Pictures
 
 A choice or text question can have a picture, and options can be pictures (`image:`; see the [question-file reference](https://samsonchen.github.io/simple-ars/question-file.html#pictures) and `questions/sample-pictures.yaml`).

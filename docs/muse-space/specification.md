@@ -17,7 +17,7 @@ shape used between space actions and the relay. It is **not** a
 teacher-facing file format: question-set import/export is the native
 simple-ars format — **plain YAML, or a zip bundle in exactly the
 upstream layout when the set has pictures/a logo** (see "YAML and zip
-bundle import/export" below; engine: simple-ars **1.7.1**). There is
+bundle import/export" below; engine: simple-ars **1.7.2**). There is
 no JSON import/export and no Muse manifest inside the bundle.
 
 ```json
@@ -328,7 +328,7 @@ UI behavior contract:
 - Main page header/footer shows the core engine version live
   from the relay (`GET /version` → `{version}`, sourced from the
   venv `simple-ars --version`; never hard-coded), e.g. zh-TW
-  「Simple-ARS 核心版本 1.7.1」 / en "Simple-ARS core 1.7.1".
+  「Simple-ARS 核心版本 1.7.2」 / en "Simple-ARS core 1.7.2".
   Relay unreachable → hide it or show unknown, never break the page.
 - Starting panel (session starting, links not yet published): show
   a permission hint, because free Pinggy tunnels get a new
@@ -502,7 +502,7 @@ URLs** and the `link_gate` diagnosis above (summary fields: `ok`,
 echo_status/echo_ok/elapsed_ms/error; also logged per check in
 `tunnel/session.log` plus a `LINK_GATE_JSON` summary line; host only —
 never the join code or presenter key; failed attempts' link lines
-are buffered and never reach the log). The same verification applies
+are buffered and never reach the log; since 1.7.2 that includes the engine's `READY_JSON` line, which carries the presenter key). The same verification applies
 to Pinggy Pro HTTPS URLs and to Cloudflare named-tunnel hostnames
 (`ARS_TUNNEL=auto` prefers a configured `~/.cloudflared/simple-ars.yml`;
 see `reference/cf_tunnel.py` for the VM plumbing cloudflared needs). `link_gate` is carried into the running

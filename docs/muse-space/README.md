@@ -6,7 +6,7 @@ laptop server, no Cloudflare account, and no external AI API key.
 
 A teacher opens one Muse space to:
 
-- **Create question sets** with full simple-ars 1.7.1 coverage: choice /
+- **Create question sets** with full simple-ars 1.7.2 coverage: choice /
   text / scoreboard questions, subtitles, fixed join code, language
   (`en` / `zh-TW` / `bilingual`), named or anonymous audience, theme
   colors, font and logo, `hide_results`, AI `sort_answers`, timed /
@@ -124,7 +124,7 @@ behind each choice.
   hooks, and fullstack spaces with localhost HTTP access from space
   actions. The build procedure verifies each assumption before relying on
   it.
-- simple-ars **1.7.1** (presenter page on a phone held sideways, Presenter Remote QR, math formulas, picture questions/options, zip
+- simple-ars **1.7.2** (presenter page on a phone held sideways, Presenter Remote QR, math formulas, picture questions/options, zip
   bundles, healthz+echo self-test contract; on top of the 1.2+ `--ai openai` provider and the 1.2.1
   localhost proxy fix). Install from the git clone
   (`pip install -e ./simple-ars`). simple-ars is not on PyPI;

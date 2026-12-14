@@ -34,7 +34,7 @@ and re-verify each assumption with the checklists in
   spawning, sheet sync, vote injection) was removed. What remains —
   healthz, tunnel endpoints, AI endpoints, `build_yaml`, plus the
   1.5.0 math/picture/zip-bundle/asset-store surface — is exactly
-  the documented system. Engine target is simple-ars **1.7.1**
+  the documented system. Engine target is simple-ars **1.7.2**
   (simple-ars is not on PyPI; always install from the git clone,
   never `pip install simple-ars`; deps include
   `latex2mathml`/`Pillow`). The Pinggy Pro HTTPS link gate path is

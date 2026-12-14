@@ -61,10 +61,10 @@ cd ~/workspace/ars-muse-space
 git clone https://github.com/samsonchen/simple-ars
 python3 -m venv venv
 ./venv/bin/pip install -e ./simple-ars weasyprint
-./venv/bin/simple-ars --version   # expect 1.7.1
+./venv/bin/simple-ars --version   # expect 1.7.2
 ```
 
-simple-ars must be **1.7.1** (presenter page on a phone held sideways, Presenter Remote QR, math formulas, picture
+simple-ars must be **1.7.2** (presenter page on a phone held sideways, Presenter Remote QR, math formulas, picture
 questions/options, zip bundles, healthz+echo self-test contract; includes the 1.2+ `--ai openai`
 provider and the 1.2.1 localhost proxy fix). Install from the git
 clone as above. simple-ars is not on PyPI; always install from the
@@ -599,7 +599,7 @@ on 2026-12-11/12. Treat the pieces as follows:
   scrape audience-page markup), and `simple-ars-report`. If log
   wording, flags, schema, or bundle layout change, update the
   parser/launcher/relay and re-run Stage 7. Pin the tested version
-  (1.7.1) in your report to the teacher.
+  (1.7.2) in your report to the teacher.
 - **When something breaks after a platform upgrade**, check in
   this order: healthz endpoints → hook enablement/logs → relay
   status files → `tunnel/session.log` → space action errors. Most

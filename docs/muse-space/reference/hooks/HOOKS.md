@@ -279,7 +279,7 @@ Worker prompt:
 > `/etc/systemd/system/`, run `systemctl daemon-reload` and
 > `systemctl enable --now` for each, then verify both healthz
 > endpoints return ok. If the venv or simple-ars install is also
-> missing, reinstall simple-ars **1.7.1** from
+> missing, reinstall simple-ars **1.7.2** from
 > `<WORKDIR>/simple-ars` (git clone; simple-ars is not on PyPI —
 > never `pip install simple-ars`) into `<WORKDIR>/venv`, including its
 > `latex2mathml`/`Pillow` dependencies and `weasyprint`. Report what you found and

@@ -248,6 +248,13 @@ class CloudflareTunnel:
             return self.proc.wait(timeout=timeout)
         finally:
             for s in self.servers:
+                # shutdown first: close() alone does not wake a thread
+                # blocked in accept(), so the port stays bound and a
+                # tunnel rebuild dies with "Address already in use".
+                try:
+                    s.shutdown(socket.SHUT_RDWR)
+                except Exception:
+                    pass
                 try:
                     s.close()
                 except Exception:

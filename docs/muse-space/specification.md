@@ -396,25 +396,20 @@ UI behavior contract:
   card stalls the start until it times out, in every mode.
   - Free Pinggy (`"pinggy"`): a new host:port each session, so
     Muse network permission is asked again. Wording (zh-TW):
-    「若出現 Muse 權限卡，請核准（有『一律允許』或較寬範圍時請選它）——免費 Pinggy tunnel 每次 host:port 都不同，未核准前課程無法開始。開課時也會檢查 simple-ars 新版本（raw.githubusercontent.com），若出現權限卡請選『一律允許』，之後就不會再問。」
+    「若出現 Muse 權限卡，請核准（有『一律允許』或較寬範圍時請選它）——免費 Pinggy tunnel 每次 host:port 都不同，未核准前課程無法開始。」
     Wording (en): "If a Muse permission card appears, please
     approve it (choose 'always allow' or the widest scope offered)
     — free Pinggy tunnels get a new host:port each session, and the
-    class cannot start until you approve. Starting a class also
-    checks for a new simple-ars version (raw.githubusercontent.com);
-    if a permission card appears for it, choose 'always allow' and
-    it will not ask again."
+    class cannot start until you approve."
   - Fixed address (`"pinggy-pro"` / `"cloudflare"`): approve once
     with "always allow"; the fixed address won't ask again.
     Wording (zh-TW, Cloudflare):
-    「若出現 Muse 權限卡，請核准並選『一律允許』或較寬範圍——本場次使用固定網址 <tunnel_hostname>（Cloudflare tunnel），授權一次後之後開課不再跳卡。開課時也會檢查 simple-ars 新版本（raw.githubusercontent.com），若出現權限卡請選『一律允許』。」
+    「若出現 Muse 權限卡，請核准並選『一律允許』或較寬範圍——本場次使用固定網址 <tunnel_hostname>（Cloudflare tunnel），授權一次後之後開課不再跳卡。」
     Wording (en, Cloudflare): "If a Muse permission card appears,
     please approve it and choose 'always allow' or the widest scope
     offered — this class uses the fixed address <tunnel_hostname>
     (Cloudflare tunnel), so after one approval later classes won't
-    ask again. Starting a class also checks for a new simple-ars
-    version (raw.githubusercontent.com); if a permission card
-    appears for it, choose 'always allow'."
+    ask again."
     Pinggy Pro wording is the same with "Pinggy Pro" and no
     hostname: zh-TW 「本場次使用 Pinggy Pro 固定網址，授權一次後之後開課不再跳卡」/ en "this class uses a fixed Pinggy Pro
     address, so after one approval later classes won't ask again".
@@ -425,10 +420,11 @@ UI behavior contract:
     (full sentences otherwise identical, zh-TW and en in step).
   The space cannot read Muse's permission grants, so this hint
   cannot be hidden conditionally; it lives only in the starting
-  panel. The engine's update check is silent when GitHub is
-  unreachable and never blocks the class; when a newer version is
-  found the launcher records `update_available` in status and the
-  running panel may note it (never update mid-class).
+  panel. The engine's start-up update check is **disabled** in
+  Muse (`SIMPLE_ARS_NO_UPDATE_CHECK=1` in the launcher): its
+  raw.githubusercontent.com fetch raises a permission card offering
+  only task-scoped Allow/Deny, so it re-asked on every class start.
+  No update notice is shown; teachers update when told.
 - Running panel: a prominent **Open presenter page** button (new
   tab), AI-ready indicator, elapsed session time since `startedAt`
   (whole minutes/seconds, never fractional seconds), and stop
@@ -496,7 +492,7 @@ Unauthenticated, loopback only. Errors: `{error: "..."}` with
 | `GET /version` | space | → `{version}` — installed simple-ars version from the venv package metadata (equals `venv/bin/simple-ars --version`, cached after first success; `"unknown"` on any failure, never an error) |
 | `POST /tunnel/request` | space | `{title, subtitle?, code?, language?, audience?, math?, nameCheck?, theme?, questions: [...]}` (absent `nameCheck` = space default `false`; tunnel YAML writes `name_check` explicitly for named, omits for anonymous) (theme/questions may carry `logo`/`image`/`optionImages` asset refs) → `{ok: true, state: "starting"}` or `{ok: false, error}`. Renders `tunnel/questions.yaml` (stem `questions`), materializes pictures/logo to `tunnel/figures/questions/` + `tunnel/logos/` (previous session's cleared first; missing asset file = error, no session started), writes `request.json`, `status.json` |
 | `POST /tunnel/stop` | space | → `{ok: true, state: "stopping"}`. Writes request + status |
-| `GET /tunnel/status` | space | → contents of `status.json`, or `{state: "idle"}`; when running and the launcher recorded `tunnel/update-available.json` (engine `UPDATE_AVAILABLE_JSON` marker, which can land after links publish), relay merges `update_available: {current, latest}` |
+| `GET /tunnel/status` | space | → contents of `status.json`, or `{state: "idle"}` |
 | `POST /tunnel/status` | worker | Any status object → stored verbatim to `status.json`, `{ok: true}` |
 | `POST /yaml/export` | space | Set payload (same shape as `/tunnel/request`, incl. `math`/asset refs) → `{yaml}` (picture paths as `figures/<stem>/...` text only); 400 `{error}` on no questions / invalid field / missing asset. No auto-appended scoreboard (see §1) |
 | `POST /yaml/import` | space | `{yaml, assets?}` → `{set, warnings}` (internal camelCase shape incl. `math`, `image`, `optionImages`, `theme.logo`); `assets: [{path, asset_ref}]` resolves picture/logo paths. Plain YAML referencing pictures with no `assets` entry → 400 naming every missing picture and directing the teacher to the zip bundle; other invalid YAML/values → 400, no partial import |
@@ -605,6 +601,28 @@ diagnostics. (The engine with `--public-url` also background-checks
 and warns on the presenter screen — `tunnel_status: no_post`,
 "Public URL may not pass votes" — warning only; the launcher gate
 above is what withholds links.)
+**Launcher start rules (normative, Samson 2026-12-15):**
+1. **Start engine and tunnel in parallel whenever the public URL is
+   known before the tunnel registers** — Cloudflare named tunnel has a fixed hostname (Pinggy Pro parallel start is not implemented — its subdomain is not known to the launcher; it keeps tunnel-then-engine order), so start the tunnel, then start the engine with
+   `--public-url https://<hostname>` a few seconds later
+   (delayed parallel, ~8 s) and let it boot while cloudflared
+   registers. The delay matters: the engine's own `--public-url`
+   self-test checks for only 30 s after engine start, once; an
+   engine started at t=0 against a 10–30 s registration can leave a
+   false "Public URL not reachable" warning on the presenter screen
+   all class even though the link gate passed. registration
+   through the Muse VM egress proxy takes ~10–30 s and is the slow
+   part (measured: ~55 s sequential → ~25 s parallel). Free Pinggy
+   does **not** benefit: its URL is only known after the tunnel
+   starts and the engine needs it for `--public-url` (presenter QR /
+   audience links), so free Pinggy keeps tunnel-then-engine order.
+2. **No engine version check, in every tunnel mode.** The launcher
+   always sets `SIMPLE_ARS_NO_UPDATE_CHECK=1` (or passes
+   `--no-update-check`) when starting the core. The check fetches
+   raw.githubusercontent.com, which in Muse raises a permission
+   card offering only task-scoped Allow/Deny — no "always allow" —
+   so it re-asked and stalled every class start. No update notice
+   is shown in the space; teachers update when told.
 `expires_at` is internal diagnostics only (for a free tunnel, `started_at + 3600`; omit or ignore it for Pinggy Pro and Cloudflare named tunnels) and must never be displayed as a countdown. `code` may remain in this internal status file for diagnostics, but the space `tunnelstatus` action must strip it (and any audience QR data — the `presenter_qr_url`
 link is not covered by that rule and must be returned) before
 returning status to the UI; `presenter_url`, `presenter_qr_url` and `audience_url` are returned

@@ -823,7 +823,6 @@ def parse_yaml_set(text, assets=None, *, name_check_default=True):
              "theme": theme, "questions": questions}, warnings)
 
 
-
 def samples_add(language="zh-TW", existing_titles=()):
     """Sample question sets of one language from the cloned repo.
 
@@ -1411,22 +1410,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"version": engine_version(), **tunnel_info()})
             if self.path == "/tunnel/status":
                 status = _read("status.json") or {"state": "idle"}
-                # The engine's update check runs in the background and
-                # its UPDATE_AVAILABLE_JSON marker can arrive after the
-                # running status was posted; the launcher records it in
-                # tunnel/update-available.json (cleared at each start).
-                # Merge it here so the space sees it whenever it lands.
-                # Silence means up-to-date OR check blocked — the space
-                # starting-panel hint covers the permission card.
-                if (status.get("state") == "running"
-                        and not status.get("update_available")):
-                    found = _read("update-available.json")
-                    if (isinstance(found, dict)
-                            and isinstance(found.get("current"), str)
-                            and isinstance(found.get("latest"), str)):
-                        status = {**status, "update_available": {
-                            "current": found["current"],
-                            "latest": found["latest"]}}
                 return self._send(200, {**tunnel_info(), **status})
             if self.path == "/ai/status":
                 status = _read("ai-status.json") or {"state": "idle"}

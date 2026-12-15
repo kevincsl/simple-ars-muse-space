@@ -6,14 +6,10 @@ Run by a Muse worker (has egress-proxy env) when the space writes a
 tunnel request via the relay. Reports state back through the relay's
 /tunnel/status so the space can direct the teacher to the presenter page.
 
-The engine's start-up update check (simple-ars 1.6.0+, marker
-UPDATE_AVAILABLE_JSON, host raw.githubusercontent.com) is left ON:
-when the marker is seen in the session log it is recorded as
-status update_available {current, latest} (the launcher also writes
-tunnel/update-available.json, which the relay merges into a running
-status if the marker lands after links were published). Silence is
-ambiguous — up to date or check blocked — so the space starting
-panel always hints at the permission card; never update mid-class.
+The engine's start-up update check is DISABLED by the launcher
+(SIMPLE_ARS_NO_UPDATE_CHECK=1, Samson 2026-12-15): its
+raw.githubusercontent.com fetch raises a task-scoped-only permission
+card on every class start in Muse. No update notice is shown.
 
 Links are published only after the launcher's tunnel link gate passes
 ("Link gate: OK" in the session log): GET /api/healthz + POST /api/echo
@@ -75,22 +71,6 @@ def _parse_link_gate(text):
     except Exception:
         return None
 
-
-def _parse_update_available(text):
-    """Last UPDATE_AVAILABLE_JSON {current, latest} from the session
-    log, or None. The engine prints it only when a newer release is
-    found and GitHub was reachable; absence proves nothing."""
-    found = re.findall(r"UPDATE_AVAILABLE_JSON (\{.*\})", text)
-    if not found:
-        return None
-    try:
-        data = json.loads(found[-1])
-    except Exception:
-        return None
-    if (isinstance(data, dict) and isinstance(data.get("current"), str)
-            and isinstance(data.get("latest"), str)):
-        return {"current": data["current"], "latest": data["latest"]}
-    return None
 
 
 def _redact(text):
@@ -198,7 +178,6 @@ def start(yaml_path, title):
     deadline = time.time() + 240
     info = {}
     link_gate = None
-    update_available = None
     while time.time() < deadline:
         # A Stop pressed while starting rewrites request.json; honor it
         # instead of publishing links for a class the teacher cancelled.
@@ -225,7 +204,6 @@ def start(yaml_path, title):
         if "AI grouping ready" in text:
             info["ai_ready"] = True
         link_gate = _parse_link_gate(text) or link_gate
-        update_available = _parse_update_available(text) or update_available
         if "Link gate: FAILED" in text:
             # Links were never published; clean up the launcher (it exits
             # on its own, this just guarantees no orphan session) and
@@ -233,8 +211,6 @@ def start(yaml_path, title):
             kill_existing()
             mode = (link_gate or {}).get("mode", "none")
             post_status({"state": "error", "title": title,
-                         **({"update_available": update_available}
-                            if update_available else {}),
                          "error": (f"連結把關失敗（mode={mode}），"
                                    "未發布連結，請再試一次。/ Tunnel "
                                    "link gate (healthz+echo) failed "
@@ -250,8 +226,6 @@ def start(yaml_path, title):
             break
         if "did not produce a URL" in text or "problems above" in text:
             post_status({"state": "error", "title": title,
-                         **({"update_available": update_available}
-                            if update_available else {}),
                          "error": "tunnel launch failed",
                          "link_gate": link_gate,
                          "log_tail": _redact(text[-800:])})
@@ -264,16 +238,10 @@ def start(yaml_path, title):
         text = LOG.read_text(errors="replace") if LOG.exists() else ""
         kill_existing()
         post_status({"state": "error", "title": title,
-                     **({"update_available": update_available}
-                        if update_available else {}),
                      "error": "tunnel launch timed out",
                      "link_gate": _parse_link_gate(text) or link_gate,
                      "log_tail": _redact(text[-800:])})
         return 1
-    # One last look: the update marker may have landed after the loop.
-    if LOG.exists():
-        update_available = (_parse_update_available(
-            LOG.read_text(errors="replace")) or update_available)
     # Public Presenter Remote QR page (1.7.0): presenter link with
     # /present changed to /present/qr — teacher scans it with a phone
     # to get the presenter page; the QR page keeps the key out of the
@@ -300,8 +268,6 @@ def start(yaml_path, title):
               "started_at": time.time(), **info}
     if link_gate:
         status["link_gate"] = link_gate
-    if update_available:
-        status["update_available"] = update_available
     # expires_at is internal diagnostics for the free Pinggy tunnel
     # only; Pinggy Pro has no fixed expiry, and it is never displayed.
     if not (Path.home() / ".config" / "pinggy" / "token").exists():

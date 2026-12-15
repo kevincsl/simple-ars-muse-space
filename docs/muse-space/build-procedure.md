@@ -363,8 +363,21 @@ unverified rather than substituting a local-only check silently.
    buttons stay for retry, and retrying after restoring it adds
    it. Use the party sample (named) for the session tests below;
    step 9 deletes all samples again before handover.
+**Launcher rules (Samson, 2026-12-15):** (1) Delayed-parallel
+start when the public URL is known upfront (Cloudflare named
+tunnel fixed hostname; Pinggy Pro parallel start is not
+implemented): start the tunnel, then the engine ~8 s later with
+`--public-url https://<hostname>`, so it boots while the tunnel
+registers through the egress proxy (~10–30 s) without expiring the
+engine's own 30 s `--public-url` self-test window (a false
+"Public URL not reachable" presenter warning otherwise). Free
+Pinggy cannot: its URL exists only after the tunnel starts and the
+engine needs it for `--public-url`, so it stays tunnel-then-engine.
+(2) No engine version check in any tunnel mode: the launcher
+always sets `SIMPLE_ARS_NO_UPDATE_CHECK=1`.
+
 1. **Tunnel start + link gate pass**: from the space, start the
-   party sample (named, added through the welcome card). Expect `running` in ~25–60 s (link gate budget ~90 s
+   party sample (named, added through the welcome card). Expect `running` in ~25–60 s (free Pinggy; a Cloudflare named tunnel is faster but edge registration through the VM egress proxy still takes ~10–30 s, so do not promise ~5 s — the launcher starts the engine in parallel with cloudflared registration since the hostname is known upfront; link gate budget ~90 s
    worst case) with a presenter-page button and `ai_ready: true`,
    with no audience QR/join code in the space panel (presenter phone
    QR link shown) and clickable
@@ -499,9 +512,11 @@ could only be verified partially (e.g. phone join).
 
 ## Updating simple-ars in Muse
 
-When the space reports a newer simple-ars version (the engine's
-start-up update check), update between classes — **never during a
-class**:
+The engine's start-up update check is disabled in Muse (its
+raw.githubusercontent.com fetch raises a task-scoped-only permission
+card on every class start), so no update notice appears. When a new
+simple-ars version is announced, update between classes — **never
+during a class**:
 
 ```bash
 git -C simple-ars pull
@@ -512,8 +527,8 @@ sudo systemctl restart ars-relay  # GET /version caches the version
 
 The reinstall matters: an editable install records the version (and
 dependencies) at install time, so after a plain `git pull` the
-engine still reports the old version, the update notice keeps
-coming back, and new dependencies are missing. If the update
+engine still reports the old version and new dependencies are
+missing. If the update
 changes question-file format or behavior, re-run the Stage 7 test
 checklist before the next class.
 

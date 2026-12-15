@@ -40,7 +40,8 @@ nonce -> 200 {"nonce": <same>} (proves POST bodies — votes — pass through
 unchanged; some proxies pass GET but block/rewrite POST). No audience-page
 scraping: page wording/markup may change any release. Failures retry a
 few times (engine/tunnel warmup), then the whole tunnel+engine is
-rebuilt, up to LINK_GATE_MAX_TUNNELS attempts within LINK_GATE_BUDGET_S.
+rebuilt, up to LINK_GATE_MAX_TUNNELS attempts within
+LINK_GATE_BUDGET_S.
 Diagnosis modes: "ok" (both pass), "no_post" (healthz ok, echo fails —
 votes may not get through), "none" (no usable answer). Older engines
 (<=1.5.0) 404 on /api/healthz; then fall back to GET /healthz plain "ok"
@@ -58,20 +59,13 @@ Note: rebuilding restarts the engine, which creates a fresh runs/<ts>/
 folder per attempt; only the final, published attempt's folder is the
 session's results (stop/report packaging already picks the newest).
 
-Update check (simple-ars 1.6.0+, decisions Q47): the engine checks
-once at start, in the background, whether a newer release exists by
-fetching https://raw.githubusercontent.com/samsonchen/simple-ars/main/pyproject.toml
-(host raw.githubusercontent.com, 3 s timeout, silent on any failure,
-never updates anything). This launcher deliberately does NOT pass
---no-update-check and clears SIMPLE_ARS_NO_UPDATE_CHECK, so the check
-runs: in Muse the new host may raise one permission card — the space
-starting panel tells the teacher to choose "always allow" for it.
-When a newer release exists the engine prints
-UPDATE_AVAILABLE_JSON {"current": ..., "latest": ...}; EngineRun
-records that to tunnel/update-available.json (cleared at each launch)
-for tunnel_session/relay to surface as status update_available, and
-the line also stays in the session log. Silence is ambiguous (up to
-date vs blocked), so nothing is recorded then.
+Update check: DISABLED in Muse (Samson, 2026-12-15). The engine's
+start-up check fetches raw.githubusercontent.com, and in Muse that
+raises a permission card offering only task-scoped Allow/Deny — no
+"always allow" — so it re-asked on every class start and stalled it.
+The launcher sets SIMPLE_ARS_NO_UPDATE_CHECK=1; there is no update
+notice in the space. Teachers update when told (build-procedure
+"Updating simple-ars in Muse").
 
 Usage:
   launch_tunnel.py --check [questions.yaml]   # verify only, opens nothing
@@ -86,7 +80,6 @@ ROOT = Path(__file__).resolve().parent
 ENGINE_PORT = int(os.environ.get("ENGINE_PORT", "8000"))
 BRIDGE_PORT = int(os.environ.get("BRIDGE_PORT", os.environ.get("MUSE_AI_BRIDGE_PORT", "8200")))
 DEFAULT_YAML = ROOT / "questions" / "sample.yaml"
-UPDATE_AVAILABLE_FILE = ROOT / "tunnel" / "update-available.json"
 
 # --- tunnel link gate tuning (bounded added startup time) ---
 LINK_GATE_MAX_TUNNELS = 3        # total tunnel+engine builds, first included
@@ -95,6 +88,7 @@ LINK_GATE_FETCH_TIMEOUT = 15.0   # seconds per check (healthz + echo);
                                  # POSTs through egress proxy + Pinggy
                                  # are slow/flaky (observed 0.3->6s+)
 LINK_GATE_BUDGET_S = 90.0        # overall link gate/rebuild budget
+ENGINE_PARALLEL_DELAY_S = 8.0   # delayed-parallel engine start (see main)
 # Hold back every key-bearing line until the link gate passes —
 # including 1.7.0's Presenter Remote QR line (key in the URL).
 LINK_LINE = re.compile(r"^(Presenter:|Presenter Remote:|Presenter Remote QR:|Audience:|Code:|READY_JSON )")
@@ -118,10 +112,10 @@ def fixed_env() -> dict:
     env["SIMPLE_ARS_AI_BASE_URL"] = f"http://127.0.0.1:{BRIDGE_PORT}/v1"
     env["SIMPLE_ARS_AI_MODEL"] = "muse"
     env["SIMPLE_ARS_AI_TIMEOUT"] = "300"
-    # Keep the engine's update check ON (see module docstring): the
-    # teacher should get the raw.githubusercontent.com permission
-    # card once and always-allow it, and learn about new releases.
-    env.pop("SIMPLE_ARS_NO_UPDATE_CHECK", None)
+    # Update check OFF (see module docstring): its
+    # raw.githubusercontent.com fetch raises a task-scoped-only
+    # permission card on every class start in Muse.
+    env["SIMPLE_ARS_NO_UPDATE_CHECK"] = "1"
     return env
 
 def port_free(port: int) -> bool:
@@ -160,9 +154,9 @@ def check(yaml_path: Path) -> int:
         print(f"cloudflare named tunnel: unavailable ({e})")
     print("engine command would be:")
     print("  " + " ".join(engine_cmd(yaml_path, "https://<pinggy-url>")))
-    print("update check: ON (engine fetches raw.githubusercontent.com "
-          "at start; marker UPDATE_AVAILABLE_JSON if a newer release "
-          "exists, silent otherwise)")
+    print("update check: OFF (SIMPLE_ARS_NO_UPDATE_CHECK=1; its "
+          "raw.githubusercontent.com fetch would raise a permission "
+          "card on every class start in Muse)")
     print(f"link gate: GET /api/healthz + POST /api/echo through the public "
           f"tunnel URL before links are published (up to "
           f"{LINK_GATE_MAX_TUNNELS} tunnel attempts, {LINK_GATE_BUDGET_S:.0f}s budget)")
@@ -414,9 +408,6 @@ class EngineRun:
 
     def _read(self):
         for line in self.proc.stdout:
-            marker = re.match(r"UPDATE_AVAILABLE_JSON (\{.*\})", line)
-            if marker:
-                self._record_update_available(marker.group(1))
             m = re.match(r"Audience:\s+(https?://\S+)", line)
             if m:
                 self.audience_url = m.group(1)
@@ -426,26 +417,6 @@ class EngineRun:
                 else:
                     print(line, end="", flush=True)
 
-    @staticmethod
-    def _record_update_available(raw_json: str) -> None:
-        """Persist the engine's update marker for tunnel_session/relay.
-        It can arrive after links are published (background check), so
-        the relay merges this file into the running status. The marker
-        line itself also streams to the session log unchanged."""
-        try:
-            data = json.loads(raw_json)
-            if not (isinstance(data, dict)
-                    and isinstance(data.get("current"), str)
-                    and isinstance(data.get("latest"), str)):
-                return
-            UPDATE_AVAILABLE_FILE.parent.mkdir(parents=True, exist_ok=True)
-            tmp = UPDATE_AVAILABLE_FILE.with_suffix(".json.tmp")
-            tmp.write_text(json.dumps(
-                {"current": data["current"], "latest": data["latest"],
-                 "seen_at": time.time()}), encoding="utf-8")
-            tmp.rename(UPDATE_AVAILABLE_FILE)
-        except Exception:
-            pass  # a failed record must never disturb the class
 
     def publish(self):
         with self._lock:
@@ -524,7 +495,6 @@ def main() -> int:
     if check(yaml_path) != 0:
         return 1
     env = fixed_env()
-    UPDATE_AVAILABLE_FILE.unlink(missing_ok=True)  # stale marker, prior class
     attempts: list = []
     deadline = time.time() + LINK_GATE_BUDGET_S
     tunnel = None
@@ -536,8 +506,51 @@ def main() -> int:
                 print("Link gate: budget exhausted, not rebuilding tunnel",
                       flush=True)
                 break
+            # Cloudflare hostname is known before the tunnel registers,
+            # so start the engine first and let it boot while cloudflared
+            # registers (the slow part through the egress proxy). Pinggy
+            # URLs are only known after the tunnel starts, so Pinggy
+            # keeps the sequential order. Engine is reused across tunnel
+            # rebuild attempts.
+            # Delayed parallel: tunnel starts in a thread; engine
+            # starts ENGINE_PARALLEL_DELAY_S later. The engine's own
+            # --public-url self-test only checks for 30 s after engine
+            # start, once; starting the engine at t=0 while tunnel
+            # registration takes 10-30 s could leave a false
+            # "Public URL not reachable" warning on the presenter
+            # screen all class. The delay keeps most of the overlap
+            # while leaving the self-test window comfortably open.
+            _tunnel_box: dict = {}
+            def _start_tunnel_thread():
+                try:
+                    _tunnel_box["result"] = start_tunnel(env)
+                except Exception as e:  # TunnelError or unexpected
+                    _tunnel_box["error"] = e
+            _parallel = False
+            if tunnel_mode() == "cloudflare":
+                try:
+                    from cf_tunnel import cloudflare_config
+                    cfg = cloudflare_config()
+                except Exception:
+                    cfg = None
+                if cfg:
+                    import threading
+                    _th = threading.Thread(target=_start_tunnel_thread,
+                                           daemon=True)
+                    _th.start()
+                    _parallel = True
+                    if engine is None:
+                        time.sleep(ENGINE_PARALLEL_DELAY_S)
+                        engine = EngineRun(
+                            engine_cmd(yaml_path, f"https://{cfg[1]}"), env)
+                    _th.join()
             try:
-                tunnel, url = start_tunnel(env)
+                if _parallel:
+                    if "error" in _tunnel_box:
+                        raise _tunnel_box["error"]
+                    tunnel, url = _tunnel_box["result"]
+                else:
+                    tunnel, url = start_tunnel(env)
             except TunnelError as e:
                 attempts.append({"tunnel_attempt": tunnel_attempt, "fetch_try": 0,
                                  "host": None, "mode": "none",
@@ -554,7 +567,8 @@ def main() -> int:
                     else "free tier ~60 min, URL changes next run")
             print(f"Tunnel: {url}  (attempt {tunnel_attempt}/"
                   f"{LINK_GATE_MAX_TUNNELS}; {note})", flush=True)
-            engine = EngineRun(engine_cmd(yaml_path, url), env)
+            if engine is None:
+                engine = EngineRun(engine_cmd(yaml_path, url), env)
             try:
                 wait_engine_up(engine)
             except EngineStartError as e:

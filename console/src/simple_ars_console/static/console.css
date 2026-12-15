@@ -239,3 +239,5 @@ dl.facts dd { margin: 0; font-weight: 600; color: var(--text-primary); }
 .radio.inline { margin: 0; }
 .api-part { margin: 0 0 var(--space-3) calc(var(--space-5) + 4px); padding-left: var(--space-3); border-left: 2px solid var(--border-hairline); }
 .api-part .row { align-items: center; }
+#welcome:empty { display: none; }
+.welcome-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }

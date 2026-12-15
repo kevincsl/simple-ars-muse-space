@@ -7,6 +7,7 @@ import * as ai from "./js/ai.js";
 import * as classArea from "./js/classarea.js";
 import * as settings from "./js/settings.js";
 import * as about from "./js/about.js";
+import * as welcome from "./js/welcome.js";
 
 const AREAS = {sets, ai, class: classArea, settings, about};
 const BUSY_CLASS = ["starting", "checking", "running", "stopping"];
@@ -15,6 +16,8 @@ const SLOW_MS = 5000;
 
 let pollTimer = null;
 let polling = false;
+let welcomeSig = "";
+let errorShown = false;
 
 async function loadText() {
   const [en, zh, engine] = await Promise.all(
@@ -48,7 +51,7 @@ async function chooseLanguage(lang) {
 
 function header() {
   const st = S.state;
-  const langMenu = select([["en", "English"], ["zh-TW", "繁體中文"]], S.lang, chooseLanguage,
+  const langMenu = select([["en", "English"], ["zh-TW", "中文"]], S.lang, chooseLanguage,
                           {id: "language", "aria-label": t("header.language")});
   const tabs = el("nav", {class: "tabs", role: "tablist"}, Object.keys(AREAS).map((name) =>
     el("button", {class: `tab${S.tab === name ? " active" : ""}`, role: "tab", "data-area": name,
@@ -79,6 +82,7 @@ function notices(st) {
 function notice(text, kind) {
   const box = document.getElementById("page-message");
   if (!box) return;
+  errorShown = kind === "error";
   clear(box);
   if (text) put(box, el("p", {class: `message ${kind}`, role: "alert"}, text));
 }
@@ -91,10 +95,19 @@ function show(name) {
   rebuild();
 }
 
+function drawWelcome() {
+  const box = document.getElementById("welcome");
+  if (!box) return;
+  welcomeSig = JSON.stringify(S.state && S.state.welcome);
+  clear(box);
+  put(box, welcome.card(S.state, chooseLanguage, notice));
+}
+
 function rebuild() {
   const root = document.getElementById("app");
   clear(root);
-  put(root, header(), el("div", {id: "page-message"}));
+  put(root, header(), el("section", {id: "welcome"}), el("div", {id: "page-message"}));
+  drawWelcome();
   const main = el("main", {id: "area", "data-area": S.tab});
   put(root, main);
   if (S.state) AREAS[S.tab].build(main, S.state);
@@ -107,6 +120,7 @@ function update() {
     clear(notes);
     put(notes, ...notices(S.state));
   }
+  if (JSON.stringify(S.state.welcome) !== welcomeSig) drawWelcome();
   const main = document.getElementById("area");
   if (!main) return;
   if (!main.firstChild || main.firstChild.classList?.contains("hint")) {
@@ -139,7 +153,7 @@ async function refresh() {
       } else {
         update();
       }
-      notice("", "");
+      if (errorShown) notice("", "");
     } else {
       notice(errorText(r.data), "error");
     }

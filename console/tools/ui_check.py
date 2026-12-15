@@ -6,7 +6,8 @@ a choice question with a picture, a select-all question with two correct answers
 with a picture, see a check error in both languages, export, import, write a new set with the
 (fake) AI and accept it, preview a proposal with a select-all question and an info page, convert an attached quiz sheet PDF (the preview shows the cut-out pictures) and accept it, change a set with AI from Question sets (and from the editor) and accept it, choose the AI in Settings (API fields, No AI, an AI that is not ready), see the no-AI
 note, start a class on the same Wi-Fi (no tunnel, no AI) and stop it,
-and take a screenshot of each area in both languages. Prints OK per step and the screenshot folder at the end.
+and take a screenshot of each area in both languages. the welcome card on a first start (language, then the sample question sets: Not now, Add the samples, Don't ask again).
+Prints OK per step and the screenshot folder at the end.
 
     uv run --directory console --with playwright python tools/ui_check.py
 """
@@ -180,6 +181,30 @@ class Steps:
         locator.screenshot(path=str(self.shots / f"{name}.png"))
 
 
+def start_console(data: Path):
+    """Another console on its own empty data folder (real sample folder). Returns (base, stop function)."""
+    data.mkdir(parents=True, exist_ok=True)
+    port = free_port()
+    base = f"http://127.0.0.1:{port}"
+    store = SetStore(data)
+    app = create_app(data, detect=fake_detect, proposals=Proposals(store, fake_call_ai), port=port)
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    for _ in range(100):
+        try:
+            if httpx.get(base + "/api/healthz", timeout=1).status_code == 200:
+                break
+        except httpx.HTTPError:
+            time.sleep(0.1)
+
+    def stop() -> None:
+        app.state.console.classrun.shutdown()
+        server.should_exit = True
+        thread.join(timeout=10)
+    return base, stop
+
+
 def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store: SetStore) -> None:
 
     def lang(code: str) -> None:
@@ -190,11 +215,39 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
         page.click(f'nav.tabs button[data-area="{name}"]')
         expect(page.locator("#area")).to_have_attribute("data-area", name)
 
-    # -- language -------------------------------------------------------------------------------------------
+    # -- welcome card ---------------------------------------------------------------------------------------
     page.goto(base + "/")
-    expect(page.locator("h1")).to_have_text("simple-ars console")
+    expect(page.locator("#welcome .welcome")).to_be_visible()
     expect(page.locator("html")).to_have_attribute("lang", "en")
-    steps.ok("page opens in English (browser language en-US, nothing saved yet)")
+    expect(page.locator('#welcome button[data-lang="en"]')).to_have_class("primary")
+    expect(page.locator('#welcome button[data-lang="zh-TW"]')).to_have_text("中文")
+    steps.shot(page, "welcome-language-en")
+    steps.ok("welcome card asks the language, English is the primary button (browser language en-US)")
+    page.click('#welcome button[data-lang="zh-TW"]')
+    expect(page.locator("h1")).to_have_text("simple-ars 主控台")
+    saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
+    assert saved["ui_language"] == "zh-TW", saved
+    expect(page.locator("#welcome-add")).to_have_text("加入範例")
+    expect(page.locator("#welcome-not-now")).to_have_text("現在不要")
+    expect(page.locator("#welcome-never")).to_have_text("不要再問")
+    steps.shot(page, "welcome-samples-zh-TW")
+    steps.ok("中文 saved from the card; the card now offers the samples in Chinese")
+    options = page.locator("#language option").all_text_contents()
+    assert options == ["English", "中文"], options
+    steps.ok("language menu says English and 中文")
+    page.click("#welcome-not-now")
+    expect(page.locator("#welcome .welcome")).to_have_count(0)
+    page.reload()
+    expect(page.locator("h1")).to_have_text("simple-ars 主控台")
+    expect(page.locator("#welcome .welcome")).to_have_count(0)
+    saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
+    assert saved.get("ask_samples", True) is not False, saved
+    steps.ok("Not now: the card is gone, also after a reload, and nothing is saved")
+
+    # -- language -------------------------------------------------------------------------------------------
+    expect(page.locator("html")).to_have_attribute("lang", "zh-TW")
+    steps.ok("page opens in the saved language (中文)")
+    lang("en")
     lang("zh-TW")
     expect(page.locator("h1")).to_have_text("simple-ars 主控台")
     saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
@@ -202,7 +255,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.reload()
     expect(page.locator("html")).to_have_attribute("lang", "zh-TW")
     expect(page.locator("h1")).to_have_text("simple-ars 主控台")
-    steps.ok("language menu: 繁體中文 saved in settings.json and kept after a reload")
+    steps.ok("language menu: 中文 saved in settings.json and kept after a reload")
     lang("en")
     assert json.loads((data / "settings.json").read_text(encoding="utf-8"))["ui_language"] == "en"
     steps.ok("language menu: back to English")
@@ -834,6 +887,40 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
             area(name)
             steps.shot(page, f"area-{name}-{code}")
     steps.ok("screenshots of every area in English and Traditional Chinese")
+
+    # -- the samples: Add the samples, and Don't ask again (each on a new data folder) ------------------------
+    from simple_ars_console import samples as samples_mod
+    wanted = []
+    for path in sorted(samples_mod.default_dir().glob("sample*.yaml")):
+        if not path.name.endswith(".zh-TW.yaml"):
+            wanted.append(re.search(r"^title:\s*(.+)$", path.read_text(encoding="utf-8"), re.M).group(1).strip("\"' "))
+    base2, stop2 = start_console(scratch / "data-add")
+    try:
+        page.goto(base2 + "/")
+        page.click('#welcome button[data-lang="en"]')
+        expect(page.locator("#welcome-add")).to_be_visible()
+        steps.shot(page, "welcome-samples-en")
+        page.click("#welcome-add")
+        expect(page.locator("#welcome .welcome")).to_have_count(0)
+        expect(page.locator("#page-message")).to_contain_text(f"Added {len(wanted)} sample sets.")
+        listed = page.locator("#sets-list").inner_text()
+        for title in wanted:
+            assert title in listed, (title, listed)
+        steps.shot(page, "welcome-added-en")
+    finally:
+        stop2()
+    steps.ok(f"Add the samples: {len(wanted)} English sets listed, the notice says how many")
+    base3, stop3 = start_console(scratch / "data-never")
+    try:
+        page.goto(base3 + "/")
+        page.click('#welcome button[data-lang="en"]')
+        page.click("#welcome-never")
+        expect(page.locator("#welcome .welcome")).to_have_count(0)
+        saved = json.loads((scratch / "data-never" / "settings.json").read_text(encoding="utf-8"))
+        assert saved["ask_samples"] is False, saved
+    finally:
+        stop3()
+    steps.ok("Don't ask again: the card is gone and ask_samples is false in settings.json")
 
 
 def main() -> int:

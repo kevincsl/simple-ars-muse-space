@@ -185,7 +185,7 @@ def test_state_shape(client):
     assert j["class"]["state"] == "idle"
     assert j["proposal"]["state"] == "idle"
     assert j["settings"] == {"ui_language": None, "ai": None, "tunnel": "quick", "public_url": "",
-                             "update_check": True}
+                             "update_check": True, "ask_samples": True}
     assert j["ai_env"]["key_set"] is False
     assert j["update"] is None and j["recovery"] is None
     assert set(j["cloudflared"]) >= {"found", "state", "done", "total", "error"}

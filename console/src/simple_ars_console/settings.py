@@ -38,6 +38,7 @@ class Settings:
     tunnel: str = "quick"
     public_url: str = ""
     update_check: bool = True
+    ask_samples: bool = True
 
     @classmethod
     def load(cls, dir: Path) -> "Settings":
@@ -58,6 +59,8 @@ class Settings:
             s.public_url = data["public_url"]
         if isinstance(data.get("update_check"), bool):
             s.update_check = data["update_check"]
+        if isinstance(data.get("ask_samples"), bool):
+            s.ask_samples = data["ask_samples"]
         return s
 
     def save(self, dir: Path) -> None:

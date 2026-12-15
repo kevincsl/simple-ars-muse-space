@@ -117,9 +117,7 @@ agy       # 選 Google OAuth，登入後離開
 1. 想保留題組或結果的話，請先複製出來：打開「設定」→「其他」→「開啟主控台資料夾」，把 `sets` 和 `runs` 兩個資料夾複製到別的地方。
 2. 結束主控台（關閉它的視窗）。
 3. 刪掉你解壓縮出來的 `simple-ars-console` 資料夾，以及下載的 zip 檔。
-4. 刪掉資料資料夾。這會刪掉你的題組、結果和設定。
-   - Windows：同時按 Windows 鍵和 R，輸入 `%APPDATA%`，按 Enter，刪掉 `simple-ars-console` 資料夾。
-   - macOS：在 Finder 選「前往」→「前往檔案夾⋯」，輸入 `~/Library/Application Support`，按 Return，把 `simple-ars-console` 資料夾丟到垃圾桶。
+4. 刪掉資料資料夾（你的題組、結果和設定）：Windows 是 `%APPDATA%\simple-ars-console`，macOS 是 `~/Library/Application Support/simple-ars-console`。
 5. 移除 uv 和它安裝的 Python。如果你還有其他程式在用 uv，或你的使用者資料夾裡沒有 `.local/bin/uv`（Windows：`.local\bin\uv.exe`），就跳過這一步：那表示 uv 不是主控台安裝的。打開「終端機」（macOS）或 PowerShell（Windows），貼上你的電腦那幾行，按 Enter：
 
 ```

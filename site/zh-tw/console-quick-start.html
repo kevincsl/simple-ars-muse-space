@@ -215,11 +215,7 @@ agy       # 選 Google OAuth，登入後離開</code></pre>
       <li>想保留題組或結果的話，請先複製出來：打開「設定」→「其他」→「開啟主控台資料夾」，把 <code>sets</code> 和 <code>runs</code> 兩個資料夾複製到別的地方。</li>
       <li>結束主控台（關閉它的視窗）。</li>
       <li>刪掉你解壓縮出來的 <code>simple-ars-console</code> 資料夾，以及下載的 zip 檔。</li>
-      <li>刪掉資料資料夾。這會刪掉你的題組、結果和設定。
-        <ul>
-          <li>Windows：同時按 Windows 鍵和 R，輸入 <code>%APPDATA%</code>，按 Enter，刪掉 <code>simple-ars-console</code> 資料夾。</li>
-          <li>macOS：在 Finder 選「前往」→「前往檔案夾⋯」，輸入 <code>~/Library/Application Support</code>，按 Return，把 <code>simple-ars-console</code> 資料夾丟到垃圾桶。</li>
-        </ul></li>
+      <li>刪掉資料資料夾（你的題組、結果和設定）：Windows 是 <code>%APPDATA%\simple-ars-console</code>，macOS 是 <code>~/Library/Application Support/simple-ars-console</code>。</li>
       <li>移除 uv 和它安裝的 Python。如果你還有其他程式在用 uv，或你的使用者資料夾裡沒有 <code>.local/bin/uv</code>（Windows：<code>.local\bin\uv.exe</code>），就跳過這一步：那表示 uv 不是主控台安裝的。打開「終端機」（macOS）或 PowerShell（Windows），貼上你的電腦那幾行，按 Enter：
 <pre><code># macOS (Terminal)
 ~/.local/bin/uv cache clean

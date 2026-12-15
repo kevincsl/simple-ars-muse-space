@@ -117,9 +117,7 @@ To remove everything the console put on your computer:
 1. To keep your sets or results, copy them first: open **Settings** → **Other** → **Open data folder**, and copy the `sets` and `runs` folders somewhere else.
 2. Quit the console (close its window).
 3. Delete the `simple-ars-console` folder you unzipped, and the downloaded zip.
-4. Delete the data folder. This deletes your sets, results and settings.
-   - Windows: press the Windows key and R together, type `%APPDATA%`, press Enter, and delete the `simple-ars-console` folder.
-   - macOS: in Finder, choose **Go** → **Go to Folder…**, type `~/Library/Application Support`, press Return, and move the `simple-ars-console` folder to the Trash.
+4. Delete the data folder (your sets, results and settings): `%APPDATA%\simple-ars-console` on Windows, `~/Library/Application Support/simple-ars-console` on macOS.
 5. Remove uv and the Python it installed. Skip this step if another program of yours uses uv, or if `.local/bin/uv` (Windows: `.local\bin\uv.exe`) is not in your user folder: then the console did not install it. Open **Terminal** (macOS) or **PowerShell** (Windows), paste the lines for your computer and press Enter:
 
 ```

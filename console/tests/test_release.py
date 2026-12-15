@@ -133,6 +133,26 @@ def test_zip_layout(tmp_path):
         assert '<html lang="zh-Hant-TW">' in zh
 
 
+SIGNING = release.macapp.Signing("Developer ID Application: Test (X)", "careactive-notary")
+
+
+def ok_check():
+    return SIGNING
+
+
+def fake_mac(*a, **kw):
+    return Path("/fake/simple-ars-console-1.0.0-mac.zip")
+
+
+@pytest.fixture
+def no_quick_start_files(monkeypatch):
+    """The throwaway repos have no console/docs; main() only passes the pages on to build_mac."""
+    monkeypatch.setattr(release, "quick_start_pages", lambda commit, root: [])
+
+
+MAC = {"mac_check": ok_check, "build_mac": fake_mac}
+
+
 def test_dry_run_changes_nothing(repo, capsys):
     (repo / "console").mkdir()
     (repo / "console" / "pyproject.toml").write_text('[project]\nname = "c"\nversion = "1.0.0.dev0"\n')
@@ -140,7 +160,7 @@ def test_dry_run_changes_nothing(repo, capsys):
     sh(repo, "git", "add", ".")
     sh(repo, "git", "commit", "-q", "-m", "Console: start")
     before = sh(repo, "git", "rev-parse", "HEAD")
-    release.main(["--dry-run", "--no-ai"], root=repo)
+    release.main(["--dry-run", "--no-ai"], root=repo, **MAC)
     out = capsys.readouterr().out
     assert "Console release 1.0.0.dev0 -> 1.0.0" in out and "- First release." in out and "- Console: start (" in out
     assert "dry run" in out
@@ -151,12 +171,12 @@ def test_refuses_off_main_or_dirty(repo, capsys):
     commit(repo, "console/a.py", "Console: a")
     (repo / "console" / "a.py").write_text("changed\n")
     with pytest.raises(SystemExit):
-        release.main(["--dry-run", "--no-ai"], root=repo)
+        release.main(["--dry-run", "--no-ai"], root=repo, **MAC)
     assert "console/a.py" in capsys.readouterr().err
     sh(repo, "git", "stash", "-q")
     sh(repo, "git", "checkout", "-q", "-b", "other")
     with pytest.raises(SystemExit):
-        release.main(["--dry-run", "--no-ai"], root=repo)
+        release.main(["--dry-run", "--no-ai"], root=repo, **MAC)
     assert "switch to main" in capsys.readouterr().err
 
 
@@ -169,7 +189,7 @@ def test_changed_lock_is_not_in_the_way(repo, capsys):
     sh(repo, "git", "add", ".")
     sh(repo, "git", "commit", "-q", "-m", "Console: start")
     (repo / "console" / "uv.lock").write_text("simple-ars 1.7.2\n")
-    release.main(["--dry-run", "--no-ai"], root=repo)
+    release.main(["--dry-run", "--no-ai"], root=repo, **MAC)
     assert "Console release 1.0.0.dev0 -> 1.0.0" in capsys.readouterr().out
 
 
@@ -210,7 +230,7 @@ def test_failed_lock_or_commit_puts_everything_back(repo, capsys, step):
     head = ready_repo(repo)
     run, _ = guarded_run(step)
     with pytest.raises(SystemExit):
-        release.main(["--yes", "--no-ai"], root=repo, run=run, which=lambda _: "/usr/bin/gh")
+        release.main(["--yes", "--no-ai"], root=repo, run=run, which=lambda _: "/usr/bin/gh", **MAC)
     assert "nothing was changed" in capsys.readouterr().err
     assert sh(repo, "git", "rev-parse", "HEAD") == head
     assert sh(repo, "git", "status", "--porcelain") == ""
@@ -223,7 +243,7 @@ def test_failed_zip_says_how_to_recover(repo, capsys):
     def build(*a, **kw):
         raise OSError("disk full")
     with pytest.raises(SystemExit):
-        release.main(["--yes", "--no-ai"], root=repo, run=run, build=build, which=lambda _: "/usr/bin/gh")
+        release.main(["--yes", "--no-ai"], root=repo, run=run, build=build, which=lambda _: "/usr/bin/gh", **MAC)
     err = capsys.readouterr().err
     assert "disk full" in err and "not pushed" in err and "git reset --hard HEAD~1" in err
     assert sh(repo, "git", "log", "-1", "--format=%s") == "Console release 1.0.0"
@@ -233,6 +253,78 @@ def test_failed_zip_says_how_to_recover(repo, capsys):
 def test_main_refuses_when_github_has_more(repo, capsys):
     head = ready_repo(repo)
     with pytest.raises(SystemExit):
-        release.main(["--dry-run", "--no-ai"], root=repo, check_github=lambda g: ["abc1234 Merged pull request"])
+        release.main(["--dry-run", "--no-ai"], root=repo, **MAC, check_github=lambda g: ["abc1234 Merged pull request"])
     assert "git pull --rebase" in capsys.readouterr().err
     assert sh(repo, "git", "rev-parse", "HEAD") == head
+
+
+def test_dry_run_shows_signing(repo, capsys):
+    ready_repo(repo)
+    release.main(["--dry-run", "--no-ai"], root=repo, **MAC)
+    out = capsys.readouterr().out
+    assert "Mac app: signing as Developer ID Application: Test (X), notary profile careactive-notary" in out
+
+
+def test_mac_check_failure_changes_nothing(repo, capsys):
+    head = ready_repo(repo)
+
+    def bad():
+        raise release.macapp.MacError("no Developer ID")
+    with pytest.raises(SystemExit):
+        release.main(["--yes", "--no-ai"], root=repo, mac_check=bad, build_mac=fake_mac,
+                     which=lambda _: "/usr/bin/gh")
+    assert "no Developer ID" in capsys.readouterr().err
+    assert sh(repo, "git", "rev-parse", "HEAD") == head and sh(repo, "git", "status", "--porcelain") == ""
+
+
+def test_failed_mac_build_does_not_push(repo, no_quick_start_files, capsys):
+    ready_repo(repo, with_lock=False)
+    run, calls = guarded_run()
+
+    def bad_mac(*a, **kw):
+        raise release.macapp.MacError("Invalid")
+    with pytest.raises(SystemExit):
+        release.main(["--yes", "--no-ai"], root=repo, run=run, build=lambda *a, **kw: Path("w.zip"),
+                     mac_check=ok_check, build_mac=bad_mac, which=lambda _: "/usr/bin/gh")
+    err = capsys.readouterr().err
+    assert "Invalid" in err and "not pushed" in err and "git reset --hard HEAD~1" in err
+    assert not any("push" in c or c[0] == "gh" for c in calls)
+
+
+def test_release_uploads_both_zips(repo, no_quick_start_files):
+    ready_repo(repo, with_lock=False)
+    calls = []
+
+    def run(args, **kw):
+        calls.append(args)
+        if args[0] == "gh" or "push" in args:
+            return subprocess.CompletedProcess(args, 0)
+        return subprocess.run(args, **kw)
+    win, mac = Path("/o/simple-ars-console-1.0.0-windows.zip"), Path("/o/simple-ars-console-1.0.0-mac.zip")
+    release.main(["--yes", "--no-ai"], root=repo, run=run, build=lambda *a, **kw: win, mac_check=ok_check,
+                 build_mac=lambda *a, **kw: mac, which=lambda _: "/usr/bin/gh")
+    gh = next(c for c in calls if c[0] == "gh")
+    assert str(win) in gh and str(mac) in gh
+    notes = gh[gh.index("--notes") + 1]
+    assert notes.startswith("Download `simple-ars-console-1.0.0-mac.zip` on a Mac and "
+                            "`simple-ars-console-1.0.0-windows.zip` on Windows.")
+    assert any("push" in c for c in calls)
+
+
+def test_build_only_commits_nothing(repo, no_quick_start_files, capsys):
+    head = ready_repo(repo)
+    seen = []
+    run, calls = guarded_run()
+
+    def b(name):
+        def f(commit, version, *a, **kw):
+            seen.append((name, commit, version))
+            return Path(f"/o/{name}.zip")
+        return f
+    release.main(["--build-only"], root=repo, run=run, build=b("win"), mac_check=ok_check, build_mac=b("mac"),
+                 which=lambda _: None)
+    assert seen == [("win", head, "1.0.0.dev0"), ("mac", head, "1.0.0.dev0")]
+    out = capsys.readouterr().out
+    assert "/o/win.zip" in out and "/o/mac.zip" in out
+    assert sh(repo, "git", "rev-parse", "HEAD") == head
+    assert not any(c[0] == "gh" or "push" in c or "commit" in c for c in calls)

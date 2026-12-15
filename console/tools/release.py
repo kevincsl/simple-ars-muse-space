@@ -6,6 +6,8 @@ and put the zip on a GitHub release.
     uv run --directory console python tools/release.py major      # 1.1.0 -> 2.0.0
     uv run --directory console python tools/release.py --dry-run  # show the new changelog section, change nothing
     uv run --directory console python tools/release.py --no-ai    # plain commit list, no `claude -p` call
+    uv run --directory console python tools/release.py --build-only  # build, sign and notarize both zips from HEAD;
+                                                                     # no commit, push or release
 
 A development version such as 1.0.0.dev0 is released as 1.0.0, whatever the part.
 
@@ -25,7 +27,15 @@ skips the question). It then:
 3. commits "Console release <version>",
 4. builds console/dist/simple-ars-console-<version>-windows.zip from that commit: the start files and the quick
    starts (as HTML) at the top, the repository in app/,
-5. pushes main, then runs `gh release create console-v<version>` with the zip and the section as notes.
+5. builds, signs, notarizes and staples the Mac app and console/dist/simple-ars-console-<version>-mac.zip
+   from the same commit (tools/macapp.py),
+6. only when both zips exist: pushes main, then runs `gh release create console-v<version>` with both zips and
+   the section as notes.
+
+Before anything changes the script checks that this Mac can sign and notarize (a Developer ID Application
+certificate in the keychain and a notarytool keychain profile; see macapp.check_signing). If that fails, or
+if either build fails, nothing is pushed or published: there are no partial releases. --build-only runs the
+signing check and builds both zips from HEAD with the version now in pyproject.toml, for a manual check.
 """
 
 from __future__ import annotations
@@ -364,14 +374,18 @@ def commit_release(root: Path, new: str, pyproject_text: str, changelog_text: st
 def main(argv: list[str] | None = None, root: Path = ROOT, *,
          run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
          build: Callable[..., Path] = build_zip,
+         build_mac: Callable[..., Path] = macapp.build_mac,
+         mac_check: Callable[[], object] = macapp.check_signing,
          check_github: Callable[..., list[str] | None] = missing_from_github,
          which: Callable[[str], str | None] = shutil.which) -> None:
-    """The release. run, build, check_github and which are only swapped in tests."""
+    """The release. run, build, build_mac, mac_check, check_github and which are only swapped in tests."""
     p = argparse.ArgumentParser(description="Release the console: changelog, commit, teacher zip, push, GitHub release.")
     p.add_argument("part", nargs="?", choices=("patch", "minor", "major"), default="patch")
     p.add_argument("--since", metavar="COMMIT", help="start of the commit list (default: the last Console release commit)")
     p.add_argument("--dry-run", action="store_true", help="show what would happen, change nothing")
     p.add_argument("--yes", action="store_true", help="don't ask before committing and pushing")
+    p.add_argument("--build-only", action="store_true",
+                   help="build, sign and notarize both zips from HEAD into console/dist/; no commit, push or release")
     p.add_argument("--no-ai", action="store_true", help="plain commit list; don't ask claude -p for a summary")
     args = p.parse_args(argv)
 
@@ -382,6 +396,23 @@ def main(argv: list[str] | None = None, root: Path = ROOT, *,
     branch = g("rev-parse", "--abbrev-ref", "HEAD")
     if branch != "main":
         fail(f"you are on {branch!r}; switch to main first.")
+    if args.build_only:
+        try:
+            signing = mac_check()
+        except macapp.MacError as e:
+            fail(str(e))
+        version = VERSION_LINE.search((root / "console" / "pyproject.toml").read_text(encoding="utf-8"))
+        if not version:
+            fail('no `version = "..."` line in console/pyproject.toml.')
+        head = g("rev-parse", "HEAD")
+        out_dir = root / "console" / "dist"
+        try:
+            paths = [build(head, version.group(1), out_dir, root),
+                     build_mac(head, version.group(1), out_dir, root, signing, quick_start_pages(head, root), run)]
+        except Exception as e:  # noqa: BLE001
+            fail(f"the build failed ({e}).")
+        print("Built (nothing committed, pushed or released):\n  " + "\n  ".join(str(x) for x in paths))
+        return
     status = subprocess.run(["git", "status", "--porcelain"], cwd=root, check=True, capture_output=True,
                             text=True).stdout  # not stripped: each line starts with a two-letter code
     dirty = [line[3:] for line in status.splitlines() if line[3:] not in ("console/CHANGELOG.md", "console/uv.lock")]
@@ -397,6 +428,10 @@ def main(argv: list[str] | None = None, root: Path = ROOT, *,
              + "\n  ".join(missing) + "\nRun `git pull --rebase`, then try again.")
     if not args.dry_run and which("gh") is None:
         fail("the GitHub CLI `gh` is needed for the GitHub release; install it and sign in (`gh auth login`).")
+    try:
+        signing = mac_check()
+    except macapp.MacError as e:
+        fail(str(e))
 
     pyproject_path = root / "console" / "pyproject.toml"
     changelog_path = root / "console" / "CHANGELOG.md"
@@ -432,6 +467,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT, *,
     summary = None if args.no_ai else ai_summary(notes, commits)
     section = build_section(new, date.today().isoformat(), notes, commits, summary)
     print(f"Console release {old} -> {new}\n\n{section}\n")
+    print(f"Mac app: signing as {signing.identity}, notary profile {signing.profile}\n")
     waiting = unpushed(root)
     if waiting:
         print(f"Also pushed with it ({len(waiting)} commit{'s' if len(waiting) != 1 else ''} not on GitHub yet):")
@@ -441,7 +477,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT, *,
         return
     if not args.yes:
         try:
-            answer = input(f"Commit, build the zip, push and publish console {new}? [y/N] ").strip().lower()
+            answer = input(f"Commit, build both zips, push and publish console {new}? [y/N] ").strip().lower()
         except (EOFError, KeyboardInterrupt):
             answer = ""
         if answer not in ("y", "yes"):
@@ -453,25 +489,30 @@ def main(argv: list[str] | None = None, root: Path = ROOT, *,
     print(g("log", "--oneline", "-1"))
 
     try:
-        zip_path = build(g("rev-parse", "HEAD"), new, root / "console" / "dist", root)
+        head = g("rev-parse", "HEAD")
+        out_dir = root / "console" / "dist"
+        zip_path = build(head, new, out_dir, root)
+        print(f"Built {zip_path}")
+        mac_path = build_mac(head, new, out_dir, root, signing, quick_start_pages(head, root), run)
     except Exception as e:  # noqa: BLE001 - any failure: say how to recover
-        fail(f"the zip could not be built ({e}). The commit \"Console release {new}\" is made here but not "
+        fail(f"the zips could not be built ({e}). The commit \"Console release {new}\" is made here but not "
              "pushed. Fix the cause, then undo the commit with `git reset --hard HEAD~1` and run the script again.")
-    print(f"Built {zip_path}")
+    print(f"Built {mac_path}")
 
     has_upstream = subprocess.run(["git", "rev-parse", "--abbrev-ref", "@{u}"], cwd=root,
                                   capture_output=True).returncode == 0
     push = ["git", "push"] if has_upstream else ["git", "push", "-u", "origin", "main"]
     if run(push, cwd=root).returncode != 0:
-        fail(f"console {new} is committed and the zip is built, but the push failed. Fix the problem "
+        fail(f"console {new} is committed and both zips are built, but the push failed. Fix the problem "
              "(e.g. `git pull --rebase`), `git push`, then create the GitHub release by hand.")
-    notes_body = section.split("\n", 1)[1].strip()
+    notes_body = (f"Download `simple-ars-console-{new}-mac.zip` on a Mac and "
+                  f"`simple-ars-console-{new}-windows.zip` on Windows.\n\n" + section.split("\n", 1)[1].strip())
     tag = f"console-v{new}"
-    gh = ["gh", "release", "create", tag, str(zip_path), "--target", "main",
+    gh = ["gh", "release", "create", tag, str(zip_path), str(mac_path), "--target", "main",
           "--title", f"Simple-ARS Console {new}", "--notes", notes_body]
     if run(gh, cwd=root).returncode != 0:
-        fail(f"pushed, but `gh release create {tag}` failed. Run it again by hand with {zip_path}.")
-    print(f"Released console {new}: GitHub release {tag} with {zip_path.name}.")
+        fail(f"pushed, but `gh release create {tag}` failed. Run it again by hand with {zip_path} and {mac_path}.")
+    print(f"Released console {new}: GitHub release {tag} with {zip_path.name} and {mac_path.name}.")
 
 
 if __name__ == "__main__":

@@ -57,7 +57,7 @@ These are the first steps of [tunnel-setup.md, Option A](tunnel-setup.md#option-
 
 1. Buy the domain, add it to the owner's Cloudflare account, and switch its nameservers to Cloudflare's.
 2. On the owner's computer, install `cloudflared` ([tunnel-setup.md §1](tunnel-setup.md#one-time-install)) and run `cloudflared tunnel login`. It opens the browser: pick the domain, then Authorize. This writes `~/.cloudflared/cert.pem`. If it says `cert.pem` already exists, you're already logged in.
-3. Make a folder for the presenters' files, for example `~/.cloudflared/presenters/`. The steps below keep a copy of every presenter's files there. It is only a convenience: the real record of tunnels and addresses is the Cloudflare account (§3.5), and every file can be made again from it (§3.7).
+3. The steps below keep a copy of every presenter's two files in `~/.cloudflared/`, named after the tunnel (`simple-ars-chen.yml` and `simple-ars-chen.<tunnel-id>.json`), so you can see which key file goes with which config. The copies are only a convenience: the real record of tunnels and addresses is the Cloudflare account (§3.5), and every file can be made again from it (§3.7).
 
 The owner's own address (for example `vote.example.site` from tunnel-setup.md) is just one more presenter.
 
@@ -70,10 +70,11 @@ cloudflared tunnel create simple-ars-chen
 # prints the tunnel id and writes ~/.cloudflared/<tunnel-id>.json
 cloudflared tunnel route dns simple-ars-chen p1.example.site
 # creates the DNS record p1.example.site → <tunnel-id>.cfargotunnel.com
-mv ~/.cloudflared/<tunnel-id>.json ~/.cloudflared/presenters/
-cat > ~/.cloudflared/presenters/simple-ars-chen.yml <<'YML'
+mv ~/.cloudflared/<tunnel-id>.json ~/.cloudflared/simple-ars-chen.<tunnel-id>.json
+# the tunnel name in front shows which config file this key belongs to
+cat > ~/.cloudflared/simple-ars-chen.yml <<'YML'
 tunnel: <tunnel-id>
-credentials-file: /Users/<presenter>/.cloudflared/<tunnel-id>.json
+credentials-file: /Users/<presenter>/.cloudflared/simple-ars-chen.<tunnel-id>.json
 ingress:
   - hostname: p1.example.site
     service: http://127.0.0.1:8000
@@ -81,7 +82,9 @@ ingress:
 YML
 ```
 
-Replace `<tunnel-id>` with the id that `tunnel create` printed. `<presenter>` is the presenter's user name on their own laptop; they can also fix that line themselves. On Windows the path is `C:\Users\<presenter>\.cloudflared\<tunnel-id>.json`.
+Replace `<tunnel-id>` with the id that `tunnel create` printed. `<presenter>` is the presenter's user name on their own laptop; they can also fix that line themselves. On Windows the path is `C:\Users\<presenter>\.cloudflared\simple-ars-chen.<tunnel-id>.json`.
+
+The key file can have any name: cloudflared reads the file that `credentials-file:` names. Only keep the name in the `.yml` and the real file name the same.
 
 ### 3.4 What to send the presenter
 
@@ -89,7 +92,7 @@ Send these privately (not in a group chat, not in a repository):
 
 | What | Example |
 |---|---|
-| The credentials file | `<tunnel-id>.json` |
+| The credentials file | `simple-ars-chen.<tunnel-id>.json` |
 | The config file | `simple-ars-chen.yml` |
 | Their address | `https://p1.example.site` |
 | Where to put the files | both in `~/.cloudflared/` on their laptop (`C:\Users\<them>\.cloudflared\` on Windows) |
@@ -99,7 +102,7 @@ The `.json` file is the key to their tunnel: tell them to keep it like a passwor
 
 ### 3.5 List the presenters and their addresses
 
-Both lists come from the Cloudflare account, not from files on the owner's computer, so they still work if the presenters' folder is lost.
+Both lists come from the Cloudflare account, not from files on the owner's computer, so they still work if the owner's copies of the presenters' files are lost.
 
 - **Tunnels:** `cloudflared tunnel list` asks Cloudflare for every tunnel in the account, with its id, name and whether it is connected right now (a laptop is running it). `cloudflared tunnel info simple-ars-chen` shows one tunnel's connections. Only `cert.pem` is needed.
 - **Addresses:** `cloudflared` can't list DNS records. In the dashboard: the domain → DNS → Records. Each presenter's address is a record whose target is `<tunnel-id>.cfargotunnel.com` (the dashboard may show it as type Tunnel, with the tunnel's name). Match the id with `tunnel list` to see which address belongs to which tunnel.
@@ -112,7 +115,7 @@ When someone leaves, or their `.json` file or token leaked:
 
 ```bash
 cloudflared tunnel delete simple-ars-chen      # if it is still connected, add -f
-rm ~/.cloudflared/presenters/<tunnel-id>.json ~/.cloudflared/presenters/simple-ars-chen.yml
+rm ~/.cloudflared/simple-ars-chen.<tunnel-id>.json ~/.cloudflared/simple-ars-chen.yml
 ```
 
 The tunnel is gone, so their files stop working at once. The DNS record for `p1.example.site` **stays**: `cloudflared` can't delete it. Either
@@ -129,7 +132,7 @@ Nothing is lost for good while the Cloudflare account exists:
 - **`cert.pem` lost** (the owner's computer): run `cloudflared tunnel login` again on any computer.
 - **A credentials file lost** (the owner's copy or the presenter's): with `cert.pem`, write a new copy:
   ```bash
-  cloudflared tunnel token --cred-file ~/.cloudflared/presenters/<tunnel-id>.json simple-ars-chen
+  cloudflared tunnel token --cred-file ~/.cloudflared/simple-ars-chen.<tunnel-id>.json simple-ars-chen
   ```
   It is the same key as before, so treat it the same way. If the old copy may have leaked, don't copy it: delete the tunnel and add the presenter again (§3.6, §3.3).
 - **A config file lost:** write it again as in §3.3. The tunnel id comes from `cloudflared tunnel list`, the address from DNS → Records (§3.5).

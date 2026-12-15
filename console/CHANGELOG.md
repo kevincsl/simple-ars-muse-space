@@ -2,7 +2,35 @@
 
 ## Unreleased
 
-- On a Mac, the console now comes as an app: double-click it and click Open; no more Privacy & Security settings. The download is now `simple-ars-console-X.Y.Z-mac.zip` on a Mac and `simple-ars-console-X.Y.Z-windows.zip` on Windows.
+## 1.3.0 (2026-12-15)
+
+### New
+- On a Mac, the console now comes as an app. Double-click it and click Open. You no longer need to change anything in Privacy & Security settings. The app is signed and notarized by Apple.
+- The Mac app stays where you unzipped it. Keep it there.
+
+### Changed
+- The download is now `simple-ars-console-X.Y.Z-mac.zip` on a Mac and `simple-ars-console-X.Y.Z-windows.zip` on Windows.
+- Both zips unzip to a folder named `simple-ars-console`. Keep this folder, and replace it when you update.
+- The quick start guides now tell Mac users to download the app zip, double-click it, and click Open.
+
+<details>
+<summary>All commits (13)</summary>
+
+- Console design: on macOS, ship a signed, notarized app in a zip so teachers no longer need Open Anyway (0c880ad)
+- Console design: check the Mac zip after real Safari and Chrome downloads (04a2d3c)
+- Console design: the Mac app stays where it was unzipped; the quick start says to keep it (ee439f0)
+- Console plan: build the signed Mac app and its zip (fdc0669)
+- Mac start script copies the console into the user folder and runs it from there (73f94ae)
+- Mac start script stops when the app has no build line, and keeps its copies removable (16fea05)
+- Release script can build the signed, notarized Mac app and its zip (392eee7)
+- Release script shows Apple's own message when notarizing cannot start (e88209b)
+- Console releases include a signed, notarized Mac app; nothing is published if notarizing fails (cf77704)
+- Release script says which download failed, also after Ctrl-C (95eea00)
+- Quick starts: on a Mac, download the app zip, double-click and click Open (0af4e79)
+- Console docs: tighter quick-start checks; CLAUDE.md names both downloads (7f85ed1)
+- Both console zips unzip to a folder named simple-ars-console, which teachers keep and replace on update (54d5d4a)
+
+</details>
 
 ## 1.2.0 (2026-12-15)
 

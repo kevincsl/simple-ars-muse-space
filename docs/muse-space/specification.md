@@ -366,7 +366,10 @@ UI behavior contract:
   name, keeping the buttons so the teacher can retry (console
   1.2.0 behavior). "Not now" hides the card for this visit;
   "Don't ask again" persists. The card never appears once sets
-  exist.
+  exist — so the build must not seed a sample set, must never
+  auto-create one on first open, and must delete every test set it
+  generated before handover, leaving zero sets: the welcome card
+  is the first thing the teacher sees.
 - Main page header/footer shows the core engine version live
   from the relay (`GET /version` → `{version}`, sourced from the
   venv `simple-ars --version`; never hard-coded), e.g. zh-TW

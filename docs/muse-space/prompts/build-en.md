@@ -15,7 +15,7 @@ First read README.md, architecture.md, specification.md, and build-procedure.md 
 Language requirements:
 - The space UI must be entirely in English, including buttons, panels, hints, and error messages.
 - Communicate with me in English.
-- Question sets default to language `en`, named audience; the sample set should be in English. (The final scoreboard title the relay appends should read "Leaderboard".)
+- Question sets default to language `en`, named audience; no seeded sample set — leave zero sets at handover so the welcome card offering the samples is the first thing the teacher sees. (The final scoreboard title the relay appends should read "Leaderboard".)
 
 Other requirements:
 - Running the simple-ars engine and its tunnel from the cloned repo (including the end-to-end test class) is part of the build I am requesting. Approval cards may appear during the build — please batch the permission-heavy steps into one short window at the start so I only need to stay present for that window, build the whole system and self-test it yourself, and ask me for at most one phone test at the very end; if one times out, tell me which test leg is unverified instead of claiming it passed.

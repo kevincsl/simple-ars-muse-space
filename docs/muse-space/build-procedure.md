@@ -231,8 +231,12 @@ Create a fullstack space (name it in the UI language, e.g.
 - Relay base `http://127.0.0.1:8100` hardcoded. No settings page,
   no Apps Script anything, no in-space presenter screen, no blob
   download buttons.
-- Seed one small sample set in the UI language so the teacher can
-  test immediately.
+- Do **not** seed a sample set, and never auto-create one on first
+  open: a fresh space opens with zero sets so the welcome card
+  offering the sample sets is what the teacher sees first (a seeded
+  set would hide the card, and the teacher would never know the
+  samples exist). Test sets created during the build are deleted
+  before handover (Stage 7) for the same reason.
 
 **Back up question sets before every later space edit**
 (`backups/sets-<date>.json`) and verify contents after — a space
@@ -277,7 +281,7 @@ Verify:
       `select: many`).
 - [ ] Running panel contains no audience QR code or join code, but does show clickable presenter, presenter-phone-QR and audience URLs for sharing; open `presenter_qr_url` and confirm a QR code page loads;
       its primary action opens the original presenter page, and the
-      presenter first page shows QR/code plus, for the named sample set, joined audience.
+      presenter first page shows QR/code plus, for the party sample (named, added through the welcome card), joined audience.
 - [ ] Validation blocks: non-4-digit code, scoreboard + anonymous.
 
 ## Stage 6 — make-ars-questions skill
@@ -348,8 +352,19 @@ panel data is not an opened presenter lobby. If an approval card times out durin
 (e.g. sending requests to the tunnel URL), report that leg as
 unverified rather than substituting a local-only check silently.
 
+0. **Welcome card Add**: with zero sets, confirm the welcome card
+   shows, press "Add the samples" / 「加入範例」, and check the
+   report: every sample of the build language added, `skipped`
+   empty, `failed` empty. Press Add again (or re-call
+   `POST /samples/add` with the imported titles): all skipped by
+   title, none duplicated. Failure path: point the relay at a
+   clone missing one sample picture (or rename one sample file
+   temporarily) and confirm the failed sample is named, the
+   buttons stay for retry, and retrying after restoring it adds
+   it. Use the party sample (named) for the session tests below;
+   step 9 deletes all samples again before handover.
 1. **Tunnel start + link gate pass**: from the space, start the
-   sample set. Expect `running` in ~25–60 s (link gate budget ~90 s
+   party sample (named, added through the welcome card). Expect `running` in ~25–60 s (link gate budget ~90 s
    worst case) with a presenter-page button and `ai_ready: true`,
    with no audience QR/join code in the space panel (presenter phone
    QR link shown) and clickable
@@ -408,7 +423,7 @@ unverified rather than substituting a local-only check silently.
    (held sideways). Then open the presenter
    page from the space, scan the QR **shown on its first page** with
    a real phone camera, confirm the joined audience member appears there in
-   real time (the sample set is named; anonymous sessions show just
+   real time (the party sample is named; anonymous sessions show just
    QR/code on the presenter first page), and vote from the phone on
    a choice question
    and a text question. Confirm counts, fastest, scoreboard in
@@ -471,6 +486,13 @@ unverified rather than substituting a local-only check silently.
 8. **Health hook**: `sudo systemctl stop muse-ai-bridge`, wait for
    the health poll (or run the hook), confirm repair. (Mind the
    1-hour wake cooldown when testing repeatedly.)
+
+9. **Clean handover**: delete every question set the build/test
+   generated (seed, E2E, AI-accepted test sets — all of them),
+   verify the set list is empty, and confirm the welcome card
+   offering the sample sets is what the teacher sees on first
+   open. A leftover set hides the card and the teacher never
+   learns the samples exist.
 
 Report results to the teacher honestly, including anything that
 could only be verified partially (e.g. phone join).

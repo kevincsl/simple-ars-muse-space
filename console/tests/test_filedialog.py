@@ -101,3 +101,28 @@ def test_default_start(tmp_path):
     assert default_start(tmp_path) == tmp_path
     (tmp_path / ".cloudflared").mkdir()
     assert default_start(tmp_path) == tmp_path / ".cloudflared"
+
+
+def test_zenity_exact_argv():
+    run = Runner(stdout="/h/c.yml\n")
+    choose_file("T", Path("/h"), platform="linux", run=run, which=both)
+    assert run.calls[0][0] == ["zenity", "--file-selection", "--title=T", "--filename=/h/",
+                               "--file-filter=Cloudflare config | *.yml *.yaml", "--file-filter=All files | *"]
+
+
+def test_kdialog_exact_argv():
+    run = Runner(stdout="/h/c.yml\n")
+    choose_file("T", Path("/h"), platform="linux", run=run,
+                which=lambda n: "/usr/bin/kdialog" if n == "kdialog" else None)
+    assert run.calls[0][0] == ["kdialog", "--getopenfilename", "/h", "*.yml *.yaml|Cloudflare config\n*|All files"]
+
+
+def test_windows_bom_stripped():
+    run = Runner(stdout="\ufeffC:\\Users\\me\\a.yml\r\n")
+    assert choose_file("t", Path("C:/"), platform="win32", run=run, which=both) == "C:\\Users\\me\\a.yml"
+
+
+def test_powershell_typographic_quotes_doubled():
+    run = Runner(stdout="")
+    choose_file("It\u2019s \u2018x\u2019 it's", Path("C:/"), platform="win32", run=run, which=both)
+    assert "'It\u2019\u2019s \u2018\u2018x\u2019\u2019 it''s'" in run.calls[0][0][4]

@@ -32,6 +32,8 @@ def named_tunnel_info(path: str | Path) -> NamedTunnel:
     except yaml.YAMLError as e:
         raise TunnelConfigError(f"{f} is not valid YAML: {e}") from e
     rules = data.get("ingress") if isinstance(data, dict) else None
+    if not isinstance(rules, list):
+        rules = None
     rule = next((r for r in rules or [] if isinstance(r, dict) and r.get("hostname")), None)
     if rule is None:
         raise TunnelConfigError(f"{f} has no ingress rule with a hostname, e.g. hostname: vote.example.com and "

@@ -22,7 +22,9 @@ def _applescript_quote(s: str) -> str:
 
 
 def _ps_quote(s: str) -> str:
-    return "'" + s.replace("'", "''") + "'"
+    for q in ("'", "\u2018", "\u2019"):
+        s = s.replace(q, q * 2)
+    return "'" + s + "'"
 
 
 def choose_file(title: str, start_dir: Path | None, *, platform: str = sys.platform,
@@ -50,9 +52,9 @@ def choose_file(title: str, start_dir: Path | None, *, platform: str = sys.platf
         kw["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     elif which("zenity"):
         argv = ["zenity", "--file-selection", f"--title={title}", f"--filename={start.rstrip('/')}/",
-                "--file-filter=*.yml *.yaml"]
+                "--file-filter=Cloudflare config | *.yml *.yaml", "--file-filter=All files | *"]
     elif which("kdialog"):
-        argv = ["kdialog", "--getopenfilename", start, "*.yml *.yaml"]
+        argv = ["kdialog", "--getopenfilename", start, "*.yml *.yaml|Cloudflare config\n*|All files"]
     else:
         raise NoDialog("no file dialog (zenity or kdialog) found")
     try:
@@ -69,5 +71,5 @@ def choose_file(title: str, start_dir: Path | None, *, platform: str = sys.platf
         if r.returncode == 1:
             return None
         raise NoDialog((r.stderr or "").strip() or "file dialog failed")
-    out = (r.stdout or "").rstrip("\r\n")
+    out = (r.stdout or "").lstrip("\ufeff").rstrip("\r\n")
     return out or None

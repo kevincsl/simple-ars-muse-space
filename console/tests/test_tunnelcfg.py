@@ -42,3 +42,10 @@ def test_core_errors_pass_through(tmp_path):
 def test_missing_file(tmp_path):
     with pytest.raises(TunnelConfigError):
         named_tunnel_info(tmp_path / "none.yml")
+
+
+def test_ingress_not_a_list(tmp_path):
+    p = tmp_path / "c.yml"
+    p.write_text("tunnel: abc\ningress: 5\n")
+    with pytest.raises(TunnelConfigError):
+        named_tunnel_info(p)

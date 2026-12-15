@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+## 1.2.0 (2026-12-15)
+
+### New
+- When you start the console for the first time, a welcome card asks for your language and offers sample question sets in that language. If a sample can't be added, the card says so and keeps its buttons so you can try again.
+- Settings now lets you choose your own Cloudflare named tunnel. A file dialog helps you pick the tunnel file, and the console reads its address and port for you. The tunnel runs along with your class.
+- If you use your own address, Settings now has a port field. Classes on your own address start on that fixed port.
+
+### Changed
+- The language choice in the menu now reads 中文, matching what the screen shows.
+- The quick start guide and docs now cover the welcome card, the 中文 menu choice, the named tunnel choice and the port for your own address.
+
+### Fixed
+- A wrong tunnel file no longer stops the console from starting.
+- Tunnel settings show the new check for a fixed file, work even when macOS refuses browser control, and still save your other choices.
+
+<details>
+<summary>All commits (17)</summary>
+
+- Console: design for the welcome card (language and sample sets) (78a4b24)
+- Console: build plan for the welcome card (66cbe93)
+- Console: add the sample question sets of one language from the simple-ars folder (426acdd)
+- Console: tell the page when to ask the language and the samples question (32c3af0)
+- Console: on first start, ask the language and offer the sample question sets; the menu says 中文 (f3f239e)
+- Console docs: the welcome card with the sample sets, and the 中文 menu choice (ce47881)
+- Console: welcome card keeps its buttons after an error and says when a sample could not be added (bb10ee6)
+- Console quick start: name the language button 中文, as the screen shows it (f43a722)
+- Console: design for the named Cloudflare tunnel choice and a fixed port for own addresses (534e76c)
+- Console: build plan for the named tunnel choice and the fixed port (58a13ab)
+- Console: open the system file dialog, and read a named tunnel's address and port (b0ff145)
+- Console: file dialog filters on Linux, and safer reading of dialog output and tunnel configs (f684c8a)
+- Console: run a named Cloudflare tunnel with the class, and start own-address classes on a fixed port (d1fe2cf)
+- Console: a wrong tunnel file never stops the console, the port check sees every listener, and logs keep only the file name (6b4bdd8)
+- Console: Settings offers my Cloudflare named tunnel with a file dialog, and a port for my own address (14c4572)
+- Console docs: the named tunnel choice and the port for my own address (a050f5e)
+- Console: tunnel settings show a fixed file's new check, work when macOS refuses browser control, and keep saving other choices (5386cdd)
+
+</details>
+
 ## 1.1.1 (2026-12-15)
 
 ### Changed

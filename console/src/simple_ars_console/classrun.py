@@ -18,6 +18,7 @@ from typing import Callable
 import httpx
 
 from . import winjob
+from .tunnelcfg import TunnelConfigError, named_tunnel_info
 from .settings import Settings, _atomic_write, log, mask
 
 ATTEMPTS = 3
@@ -34,6 +35,19 @@ def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
+
+
+def port_free(port: int) -> bool:
+    """Can the engine bind 127.0.0.1 on this port right now? Like the engine's server, a port only in
+    TIME_WAIT after the last class counts as free (not on Windows, where that flag would let two programs share)."""
+    with socket.socket() as s:
+        if os.name != "nt":
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind(("127.0.0.1", port))
+        except OSError:
+            return False
+    return True
 
 
 def _json_of(r: httpx.Response) -> dict:
@@ -192,6 +206,21 @@ class ClassRun:
                 raise ClassRunError("class_running", "A class is already running. Stop it first.")
             if tunnel.tunnel == "public_url" and not tunnel.public_url:
                 raise ClassRunError("no_public_url", "The settings choose a fixed public address but give none.")
+            fixed_port: int | None = None
+            if tunnel.tunnel == "named":
+                if not tunnel.tunnel_config:
+                    raise ClassRunError("no_tunnel_config", "The settings choose a Cloudflare named tunnel but "
+                                                            "give no config file.")
+                try:
+                    info = named_tunnel_info(tunnel.tunnel_config)
+                except TunnelConfigError as e:
+                    raise ClassRunError("tunnel_config_bad", str(e)) from e
+                fixed_port = info.port
+            elif tunnel.tunnel == "public_url":
+                fixed_port = tunnel.public_port
+            if fixed_port is not None and not port_free(fixed_port):
+                raise ClassRunError("port_busy", f"Port {fixed_port} is in use by another program. Close it, or "
+                                                 "choose another port in the settings.")
             check = self.store.check(stem)
             if not check.ok:
                 raise ClassRunError("set_has_errors", "This question set has errors: " + "; ".join(check.errors))
@@ -204,7 +233,9 @@ class ClassRun:
             self._live = False
             self._path_dirs = [str(d) for d in [*ai_dirs, *self.extra_path(), self.data / "bin"]]
             self._env = self._make_env(self._path_dirs)
-            if tunnel.tunnel == "public_url":
+            if tunnel.tunnel == "named":
+                tunnel_args = ["--cloudflare-tunnel-config", tunnel.tunnel_config]
+            elif tunnel.tunnel == "public_url":
                 tunnel_args = ["--public-url", tunnel.public_url]
             elif tunnel.tunnel == "none":
                 tunnel_args = ["--no-tunnel"]
@@ -214,7 +245,7 @@ class ClassRun:
             rest = ["--new-session", "--runs-dir", str(self.data / "runs"), "--no-browser", "--no-update-check",
                     *ai_args, *tunnel_args]
             gate = tunnel.tunnel != "none"
-            self._worker = threading.Thread(target=self._attempts, args=(base, rest, gate), daemon=True)
+            self._worker = threading.Thread(target=self._attempts, args=(base, rest, gate, fixed_port), daemon=True)
             self._worker.start()
         log(self.data, f"class: starting set {stem} ({' '.join([*ai_args, *tunnel_args])})")
 
@@ -226,14 +257,14 @@ class ClassRun:
         env["PYTHONIOENCODING"] = "utf-8"
         return env
 
-    def _attempts(self, base: list[str], rest: list[str], gate: bool) -> None:
+    def _attempts(self, base: list[str], rest: list[str], gate: bool, fixed_port: int | None = None) -> None:
         why = ""
         for attempt in range(1, ATTEMPTS + 1):
             with self._lock:
                 if self._cancel.is_set():
                     return
                 self._st.update(attempt=attempt, state="starting", gate=None, error=None)
-            why = self._one_attempt(base, rest, gate)
+            why = self._one_attempt(base, rest, gate, fixed_port)
             if not why:
                 return
             log(self.data, f"class: attempt {attempt} failed: {why}")
@@ -246,9 +277,9 @@ class ClassRun:
             self._proc = None
         self._forget_class()
 
-    def _one_attempt(self, base: list[str], rest: list[str], gate: bool) -> str:
+    def _one_attempt(self, base: list[str], rest: list[str], gate: bool, fixed_port: int | None = None) -> str:
         """Start one engine and wait until it is ready and its link passed. "" on success, else why not."""
-        port = free_port()
+        port = fixed_port if fixed_port is not None else free_port()
         cmd = [*base, "--port", str(port), *rest]
         kw = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
         ready = threading.Event()

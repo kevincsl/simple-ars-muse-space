@@ -1,5 +1,6 @@
 import json
 import os
+import socket
 import signal
 import subprocess
 import sys
@@ -518,3 +519,79 @@ def test_a_broken_window_never_stops_the_class(env):
     assert st["presenter_url"]
     cr.stop()
     wait_state(cr, "finished")
+
+
+def named_config(tmp_path, port=8123):
+    (tmp_path / "cred.json").write_text("{}")
+    p = tmp_path / "config.yml"
+    p.write_text(f"tunnel: abc\ncredentials-file: {tmp_path / 'cred.json'}\ningress:\n"
+                 f"  - hostname: vote.example.com\n    service: http://127.0.0.1:{port}\n"
+                 "  - service: http_status:404\n")
+    return p
+
+
+def port_of(cmd):
+    return cmd[cmd.index("--port") + 1]
+
+
+def test_named_args_and_port(env, tmp_path):
+    data, store, stem, fake, make = env
+    cfg = named_config(tmp_path, 8123)
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings(tunnel="named", tunnel_config=str(cfg)))
+    wait_state(cr, "running")
+    cr.stop()
+    cmd = fake.engine_calls()[0][0]
+    assert cmd[cmd.index("--cloudflare-tunnel-config") + 1] == str(cfg)
+    assert port_of(cmd) == "8123"
+
+
+def test_public_url_uses_public_port(env):
+    data, store, stem, fake, make = env
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings(tunnel="public_url", public_url="https://a.example", public_port=8124))
+    wait_state(cr, "running")
+    cr.stop()
+    cmd = fake.engine_calls()[0][0]
+    assert cmd[cmd.index("--public-url") + 1] == "https://a.example" and port_of(cmd) == "8124"
+
+
+def test_quick_keeps_random_port(env):
+    data, store, stem, fake, make = env
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings(tunnel="quick", public_port=8123))
+    wait_state(cr, "running")
+    cr.stop()
+    assert port_of(fake.engine_calls()[0][0]) != "8123"
+
+
+def test_class_start_named_bad_config(env, tmp_path):
+    data, store, stem, fake, make = env
+    cr = make()
+    with pytest.raises(ClassRunError) as e:
+        cr.start(stem, ["--ai", "none"], Settings(tunnel="named", tunnel_config=str(tmp_path / "missing.yml")))
+    assert e.value.code == "tunnel_config_bad" and "missing.yml" in str(e.value)
+    assert not store.locked(stem) and not fake.calls
+
+
+def test_named_without_config(env):
+    data, store, stem, fake, make = env
+    cr = make()
+    with pytest.raises(ClassRunError) as e:
+        cr.start(stem, ["--ai", "none"], Settings(tunnel="named"))
+    assert e.value.code == "no_tunnel_config" and not store.locked(stem)
+
+
+def test_class_start_port_busy(env):
+    data, store, stem, fake, make = env
+    cr = make()
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen()
+        port = s.getsockname()[1]
+        with pytest.raises(ClassRunError) as e:
+            cr.start(stem, ["--ai", "none"], Settings(tunnel="public_url", public_url="https://a.example",
+                                                      public_port=port))
+    assert e.value.code == "port_busy" and str(port) in str(e.value)
+    assert not store.locked(stem) and not fake.calls
+    assert cr.status()["state"] == "idle"

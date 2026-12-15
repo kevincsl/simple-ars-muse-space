@@ -18,6 +18,7 @@ import shutil
 import sys
 import threading
 import traceback
+from urllib.parse import urlparse
 from collections.abc import Callable
 from dataclasses import asdict, is_dataclass
 from importlib.metadata import PackageNotFoundError, version
@@ -33,7 +34,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, StrictBool
+from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import MIN_CORE_VERSION, __version__, aidetect, aiq, cloudflared
@@ -41,7 +42,8 @@ from .aidetect import AiStatus
 from .bundle import ImportRefused, export_set, import_file
 from .classrun import BUSY, ClassRun, ClassRunError
 from .sets import SetLocked, SetStore, check_text, set_yaml
-from . import samples, support
+from . import filedialog, samples, support
+from .tunnelcfg import TunnelConfigError, named_tunnel_info
 from .settings import ENV_KEYS, LANGUAGES, TUNNELS, Settings, log, mask, read_env, write_env
 
 MAX_BODY = 120 * 1024 * 1024
@@ -60,6 +62,7 @@ ERROR_CODES = (
     "proposal_error",
     "class_running", "set_has_errors", "no_public_url", "nothing_to_reconnect", "no_pending_report", "no_class",
     "report_busy", "download_busy", "no_samples", "internal",
+    "dialog_open", "no_file_dialog", "no_tunnel_config", "tunnel_config_bad", "port_busy",
 )
 
 # The AI settings form's fields, and the .env keys they are kept under.
@@ -197,8 +200,9 @@ class ReviseBody(_Body):
 class SettingsBody(_Body):
     ui_language: Literal["en", "zh-TW"] | None = None
     ai: Literal["claude", "antigravity", "openai", "anthropic", "none"] | None = None  # None: choose by itself
-    tunnel: Literal["quick", "public_url", "none"] | None = None
+    tunnel: Literal["quick", "named", "public_url", "none"] | None = None
     public_url: str | None = None
+    public_port: StrictInt | None = None
     update_check: StrictBool | None = None
 
 
@@ -220,7 +224,7 @@ class AiEnvBody(_Body):
 
 
 # The literals above must stay the same as the settings module's lists and the detection order.
-assert set(LANGUAGES) == {"en", "zh-TW"} and set(TUNNELS) == {"quick", "public_url", "none"}
+assert set(LANGUAGES) == {"en", "zh-TW"} and set(TUNNELS) == {"quick", "named", "public_url", "none"}
 assert set(aidetect.ORDER) == {"claude", "antigravity", "openai", "anthropic"}
 assert set(QUESTION_LANGUAGES) == {"en", "zh-TW", "bilingual"}
 
@@ -319,6 +323,7 @@ class Console:
 
     def __init__(self, data: Path, detect, classrun: ClassRun | None, proposals,
                  update_notice: Callable[[], str | None], samples_dir: Path | None = None):
+        self.dialog_open = False
         self.data = Path(data)
         self.samples_dir = samples_dir
         self.samples_dismissed = False  # "Not now": lasts until this process ends
@@ -335,6 +340,7 @@ class Console:
         self.proposals = aiq.Proposals(self.store, None) if proposals is None else proposals
         self.lock = threading.RLock()
         self.settings = Settings.load(self.data)
+        self.tunnel_check = self.compute_tunnel_check()
         self.ai_state = "checking"
         self.ai_status: AiStatus | None = None
         self._detecting = False
@@ -396,6 +402,17 @@ class Console:
             model = "sonnet" if picked == "claude" else (env.get(ENV_MODEL) or "").strip()
             self.proposals.ai_label = picked + (f" ({model})" if model else "")
 
+    def compute_tunnel_check(self) -> dict:
+        """What the chosen Cloudflare config file says: its address and port, or why it can't be used."""
+        path = self.settings.tunnel_config
+        if not path:
+            return {"ok": False, "url": "", "port": None, "error": ""}
+        try:
+            info = named_tunnel_info(path)
+        except TunnelConfigError as e:
+            return {"ok": False, "url": "", "port": None, "error": str(e)}
+        return {"ok": True, "url": info.url, "port": info.port, "error": ""}
+
     # -- background jobs ---------------------------------------------------------------------------------------
 
     def fetch_cloudflared_if_needed(self, after: Callable[[dict], None] | None = None,
@@ -403,7 +420,7 @@ class Console:
         """At start: when students join by Quick Tunnel and cloudflared is missing, fetch it in the background,
         the same way as the Download cloudflared button. False when nothing is needed. after(result) runs when
         the download ends; if it fails, the Class tab shows the button as before."""
-        if self.settings.tunnel != "quick" or cloudflared.find(self.data, which) is not None:
+        if self.settings.tunnel not in ("quick", "named") or cloudflared.find(self.data, which) is not None:
             return False
         try:
             self.download_cloudflared(after)
@@ -475,12 +492,13 @@ class Console:
             cf = {**self.cf, "found": cloudflared.find(self.data) is not None}
             report = dict(self.report)
             recovery = self.recovery
+            tunnel_check = dict(self.tunnel_check)
             welcome = {"ask_language": self.settings.ui_language is None,
                        "ask_samples": self.samples_dir is not None and self.settings.ask_samples
                        and not self.samples_dismissed and not sets}
         return {"welcome": welcome, "sets": sets, "class": self.classrun.status(), "ai": self._ai_block(), "proposal": proposal,
                 "settings": settings, "ai_env": ai_env, "update": self.update_notice(), "recovery": recovery,
-                "cloudflared": cf, "report": report, "versions": _versions()}
+                "cloudflared": cf, "report": report, "versions": _versions(), "tunnel_check": tunnel_check}
 
 
 # ---- the app ----------------------------------------------------------------------------------------------------
@@ -503,7 +521,7 @@ _DEFAULT = object()
 
 def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None = None, proposals=None,
                update_notice: Callable[[], str | None] = lambda: None, port: int = 8300,
-               samples_dir: Path | None | object = _DEFAULT) -> FastAPI:
+               samples_dir: Path | None | object = _DEFAULT, choose_file=filedialog.choose_file) -> FastAPI:
     data = Path(data)
     if samples_dir is _DEFAULT:
         samples_dir = samples.default_dir()
@@ -567,11 +585,13 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
     def save_settings(body: SettingsBody):
         given = body.model_fields_set
         if "tunnel" in given and body.tunnel is None:
-            raise ApiError(400, "bad_request", "tunnel: choose quick, public_url or none")
+            raise ApiError(400, "bad_request", "tunnel: choose quick, named, public_url or none")
         if "update_check" in given and body.update_check is None:
             raise ApiError(400, "bad_request", "update_check: true or false")
         if body.public_url is not None and len(body.public_url) > 500:
             raise ApiError(400, "bad_request", "public_url: too long")
+        if "public_port" in given and (body.public_port is None or not 1024 <= body.public_port <= 65535):
+            raise ApiError(400, "bad_request", "public_port: a number from 1024 to 65535")
         with con.lock:
             for name in given:
                 value = getattr(body, name)
@@ -581,6 +601,29 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
                      for n in sorted(given)]
             log(data, "settings: changed " + ", ".join(shown))
             return asdict(con.settings)
+
+    @api.post("/api/settings/tunnel-config/choose")
+    def choose_tunnel_config(body: _Body):
+        with con.lock:
+            if con.dialog_open:
+                raise ApiError(409, "dialog_open", "A file dialog is already open.")
+            con.dialog_open = True
+        try:
+            try:
+                path = choose_file("Choose the Cloudflare tunnel config file", filedialog.default_start())
+            except filedialog.NoDialog as e:
+                raise ApiError(409, "no_file_dialog", str(e)) from None
+        finally:
+            with con.lock:
+                con.dialog_open = False
+        if path is None:
+            return {"chosen": False}
+        with con.lock:
+            con.settings.tunnel_config = path
+            con.settings.save(data)
+            con.tunnel_check = con.compute_tunnel_check()
+            log(data, f"settings: changed tunnel_config={Path(path).name}")
+            return {"chosen": True, "path": path, "check": dict(con.tunnel_check)}
 
     @api.post("/api/samples/add")
     def add_samples(body: SamplesAddBody):
@@ -777,11 +820,13 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         with con.lock:
             st = con.ai_status if con.ai_state == "done" else None
             settings = Settings(**asdict(con.settings))
+            named_host = urlparse(con.tunnel_check["url"]).hostname or ""
         about = support.about_text(
             data, console_version=__version__, core_version=core_version(), port=port, os_name=platform.platform(),
             python=sys.version.split()[0], ai_choice=settings.ai or (f"automatic ({st.chosen})" if st else "automatic"),
             ai_lines=aidetect.describe(st) if st else ["not checked yet"], tunnel=settings.tunnel,
-            public_url=settings.public_url)
+            public_url=settings.public_url,
+            tunnel_config=settings.tunnel_config, public_port=settings.public_port, named_host=named_host)
         target = support.make_zip(data, about, secrets=[read_env(data).get(ENV_API_KEY, "")])
         log(data, f"support: made {target.name}")
         return {"name": target.name, "path": str(target)}

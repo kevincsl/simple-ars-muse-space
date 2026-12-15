@@ -15,7 +15,7 @@ from simple_ars.apirunners import (
 
 ENV_KEYS = (ENV_BASE_URL, ENV_API_KEY, ENV_MODEL, ENV_SORT_MODEL, ENV_TIMEOUT, ENV_REASONING)
 LANGUAGES = ("en", "zh-TW")
-TUNNELS = ("quick", "public_url", "none")
+TUNNELS = ("quick", "named", "public_url", "none")
 
 
 def _atomic_write(path: Path, text: str, mode: int | None = None) -> None:
@@ -37,6 +37,8 @@ class Settings:
     ai: str | None = None
     tunnel: str = "quick"
     public_url: str = ""
+    tunnel_config: str = ""
+    public_port: int = 8000
     update_check: bool = True
     ask_samples: bool = True
 
@@ -57,6 +59,11 @@ class Settings:
             s.tunnel = data["tunnel"]
         if isinstance(data.get("public_url"), str):
             s.public_url = data["public_url"]
+        if isinstance(data.get("tunnel_config"), str):
+            s.tunnel_config = data["tunnel_config"]
+        port = data.get("public_port")
+        if isinstance(port, int) and not isinstance(port, bool) and 1024 <= port <= 65535:
+            s.public_port = port
         if isinstance(data.get("update_check"), bool):
             s.update_check = data["update_check"]
         if isinstance(data.get("ask_samples"), bool):

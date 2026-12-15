@@ -44,8 +44,16 @@ def clean_events(text: str) -> str:
 
 
 def about_text(data: Path, *, console_version: str, core_version: str, port: int, os_name: str, python: str,
-               ai_choice: str, ai_lines: list[str], tunnel: str, public_url: str) -> str:
+               ai_choice: str, ai_lines: list[str], tunnel: str, public_url: str, tunnel_config: str = "",
+               public_port: int = 8000, named_host: str = "") -> str:
     host = urlparse(public_url).hostname or "" if public_url else ""
+    if tunnel == "named":
+        tunnel_line = (f"Tunnel: named (config file: {Path(tunnel_config).name if tunnel_config else '-'}, "
+                       f"host: {named_host or '-'})")
+    elif tunnel == "public_url":
+        tunnel_line = f"Tunnel: public_url (address host: {host or '-'}, port {public_port})"
+    else:
+        tunnel_line = f"Tunnel: {tunnel}"
     lines = [
         f"Made: {datetime.now().isoformat(timespec='seconds')}",
         f"Operating system: {os_name}",
@@ -54,7 +62,7 @@ def about_text(data: Path, *, console_version: str, core_version: str, port: int
         f"simple-ars (core): {core_version}",
         f"AI chosen: {ai_choice}",
         *[f"  {x}" for x in ai_lines],
-        f"Tunnel: {tunnel}" + (f" (address host: {host})" if tunnel == "public_url" and host else ""),
+        tunnel_line,
         f"Data folder: {data}",
         f"Console port: {port}",
     ]

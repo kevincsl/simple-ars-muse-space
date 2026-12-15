@@ -12,6 +12,7 @@ from simple_ars_console import MIN_CORE_VERSION
 from simple_ars_console import app as app_module
 from simple_ars_console.aidetect import AiStatus
 from simple_ars_console.classrun import ClassRun
+from simple_ars_console.filedialog import NoDialog
 from simple_ars_console.paths import data_dir
 from simple_ars_console.sets import SetStore
 from test_classrun import FAST, FakePopen
@@ -180,13 +181,13 @@ def test_open_refuses_paths_outside_data(client, data, monkeypatch, tmp_path):
 def test_state_shape(client):
     j = client.get("/api/state").json()
     assert set(j) >= {"sets", "class", "ai", "proposal", "settings", "ai_env", "update", "recovery",
-                      "cloudflared", "report", "versions"}
+                      "cloudflared", "report", "versions", "tunnel_check"}
     assert j["ai"] == {"state": "done", "chosen": "none", "available": [], "details": {}, "picked": "none",
                        "wanted": None, "missing": [], "api": "anthropic"}
     assert j["class"]["state"] == "idle"
     assert j["proposal"]["state"] == "idle"
     assert j["settings"] == {"ui_language": None, "ai": None, "tunnel": "quick", "public_url": "",
-                             "update_check": True, "ask_samples": True}
+                             "tunnel_config": "", "public_port": 8000, "update_check": True, "ask_samples": True}
     assert j["ai_env"]["key_set"] is False
     assert j["update"] is None and j["recovery"] is None
     assert set(j["cloudflared"]) >= {"found", "state", "done", "total", "error"}
@@ -769,3 +770,130 @@ def test_samples_card_stays_away_after_add_and_delete_all(data, folder):
         assert post(c, "/api/sets/delete", {"stem": stem}).status_code == 200
     assert c.get("/api/state").json()["sets"] == []
     assert welcome(c)["ask_samples"] is False
+
+
+# ---- named tunnel and fixed port ------------------------------------------------------------------------
+
+def named_config(tmp_path, service="http://127.0.0.1:8000"):
+    (tmp_path / "cred.json").write_text("{}")
+    p = tmp_path / "config.yml"
+    p.write_text(f"tunnel: abc\ncredentials-file: {tmp_path / 'cred.json'}\ningress:\n"
+                 f"  - hostname: vote.example.com\n    service: {service}\n  - service: http_status:404\n")
+    return p
+
+
+def dialog_client(data, chooser):
+    app = app_module.create_app(data, detect=no_ai, choose_file=chooser)
+    c = TestClient(app, base_url=BASE)
+    wait(lambda: c.get("/api/state").json()["ai"]["state"] == "done")
+    return c
+
+
+def test_settings_named_and_port_round_trip(client):
+    assert post(client, "/api/settings", {"tunnel": "named"}).status_code == 200
+    r = post(client, "/api/settings", {"tunnel": "public_url", "public_url": "https://a.example",
+                                       "public_port": 8123})
+    assert r.status_code == 200
+    s = client.get("/api/state").json()["settings"]
+    assert s["tunnel"] == "public_url" and s["public_port"] == 8123 and s["tunnel_config"] == ""
+    for bad in (80, 70000, "8000", True):
+        r = post(client, "/api/settings", {"public_port": bad})
+        assert r.status_code == 400 and r.json()["error"] == "bad_request", bad
+    assert post(client, "/api/settings", {"tunnel_config": "x"}).status_code == 400
+
+
+def test_choose_saves_path_and_checks(tmp_path, data):
+    cfg = named_config(tmp_path)
+    calls = []
+    c = dialog_client(data, lambda title, start: calls.append((title, start)) or str(cfg))
+    r = post(c, "/api/settings/tunnel-config/choose")
+    assert r.status_code == 200
+    j = r.json()
+    assert j["chosen"] is True and j["path"] == str(cfg)
+    assert j["check"]["ok"] is True and j["check"]["url"] == "https://vote.example.com"
+    assert j["check"]["port"] == 8000
+    assert calls[0][0] == "Choose the Cloudflare tunnel config file"
+    assert '"tunnel_config"' in (data / "settings.json").read_text(encoding="utf-8")
+    st = c.get("/api/state").json()
+    assert st["tunnel_check"] == j["check"] and st["settings"]["tunnel_config"] == str(cfg)
+    log = (data / "console.log").read_text(encoding="utf-8")
+    assert "settings: changed tunnel_config=config.yml" in log and str(tmp_path) not in log
+
+
+def test_choose_cancel_changes_nothing(data):
+    c = dialog_client(data, lambda title, start: None)
+    r = post(c, "/api/settings/tunnel-config/choose")
+    assert r.status_code == 200 and r.json() == {"chosen": False}
+    assert c.get("/api/state").json()["settings"]["tunnel_config"] == ""
+
+
+def test_choose_without_dialog(data):
+    def none(title, start):
+        raise NoDialog("no dialog")
+
+    c = dialog_client(data, none)
+    r = post(c, "/api/settings/tunnel-config/choose")
+    assert r.status_code == 409 and r.json()["error"] == "no_file_dialog"
+    assert client_dialog_open(c) is False
+
+
+def client_dialog_open(c):
+    return c.app.state.console.dialog_open
+
+
+def test_choose_twice_refused(data):
+    holder = {}
+
+    def chooser(title, start):
+        assert client_dialog_open(holder["c"]) is True
+        r = post(holder["c"], "/api/settings/tunnel-config/choose")
+        holder["second"] = (r.status_code, r.json()["error"])
+        return None
+
+    holder["c"] = c = dialog_client(data, chooser)
+    r = post(c, "/api/settings/tunnel-config/choose")
+    assert r.status_code == 200
+    assert holder["second"] == (409, "dialog_open")
+    assert client_dialog_open(c) is False
+
+
+def test_tunnel_check_on_start_missing_file(tmp_path, data):
+    (data / "settings.json").write_text(json.dumps({"tunnel": "named", "tunnel_config": str(tmp_path / "no.yml")}))
+    c = dialog_client(data, lambda t, s: None)
+    chk = c.get("/api/state").json()["tunnel_check"]
+    assert chk["ok"] is False and chk["error"] and chk["url"] == ""
+
+
+def test_tunnel_check_empty_without_file(client):
+    assert client.get("/api/state").json()["tunnel_check"] == {"ok": False, "url": "", "port": None, "error": ""}
+
+
+def test_choose_bad_config_shows_error(tmp_path, data):
+    cfg = named_config(tmp_path, "http://192.168.1.5:8000")
+    c = dialog_client(data, lambda t, s: str(cfg))
+    j = post(c, "/api/settings/tunnel-config/choose").json()
+    assert j["chosen"] is True and j["check"]["ok"] is False and "http://127.0.0.1:" in j["check"]["error"]
+
+
+def test_class_start_port_busy_is_409(tmp_path, data):
+    import socket
+    c = dialog_client(data, lambda t, s: None)
+    stem = c.app.state.console.store.create("Week 1", "en")
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        sock.listen()
+        port = sock.getsockname()[1]
+        post(c, "/api/settings", {"tunnel": "public_url", "public_url": "https://a.example", "public_port": port,
+                                  "ai": "none"})
+        r = post(c, "/api/class/start", {"stem": stem})
+    assert r.status_code == 409 and r.json()["error"] == "port_busy"
+
+
+def test_cloudflared_fetched_for_named(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(app_module.cloudflared, "download", lambda d, progress=None: calls.append(d))
+    assert post(client, "/api/settings", {"tunnel": "named"}).status_code == 200
+    results = []
+    assert client.app.state.console.fetch_cloudflared_if_needed(results.append, which=lambda name: None) is True
+    wait(lambda: results)
+    assert len(calls) == 1

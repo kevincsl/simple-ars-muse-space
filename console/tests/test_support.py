@@ -189,7 +189,7 @@ def test_support_endpoint(data, monkeypatch):
     z = zipfile.ZipFile(path)
     about = z.read("about.txt").decode()
     for want in ("Console:", "simple-ars (core):", "Python:", "claude: ready", "antigravity: not ready",
-                 "Tunnel: public_url (address host: ars.example.org)", str(data), "Console port: 8311"):
+                 "Tunnel: public_url (address host: ars.example.org, port 8000)", str(data), "Console port: 8311"):
         assert want in about, want
     for n in z.namelist():
         body = z.read(n).decode()
@@ -211,3 +211,16 @@ def test_settings_changes_are_logged_without_secrets(data):
 
 async def _none():
     return AiStatus()
+
+
+def test_about_text_named_and_port_lines(tmp_path):
+    from simple_ars_console import support
+    common = dict(console_version="1", core_version="2", port=8300, os_name="x", python="3", ai_choice="none",
+                  ai_lines=[])
+    a = support.about_text(tmp_path, tunnel="named", public_url="", tunnel_config="/secret/folder/config.yml",
+                           named_host="vote.example.com", **common)
+    assert "Tunnel: named (config file: config.yml, host: vote.example.com)" in a
+    assert "/secret/folder" not in a
+    b = support.about_text(tmp_path, tunnel="public_url", public_url="https://a.example.org/x", public_port=8123,
+                           **common)
+    assert "Tunnel: public_url (address host: a.example.org, port 8123)" in b

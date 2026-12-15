@@ -823,6 +823,52 @@ def parse_yaml_set(text, assets=None, *, name_check_default=True):
              "theme": theme, "questions": questions}, warnings)
 
 
+
+def samples_add(language="zh-TW", existing_titles=()):
+    """Sample question sets of one language from the cloned repo.
+
+    Muse equivalent of console 1.2.0's welcome-card samples (the
+    language is fixed at build time here, so no language question):
+    parse every questions/sample*.yaml of the build language —
+    pictures/logos into the asset store — and return the sets for
+    the space to import. Titles already present are skipped; a
+    sample that fails is named in "failed", never silently dropped.
+    """
+    folder = WORKDIR / "simple-ars" / "questions"
+    if not folder.is_dir():
+        folder = WORKDIR / "simple-ars-src" / "questions"
+    if language == "zh-TW":
+        files = sorted(folder.glob("sample*.zh-TW.yaml"))
+    elif language == "en":
+        files = sorted(p for p in folder.glob("sample*.yaml")
+                       if not p.name.endswith(".zh-TW.yaml"))
+    else:
+        raise ValueError("language must be en or zh-TW")
+    if not files:
+        raise ValueError("sample sets not found in the simple-ars clone")
+    titles = set(existing_titles or ())
+    added, skipped, failed = [], [], []
+    for path in files:
+        try:
+            text = path.read_text(encoding="utf-8")
+            # Store referenced pictures/logos first so parse can
+            # resolve them to asset refs.
+            assets = {}
+            for rel in sorted(set(re.findall(
+                    r"(?:figures|logos)/[A-Za-z0-9_./-]+\.(?:png|jpe?g|webp|svg)",
+                    text))):
+                raw = (folder / rel).read_bytes()
+                assets[rel], _ = store_asset(raw, Path(rel).suffix.lower())
+            question_set, _warnings = parse_yaml_set(text, assets=assets)
+            if question_set["name"] in titles:
+                skipped.append(question_set["name"])
+                continue
+            titles.add(question_set["name"])
+            added.append(question_set)
+        except Exception:
+            failed.append(path.name)
+    return {"added": added, "skipped": skipped, "failed": failed}
+
 def _validate_set_payload(payload):
     """Validate a space set payload; return normalized export fields.
 
@@ -1496,6 +1542,13 @@ class Handler(BaseHTTPRequestHandler):
                     question_set, warnings = parse_yaml_set(
                         payload.get("yaml") or "", assets=payload.get("assets"))
                     return self._send(200, {"set": question_set, "warnings": warnings})
+                except ValueError as e:
+                    return self._send(400, {"error": str(e)})
+            if self.path == "/samples/add":
+                try:
+                    return self._send(200, samples_add(
+                        payload.get("language") or "zh-TW",
+                        payload.get("existing_titles") or ()))
                 except ValueError as e:
                     return self._send(400, {"error": str(e)})
             if self.path == "/bundle/export":

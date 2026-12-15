@@ -346,6 +346,27 @@ UI behavior contract:
   locked: teacher can accept that round, retry another revision
   from it, or discard. Nothing is created or changed before
   Accept; Reject leaves all sets untouched.
+- Welcome card (console 1.2.0's sample offer, adapted): the build
+  language is fixed, so no language question — but when the space
+  has no question sets (first open, or all deleted) and the teacher
+  has not chosen "don't ask again", show a welcome card offering
+  the sample question sets in the build language. Wording (zh-TW):
+  「要加入範例題目組嗎？它們示範這個系統能做什麼：演講、小測驗、派對遊戲、課堂、圖片與數學。之後可以修改或刪除。」
+  Buttons: 「加入範例」/「暫時不要」/「不要再問」。 Wording (en):
+  "Add the sample question sets? They show what the space can do:
+  a talk, a quiz, party games, a class, pictures and math. You can
+  change or delete them later." Buttons: "Add the samples" /
+  "Not now" / "Don't ask again". "Add" calls relay
+  `POST /samples/add {language, existing_titles}` → `{added: [set,
+  ...], skipped: [title], failed: [file]}` (every
+  `questions/sample*.yaml` of the build language from the clone,
+  pictures/logos into the asset store, titles already present
+  skipped) and imports each returned set. Report the result
+  honestly: added count, and any sample that could not be added by
+  name, keeping the buttons so the teacher can retry (console
+  1.2.0 behavior). "Not now" hides the card for this visit;
+  "Don't ask again" persists. The card never appears once sets
+  exist.
 - Main page header/footer shows the core engine version live
   from the relay (`GET /version` → `{version}`, sourced from the
   venv `simple-ars --version`; never hard-coded), e.g. zh-TW

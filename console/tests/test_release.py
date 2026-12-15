@@ -287,7 +287,7 @@ def test_failed_mac_build_does_not_push(repo, no_quick_start_files, capsys):
         release.main(["--yes", "--no-ai"], root=repo, run=run, build=lambda *a, **kw: Path("w.zip"),
                      mac_check=ok_check, build_mac=bad_mac, which=lambda _: "/usr/bin/gh")
     err = capsys.readouterr().err
-    assert "Invalid" in err and "not pushed" in err and "git reset --hard HEAD~1" in err
+    assert "Mac app: " in err and "Invalid" in err and "not pushed" in err and "git reset --hard HEAD~1" in err
     assert not any("push" in c or c[0] == "gh" for c in calls)
 
 
@@ -328,3 +328,17 @@ def test_build_only_commits_nothing(repo, no_quick_start_files, capsys):
     assert "/o/win.zip" in out and "/o/mac.zip" in out
     assert sh(repo, "git", "rev-parse", "HEAD") == head
     assert not any(c[0] == "gh" or "push" in c or "commit" in c for c in calls)
+
+
+def test_ctrl_c_during_the_mac_build_says_how_to_recover(repo, capsys, no_quick_start_files):
+    ready_repo(repo, with_lock=False)
+    run, calls = guarded_run()
+
+    def interrupted(*a, **kw):
+        raise KeyboardInterrupt
+    with pytest.raises(SystemExit):
+        release.main(["--yes", "--no-ai"], root=repo, run=run, build=lambda *a, **kw: Path("w.zip"),
+                     mac_check=ok_check, build_mac=interrupted, which=lambda _: "/usr/bin/gh")
+    err = capsys.readouterr().err
+    assert "Mac app: " in err and "Ctrl-C" in err and "not pushed" in err and "git reset --hard HEAD~1" in err
+    assert not any("push" in c or c[0] == "gh" for c in calls)

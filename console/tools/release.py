@@ -375,7 +375,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT, *,
          run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
          build: Callable[..., Path] = build_zip,
          build_mac: Callable[..., Path] = macapp.build_mac,
-         mac_check: Callable[[], object] = macapp.check_signing,
+         mac_check: Callable[[], macapp.Signing] = macapp.check_signing,
          check_github: Callable[..., list[str] | None] = missing_from_github,
          which: Callable[[str], str | None] = shutil.which) -> None:
     """The release. run, build, build_mac, mac_check, check_github and which are only swapped in tests."""
@@ -488,14 +488,17 @@ def main(argv: list[str] | None = None, root: Path = ROOT, *,
                    f"{before}{UNRELEASED}\n\n{section}\n\n{rest}", run)
     print(g("log", "--oneline", "-1"))
 
+    what = "Windows zip"
     try:
         head = g("rev-parse", "HEAD")
         out_dir = root / "console" / "dist"
         zip_path = build(head, new, out_dir, root)
         print(f"Built {zip_path}")
+        what = "Mac app"
         mac_path = build_mac(head, new, out_dir, root, signing, quick_start_pages(head, root), run)
-    except Exception as e:  # noqa: BLE001 - any failure: say how to recover
-        fail(f"the zips could not be built ({e}). The commit \"Console release {new}\" is made here but not "
+    except (Exception, KeyboardInterrupt) as e:  # noqa: BLE001 - any failure or Ctrl-C: say how to recover
+        why = "stopped with Ctrl-C" if isinstance(e, KeyboardInterrupt) else str(e)
+        fail(f"{what}: the zip could not be built ({why}). The commit \"Console release {new}\" is made here but not "
              "pushed. Fix the cause, then undo the commit with `git reset --hard HEAD~1` and run the script again.")
     print(f"Built {mac_path}")
 

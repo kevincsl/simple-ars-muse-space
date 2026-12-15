@@ -24,7 +24,7 @@ export function update(main, st, all) {
     G.aiSig = aiSig;
     drawAi(main.querySelector("#settings-ai"), st);
   }
-  const sig = JSON.stringify([st.settings, st.versions, S.lang]);
+  const sig = JSON.stringify([st.settings, st.versions, st.tunnel_check, S.lang]);
   if (sig === G.sig && !all) return;
   G.sig = sig;
   // A chosen config file changes what the card shows; an unsaved radio choice in the draft is kept.
@@ -90,8 +90,9 @@ function drawTunnel(box, st) {
     el("p", {class: "hint"}, t("settings.tunnel_intro")),
     el("form", {class: "stack", novalidate: true, onsubmit: async (e) => {
       e.preventDefault();
-      const r = await post("/api/settings", {tunnel: draft.tunnel, public_url: draft.public_url.trim(),
-                                             public_port: parseInt(draft.public_port, 10)});
+      const body = {tunnel: draft.tunnel, public_url: draft.public_url.trim()};
+      if (draft.tunnel === "public_url") body.public_port = parseInt(draft.public_port, 10);
+      const r = await post("/api/settings", body);
       if (!r.ok) return slotSay("tunnel-message", errorText(r.data), "error");
       G.tunnel = null;
       await S.refresh();

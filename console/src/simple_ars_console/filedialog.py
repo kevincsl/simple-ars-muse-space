@@ -22,7 +22,7 @@ def _applescript_quote(s: str) -> str:
 
 
 def _ps_quote(s: str) -> str:
-    for q in ("'", "\u2018", "\u2019"):
+    for q in ("'", "\u2018", "\u2019", "\u201a", "\u201b"):
         s = s.replace(q, q * 2)
     return "'" + s + "'"
 
@@ -33,10 +33,10 @@ def choose_file(title: str, start_dir: Path | None, *, platform: str = sys.platf
     start = str(start_dir or default_start())
     kw: dict = dict(capture_output=True, text=True, encoding="utf-8", errors="replace")
     if platform == "darwin":
-        script = (f"tell application (path to frontmost application as text)\n"
-                  f"set f to choose file with prompt {_applescript_quote(title)} "
+        choose = (f"set f to choose file with prompt {_applescript_quote(title)} "
                   f"default location (POSIX file {_applescript_quote(start)}) with invisibles\n"
-                  f"return POSIX path of f\nend tell")
+                  f"return POSIX path of f")
+        script = f"tell application (path to frontmost application as text)\n{choose}\nend tell"
         argv = ["osascript", "-e", script]
     elif platform == "win32":
         script = (
@@ -61,6 +61,12 @@ def choose_file(title: str, start_dir: Path | None, *, platform: str = sys.platf
         r = run(argv, **kw)
     except OSError as e:  # includes FileNotFoundError
         raise NoDialog(str(e)) from e
+    if r.returncode != 0 and platform == "darwin" and any(c in (r.stderr or "") for c in ("-1743", "-1728", "-1708")):
+        # macOS refused browser control (Automation permission): ask again without it; the dialog may open behind.
+        try:
+            r = run(["osascript", "-e", choose], **kw)
+        except OSError as e:
+            raise NoDialog(str(e)) from e
     if r.returncode != 0:
         if platform == "darwin":
             if "-128" in (r.stderr or ""):

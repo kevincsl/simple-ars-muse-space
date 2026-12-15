@@ -817,7 +817,9 @@ def test_choose_saves_path_and_checks(tmp_path, data):
     st = c.get("/api/state").json()
     assert st["tunnel_check"] == j["check"] and st["settings"]["tunnel_config"] == str(cfg)
     log = (data / "console.log").read_text(encoding="utf-8")
-    assert "settings: changed tunnel_config=config.yml" in log and str(tmp_path) not in log
+    assert "settings: changed tunnel=named, tunnel_config=config.yml" in log and str(tmp_path) not in log
+    assert st["settings"]["tunnel"] == "named"
+    assert '"tunnel": "named"' in (data / "settings.json").read_text(encoding="utf-8")
 
 
 def test_choose_cancel_changes_nothing(data):

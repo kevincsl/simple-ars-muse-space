@@ -374,7 +374,7 @@
   "error.no_file_dialog": "This computer has no file dialog the console can open.",
   "error.no_tunnel_config": "Settings: \"My Cloudflare named tunnel\" is chosen but no config file is chosen.",
   "error.tunnel_config_bad": "The named tunnel's config file can't be used.",
-  "error.port_busy": "The port is in use by another program.",
+  "error.port_busy": "The port is in use by another program, or by a class from before.",
   "error.nothing_to_reconnect": "No class from before is still running.",
   "error.no_pending_report": "There is no report waiting to be made.",
   "error.no_class": "No class is running.",

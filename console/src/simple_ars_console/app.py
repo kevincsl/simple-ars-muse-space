@@ -620,9 +620,10 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
             return {"chosen": False}
         with con.lock:
             con.settings.tunnel_config = path
+            con.settings.tunnel = "named"
             con.settings.save(data)
             con.tunnel_check = con.compute_tunnel_check()
-            log(data, f"settings: changed tunnel_config={Path(path).name}")
+            log(data, f"settings: changed tunnel=named, tunnel_config={Path(path).name}")
             return {"chosen": True, "path": path, "check": dict(con.tunnel_check)}
 
     @api.post("/api/samples/add")

@@ -837,6 +837,8 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(page.locator("#tunnel-config-path")).to_have_text(good)
     expect(page.locator("#tunnel-config-check")).to_have_text("Address: https://vote.example.com (port 8000)")
     expect(page.locator('input[data-tunnel="named"]')).to_be_checked()
+    saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
+    assert saved["tunnel"] == "named" and saved["tunnel_config"] == good, saved  # choosing a file saves it
     steps.shot_of(page.locator("#settings-tunnel"), "settings-tunnel-named-en")
     page.click("#tunnel-save")
     expect(page.locator("#tunnel-message")).to_contain_text("Saved.")
@@ -847,6 +849,14 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(page.locator("#tunnel-config-check")).to_contain_text("This config file can't be used:")
     expect(page.locator("#tunnel-config-check")).to_contain_text("http://127.0.0.1:")
     steps.shot_of(page.locator("#settings-tunnel"), "settings-tunnel-named-bad-en")
+    # The same file, fixed on disk meanwhile, shows the new check at once.
+    fixed = write_tunnel_config(scratch / "tunnel-bad", "config.yml", True)
+    assert fixed == bad
+    page.click("#tunnel-config-choose")
+    expect(page.locator("#tunnel-config-check")).to_have_text("Address: https://vote.example.com (port 8000)")
+    write_tunnel_config(scratch / "tunnel-bad", "config.yml", False)
+    page.click("#tunnel-config-choose")
+    expect(page.locator("#tunnel-config-check")).to_contain_text("This config file can't be used:")
     DIALOG["path"] = None  # Cancel keeps the file
     page.click("#tunnel-config-choose")
     expect(page.locator("#tunnel-config-path")).to_have_text(bad)
@@ -870,6 +880,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
     assert saved["tunnel"] == "public_url" and saved["public_port"] == 8123, saved
     steps.ok("settings: my own address with a port: 80 is refused, 8123 saved")
+    page.fill("#public-port", "")  # a garbled port never blocks saving another choice
     page.check('input[data-tunnel="none"]')
     page.click("#tunnel-save")
     expect(page.locator("#tunnel-message")).to_contain_text("Saved.")

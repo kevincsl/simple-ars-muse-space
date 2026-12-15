@@ -126,3 +126,41 @@ def test_powershell_typographic_quotes_doubled():
     run = Runner(stdout="")
     choose_file("It\u2019s \u2018x\u2019 it's", Path("C:/"), platform="win32", run=run, which=both)
     assert "'It\u2019\u2019s \u2018\u2018x\u2019\u2019 it''s'" in run.calls[0][0][4]
+
+
+class SeqRunner:
+    def __init__(self, results):
+        self.results = list(results)
+        self.calls = []
+
+    def __call__(self, argv, **kw):
+        self.calls.append(argv)
+        rc, out, err = self.results.pop(0)
+        return subprocess.CompletedProcess(argv, rc, out, err)
+
+
+@pytest.mark.parametrize("code", ["-1743", "-1728", "-1708"])
+def test_mac_automation_refused_retries_without_tell(code):
+    run = SeqRunner([(1, "", f"execution error: Not authorized ({code})"), (0, "/a/b.yml\n", "")])
+    assert choose_file("t", Path("/x"), platform="darwin", run=run, which=both) == "/a/b.yml"
+    assert len(run.calls) == 2
+    assert "tell application" in run.calls[0][2] and "choose file" in run.calls[0][2]
+    assert "tell application" not in run.calls[1][2] and "choose file" in run.calls[1][2]
+
+
+def test_mac_automation_refused_then_cancel_is_none():
+    run = SeqRunner([(1, "", "(-1743)"), (1, "", "User canceled. (-128)")])
+    assert choose_file("t", Path("/x"), platform="darwin", run=run, which=both) is None
+
+
+def test_mac_automation_refused_then_failure_is_no_dialog():
+    run = SeqRunner([(1, "", "(-1743)"), (1, "", "other")])
+    with pytest.raises(NoDialog):
+        choose_file("t", Path("/x"), platform="darwin", run=run, which=both)
+    assert len(run.calls) == 2
+
+
+def test_powershell_single_low_quotes_doubled():
+    run = Runner(stdout="")
+    choose_file("a\u201ab\u201bc", Path("C:/"), platform="win32", run=run, which=both)
+    assert "'a\u201a\u201ab\u201b\u201bc'" in run.calls[0][0][4]

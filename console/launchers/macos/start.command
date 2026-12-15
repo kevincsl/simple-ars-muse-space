@@ -52,6 +52,11 @@ fi
 # The app may sit on a read-only copy, so it never writes next to itself: the console runs from the user folder.
 DATA="$HOME/Library/Application Support/simple-ars-console"
 BUILD="$(head -n 1 "$RES/app/console-build")"
+if [ -z "$BUILD" ]; then
+  echo "$M_COPY_FAILED"
+  read -r -p "$M_CLOSE"
+  exit 1
+fi
 TARGET="$DATA/app/$BUILD"
 
 # A folder under $TARGET exists only after a complete copy.
@@ -59,7 +64,8 @@ if [ ! -d "$TARGET" ]; then
   echo "$M_COPY"
   INCOMING="$DATA/app/.incoming-$$"
   if mkdir -p "$DATA/app" && rm -rf "$INCOMING" \
-      && ditto --noqtn "$RES/app" "$INCOMING" && mv "$INCOMING" "$TARGET"; then
+      && ditto --noqtn "$RES/app" "$INCOMING" \
+      && chmod -R u+w "$INCOMING" && mv "$INCOMING" "$TARGET"; then
     :
   else
     rm -rf "$INCOMING"

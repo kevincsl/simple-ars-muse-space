@@ -77,7 +77,6 @@ BUILD = "1.3.0-ab12cd3"
 
 
 def _setup(tmp_path, console_runs=False):
-    import os
     import shutil
     import stat
     import sys
@@ -101,7 +100,7 @@ def _setup(tmp_path, console_runs=False):
         f.chmod(f.stat().st_mode | stat.S_IXUSR)
     env = {"HOME": str(home), "PATH": f"{bin_}:/usr/bin:/bin", "LANG": "en_US.UTF-8"}
     data = home / "Library" / "Application Support" / "simple-ars-console"
-    return res, data, env, log, os
+    return res, data, env, log
 
 
 def _run(res, env):
@@ -110,7 +109,7 @@ def _run(res, env):
 
 
 def test_start_copies_once_and_runs_from_the_data_folder(tmp_path):
-    res, data, env, log, _ = _setup(tmp_path)
+    res, data, env, log = _setup(tmp_path)
     out = _run(res, env)
     assert out.returncode == 0, out.stderr
     target = data / "app" / BUILD
@@ -123,21 +122,23 @@ def test_start_copies_once_and_runs_from_the_data_folder(tmp_path):
 
 
 def test_start_from_a_read_only_app(tmp_path):
-    import os
-    res, data, env, log, _ = _setup(tmp_path)
+    import shutil
+    import subprocess
+    res, data, env, log = _setup(tmp_path)
     before = sorted(p for p in res.rglob("*"))
-    os.system(f'chmod -R a-w "{res}"')
+    subprocess.run(["chmod", "-R", "a-w", str(res)], check=True)
     try:
         out = _run(res, env)
         assert out.returncode == 0, out.stderr
         assert sorted(p for p in res.rglob("*")) == before
         assert (data / "app" / BUILD / "console").is_dir()
+        shutil.rmtree(data / "app" / BUILD)
     finally:
-        os.system(f'chmod -R u+w "{res}"')
+        subprocess.run(["chmod", "-R", "u+w", str(res)], check=True)
 
 
 def test_start_ignores_a_half_copy(tmp_path):
-    res, data, env, log, _ = _setup(tmp_path)
+    res, data, env, log = _setup(tmp_path)
     half = data / "app" / ".incoming-123"
     half.mkdir(parents=True)
     (half / "x").write_text("half")
@@ -148,7 +149,7 @@ def test_start_ignores_a_half_copy(tmp_path):
 
 
 def test_start_keeps_folders_while_a_console_runs(tmp_path):
-    res, data, env, log, _ = _setup(tmp_path, console_runs=True)
+    res, data, env, log = _setup(tmp_path, console_runs=True)
     old = data / "app" / "1.2.0-old"
     old.mkdir(parents=True)
     assert _run(res, env).returncode == 0
@@ -156,7 +157,7 @@ def test_start_keeps_folders_while_a_console_runs(tmp_path):
 
 
 def test_start_removes_old_folders_when_no_console_runs(tmp_path):
-    res, data, env, log, _ = _setup(tmp_path)
+    res, data, env, log = _setup(tmp_path)
     old = data / "app" / "1.2.0-old"
     old.mkdir(parents=True)
     assert _run(res, env).returncode == 0
@@ -164,8 +165,20 @@ def test_start_removes_old_folders_when_no_console_runs(tmp_path):
     assert (data / "app" / BUILD).is_dir()
 
 
+def test_start_refuses_an_empty_build(tmp_path):
+    res, data, env, log = _setup(tmp_path)
+    (res / "app" / "console-build").write_text("\n")
+    old = data / "app" / "1.2.0-old"
+    old.mkdir(parents=True)
+    out = _run(res, env)
+    assert out.returncode == 1
+    assert "could not be copied" in out.stdout
+    assert old.is_dir()
+    assert not log.exists()
+
+
 def test_start_with_an_old_data_folder(tmp_path):
-    res, data, env, log, _ = _setup(tmp_path)
+    res, data, env, log = _setup(tmp_path)
     (data / "sets" / "demo").mkdir(parents=True)
     (data / "sets" / "demo" / "questions.yaml").write_text("q")
     (data / "runs").mkdir()

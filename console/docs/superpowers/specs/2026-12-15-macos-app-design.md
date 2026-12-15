@@ -164,8 +164,8 @@ which system it is for), with the same layout as today, without the `.command`.
 Tests mock `codesign`, `notarytool`, `stapler`, `spctl` and check the order, the arguments, the app layout,
 `Info.plist`, file modes (the program and `start.command` 0755), the zip layouts, and the in-app script (copy
 step, environment lines, never removing the folder being started). One manual check before the first real
-release: build, then after a real browser download (or a simulated one, as in the tests above) unzip,
-double-click, Open, and run a class; then start a second version while the first runs.
+release: build, then after a real download in Safari and in Chrome (the tests above only simulated one)
+unzip, double-click, Open, and run a class; then start a second version while the first runs.
 
 ## Docs to change
 

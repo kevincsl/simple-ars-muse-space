@@ -15,6 +15,7 @@ from simple_ars_console.classrun import ClassRun
 from simple_ars_console.paths import data_dir
 from simple_ars_console.sets import SetStore
 from test_classrun import FAST, FakePopen
+from test_samples import make_samples
 
 BASE = "http://127.0.0.1:8300"
 H = {"X-Console": "1"}
@@ -190,6 +191,7 @@ def test_state_shape(client):
     assert j["update"] is None and j["recovery"] is None
     assert set(j["cloudflared"]) >= {"found", "state", "done", "total", "error"}
     assert j["report"]["state"] == "idle"
+    assert set(j["welcome"]) == {"ask_language", "ask_samples"}
 
 
 def test_update_notice_in_state(data):
@@ -691,3 +693,70 @@ def test_class_that_ended_unexpectedly_is_told_once(data, monkeypatch):
     assert post(c, "/api/report/discard").status_code == 200  # the page's OK button
     assert c.get("/api/state").json()["recovery"] is None
     assert not (data / "class.json").exists()
+
+
+# ---- the welcome card ----------------------------------------------------------------------------------------
+
+def samples_client(data, folder):
+    return TestClient(app_module.create_app(data, detect=no_ai, samples_dir=folder), base_url=BASE)
+
+
+@pytest.fixture
+def folder(tmp_path):
+    return make_samples(tmp_path / "samples")
+
+
+def welcome(c):
+    return c.get("/api/state").json()["welcome"]
+
+
+def test_welcome_flags(data, folder):
+    c = samples_client(data, folder)
+    assert welcome(c) == {"ask_language": True, "ask_samples": True}
+    post(c, "/api/settings", {"ui_language": "en"})
+    assert welcome(c)["ask_language"] is False
+    post(c, "/api/sets/create", {"title": "Mine", "language": "en"})
+    assert welcome(c)["ask_samples"] is False
+
+
+def test_add_samples_route(data, folder):
+    c = samples_client(data, folder)
+    r = post(c, "/api/samples/add", {"language": "zh-TW"})
+    assert r.status_code == 200
+    assert len(r.json()["added"]) == 3
+    assert len(c.get("/api/state").json()["sets"]) == 3
+    assert welcome(c)["ask_samples"] is False
+
+
+def test_add_samples_bad_language(data, folder):
+    r = post(samples_client(data, folder), "/api/samples/add", {"language": "bilingual"})
+    assert r.status_code == 400
+
+
+def test_add_samples_without_folder(data):
+    c = samples_client(data, None)
+    assert welcome(c)["ask_samples"] is False
+    r = post(c, "/api/samples/add", {"language": "en"})
+    assert r.status_code == 409 and r.json()["error"] == "no_samples"
+
+
+def test_dismiss_not_now(data, folder):
+    c = samples_client(data, folder)
+    assert post(c, "/api/samples/dismiss", {"never": False}).json() == {"ok": True}
+    assert welcome(c)["ask_samples"] is False
+    saved = data / "settings.json"
+    assert not saved.exists() or json.loads(saved.read_text()).get("ask_samples") is not False
+    assert welcome(samples_client(data, folder))["ask_samples"] is True
+
+
+def test_dismiss_never(data, folder):
+    c = samples_client(data, folder)
+    post(c, "/api/samples/dismiss", {"never": True})
+    assert json.loads((data / "settings.json").read_text())["ask_samples"] is False
+    assert welcome(samples_client(data, folder))["ask_samples"] is False
+
+
+def test_samples_routes_need_header(data, folder):
+    c = samples_client(data, folder)
+    assert c.post("/api/samples/add", json={"language": "en"}).status_code == 403
+    assert c.post("/api/samples/dismiss", json={"never": False}).status_code == 403

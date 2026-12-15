@@ -41,7 +41,7 @@ from .aidetect import AiStatus
 from .bundle import ImportRefused, export_set, import_file
 from .classrun import BUSY, ClassRun, ClassRunError
 from .sets import SetLocked, SetStore, check_text, set_yaml
-from . import support
+from . import samples, support
 from .settings import ENV_KEYS, LANGUAGES, TUNNELS, Settings, log, mask, read_env, write_env
 
 MAX_BODY = 120 * 1024 * 1024
@@ -59,7 +59,7 @@ ERROR_CODES = (
     "needs_pdf", "too_many_pages",
     "proposal_error",
     "class_running", "set_has_errors", "no_public_url", "nothing_to_reconnect", "no_pending_report", "no_class",
-    "report_busy", "download_busy", "internal",
+    "report_busy", "download_busy", "no_samples", "internal",
 )
 
 # The AI settings form's fields, and the .env keys they are kept under.
@@ -202,6 +202,14 @@ class SettingsBody(_Body):
     update_check: StrictBool | None = None
 
 
+class SamplesAddBody(_Body):
+    language: Literal["en", "zh-TW"]
+
+
+class SamplesDismissBody(_Body):
+    never: StrictBool
+
+
 class AiEnvBody(_Body):
     base_url: str | None = None
     api_key: str | None = None
@@ -310,8 +318,10 @@ class Console:
     """Everything the routes share. Background work reports through `state()`."""
 
     def __init__(self, data: Path, detect, classrun: ClassRun | None, proposals,
-                 update_notice: Callable[[], str | None]):
+                 update_notice: Callable[[], str | None], samples_dir: Path | None = None):
         self.data = Path(data)
+        self.samples_dir = samples_dir
+        self.samples_dismissed = False  # "Not now": lasts until this process ends
         self.detect = detect
         self.update_notice = update_notice
         if classrun is None:
@@ -464,7 +474,10 @@ class Console:
             cf = {**self.cf, "found": cloudflared.find(self.data) is not None}
             report = dict(self.report)
             recovery = self.recovery
-        return {"sets": sets, "class": self.classrun.status(), "ai": self._ai_block(), "proposal": proposal,
+            welcome = {"ask_language": self.settings.ui_language is None,
+                       "ask_samples": self.samples_dir is not None and self.settings.ask_samples
+                       and not self.samples_dismissed and not sets}
+        return {"welcome": welcome, "sets": sets, "class": self.classrun.status(), "ai": self._ai_block(), "proposal": proposal,
                 "settings": settings, "ai_env": ai_env, "update": self.update_notice(), "recovery": recovery,
                 "cloudflared": cf, "report": report, "versions": _versions()}
 
@@ -484,10 +497,16 @@ def _attachments(items: list[AttachmentBody]) -> list[aiq.Attachment]:
     return [aiq.Attachment(a.name, a.mime, _b64(a.data, aiq.MAX_ATTACHMENT_BYTES)) for a in items]
 
 
+_DEFAULT = object()
+
+
 def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None = None, proposals=None,
-               update_notice: Callable[[], str | None] = lambda: None, port: int = 8300) -> FastAPI:
+               update_notice: Callable[[], str | None] = lambda: None, port: int = 8300,
+               samples_dir: Path | None | object = _DEFAULT) -> FastAPI:
     data = Path(data)
-    con = Console(data, detect, classrun, proposals, update_notice)
+    if samples_dir is _DEFAULT:
+        samples_dir = samples.default_dir()
+    con = Console(data, detect, classrun, proposals, update_notice, samples_dir)
     tokens = tokens_css()
     if isinstance(con.proposals, aiq.Proposals) and con.proposals.log is None:
         con.proposals.log = lambda msg: log(data, msg)
@@ -561,6 +580,25 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
                      for n in sorted(given)]
             log(data, "settings: changed " + ", ".join(shown))
             return asdict(con.settings)
+
+    @api.post("/api/samples/add")
+    def add_samples(body: SamplesAddBody):
+        if con.samples_dir is None:
+            raise ApiError(409, "no_samples", "The sample sets were not found.")
+        result = samples.add(con.store, con.samples_dir, body.language)
+        log(data, f"sets: added {len(result.added)} samples ({body.language})")
+        return asdict(result)
+
+    @api.post("/api/samples/dismiss")
+    def dismiss_samples(body: SamplesDismissBody):
+        with con.lock:
+            if body.never:
+                con.settings.ask_samples = False
+                con.settings.save(data)
+                log(data, "settings: changed ask_samples=False")
+            else:
+                con.samples_dismissed = True
+        return {"ok": True}
 
     @api.post("/api/settings/ai-env")
     def save_ai_env(body: AiEnvBody):

@@ -357,6 +357,7 @@
   "error.no_class": "No class is running.",
   "error.report_busy": "The report is already being made.",
   "error.download_busy": "cloudflared is already being downloaded.",
+  "error.no_samples": "The sample sets were not found.",
   "error.internal": "Something went wrong in the console.",
   "ai.new_only": "This makes a new set. To change a set you have, use Change with AI in Question sets.",
   "ai.modify_elsewhere": "A change to \"{title}\" is being prepared in Question sets.",

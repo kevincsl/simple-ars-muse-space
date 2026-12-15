@@ -357,6 +357,7 @@
   "error.no_class": "目前沒有在上課。",
   "error.report_busy": "報告已經在製作中。",
   "error.download_busy": "cloudflared 已經在下載中。",
+  "error.no_samples": "找不到範例題組。",
   "error.internal": "主控台發生錯誤。",
   "ai.new_only": "這裡會寫一個新的題組。要修改現有的題組，請在「題組」按「用 AI 修改」。",
   "ai.modify_elsewhere": "「{title}」的修改正在題組中準備。",

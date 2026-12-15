@@ -73,7 +73,8 @@ Tests on 2026-12-15 (throwaway builds in a scratch folder, signed with the Care 
 ## The Mac zip
 
 ```
-simple-ars-console-X.Y.Z-mac/
+simple-ars-console/          (no version; Samson, 2026-12-15: the unzipped folder keeps one name, the teacher
+                              moves it where they like and replaces it on update; same folder name in the Windows zip)
   Simple-ARS Console.app
   Quick start.html
   快速入門.html
@@ -175,7 +176,7 @@ unzip, double-click, Open, and run a class; then start a second version while th
   `site/console.html` and their `site/zh-tw/` versions): download the `-mac.zip` on a Mac and the
   `-windows.zip` on Windows. Mac: unzip if the browser did not, double-click **Simple-ARS Console**, click
   **Open**. Keep the app: it is what starts the console each time (the downloaded zip can be deleted, as
-  on Windows). Tip: move it to Applications to find it easily. Updating on a Mac: quit, download the new zip,
+  on Windows). Updating on a Mac: quit, download the new zip,
   start the new app; the old app can go to the Trash. Remove the right-click → Open and Open Anyway steps.
 - `console/docs/design.md` §6.7 (data folder: `app/`, `python/`), §6.9 (layout and launcher), §6.10 (release),
   §8 (testing).

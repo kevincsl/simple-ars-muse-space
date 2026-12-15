@@ -160,7 +160,7 @@ def test_make_mac_zip_layout(tmp_path):
         # ditto writes UTF-8 names without the zip's UTF-8 flag; Python then reads them as cp437
         names = [n.encode("cp437").decode("utf-8") if not info.flag_bits & 0x800 else n
                  for n, info in ((i.filename, i) for i in z.infolist())]
-        top = "simple-ars-console-9.9.9-mac/"
+        top = "simple-ars-console/"  # no version: Archive Utility names the unzipped folder after it
         assert all(n.startswith(top) for n in names)
         assert {n[len(top):].split("/")[0] for n in names if n != top} == {
             "Simple-ARS Console.app", "Quick start.html", "快速入門.html"}

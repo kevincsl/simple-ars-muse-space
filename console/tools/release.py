@@ -321,12 +321,13 @@ def quick_start_pages(commit: str, root: Path) -> list[tuple[str, bytes]]:
 
 
 def build_zip(commit: str, version: str, out_dir: Path, root: Path = ROOT) -> Path:
-    """The Windows teacher zip of `commit`: simple-ars-console-<version>-windows/ with the start file
+    """The Windows teacher zip of `commit` (simple-ars-console-<version>-windows.zip): one folder
+    simple-ars-console/ (no version, so it keeps its name across updates) with the start file
     and quick starts at the top and the repository (minus macapp.EXCLUDE) in app/. Returns the zip's path."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    name = f"simple-ars-console-{version}-windows"
-    out = out_dir / f"{name}.zip"
+    name = "simple-ars-console"
+    out = out_dir / f"simple-ars-console-{version}-windows.zip"
     stamp = time.localtime(int(git("show", "-s", "--format=%ct", commit, root=root)))[:6]
 
     def add(z: zipfile.ZipFile, path: str, data: bytes, mode: int) -> None:

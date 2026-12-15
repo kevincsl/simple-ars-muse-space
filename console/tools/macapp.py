@@ -158,11 +158,12 @@ def sign_and_notarize(app: Path, signing: Signing, run=subprocess.run) -> None:
 
 def make_mac_zip(app: Path, pages: list[tuple[str, bytes]], version: str, out_dir: Path,
                  run=subprocess.run) -> Path:
-    """out_dir/simple-ars-console-<version>-mac.zip: the app and the quick-start pages in one folder."""
+    """out_dir/simple-ars-console-<version>-mac.zip: the app and the quick-start pages in one folder,
+    simple-ars-console/ (no version: Archive Utility names the unzipped folder after it)."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    name = f"simple-ars-console-{version}-mac"
-    out = out_dir / f"{name}.zip"
+    name = "simple-ars-console"
+    out = out_dir / f"simple-ars-console-{version}-mac.zip"
     out.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory(prefix="simple-ars-maczip-") as tmp:
         stage = Path(tmp) / name

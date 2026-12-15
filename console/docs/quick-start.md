@@ -12,10 +12,10 @@ The console lets you make question sets and run classes from a page in your brow
 ## 2. Unzip it
 
 - Windows: right-click the zip, choose **Extract All**, then **Extract**. Don't double-click files inside the zip without extracting first.
-- Windows: put the folder somewhere that is not synced by OneDrive, for example `C:\simple-ars-console`.
-- macOS: Safari unzips the download by itself. With another browser, double-click the zip in the Downloads folder (or click it in the browser's download list). A folder appears in Downloads.
+- Windows: inside the extracted folder is a folder named `simple-ars-console`. Move it somewhere that is not synced by OneDrive, for example `C:\simple-ars-console`.
+- macOS: Safari unzips the download by itself. With another browser, double-click the zip in the Downloads folder (or click it in the browser's download list). A folder named `simple-ars-console` appears in Downloads. Move it wherever you want to keep it, for example your Documents folder.
 
-On Windows, the folder has the start file, the quick starts and a folder named `app`. On a Mac, it has **Simple-ARS Console** and the quick starts.
+On Windows, the `simple-ars-console` folder has the start file, the quick starts and a folder named `app`. On a Mac, it has **Simple-ARS Console** and the quick starts.
 
 ## 3. Start the console
 
@@ -28,7 +28,7 @@ macOS:
 
 1. Double-click **Simple-ARS Console** in the folder.
 2. The first time, macOS asks whether you want to open an app downloaded from the internet. Click **Open**.
-3. Keep the app: it starts the console each time. The zip can be deleted. Tip: move the app to Applications to find it easily.
+3. Keep the `simple-ars-console` folder: the app in it starts the console each time. The zip can be deleted.
 
 A window with text opens. The first start installs uv, Python and the packages for your user account. This needs the internet and takes a few minutes. Later starts take a few seconds.
 
@@ -106,7 +106,7 @@ The console tells you when a newer version is available. To update:
 
 1. Quit the console (close its window).
 2. Download the newer zip from the Releases page and unzip it.
-3. Windows: delete the old folder and use the new one. Mac: start the new app; the old app can go to the Trash.
+3. Delete the old `simple-ars-console` folder and put the new one in its place.
 
 Your sets and results stay where they are. The first start of a new version takes a little longer.
 

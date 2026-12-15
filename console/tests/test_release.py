@@ -116,7 +116,7 @@ def test_zip_layout(tmp_path):
     assert path == tmp_path / "simple-ars-console-9.9.9-windows.zip"
     with zipfile.ZipFile(path) as z:
         names = z.namelist()
-        top = "simple-ars-console-9.9.9-windows/"
+        top = "simple-ars-console/"  # no version: the folder keeps its name across updates
         assert all(n.startswith(top) for n in names)
         firsts = {n[len(top):].split("/")[0] for n in names}
         assert firsts == {"Start Simple-ARS Console.bat",

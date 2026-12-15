@@ -320,13 +320,13 @@ passes its folder on PATH to the engine. Manual fallback shown: `winget install 
 
 ```
 simple-ars-console-1.3.0-windows.zip
-simple-ars-console-1.3.0-windows/
+simple-ars-console/                    (no version: the folder keeps its name across updates)
   Start Simple-ARS Console.bat
   Quick start.html / 快速入門.html     (the two quick starts)
   app/                                 the repository at the release commit (no .git, no runs, no tests data)
 
 simple-ars-console-1.3.0-mac.zip
-simple-ars-console-1.3.0-mac/
+simple-ars-console/                    (Archive Utility names the unzipped folder after it)
   Simple-ARS Console.app               signed, notarized and stapled; holds the console files
   Quick start.html / 快速入門.html
 ```

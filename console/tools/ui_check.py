@@ -5,7 +5,8 @@ drives the page with Chromium: switch language (saved in settings.json, kept aft
 a choice question with a picture, a select-all question with two correct answers, an info page with text and one
 with a picture, see a check error in both languages, export, import, write a new set with the
 (fake) AI and accept it, preview a proposal with a select-all question and an info page, convert an attached quiz sheet PDF (the preview shows the cut-out pictures) and accept it, change a set with AI from Question sets (and from the editor) and accept it, choose the AI in Settings (API fields, No AI, an AI that is not ready), see the no-AI
-note, start a class on the same Wi-Fi (no tunnel, no AI) and stop it,
+note, choose the tunnel in Settings (my Cloudflare named tunnel with a fake file dialog: good and bad config file;
+my own address with a port), start a class on the same Wi-Fi (no tunnel, no AI) and stop it,
 and take a screenshot of each area in both languages. It also checks the welcome card on a first start (language, then the sample question sets: Not now, Add the samples, Don't ask again).
 Prints OK per step and the screenshot folder at the end.
 
@@ -157,6 +158,28 @@ def fake_call_ai(text, attachments):
 
 
 fake_call_ai.supports_attachments = True
+
+
+DIALOG = {"path": None}
+
+
+def fake_choose_file(title, start_dir):
+    return DIALOG["path"]
+
+
+def write_tunnel_config(folder: Path, name: str, good: bool) -> str:
+    folder.mkdir(parents=True, exist_ok=True)
+    creds = folder / "cred.json"
+    creds.write_text("{}", encoding="utf-8")
+    lines = ["tunnel: abc", f"credentials-file: {creds}", "ingress:"]
+    if good:
+        lines += ["  - hostname: vote.example.com", "    service: http://127.0.0.1:8000"]
+    else:
+        lines += ["  - hostname: vote.example.com", "    service: http://192.168.1.5:8000"]
+    lines.append("  - service: http_status:404")
+    path = folder / name
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return str(path)
 
 
 def free_port() -> int:
@@ -803,6 +826,50 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
 
     # -- class: same Wi-Fi, no AI --------------------------------------------------------------------------
     area("settings")
+    radios = page.locator('#settings-tunnel input[name="tunnel"]')
+    assert [radios.nth(i).get_attribute("value") for i in range(radios.count())] == ["quick", "named", "public_url", "none"]
+    good = write_tunnel_config(scratch / "tunnel-good", "config.yml", True)
+    bad = write_tunnel_config(scratch / "tunnel-bad", "config.yml", False)
+    page.check('input[data-tunnel="named"]')
+    expect(page.locator("#tunnel-config-path")).to_have_text("No file chosen")
+    DIALOG["path"] = good
+    page.click("#tunnel-config-choose")
+    expect(page.locator("#tunnel-config-path")).to_have_text(good)
+    expect(page.locator("#tunnel-config-check")).to_have_text("Address: https://vote.example.com (port 8000)")
+    expect(page.locator('input[data-tunnel="named"]')).to_be_checked()
+    steps.shot_of(page.locator("#settings-tunnel"), "settings-tunnel-named-en")
+    page.click("#tunnel-save")
+    expect(page.locator("#tunnel-message")).to_contain_text("Saved.")
+    saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
+    assert saved["tunnel"] == "named" and saved["tunnel_config"] == good, saved
+    DIALOG["path"] = bad
+    page.click("#tunnel-config-choose")
+    expect(page.locator("#tunnel-config-check")).to_contain_text("This config file can't be used:")
+    expect(page.locator("#tunnel-config-check")).to_contain_text("http://127.0.0.1:")
+    steps.shot_of(page.locator("#settings-tunnel"), "settings-tunnel-named-bad-en")
+    DIALOG["path"] = None  # Cancel keeps the file
+    page.click("#tunnel-config-choose")
+    expect(page.locator("#tunnel-config-path")).to_have_text(bad)
+    steps.ok("settings: my Cloudflare named tunnel: file dialog, address and port, a bad file shows why, Save keeps it")
+    lang("zh-TW")
+    area("settings")
+    expect(page.locator('input[data-tunnel="named"]')).to_be_checked()
+    expect(page.locator("#tunnel-config-check")).to_contain_text("這個設定檔無法使用：")
+    steps.shot_of(page.locator("#settings-tunnel"), "settings-tunnel-named-zh-TW")
+    lang("en")
+    area("settings")
+    page.check('input[data-tunnel="public_url"]')
+    page.fill("#public-url", "https://ars.example.org")
+    page.fill("#public-port", "80")
+    page.click("#tunnel-save")
+    expect(page.locator("#tunnel-message")).to_contain_text("Something in the request is not right.")
+    page.fill("#public-port", "8123")
+    steps.shot_of(page.locator("#settings-tunnel"), "settings-tunnel-public-en")
+    page.click("#tunnel-save")
+    expect(page.locator("#tunnel-message")).to_contain_text("Saved.")
+    saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
+    assert saved["tunnel"] == "public_url" and saved["public_port"] == 8123, saved
+    steps.ok("settings: my own address with a port: 80 is refused, 8123 saved")
     page.check('input[data-tunnel="none"]')
     page.click("#tunnel-save")
     expect(page.locator("#tunnel-message")).to_contain_text("Saved.")
@@ -932,7 +999,8 @@ def main() -> int:
     port = free_port()
     base = f"http://127.0.0.1:{port}"
     store = SetStore(data)
-    app = create_app(data, detect=fake_detect, proposals=Proposals(store, fake_call_ai), port=port)
+    app = create_app(data, detect=fake_detect, proposals=Proposals(store, fake_call_ai), port=port,
+                     choose_file=fake_choose_file)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()

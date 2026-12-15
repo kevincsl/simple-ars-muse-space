@@ -18,7 +18,7 @@ export function build(main, st) {
 
 export function update(main, st) {
   const sig = JSON.stringify([st.class, st.recovery, st.report, st.cloudflared, st.settings.tunnel,
-                              st.settings.public_url, st.sets.map((s) => [s.stem, s.title]), st.ai.state,
+                              st.settings.public_url, st.settings.tunnel_config, st.tunnel_check, st.sets.map((s) => [s.stem, s.title]), st.ai.state,
                               st.ai.picked, S.lang, S.classSet]);
   if (sig !== C.sig) {
     C.sig = sig;
@@ -110,7 +110,7 @@ function megabytes(n) {
 function drawCloudflared(box, st) {
   clear(box);
   const cf = st.cloudflared;
-  box.hidden = st.settings.tunnel !== "quick" || (cf.found && cf.state !== "downloading");
+  box.hidden = !["quick", "named"].includes(st.settings.tunnel) || (cf.found && cf.state !== "downloading");
   if (box.hidden) return;
   put(box, el("h2", {}, t("cf.title")), el("p", {}, t("cf.needed")));
   if (cf.state === "downloading") {
@@ -130,6 +130,7 @@ function drawCloudflared(box, st) {
 
 function tunnelText(st) {
   if (st.settings.tunnel === "none") return t("class.via_none");
+  if (st.settings.tunnel === "named") return t("class.via_named", {url: st.tunnel_check?.url || "-"});
   if (st.settings.tunnel === "public_url") return t("class.via_public", {url: st.settings.public_url || "-"});
   return t("class.via_quick");
 }
@@ -175,7 +176,7 @@ function startPart(st) {
   if (!sets.some((s) => s.stem === S.classSet)) S.classSet = sets[0].stem;
   const menu = select(sets.map((s) => [s.stem, s.title]), S.classSet, (v) => { S.classSet = v; }, {id: "class-set"});
   const checking = st.ai.state === "checking";
-  const blocked = st.settings.tunnel === "quick" && !st.cloudflared.found;
+  const blocked = ["quick", "named"].includes(st.settings.tunnel) && !st.cloudflared.found;
   return el("div", {class: "stack", id: "class-start-form"},
     el("h3", {}, t("class.start_title")),
     el("div", {class: "row"}, field(t("class.set"), menu),

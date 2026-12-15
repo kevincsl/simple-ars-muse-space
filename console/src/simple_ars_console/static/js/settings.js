@@ -3,7 +3,7 @@
 import {S, t, el, clear, put, post, errorText, message, field, aiName} from "./core.js";
 
 const ENV_FIELDS = ["base_url", "model", "sort_model", "timeout", "reasoning_effort"];
-const G = {sig: "", aiSig: "", tunnel: null, ai: null, logs: null, key: "", aiMsg: null, help: false};
+const G = {sig: "", aiSig: "", checkSig: "", tunnel: null, ai: null, logs: null, key: "", aiMsg: null, help: false};
 
 export function build(main, st) {
   G.sig = G.aiSig = "";
@@ -27,7 +27,11 @@ export function update(main, st, all) {
   const sig = JSON.stringify([st.settings, st.versions, S.lang]);
   if (sig === G.sig && !all) return;
   G.sig = sig;
-  if (all || !G.tunnel) drawTunnel(main.querySelector("#settings-tunnel"), st);
+  // A chosen config file changes what the card shows; an unsaved radio choice in the draft is kept.
+  const checkSig = JSON.stringify([st.settings.tunnel_config, st.tunnel_check]);
+  const checkChanged = checkSig !== G.checkSig;
+  G.checkSig = checkSig;
+  if (all || !G.tunnel || checkChanged) drawTunnel(main.querySelector("#settings-tunnel"), st);
   drawOther(main.querySelector("#settings-other"), st);
 }
 
@@ -40,36 +44,69 @@ function slotSay(id, text, kind) {
 
 function drawTunnel(box, st) {
   clear(box);
-  const draft = G.tunnel || {tunnel: st.settings.tunnel, public_url: st.settings.public_url || ""};
+  const draft = G.tunnel || {tunnel: st.settings.tunnel, public_url: st.settings.public_url || "",
+                             public_port: st.settings.public_port ?? 8000};
   const url = el("input", {type: "url", id: "public-url", placeholder: "https://ars.example.org", value: draft.public_url,
                            disabled: draft.tunnel !== "public_url"});
   url.addEventListener("input", () => {
     draft.public_url = url.value;
     G.tunnel = draft;
   });
+  const port = el("input", {type: "number", id: "public-port", min: 1024, max: 65535, step: 1, value: draft.public_port,
+                            disabled: draft.tunnel !== "public_url"});
+  port.addEventListener("input", () => {
+    draft.public_port = port.value;
+    G.tunnel = draft;
+  });
+  const choose = el("button", {type: "button", id: "tunnel-config-choose", disabled: draft.tunnel !== "named"}, t("settings.tunnel_config_choose"));
+  choose.addEventListener("click", async () => {
+    choose.disabled = true;
+    G.tunnel = draft;
+    const r = await post("/api/settings/tunnel-config/choose", {});
+    if (!r.ok) slotSay("tunnel-message", errorText(r.data), "error");
+    else slotSay("tunnel-message", "", "");
+    await S.refresh();
+    const now = document.getElementById("tunnel-config-choose");
+    if (now) now.disabled = draft.tunnel !== "named";
+  });
   const radio = (value, label, hint) => {
     const input = el("input", {type: "radio", name: "tunnel", value, checked: draft.tunnel === value, "data-tunnel": value});
     input.addEventListener("change", () => {
       draft.tunnel = value;
       G.tunnel = draft;
-      url.disabled = value !== "public_url";
+      url.disabled = port.disabled = value !== "public_url";
+      choose.disabled = value !== "named";
     });
     return el("label", {class: "radio"}, input, el("span", {}, el("strong", {}, label), el("span", {class: "hint"}, hint)));
   };
+  const chosen = st.settings.tunnel_config || "";
+  const check = st.tunnel_check || {};
+  const checkLine = !chosen ? null : (check.ok
+    ? el("p", {class: "message ok", id: "tunnel-config-check"}, t("settings.tunnel_config_ok", {url: check.url, port: check.port}))
+    : el("p", {class: "message error", id: "tunnel-config-check"}, t("settings.tunnel_config_error"), " ",
+         el("span", {class: "mono"}, check.error || "")));
   put(box, 
     el("h2", {}, t("settings.tunnel_title")),
     el("p", {class: "hint"}, t("settings.tunnel_intro")),
-    el("form", {class: "stack", onsubmit: async (e) => {
+    el("form", {class: "stack", novalidate: true, onsubmit: async (e) => {
       e.preventDefault();
-      const r = await post("/api/settings", {tunnel: draft.tunnel, public_url: draft.public_url.trim()});
+      const r = await post("/api/settings", {tunnel: draft.tunnel, public_url: draft.public_url.trim(),
+                                             public_port: parseInt(draft.public_port, 10)});
       if (!r.ok) return slotSay("tunnel-message", errorText(r.data), "error");
       G.tunnel = null;
       await S.refresh();
       slotSay("tunnel-message", t("settings.saved"), "ok");
     }},
       radio("quick", t("settings.tunnel_quick"), t("settings.tunnel_quick_hint")),
+      radio("named", t("settings.tunnel_named"), t("settings.tunnel_named_hint")),
+      el("div", {class: "field"},
+        el("span", {class: "field-label"}, t("settings.tunnel_config")),
+        el("div", {class: "row"},
+          el("span", {class: "mono", id: "tunnel-config-path"}, chosen || t("settings.tunnel_config_none")), choose),
+        checkLine),
       radio("public_url", t("settings.tunnel_public"), t("settings.tunnel_public_hint")),
       field(t("settings.public_url"), url),
+      field(t("settings.public_port"), port),
       radio("none", t("settings.tunnel_none"), t("settings.tunnel_none_hint")),
       el("div", {class: "row"}, el("button", {class: "primary", type: "submit", id: "tunnel-save"}, t("btn.save")))),
     el("div", {id: "tunnel-message"}));

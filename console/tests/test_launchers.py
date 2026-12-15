@@ -5,14 +5,15 @@ from test_i18n import SIMPLIFIED_ONLY
 
 CONSOLE = Path(__file__).resolve().parents[1]
 BAT = CONSOLE / "launchers" / "Start Simple-ARS Console.bat"
-COMMAND = CONSOLE / "launchers" / "Start Simple-ARS Console.command"
+COMMAND = CONSOLE / "launchers" / "macos" / "start.command"
+PROGRAM = CONSOLE / "launchers" / "macos" / "simple-ars-console"
 QUICK_EN = CONSOLE / "docs" / "quick-start.md"
 QUICK_ZH = CONSOLE / "docs" / "quick-start.zh-TW.md"
 
 
 def test_launchers_use_project_path():
-    for path in (BAT, COMMAND):
-        assert "run --project app/console simple-ars-console" in path.read_text(encoding="utf-8"), path.name
+    assert "run --project app/console simple-ars-console" in BAT.read_text(encoding="utf-8")
+    assert 'run --frozen --project "$TARGET/console" simple-ars-console' in COMMAND.read_text(encoding="utf-8")
 
 
 def test_bat_is_crlf_utf8_and_installs_uv_for_the_user():
@@ -32,7 +33,7 @@ def test_command_is_lf_bash_and_installs_uv_for_the_user():
     assert b"\r" not in raw
     text = raw.decode("utf-8")
     assert text.startswith("#!/bin/bash\n")
-    assert 'cd "$(dirname "$0")"' in text
+    assert 'RES="$(cd "$(dirname "$0")" && pwd)"' in text
     assert "$HOME/.local/bin/uv" in text
     assert "curl -LsSf https://astral.sh/uv/install.sh | sh" in text
     assert "read -r" in text
@@ -70,6 +71,118 @@ def test_command_picks_chinese_for_a_chinese_system(tmp_path):
         out = subprocess.run(["bash", str(app)], env={"LANG": lang, "PATH": "/usr/bin:/bin"},
                              capture_output=True, text=True).stdout
         assert out.startswith(want), (lang, out)
+
+
+BUILD = "1.3.0-ab12cd3"
+
+
+def _setup(tmp_path, console_runs=False):
+    import os
+    import shutil
+    import stat
+    import sys
+    import pytest
+    if sys.platform != "darwin" or not shutil.which("ditto"):
+        pytest.skip("needs macOS ditto")
+    home = tmp_path / "home dir"
+    home.mkdir()
+    res = tmp_path / "App.app" / "Contents" / "Resources"
+    (res / "app" / "console" / "src").mkdir(parents=True)
+    (res / "app" / "console-build").write_text(BUILD + "\n")
+    (res / "app" / "console" / "src" / "a.py").write_text("x = 1\n")
+    shutil.copy(COMMAND, res / "start.command")
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    log = tmp_path / "uv.log"
+    (bin_ / "uv").write_text(f'#!/bin/bash\necho "$@" > "{log}"\necho "ENV=$UV_PROJECT_ENVIRONMENT" >> "{log}"\n')
+    reply = '{"app":"simple-ars-console"}' if console_runs else ""
+    (bin_ / "curl").write_text(f"#!/bin/bash\necho '{reply}'\n")
+    for f in bin_.iterdir():
+        f.chmod(f.stat().st_mode | stat.S_IXUSR)
+    env = {"HOME": str(home), "PATH": f"{bin_}:/usr/bin:/bin", "LANG": "en_US.UTF-8"}
+    data = home / "Library" / "Application Support" / "simple-ars-console"
+    return res, data, env, log, os
+
+
+def _run(res, env):
+    import subprocess
+    return subprocess.run(["bash", str(res / "start.command")], env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+
+
+def test_start_copies_once_and_runs_from_the_data_folder(tmp_path):
+    res, data, env, log, _ = _setup(tmp_path)
+    out = _run(res, env)
+    assert out.returncode == 0, out.stderr
+    target = data / "app" / BUILD
+    assert (target / "console" / "src" / "a.py").is_file()
+    assert "Preparing this version of the console" in out.stdout
+    got = log.read_text().splitlines()
+    assert got[0] == f"run --frozen --project {target}/console simple-ars-console"
+    assert got[1] == f"ENV={data}/python"
+    assert "Preparing this version" not in _run(res, env).stdout
+
+
+def test_start_from_a_read_only_app(tmp_path):
+    import os
+    res, data, env, log, _ = _setup(tmp_path)
+    before = sorted(p for p in res.rglob("*"))
+    os.system(f'chmod -R a-w "{res}"')
+    try:
+        out = _run(res, env)
+        assert out.returncode == 0, out.stderr
+        assert sorted(p for p in res.rglob("*")) == before
+        assert (data / "app" / BUILD / "console").is_dir()
+    finally:
+        os.system(f'chmod -R u+w "{res}"')
+
+
+def test_start_ignores_a_half_copy(tmp_path):
+    res, data, env, log, _ = _setup(tmp_path)
+    half = data / "app" / ".incoming-123"
+    half.mkdir(parents=True)
+    (half / "x").write_text("half")
+    assert _run(res, env).returncode == 0
+    assert not half.exists()
+    assert (data / "app" / BUILD / "console" / "src" / "a.py").is_file()
+    assert f"{data}/app/{BUILD}/console" in log.read_text()
+
+
+def test_start_keeps_folders_while_a_console_runs(tmp_path):
+    res, data, env, log, _ = _setup(tmp_path, console_runs=True)
+    old = data / "app" / "1.2.0-old"
+    old.mkdir(parents=True)
+    assert _run(res, env).returncode == 0
+    assert old.is_dir()
+
+
+def test_start_removes_old_folders_when_no_console_runs(tmp_path):
+    res, data, env, log, _ = _setup(tmp_path)
+    old = data / "app" / "1.2.0-old"
+    old.mkdir(parents=True)
+    assert _run(res, env).returncode == 0
+    assert not old.exists()
+    assert (data / "app" / BUILD).is_dir()
+
+
+def test_start_with_an_old_data_folder(tmp_path):
+    res, data, env, log, _ = _setup(tmp_path)
+    (data / "sets" / "demo").mkdir(parents=True)
+    (data / "sets" / "demo" / "questions.yaml").write_text("q")
+    (data / "runs").mkdir()
+    (data / "bin").mkdir()
+    (data / "bin" / "cloudflared").write_text("c")
+    assert _run(res, env).returncode == 0
+    assert (data / "sets" / "demo" / "questions.yaml").read_text() == "q"
+    assert (data / "runs").is_dir()
+    assert (data / "bin" / "cloudflared").read_text() == "c"
+
+
+def test_app_program_opens_terminal_with_start_command():
+    raw = PROGRAM.read_bytes()
+    assert b"\r" not in raw
+    text = raw.decode("utf-8")
+    assert text.startswith("#!/bin/bash\n")
+    assert "open -a Terminal" in text and "../Resources" in text and "start.command" in text
 
 
 def test_no_simplified_in_quick_start_zh():

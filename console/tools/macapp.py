@@ -62,10 +62,6 @@ def repo_files(commit: str, root: Path) -> dict[str, tuple[bytes, int]]:
     return out
 
 
-def _git_show(commit: str, path: str, root: Path) -> bytes:
-    return subprocess.run(["git", "show", f"{commit}:{path}"], cwd=root, check=True, capture_output=True).stdout
-
-
 def _write(path: Path, data: bytes, mode: int) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
@@ -98,6 +94,9 @@ def check_signing(run=subprocess.run, env: Mapping[str, str] = os.environ, platf
 def assemble_app(files: dict[str, tuple[bytes, int]], version: str, build_number: str, build: str,
                  out_dir: Path) -> Path:
     """Write out_dir/Simple-ARS Console.app from the repository `files` and the two launcher files."""
+    for name in ("start.command", EXECUTABLE):
+        if f"{LAUNCHER_DIR}/{name}" not in files:
+            raise MacError(f"{LAUNCHER_DIR}/{name} is missing from the release commit; the app cannot be built.")
     app = Path(out_dir) / f"{APP_NAME}.app"
     if app.exists():
         shutil.rmtree(app)
@@ -146,9 +145,11 @@ def sign_and_notarize(app: Path, signing: Signing, run=subprocess.run) -> None:
         result = {}
     if not isinstance(result, dict):
         result = {}
+    sub_id = result.get("id")
+    if r.returncode != 0 or not sub_id:  # no submission was made: show the tool's own message
+        raise MacError(f"notarizing could not start or finish: {(r.stderr or r.stdout).strip()[:500]}")
     # notarytool exits 0 even when Apple says "Invalid", so the status is what counts.
-    if r.returncode != 0 or result.get("status") != "Accepted":
-        sub_id = result.get("id", "?")
+    if result.get("status") != "Accepted":
         raise MacError(f"Apple did not accept the app (status {result.get('status', 'unknown')}, id {sub_id}). "
                        f"See why with: xcrun notarytool log {sub_id} --keychain-profile {signing.profile}")
     step(["xcrun", "stapler", "staple", str(app)], "stapling the notarization ticket")
@@ -178,17 +179,14 @@ def make_mac_zip(app: Path, pages: list[tuple[str, bytes]], version: str, out_di
 
 
 def build_mac(commit: str, version: str, out_dir: Path, root: Path, signing: Signing,
-              run=subprocess.run, pages: list[tuple[str, bytes]] | None = None) -> Path:
+              pages: list[tuple[str, bytes]], run=subprocess.run) -> Path:
     """The signed, notarized Mac zip of `commit`. `pages` are the quick-start HTML pages to put beside the app."""
     short = subprocess.run(["git", "rev-parse", "--short=7", commit], cwd=root, check=True,
                            capture_output=True, text=True).stdout.strip()
     number = subprocess.run(["git", "rev-list", "--count", commit], cwd=root, check=True,
                             capture_output=True, text=True).stdout.strip()
     files = repo_files(commit, root)
-    for name in ("start.command", EXECUTABLE):
-        path = f"{LAUNCHER_DIR}/{name}"
-        files[path] = (_git_show(commit, path, root), 0o755)
     with tempfile.TemporaryDirectory(prefix="simple-ars-macapp-") as tmp:
         app = assemble_app(files, version, number, f"{version}-{short}", Path(tmp))
         sign_and_notarize(app, signing, run)
-        return make_mac_zip(app, pages or [], version, Path(out_dir), run)
+        return make_mac_zip(app, pages, version, Path(out_dir), run)

@@ -166,3 +166,56 @@ def test_make_mac_zip_layout(tmp_path):
             "Simple-ARS Console.app", "Quick start.html", "快速入門.html"}
         info = z.getinfo(top + "Simple-ARS Console.app/Contents/MacOS/simple-ars-console")
         assert (info.external_attr >> 16) & stat.S_IXUSR
+
+
+def test_notarize_without_a_submission_shows_the_tools_message(tmp_path):
+    def reply(cmd):
+        if "submit" in cmd:
+            return 1, "", "Error: HTTP status code: 401"
+        return 0, "", ""
+    run = FakeRun(reply)
+    with pytest.raises(macapp.MacError) as e:
+        macapp.sign_and_notarize(_app(tmp_path), macapp.Signing("ID", "careactive-notary"), run)
+    assert "401" in str(e.value) and "log ?" not in str(e.value)
+    assert not any("stapler" in c for c in run.calls)
+
+
+def test_assemble_app_names_a_missing_launcher(tmp_path):
+    with pytest.raises(macapp.MacError, match="start.command"):
+        macapp.assemble_app({"a": (b"x", 0o644)}, "1.0.0", "1", "1.0.0-abc", tmp_path)
+
+
+def test_build_mac_wires_the_steps(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / "console/launchers/macos").mkdir(parents=True)
+    (repo / "console/launchers/macos/start.command").write_text("#!/bin/bash\n")
+    (repo / "console/launchers/macos/simple-ars-console").write_text("#!/bin/bash\n")
+    (repo / "pyproject.toml").write_text("x\n")
+    def sh(*a):
+        return subprocess.run(a, cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+    sh("git", "init", "-q", "-b", "main")
+    sh("git", "config", "user.email", "t@example.org")
+    sh("git", "config", "user.name", "T")
+    sh("git", "config", "commit.gpgsign", "false")
+    sh("git", "add", ".")
+    sh("git", "commit", "-q", "-m", "one")
+    (repo / "more.txt").write_text("y\n")
+    sh("git", "add", ".")
+    sh("git", "commit", "-q", "-m", "two")
+    seen = {}
+
+    def reply(cmd):
+        if cmd[0] == "ditto" and "-c" not in cmd and "build" not in seen:  # copy of the app into the zip folder
+            app = Path(cmd[1])
+            seen["build"] = (app / "Contents/Resources/app/console-build").read_text()
+            seen["plist"] = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+        if "submit" in cmd:
+            return 0, json.dumps({"id": "abc", "status": "Accepted"}), ""
+        return 0, "", ""
+    run = FakeRun(reply)
+    zip_path = macapp.build_mac("HEAD", "1.3.0", tmp_path / "out", repo, macapp.Signing("ID", "p"), [], run)
+    short = sh("git", "rev-parse", "--short=7", "HEAD")
+    assert seen["build"] == f"1.3.0-{short}\n"
+    assert seen["plist"]["CFBundleVersion"] == "2"
+    assert zip_path == tmp_path / "out" / "simple-ars-console-1.3.0-mac.zip"
+    assert [c[0] for c in run.calls if c[0] in ("codesign", "spctl")] == ["codesign", "codesign", "spctl"]

@@ -208,7 +208,7 @@ def test_quick_start_en_is_english_only_and_covers_the_steps():
     text = QUICK_EN.read_text(encoding="utf-8")
     assert "**中文**" in text  # the language button is named as the screen shows it
     assert not any("　" <= c <= "鿿" or "＀" <= c <= "￯" for c in text.replace("**中文**", ""))
-    for needed in ("Extract All", "OneDrive", "More info", "Run anyway", "Open Anyway", "winget install --id Cloudflare.cloudflared",
+    for needed in ("Extract All", "OneDrive", "More info", "Run anyway", "-mac.zip", "winget install --id Cloudflare.cloudflared",
                    "brew install cloudflared", "Claude Code", "Antigravity", "API", "/releases"):
         assert needed in text, needed
     assert "$" not in text  # no money amounts
@@ -219,3 +219,15 @@ def test_quick_start_zh_covers_the_steps():
     for needed in ("OneDrive", "SmartScreen", "winget install --id Cloudflare.cloudflared", "brew install cloudflared",
                    "Claude Code", "Antigravity", "API", "/releases"):
         assert needed in text, needed
+
+
+def test_quick_starts_match_the_mac_app():
+    root = CONSOLE.parent
+    pages = [QUICK_EN, QUICK_ZH, root / "site" / "console-quick-start.html",
+             root / "site" / "zh-tw" / "console-quick-start.html"]
+    for page in pages:
+        text = page.read_text(encoding="utf-8")
+        for want in ("-mac.zip", "-windows.zip", "Simple-ARS Console"):
+            assert want in text, (page.name, want)
+        for gone in (".command", "Open Anyway", "強制打開", "隱私權與安全性"):
+            assert gone not in text, (page.name, gone)

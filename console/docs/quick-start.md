@@ -5,15 +5,17 @@ The console lets you make question sets and run classes from a page in your brow
 ## 1. Download
 
 1. Open the [simple-ars Releases page](https://github.com/samsonchen/simple-ars/releases) on GitHub.
-2. Find the newest release named "Simple-ARS Console" and download `simple-ars-console-X.Y.Z.zip` (X.Y.Z is the version).
+2. Find the newest release named "Simple-ARS Console" and download the zip for your computer (X.Y.Z is the version):
+   - Mac: `simple-ars-console-X.Y.Z-mac.zip`
+   - Windows: `simple-ars-console-X.Y.Z-windows.zip`
 
-## 2. Extract the zip
+## 2. Unzip it
 
 - Windows: right-click the zip, choose **Extract All**, then **Extract**. Don't double-click files inside the zip without extracting first.
 - Windows: put the folder somewhere that is not synced by OneDrive, for example `C:\simple-ars-console`.
-- macOS: double-click the zip. A folder appears next to it.
+- macOS: Safari unzips the download by itself. With another browser, double-click the zip in the Downloads folder (or click it in the browser's download list). A folder appears in Downloads.
 
-The folder has two start files, this quick start, and a folder named `app`.
+On Windows, the folder has the start file, the quick starts and a folder named `app`. On a Mac, it has **Simple-ARS Console** and the quick starts.
 
 ## 3. Start the console
 
@@ -24,13 +26,13 @@ Windows:
 
 macOS:
 
-1. The first time, right-click **Start Simple-ARS Console.command** and choose **Open**, then **Open** again.
-2. If macOS still refuses, open **System Settings** → **Privacy & Security**, scroll down and click **Open Anyway**.
-3. Later, a double-click is enough.
+1. Double-click **Simple-ARS Console** in the folder.
+2. The first time, macOS asks whether you want to open an app downloaded from the internet. Click **Open**.
+3. Keep the app: it starts the console each time. The zip can be deleted. Tip: move the app to Applications to find it easily.
 
 A window with text opens. The first start installs uv, Python and the packages for your user account. This needs the internet and takes a few minutes. Later starts take a few seconds.
 
-When it is ready, the console page opens in your browser. If you close the browser tab, start the file again: it opens the page of the console that is already running.
+When it is ready, the console page opens in your browser. If you close the browser tab, start the app (or the start file) again: it opens the page of the console that is already running.
 
 The first time, the console asks which language you want (**English** or **中文**), then offers to add the sample question sets in that language. Press **Add the samples** to get them, **Not now** to be asked again next time, or **Don't ask again**. The **Language** menu at the top right changes the language later.
 
@@ -103,8 +105,8 @@ Your sets, results and settings are kept in your user folder, not in the console
 The console tells you when a newer version is available. To update:
 
 1. Quit the console (close its window).
-2. Download the newer zip from the Releases page and extract it.
-3. Delete the old folder and use the new one.
+2. Download the newer zip from the Releases page and unzip it.
+3. Windows: delete the old folder and use the new one. Mac: start the new app; the old app can go to the Trash.
 
 Your sets and results stay where they are. The first start of a new version takes a little longer.
 

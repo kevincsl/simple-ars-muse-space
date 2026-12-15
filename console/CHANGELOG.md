@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- On a Mac, the console now comes as an app: double-click it and click Open; no more Privacy & Security settings. The download is now `simple-ars-console-X.Y.Z-mac.zip` on a Mac and `simple-ars-console-X.Y.Z-windows.zip` on Windows.
+
 ## 1.2.0 (2026-12-15)
 
 ### New

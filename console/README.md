@@ -17,7 +17,7 @@ uv run --directory console pytest                      # console tests (add -m "
 
 Useful options: `--port N`, `--data-dir DIR` (default: your user data folder, see design §6.7).
 
-Teachers don't run these commands: they unzip the release and double-click a start file, see the quick
+Teachers don't run these commands: they unzip the release and double-click the app (Mac) or the start file (Windows), see the quick
 starts below.
 
 ## Release
@@ -26,8 +26,8 @@ starts below.
 uv run --directory console python tools/release.py [patch|minor|major] [--dry-run] [--yes] [--no-ai]
 ```
 
-The script writes the changelog section, commits `Console release X.Y.Z`, builds the teacher zip
-`console/dist/simple-ars-console-X.Y.Z.zip`, pushes, and makes the GitHub release. It runs only on main, with everything committed and main up to date with GitHub. The usage is in the
+The script writes the changelog section, commits `Console release X.Y.Z`, builds the two teacher zips
+`console/dist/simple-ars-console-X.Y.Z-mac.zip` (a signed, notarized app) and `-windows.zip`, pushes, and makes the GitHub release. It runs on Samson's Mac (Developer ID certificate and notary keychain profile), only on main, with everything committed and main up to date with GitHub. The usage is in the
 docstring at the top of `tools/release.py`.
 
 ## Documents

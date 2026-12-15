@@ -71,6 +71,8 @@ A separate, independent project for teachers who don't use a terminal. Its desig
 - The Muse build (`docs/muse-space/`) keeps working unchanged with `console/` present. Nothing under `docs/muse-space/` is edited.
 - No CDNs and no front-end build step; user text rendered with `textContent` only; English or Traditional Chinese (Taiwan) only.
 
+- Console releases run only on Samson's Mac: the Mac zip holds a signed, notarized app (Developer ID Application certificate; notary keychain profile `careactive-notary`, or `NOTARY_PROFILE`); the release script checks both first. No secrets in the repo; `--build-only` builds both zips without publishing.
+
 ```bash
 uv run --project console simple-ars-console
 uv run --directory console pytest

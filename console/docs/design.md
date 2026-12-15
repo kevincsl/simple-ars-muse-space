@@ -283,8 +283,10 @@ page; no icons or emoji.
 `%APPDATA%\simple-ars-console` (Windows), `~/Library/Application Support/simple-ars-console` (macOS),
 `~/.local/share/simple-ars-console` (Linux); `--data-dir` overrides. Holds `sets/`, `backups/`, `runs/`,
 `exports/`, `bin/` (downloaded `cloudflared`), `.env` (AI API settings, never logged), `settings.json`,
-`console.log` (presenter key and join code masked). Nothing in the unzipped program folder is written to
-except uv's environment. All settings live here; the page keeps nothing in the browser (no localStorage,
+`console.log` (presenter key and join code masked), and, since the Mac app (C12), `app/<version-commit>/` (the
+console's files for that version, copied from the Mac app) and `python/` (the uv environment the Mac start script
+sets with `UV_PROJECT_ENVIRONMENT`). Nothing in the unzipped program folder or the Mac app is written to
+except uv's environment on Windows. All settings live here; the page keeps nothing in the browser (no localStorage,
 sessionStorage, IndexedDB or cookies), so another browser or a cleared browser sees the same settings.
 
 **Logs.** `console.log` (masked: presenter keys, join codes and the API key never appear) records AI detection
@@ -314,17 +316,28 @@ passes its folder on PATH to the engine. Manual fallback shown: `winget install 
 
 ### 6.9 Launcher and teacher zip
 
-`console/tools/release.py` builds `simple-ars-console-<version>.zip` into `console/dist/`:
+`console/tools/release.py` builds two zips into `console/dist/` (changed 2026-12-15, C12):
 
 ```
-simple-ars-console-1.0.0/
-  Start Simple-ARS Console.bat        (Windows)
-  Start Simple-ARS Console.command    (macOS)
+simple-ars-console-1.3.0-windows.zip
+simple-ars-console-1.3.0-windows/
+  Start Simple-ARS Console.bat
   Quick start.html / 快速入門.html     (the two quick starts)
   app/                                 the repository at the release commit (no .git, no runs, no tests data)
+
+simple-ars-console-1.3.0-mac.zip
+simple-ars-console-1.3.0-mac/
+  Simple-ARS Console.app               signed, notarized and stapled; holds the console files
+  Quick start.html / 快速入門.html
 ```
 
-First run of a start file: if `uv` is missing, install it for the current user with Astral's official
+The Mac launcher sources are `console/launchers/macos/start.command` and `simple-ars-console`; `tools/macapp.py`
+builds the app from them. On each start the app opens Terminal with its start script, which copies the console
+into `$DATA/app/<version-commit>/` when that folder is missing (window line: "Preparing this version of the
+console. This takes a few seconds.") and runs it with the Python environment in `$DATA/python`. Old version
+folders are removed when no console is running. The app never writes into itself and does not move itself.
+
+Windows, first run of the start file: if `uv` is missing, install it for the current user with Astral's official
 installer (no admin), then `uv run --project app/console simple-ars-console` from the unzipped folder (uv fetches
 Python 3.12 and the packages; a few minutes, needs internet), then open the browser. Later runs: a few
 seconds. If the console is already running, just open the browser. The window that stays open says "Keep this window open during class; close it to quit". The start
@@ -335,8 +348,8 @@ anything else English. The start files pass it on as `SIMPLE_ARS_CONSOLE_LANG` (
 
 Quick starts (`console/docs/quick-start.md`, `quick-start.zh-TW.md`, also in the zip as HTML) cover:
 extract first (Windows: right-click → Extract All; not a OneDrive-synced folder), the one-time security
-prompts (Windows SmartScreen: More info → Run anyway; macOS: right-click → Open, or Privacy & Security →
-Open Anyway), what installs itself (uv, Python, packages), what the console downloads by itself (cloudflared), and the
+prompts (Windows SmartScreen: More info → Run anyway; macOS: click Open when asked about an app downloaded from the
+internet), keeping the Mac app, what installs itself (uv, Python, packages), what the console downloads by itself (cloudflared), and the
 optional AI (Claude Code recommended, then Gemini (Antigravity), then an API key) with links to official install pages.
 
 Update notice: the console checks the newest console release on GitHub at start (silent on failure, off by
@@ -348,7 +361,11 @@ setting) and shows "a newer version is available, download it"; it never updates
   the branch before that need no version bumps.
 - `console/tools/release.py [patch|minor|major]`: changelog from commits touching `console/` since the last
   `Console release X.Y.Z` commit (same AI summary style as the core script), commit `Console release X.Y.Z`,
-  build the teacher zip, push, create GitHub release `console-vX.Y.Z` with the zip (only when Samson runs it).
+  build both zips, push, create GitHub release `console-vX.Y.Z` with them (only when Samson runs it).
+  It runs on Samson's Mac: before changing anything it checks signing (one "Developer ID Application" identity
+  or `SIGN_IDENTITY`; the notary keychain profile `NOTARY_PROFILE`, default `careactive-notary`), and it signs,
+  notarizes and staples the app before pushing. If notarizing fails, nothing is published. `--build-only` builds
+  both zips from HEAD without committing or pushing.
 - Core `tools/release.py`: leaves out commits that touch only `console/` (one pathspec change; a separate
   commit; `Console release` subjects already don't match its `^Release X.Y.Z$`).
 - The console checks the installed core version at start against its minimum and says "update simple-ars"
@@ -384,6 +401,11 @@ Each gets a line in `docs/decisions.md` written for launchers in general.
   `pytest`; must pass. Also: `git grep -i console` outside `console/` finds only the release-script filter.
 - Muse check: the install and `--check` steps of `docs/muse-space/build-procedure.md` Stage 1 against a fresh
   clone with `console/` present (manual or scripted, in a scratch folder).
+- `tests/test_launchers.py` runs the Mac start script with a fake `uv` and `curl` (copies once, read-only app,
+  half copies, old folders kept while a console runs, empty build refused) and checks that the four quick
+  starts name the `-mac.zip`, the `-windows.zip` and **Simple-ARS Console**, with no `.command` or Open Anyway
+  steps; `tests/test_macapp.py` covers the app builder. Manual check on a Mac, once per release: download the
+  zip through a browser, unzip, double-click the app, click Open, and see the console start.
 - End-to-end with the tunnel and real AI: outside the sandbox, on macOS here; Windows by Samson on a Windows
   computer, following a written checklist in `console/docs/testing.md`.
 

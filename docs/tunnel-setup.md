@@ -51,7 +51,7 @@ The app starts no tunnel of its own. At startup it checks that `<public-url>/hea
 
 ### Option A: Cloudflare named tunnel (free, needs a domain on Cloudflare DNS)
 
-It was very fast in our tests: much faster than the Quick Tunnel on a laptop, and much faster than Pinggy in Muse, which was very slow.
+It was very fast in our tests: much faster than the Quick Tunnel on a laptop, and much faster than Pinggy in Muse, which was very slow. In Muse a class still takes longer to start than on a laptop, depending on how busy Muse's cloud is.
 
 The setup below is done once. After that, `--cloudflare-tunnel-config` runs the tunnel for you.
 

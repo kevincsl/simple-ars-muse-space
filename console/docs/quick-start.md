@@ -45,7 +45,11 @@ The audience joins through Cloudflare's `cloudflared`. The console downloads it 
 - Windows (PowerShell): `winget install --id Cloudflare.cloudflared -e`
 - macOS (Terminal, with [Homebrew](https://brew.sh/)): `brew install cloudflared`
 
-If the audience is on the same Wi-Fi as your computer, you can choose **Same Wi-Fi only** under **Settings** → **How the audience joins** instead.
+Under **Settings** → **How the audience joins** you can choose another way instead:
+
+- **My Cloudflare named tunnel**: a fixed address from your own Cloudflare tunnel. Press **Choose file…** and pick the tunnel's config file in the file dialog; the console shows the address it found, or says why the file can't be used. The console starts the tunnel when a class starts and stops it when the class ends. To set one up, see the [tunnel guide](https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md). On a Mac, press ⌘⇧. in the file dialog to show hidden folders such as `.cloudflared`.
+- **My own address**: a fixed address from a tunnel you run yourself. Enter the address and the **Port on this computer** (default 8000). Keep your tunnel running during class and point it at `http://127.0.0.1` and that port.
+- **Same Wi-Fi only**: for an audience on the same Wi-Fi as your computer.
 
 ## 5. AI (optional)
 

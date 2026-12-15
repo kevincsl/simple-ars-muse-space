@@ -45,7 +45,11 @@ macOS：
 - Windows（PowerShell）：`winget install --id Cloudflare.cloudflared -e`
 - macOS（終端機，需要 [Homebrew](https://brew.sh/)）：`brew install cloudflared`
 
-如果聽眾和你的電腦在同一個 Wi-Fi，也可以到「設定」→「聽眾如何加入」選「只限相同 Wi-Fi」。
+到「設定」→「聽眾如何加入」也可以改選其他方式：
+
+- 「我的 Cloudflare 具名 tunnel」：你自己的 Cloudflare tunnel 的固定網址。按「選擇檔案…」，在檔案對話框選這個 tunnel 的設定檔；主控台會顯示它找到的網址，或說明這個檔案為什麼不能用。主控台會在課程開始時啟動這個 tunnel，課程結束時停止它。設定方法請看 [tunnel 說明](https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md)。在 Mac 上，於檔案對話框按 ⌘⇧. 可以顯示隱藏的資料夾，例如 `.cloudflared`。
+- 「我自己的網址」：你自己執行的 tunnel 的固定網址。填入網址和「這台電腦的連接埠」（預設 8000）。上課時讓你的 tunnel 保持執行，並指向 `http://127.0.0.1` 和這個連接埠。
+- 「只限相同 Wi-Fi」：聽眾和你的電腦在同一個 Wi-Fi 時使用。
 
 ## 5. AI（選用）
 

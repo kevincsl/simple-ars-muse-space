@@ -136,11 +136,16 @@ agy       # 選 Google OAuth，登入後離開</code></pre>
               <li>「上課」分頁會出現「下載 cloudflared」按鈕，按一下再試一次。</li>
               <li>或自己安裝。Windows（PowerShell）：<code>winget install --id Cloudflare.cloudflared -e</code>。macOS（終端機，需要 <a href="https://brew.sh/">Homebrew</a>）：<code>brew install cloudflared</code>。</li>
             </ul></li>
+          <li>「我的 Cloudflare 具名 tunnel」：你自己的 Cloudflare tunnel 的固定網址，實測比 Quick Tunnel 快很多。主控台會在課程開始時啟動這個 tunnel，課程結束時停止它。設定方法請看 <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel 說明</a>。
+            <ul>
+              <li>按「選擇檔案…」，在檔案對話框選這個 tunnel 的設定檔。主控台會顯示它找到的網址（和連接埠），或說明這個檔案為什麼不能用。</li>
+              <li>在 Mac 上，於檔案對話框按 <kbd>⌘</kbd><kbd>⇧</kbd><kbd>.</kbd> 可以顯示隱藏的資料夾，例如 <code>.cloudflared</code>。</li>
+            </ul></li>
+          <li>「我自己的網址」：你自己執行的 tunnel 的固定網址。填入網址和「這台電腦的連接埠」（預設 8000）。上課時讓你的 tunnel 保持執行，並指向 <code>http://127.0.0.1</code> 和這個連接埠。</li>
           <li>「只限相同 Wi-Fi」：聽眾的手機要連上和這台電腦相同的 Wi-Fi，不需要網路。</li>
-          <li>「我自己的網址」：你自己設定好的固定網址，例如具名的 Cloudflare tunnel，實測比 Quick Tunnel 快很多。</li>
         </ul>
-        <figure><img class="shot narrow" src="../img/zh-TW/console-settings-join.png" width="1052" height="399" loading="lazy"
-             alt="設定的聽眾如何加入：已選 Quick Tunnel（網路）；其他選項是我自己的網址和只限相同 Wi-Fi。"></figure></li>
+        <figure><img class="shot narrow" src="../img/zh-TW/console-settings-join.png" width="1052" height="608" loading="lazy"
+             alt="設定的聽眾如何加入：已選 Quick Tunnel（網路）；其他選項是我的 Cloudflare 具名 tunnel、我自己的網址和只限相同 Wi-Fi。"></figure></li>
     </ol>
   </section>
 

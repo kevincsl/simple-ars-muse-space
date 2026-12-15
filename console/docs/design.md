@@ -225,8 +225,18 @@ Attachments and quiz sheets (C8, added 2026-12-14 (Samson)):
 - Start: lock the set and start the engine as a child process on the set's own YAML file (no copy; the set
   stays locked while the class runs):
   `simple-ars <yaml> --port <free port> --new-session --runs-dir <data>/runs --ai <chosen> --no-update-check`
-  (the console does its own update check), with Quick Tunnel by default. A settings page allows
-  `--public-url URL` or `--no-tunnel` instead.
+  (the console does its own update check), with Quick Tunnel by default. A settings page offers four
+  choices (added 2026-12-15): Quick Tunnel; My Cloudflare named tunnel (`--cloudflare-tunnel-config FILE`);
+  My own address (`--public-url URL`); Same Wi-Fi only (`--no-tunnel`). The named tunnel is chosen with
+  "Choose file…", which opens the computer's own file dialog (macOS: a Finder-style dialog that can show hidden
+  files and starts in `~/.cloudflared` when it exists; Windows: the Open dialog; Linux: zenity or kdialog).
+  The console reads the config and checks it: its hostname must route to `http://127.0.0.1:<port>` (port
+  1024-65535) and it needs a tunnel line and an existing credentials file; Settings shows the address and port,
+  or the reason the file can't be used. The class runs on the config's port; each class starts the tunnel and
+  stops it at the end. My own address has a "Port on this computer" field (default 8000, 1024-65535) and the
+  teacher keeps their own tunnel running at `http://127.0.0.1:<port>`. For both fixed-port choices the class
+  does not start when the port is in use ("The port is in use by another program."). Support logs show only
+  the config file's name and the host.
 - Read the engine's start information from a machine-readable line (core addition A, §7), not from the
   human-readable lines.
 - Link gate: `GET /api/healthz` + `POST /api/echo` (fresh nonce) through the public URL, up to
@@ -294,10 +304,10 @@ file is masked again on the way in.
 
 ### 6.8 cloudflared
 
-If `cloudflared` is not on PATH or in `bin/` and students join by Quick Tunnel, the console starts
+If `cloudflared` is not on PATH or in `bin/` and students join by Quick Tunnel or a named tunnel, the console starts
 downloading it in the background as soon as it starts (`Console.fetch_cloudflared_if_needed`, called from
 `__main__`; the start window says so and says when it is done or failed). If that fails, or the setting
-changes to Quick Tunnel later, the Class tab offers the same download as a button: Cloudflare's own release
+changes to Quick Tunnel or a named tunnel later, the Class tab offers the same download as a button: Cloudflare's own release
 binary for the platform from Cloudflare's GitHub releases into `bin/`, checks it runs (`--version`), and
 passes its folder on PATH to the engine. Manual fallback shown: `winget install --id Cloudflare.cloudflared`
 / `brew install cloudflared`.

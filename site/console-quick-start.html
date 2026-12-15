@@ -136,11 +136,16 @@ agy       # choose Google OAuth, sign in, then quit</code></pre>
               <li>The <b>Class</b> tab shows a <b>Download cloudflared</b> button. Click it to try again.</li>
               <li>Or install it yourself. Windows (PowerShell): <code>winget install --id Cloudflare.cloudflared -e</code>. macOS (Terminal, with <a href="https://brew.sh/">Homebrew</a>): <code>brew install cloudflared</code>.</li>
             </ul></li>
+          <li><b>My Cloudflare named tunnel</b>: a fixed address from your own Cloudflare tunnel, which was much faster than the Quick Tunnel in our tests. The console starts the tunnel when a class starts and stops it when the class ends. To set one up, see the <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel guide</a>.
+            <ul>
+              <li>Press <b>Choose file…</b> and pick the tunnel's config file in the file dialog. The console shows the address (and port) it found, or says why the file can't be used.</li>
+              <li>On a Mac, press <kbd>⌘</kbd><kbd>⇧</kbd><kbd>.</kbd> in the file dialog to show hidden folders such as <code>.cloudflared</code>.</li>
+            </ul></li>
+          <li><b>My own address</b>: a fixed address from a tunnel you run yourself. Enter the address and the <b>Port on this computer</b> (default 8000). Keep your tunnel running during class and point it at <code>http://127.0.0.1</code> and that port.</li>
           <li><b>Same Wi-Fi only</b>: the audience's phones must be on the same Wi-Fi as your computer. Needs no internet.</li>
-          <li><b>My own address</b>: a fixed address you set up yourself, for example a named Cloudflare tunnel, which was much faster than the Quick Tunnel in our tests.</li>
         </ul>
-        <figure><img class="shot narrow" src="img/en/console-settings-join.png" width="1052" height="399" loading="lazy"
-             alt="Settings, How the audience joins: Quick Tunnel (internet) is chosen; My own address and Same Wi-Fi only are the other choices."></figure></li>
+        <figure><img class="shot narrow" src="img/en/console-settings-join.png" width="1052" height="608" loading="lazy"
+             alt="Settings, How the audience joins: Quick Tunnel (internet) is chosen; My Cloudflare named tunnel, My own address and Same Wi-Fi only are the other choices."></figure></li>
     </ol>
   </section>
 

@@ -29,6 +29,11 @@ These need the network (Quick Tunnel, real `claude -p`), so pytest never runs th
    a class, open the audience link, vote on a choice question from a phone or a script, Stop, and confirm that
    `runs/<time>/sessions.csv` and `answers.csv` exist and the PDF report (or HTML where there is no browser)
    is made.
+3. A named tunnel (added 2026-12-15): in Settings press "Choose file…" on macOS, reach a hidden folder such as
+   `~/.cloudflared` in the dialog (⌘⇧.), choose a real config and check that the address and port show; start a
+   class and open the audience link through the named address; end the class and confirm the tunnel stops.
+4. Port in use: start a program on port 8000, choose "My own address" with port 8000, start a class and
+   confirm the class does not start and says "The port is in use by another program."
 
 ## Windows checklist (Samson)
 
@@ -46,6 +51,7 @@ Use a clean Windows user account or machine without uv.
 - [ ] A Question sets list with one set never asks.
 - [ ] AI detection without Claude Code installed: the page says no AI and the non-AI features work.
 - [ ] AI detection with Claude Code installed and signed in: detected; a proposal with a PDF attachment works.
+- [ ] Named tunnel: "Choose file…" opens the Windows Open dialog; a real config shows its address and port; a class runs through it.
 - [ ] Cloudflared missing: the Download cloudflared button works and the version check passes.
 - [ ] Start a class, join from a real phone through the public link, vote, see the answers on the presenter page.
 - [ ] Close the console window during a class: the engine stops, results are saved (`sessions.csv` and

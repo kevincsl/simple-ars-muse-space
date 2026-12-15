@@ -45,6 +45,8 @@ Tests on 2026-12-15 (throwaway builds in a scratch folder, signed with the Care 
 - No native window: the console stays a browser page plus the Terminal window. No Dock menu, no menu bar item.
 - No self-update (decision C4 stands). The app copies its own files into the data folder (below); that is
   not an update, it only runs the version the teacher started.
+- The app does not move or copy itself anywhere (Samson, 2026-12-15): like the Windows start file, it stays
+  where the teacher unzipped it, unless they move it.
 - No app icon design in this change: the standard macOS app icon (my call; a real icon can come later).
 - The core (simple-ars) does not change.
 
@@ -172,7 +174,8 @@ unzip, double-click, Open, and run a class; then start a second version while th
 - Quick starts (`console/docs/quick-start.md`, `.zh-TW.md`) and the web pages (`site/console-quick-start.html`,
   `site/console.html` and their `site/zh-tw/` versions): download the `-mac.zip` on a Mac and the
   `-windows.zip` on Windows. Mac: unzip if the browser did not, double-click **Simple-ARS Console**, click
-  **Open**. Tip: move it to Applications to find it easily. Updating on a Mac: quit, download the new zip,
+  **Open**. Keep the app: it is what starts the console each time (the downloaded zip can be deleted, as
+  on Windows). Tip: move it to Applications to find it easily. Updating on a Mac: quit, download the new zip,
   start the new app; the old app can go to the Trash. Remove the right-click → Open and Open Anyway steps.
 - `console/docs/design.md` §6.7 (data folder: `app/`, `python/`), §6.9 (layout and launcher), §6.10 (release),
   §8 (testing).

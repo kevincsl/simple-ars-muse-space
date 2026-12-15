@@ -32,7 +32,7 @@ A window with text opens. The first start installs uv, Python and the packages f
 
 When it is ready, the console page opens in your browser. If you close the browser tab, start the file again: it opens the page of the console that is already running.
 
-The first time, the console asks which language you want (**English** or **Chinese**), then offers to add the sample question sets in that language. Press **Add the samples** to get them, **Not now** to be asked again next time, or **Don't ask again**. The **Language** menu at the top right changes the language later.
+The first time, the console asks which language you want (**English** or **中文**), then offers to add the sample question sets in that language. Press **Add the samples** to get them, **Not now** to be asked again next time, or **Don't ask again**. The **Language** menu at the top right changes the language later.
 
 Keep the window open during class. Close the window to quit the console.
 

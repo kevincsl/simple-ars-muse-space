@@ -80,7 +80,8 @@ def test_no_simplified_in_quick_start_zh():
 
 def test_quick_start_en_is_english_only_and_covers_the_steps():
     text = QUICK_EN.read_text(encoding="utf-8")
-    assert not any("　" <= c <= "鿿" or "＀" <= c <= "￯" for c in text)
+    assert "**中文**" in text  # the language button is named as the screen shows it
+    assert not any("　" <= c <= "鿿" or "＀" <= c <= "￯" for c in text.replace("**中文**", ""))
     for needed in ("Extract All", "OneDrive", "More info", "Run anyway", "Open Anyway", "winget install --id Cloudflare.cloudflared",
                    "brew install cloudflared", "Claude Code", "Antigravity", "API", "/releases"):
         assert needed in text, needed

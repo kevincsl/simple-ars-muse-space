@@ -141,3 +141,19 @@ def test_ask_samples_round_trip(tmp_path):
 def test_ask_samples_non_bool_loads_true(tmp_path):
     (tmp_path / "settings.json").write_text('{"ask_samples": "no"}', encoding="utf-8")
     assert Settings.load(tmp_path).ask_samples is True
+
+
+def test_same_picture_twice_imports_without_warning(tmp_path):
+    import warnings
+    d = make_samples(tmp_path / "s")
+    two = ("title: Twice\nlanguage: en\nquestions:\n  - id: q1\n    type: choice\n    title: Q\n"
+           "    image: figures/sample-pictures/a.png\n    options: [Y, N]\n"
+           "  - id: q2\n    type: choice\n    title: Q2\n    image: figures/sample-pictures/a.png\n"
+           "    options: [Y, N]\n")
+    (d / "sample-twice.yaml").write_text(two, encoding="utf-8")
+    store = SetStore(tmp_path / "data")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        r = add(store, d, "en")
+    assert r.failed == []
+    assert any(s.title == "Twice" for s in store.list())

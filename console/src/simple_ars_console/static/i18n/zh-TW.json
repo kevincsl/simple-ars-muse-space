@@ -31,6 +31,7 @@
   "welcome.never": "不要再問",
   "welcome.adding": "正在加入範例…",
   "welcome.added": "已加入 {count} 個範例題組。",
+  "welcome.not_added": "{count} 個無法加入。",
   "lang.bilingual": "中英雙語",
   "audience.anonymous": "匿名",
   "audience.named": "記名（聽眾輸入名字）",

@@ -6,7 +6,7 @@ a choice question with a picture, a select-all question with two correct answers
 with a picture, see a check error in both languages, export, import, write a new set with the
 (fake) AI and accept it, preview a proposal with a select-all question and an info page, convert an attached quiz sheet PDF (the preview shows the cut-out pictures) and accept it, change a set with AI from Question sets (and from the editor) and accept it, choose the AI in Settings (API fields, No AI, an AI that is not ready), see the no-AI
 note, start a class on the same Wi-Fi (no tunnel, no AI) and stop it,
-and take a screenshot of each area in both languages. the welcome card on a first start (language, then the sample question sets: Not now, Add the samples, Don't ask again).
+and take a screenshot of each area in both languages. It also checks the welcome card on a first start (language, then the sample question sets: Not now, Add the samples, Don't ask again).
 Prints OK per step and the screenshot folder at the end.
 
     uv run --directory console --with playwright python tools/ui_check.py

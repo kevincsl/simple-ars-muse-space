@@ -31,6 +31,7 @@
   "welcome.never": "Don't ask again",
   "welcome.adding": "Adding the samples…",
   "welcome.added": "Added {count} sample sets.",
+  "welcome.not_added": "{count} could not be added.",
   "lang.bilingual": "English and Chinese",
   "audience.anonymous": "Anonymous",
   "audience.named": "Named (the audience types a name)",

@@ -36,13 +36,19 @@ function samplesStep(notify) {
     S.tab = "sets";
     await S.refresh();
     S.rebuild();
-    notify(t("welcome.added", {count: r.data.added.length}), "ok");
+    const failed = (r.data.failed || []).length;
+    notify(t("welcome.added", {count: r.data.added.length})
+           + (failed ? " " + t("welcome.not_added", {count: failed}) : ""), "ok");
   }
 
   async function dismiss(never) {
     buttons().forEach((b) => { b.disabled = true; });
     const r = await post("/api/samples/dismiss", {never});
-    if (!r.ok) notify(errorText(r.data), "error");
+    if (!r.ok) {
+      notify(errorText(r.data), "error");
+      buttons().forEach((b) => { b.disabled = false; });
+      return;
+    }
     await S.refresh();
   }
 

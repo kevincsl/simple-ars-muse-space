@@ -46,9 +46,9 @@ def _bundle(path: Path, data: dict) -> tuple[str, bytes]:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
         zf.writestr(base + ".yaml", path.read_bytes())
-        for _, value in picture_values(data):
-            if isinstance(value, str):
-                zf.write(path.parent / value, value)  # FileNotFoundError when missing
+        pictures = dict.fromkeys(v for _, v in picture_values(data) if isinstance(v, str))
+        for value in pictures:
+            zf.write(path.parent / value, value)  # FileNotFoundError when missing
     return base, buf.getvalue()
 
 

@@ -760,3 +760,12 @@ def test_samples_routes_need_header(data, folder):
     c = samples_client(data, folder)
     assert c.post("/api/samples/add", json={"language": "en"}).status_code == 403
     assert c.post("/api/samples/dismiss", json={"never": False}).status_code == 403
+
+
+def test_samples_card_stays_away_after_add_and_delete_all(data, folder):
+    c = samples_client(data, folder)
+    stems = post(c, "/api/samples/add", {"language": "en"}).json()["added"]
+    for stem in stems:
+        assert post(c, "/api/sets/delete", {"stem": stem}).status_code == 200
+    assert c.get("/api/state").json()["sets"] == []
+    assert welcome(c)["ask_samples"] is False

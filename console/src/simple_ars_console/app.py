@@ -322,6 +322,7 @@ class Console:
         self.data = Path(data)
         self.samples_dir = samples_dir
         self.samples_dismissed = False  # "Not now": lasts until this process ends
+        self.samples_lock = threading.Lock()  # one sample import at a time
         self.detect = detect
         self.update_notice = update_notice
         if classrun is None:
@@ -585,8 +586,13 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
     def add_samples(body: SamplesAddBody):
         if con.samples_dir is None:
             raise ApiError(409, "no_samples", "The sample sets were not found.")
-        result = samples.add(con.store, con.samples_dir, body.language)
-        log(data, f"sets: added {len(result.added)} samples ({body.language})")
+        with con.samples_lock:
+            result = samples.add(con.store, con.samples_dir, body.language)
+        con.samples_dismissed = True  # the card stays away for this run, even if every set is deleted later
+        note = f"sets: added {len(result.added)} samples ({body.language})"
+        if result.failed:
+            note += "; could not add: " + ", ".join(result.failed)
+        log(data, note)
         return asdict(result)
 
     @api.post("/api/samples/dismiss")

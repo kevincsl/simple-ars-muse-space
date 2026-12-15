@@ -49,3 +49,15 @@ def test_ingress_not_a_list(tmp_path):
     p.write_text("tunnel: abc\ningress: 5\n")
     with pytest.raises(TunnelConfigError):
         named_tunnel_info(p)
+
+
+def test_binary_file_is_a_config_error(tmp_path):
+    p = tmp_path / "x.pem"
+    p.write_bytes(b"\xff\xfe\x00\x81binary")
+    with pytest.raises(TunnelConfigError):
+        named_tunnel_info(p)
+
+
+def test_privileged_port_refused(tmp_path):
+    with pytest.raises(TunnelConfigError, match="1024"):
+        named_tunnel_info(cfg(tmp_path, "http://127.0.0.1:80"))

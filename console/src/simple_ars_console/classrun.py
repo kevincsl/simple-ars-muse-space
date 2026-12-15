@@ -38,8 +38,13 @@ def free_port() -> int:
 
 
 def port_free(port: int) -> bool:
-    """Can the engine bind 127.0.0.1 on this port right now? Like the engine's server, a port only in
-    TIME_WAIT after the last class counts as free (not on Windows, where that flag would let two programs share)."""
+    """Can the engine take this port on 127.0.0.1? Busy when anything answers there (also a program on 0.0.0.0
+    or [::]), or when binding fails. Like the engine's server, a port only in TIME_WAIT counts as free (the flag
+    is not set on Windows, where it would let two programs share a port)."""
+    with socket.socket() as probe:
+        probe.settimeout(0.5)
+        if probe.connect_ex(("127.0.0.1", port)) == 0:
+            return False
     with socket.socket() as s:
         if os.name != "nt":
             s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -213,7 +218,7 @@ class ClassRun:
                                                             "give no config file.")
                 try:
                     info = named_tunnel_info(tunnel.tunnel_config)
-                except TunnelConfigError as e:
+                except Exception as e:
                     raise ClassRunError("tunnel_config_bad", str(e)) from e
                 fixed_port = info.port
             elif tunnel.tunnel == "public_url":
@@ -247,7 +252,9 @@ class ClassRun:
             gate = tunnel.tunnel != "none"
             self._worker = threading.Thread(target=self._attempts, args=(base, rest, gate, fixed_port), daemon=True)
             self._worker.start()
-        log(self.data, f"class: starting set {stem} ({' '.join([*ai_args, *tunnel_args])})")
+        shown = [Path(a).name if i and tunnel_args[i - 1] == "--cloudflare-tunnel-config" else a
+                 for i, a in enumerate(tunnel_args)]
+        log(self.data, f"class: starting set {stem} ({' '.join([*ai_args, *shown])})")
 
     @staticmethod
     def _make_env(path_dirs: list[str]) -> dict[str, str]:

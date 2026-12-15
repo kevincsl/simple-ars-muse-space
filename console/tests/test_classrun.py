@@ -595,3 +595,46 @@ def test_class_start_port_busy(env):
     assert e.value.code == "port_busy" and str(port) in str(e.value)
     assert not store.locked(stem) and not fake.calls
     assert cr.status()["state"] == "idle"
+
+
+def test_class_start_binary_config(env, tmp_path):
+    data, store, stem, fake, make = env
+    b = tmp_path / "x.pem"
+    b.write_bytes(b"\xff\xfe\x00\x81")
+    with pytest.raises(ClassRunError) as e:
+        make().start(stem, ["--ai", "none"], Settings(tunnel="named", tunnel_config=str(b)))
+    assert e.value.code == "tunnel_config_bad" and not store.locked(stem)
+
+
+def test_start_log_has_only_the_config_file_name(env, tmp_path):
+    data, store, stem, fake, make = env
+    sub = tmp_path / "secretfolder"
+    sub.mkdir()
+    cfg = named_config(sub)
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings(tunnel="named", tunnel_config=str(cfg)))
+    wait_state(cr, "running")
+    cr.stop()
+    text = (data / "console.log").read_text(encoding="utf-8")
+    assert "config.yml" in text and "secretfolder" not in text
+
+
+@pytest.mark.parametrize("host", ["0.0.0.0", "127.0.0.1"])
+def test_port_free_sees_listeners(host):
+    with socket.socket() as s:
+        s.bind((host, 0))
+        s.listen()
+        assert classrun.port_free(s.getsockname()[1]) is False
+
+
+def test_port_free_after_a_connection_closed():
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen()
+    port = srv.getsockname()[1]
+    cli = socket.create_connection(("127.0.0.1", port))
+    conn, _ = srv.accept()
+    conn.close()
+    cli.close()
+    srv.close()
+    assert classrun.port_free(port) is True

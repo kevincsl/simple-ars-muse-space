@@ -43,7 +43,7 @@ from .bundle import ImportRefused, export_set, import_file
 from .classrun import BUSY, ClassRun, ClassRunError
 from .sets import SetLocked, SetStore, check_text, set_yaml
 from . import filedialog, samples, support
-from .tunnelcfg import TunnelConfigError, named_tunnel_info
+from .tunnelcfg import named_tunnel_info
 from .settings import ENV_KEYS, LANGUAGES, TUNNELS, Settings, log, mask, read_env, write_env
 
 MAX_BODY = 120 * 1024 * 1024
@@ -409,8 +409,8 @@ class Console:
             return {"ok": False, "url": "", "port": None, "error": ""}
         try:
             info = named_tunnel_info(path)
-        except TunnelConfigError as e:
-            return {"ok": False, "url": "", "port": None, "error": str(e)}
+        except Exception as e:  # a wrong file must never stop the console
+            return {"ok": False, "url": "", "port": None, "error": str(e) or type(e).__name__}
         return {"ok": True, "url": info.url, "port": info.port, "error": ""}
 
     # -- background jobs ---------------------------------------------------------------------------------------

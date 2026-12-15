@@ -897,3 +897,24 @@ def test_cloudflared_fetched_for_named(client, monkeypatch):
     assert client.app.state.console.fetch_cloudflared_if_needed(results.append, which=lambda name: None) is True
     wait(lambda: results)
     assert len(calls) == 1
+
+
+def test_binary_config_never_breaks_the_console(tmp_path, data):
+    b = tmp_path / "x.pem"
+    b.write_bytes(b"\xff\xfe\x00\x81")
+    c = dialog_client(data, lambda t, s: str(b))
+    r = post(c, "/api/settings/tunnel-config/choose")
+    assert r.status_code == 200 and r.json()["check"]["ok"] is False and r.json()["check"]["error"]
+    c2 = dialog_client(data, lambda t, s: None)  # starts again with the bad path saved
+    assert c2.get("/api/state").json()["tunnel_check"]["ok"] is False
+
+
+def test_class_start_binary_config_is_409(tmp_path, data):
+    b = tmp_path / "x.pem"
+    b.write_bytes(b"\xff\xfe\x00\x81")
+    c = dialog_client(data, lambda t, s: None)
+    stem = c.app.state.console.store.create("Week 1", "en")
+    post(c, "/api/settings", {"tunnel": "named", "ai": "none"})
+    c.app.state.console.settings.tunnel_config = str(b)
+    r = post(c, "/api/class/start", {"stem": stem})
+    assert r.status_code == 409 and r.json()["error"] == "tunnel_config_bad"

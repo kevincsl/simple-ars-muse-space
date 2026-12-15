@@ -113,13 +113,13 @@ def test_markdown_to_html_escapes_and_converts():
 def test_zip_layout(tmp_path):
     head = release.git("rev-parse", "HEAD")
     path = release.build_zip(head, "9.9.9", tmp_path)
-    assert path == tmp_path / "simple-ars-console-9.9.9.zip"
+    assert path == tmp_path / "simple-ars-console-9.9.9-windows.zip"
     with zipfile.ZipFile(path) as z:
         names = z.namelist()
-        top = "simple-ars-console-9.9.9/"
+        top = "simple-ars-console-9.9.9-windows/"
         assert all(n.startswith(top) for n in names)
         firsts = {n[len(top):].split("/")[0] for n in names}
-        assert firsts == {"Start Simple-ARS Console.bat", "Start Simple-ARS Console.command",
+        assert firsts == {"Start Simple-ARS Console.bat",
                           "Quick start.html", "快速入門.html", "app"}
         assert top + "app/console/pyproject.toml" in names and top + "app/pyproject.toml" in names
         assert top + "app/console/src/simple_ars_console/__main__.py" in names
@@ -128,8 +128,6 @@ def test_zip_layout(tmp_path):
             assert not any(n.startswith(top + "app/" + gone) for n in names), gone
         # read at run time by the console's AI question writing
         assert top + "app/.claude/skills/make-ars-questions/rules.md" in names
-        info = z.getinfo(top + "Start Simple-ARS Console.command")
-        assert (info.external_attr >> 16) & stat.S_IXUSR
         assert b"\r\n" in z.read(top + "Start Simple-ARS Console.bat")
         zh = z.read(top + "快速入門.html").decode("utf-8")
         assert '<html lang="zh-Hant-TW">' in zh

@@ -23,7 +23,7 @@ skips the question). It then:
 1. sets the version in console/pyproject.toml and console/uv.lock (`uv lock --project console`),
 2. moves the "## Unreleased" notes into "## <version> (<today>)" and leaves an empty "## Unreleased",
 3. commits "Console release <version>",
-4. builds console/dist/simple-ars-console-<version>.zip from that commit: the start files and the quick
+4. builds console/dist/simple-ars-console-<version>-windows.zip from that commit: the start files and the quick
    starts (as HTML) at the top, the repository in app/,
 5. pushes main, then runs `gh release create console-v<version>` with the zip and the section as notes.
 """
@@ -32,13 +32,12 @@ from __future__ import annotations
 
 import argparse
 import html
-import io
+import importlib.util
 import json
 import re
 import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
 import time
 import zipfile
@@ -48,16 +47,18 @@ from pathlib import Path
 from typing import NoReturn
 
 ROOT = Path(__file__).resolve().parents[2]
+_spec = importlib.util.spec_from_file_location("console_macapp", Path(__file__).with_name("macapp.py"))
+macapp = importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name] = macapp  # a dataclass in it looks its module up here
+_spec.loader.exec_module(macapp)  # type: ignore[union-attr]
+repo_files = macapp.repo_files  # the files that go into app/, the same for both zips
 UNRELEASED = "## Unreleased"
 VERSION_LINE = re.compile(r'^version = "([^"]+)"$', re.M)
 VERSION = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:\.dev\d+)?$")
 RELEASE_SUBJECT = re.compile(r"^Console release \d+\.\d+\.\d+$")
 AI_TIMEOUT = 300  # seconds; one Sonnet call over a few dozen commit subjects
 
-# Left out of app/ in the teacher zip: not needed to run anything.
-EXCLUDE = (".github", ".superpowers", "site", "variants", "tests", "console/tests", "docs/muse-space",
-           "docs/superpowers", "tools/site", "CLAUDE.md")
-LAUNCHERS = ("Start Simple-ARS Console.bat", "Start Simple-ARS Console.command")
+LAUNCHERS = ("Start Simple-ARS Console.bat",)
 QUICK_STARTS = (("quick-start.md", "Quick start.html", "en"), ("quick-start.zh-TW.md", "快速入門.html", "zh-Hant-TW"))
 
 AI_PROMPT = """You write the changelog section for one release of the Simple-ARS Console, a program
@@ -299,45 +300,38 @@ def markdown_to_html(md: str, lang: str) -> str:
 
 # ---- The teacher zip ----
 
-def _excluded(path: str) -> bool:
-    return any(path == p or path.startswith(p + "/") for p in EXCLUDE)
-
-
 def _show(commit: str, path: str, root: Path) -> bytes:
     return subprocess.run(["git", "show", f"{commit}:{path}"], cwd=root, check=True, capture_output=True).stdout
 
 
+def quick_start_pages(commit: str, root: Path) -> list[tuple[str, bytes]]:
+    """The quick starts of `commit` as (file name, HTML bytes), English first."""
+    return [(target, markdown_to_html(_show(commit, f"console/docs/{src}", root).decode("utf-8"), lang).encode("utf-8"))
+            for src, target, lang in QUICK_STARTS]
+
+
 def build_zip(commit: str, version: str, out_dir: Path, root: Path = ROOT) -> Path:
-    """console/dist-style teacher zip of `commit`: simple-ars-console-<version>/ with the start files
-    and quick starts at the top and the repository (minus EXCLUDE) in app/. Returns the zip's path."""
+    """The Windows teacher zip of `commit`: simple-ars-console-<version>-windows/ with the start file
+    and quick starts at the top and the repository (minus macapp.EXCLUDE) in app/. Returns the zip's path."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    name = f"simple-ars-console-{version}"
+    name = f"simple-ars-console-{version}-windows"
     out = out_dir / f"{name}.zip"
     stamp = time.localtime(int(git("show", "-s", "--format=%ct", commit, root=root)))[:6]
-    archive = subprocess.run(["git", "archive", "--format=tar", commit], cwd=root, check=True,
-                             capture_output=True).stdout
 
-    def add(z: zipfile.ZipFile, path: str, data: bytes, mode: int, when=stamp) -> None:
-        info = zipfile.ZipInfo(f"{name}/{path}", date_time=when)
+    def add(z: zipfile.ZipFile, path: str, data: bytes, mode: int) -> None:
+        info = zipfile.ZipInfo(f"{name}/{path}", date_time=stamp)
         info.external_attr = (0o100000 | mode) << 16
         info.compress_type = zipfile.ZIP_DEFLATED
         z.writestr(info, data)
 
     with zipfile.ZipFile(out, "w") as z:
         for launcher in LAUNCHERS:
-            mode = 0o755 if launcher.endswith(".command") else 0o644
-            add(z, launcher, _show(commit, f"console/launchers/{launcher}", root), mode)
-        for src, target, lang in QUICK_STARTS:
-            md = _show(commit, f"console/docs/{src}", root).decode("utf-8")
-            add(z, target, markdown_to_html(md, lang).encode("utf-8"), 0o644)
-        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-            for member in tar:
-                if not member.isfile() or _excluded(member.name):
-                    continue
-                data = tar.extractfile(member).read()
-                add(z, f"app/{member.name}", data, 0o755 if member.mode & 0o111 else 0o644,
-                    time.localtime(member.mtime)[:6])
+            add(z, launcher, _show(commit, f"console/launchers/{launcher}", root), 0o644)
+        for target, data in quick_start_pages(commit, root):
+            add(z, target, data, 0o644)
+        for path, (data, mode) in repo_files(commit, root).items():
+            add(z, f"app/{path}", data, mode)
     return out
 
 

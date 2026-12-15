@@ -1,0 +1,103 @@
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from simple_ars_console.filedialog import NoDialog, choose_file, default_start
+
+
+class Runner:
+    def __init__(self, returncode=0, stdout="", stderr="", exc=None):
+        self.result = (returncode, stdout, stderr)
+        self.exc = exc
+        self.calls = []
+
+    def __call__(self, argv, **kw):
+        self.calls.append((argv, kw))
+        if self.exc:
+            raise self.exc
+        rc, out, err = self.result
+        return subprocess.CompletedProcess(argv, rc, out, err)
+
+
+def both(_name):
+    return f"/usr/bin/{_name}"
+
+
+def test_mac_command():
+    run = Runner(stdout="/Users/me/.cloudflared/config.yml\n")
+    got = choose_file("Pick", Path("/Users/me/.cloudflared"), platform="darwin", run=run, which=both)
+    assert got == "/Users/me/.cloudflared/config.yml"
+    argv, kw = run.calls[0]
+    assert argv[0] == "osascript"
+    script = " ".join(argv)
+    for part in ("choose file", "with invisibles", "POSIX path of", "/Users/me/.cloudflared"):
+        assert part in script
+    assert kw["capture_output"] and kw["text"] and kw["encoding"] == "utf-8" and kw["errors"] == "replace"
+    assert "timeout" not in kw
+
+
+@pytest.mark.parametrize("platform,rc,out,err", [
+    ("darwin", 1, "", "execution error: User canceled. (-128)"),
+    ("win32", 0, "", ""),
+    ("linux", 1, "", ""),
+])
+def test_cancel_returns_none(platform, rc, out, err):
+    assert choose_file("t", Path("/x"), platform=platform, run=Runner(rc, out, err), which=both) is None
+
+
+def test_mac_other_failure_is_no_dialog():
+    with pytest.raises(NoDialog):
+        choose_file("t", Path("/x"), platform="darwin", run=Runner(1, "", "some error"), which=both)
+
+
+def test_missing_program_is_no_dialog():
+    with pytest.raises(NoDialog):
+        choose_file("t", Path("/x"), platform="darwin", run=Runner(exc=FileNotFoundError()), which=both)
+    with pytest.raises(NoDialog):
+        choose_file("t", Path("/x"), platform="win32", run=Runner(exc=OSError("x")), which=both)
+
+
+def test_windows_command():
+    run = Runner(stdout="C:\\Users\\me\\config.yml\r\n")
+    got = choose_file("Pick", Path("C:/Users/me"), platform="win32", run=run, which=both)
+    assert got == "C:\\Users\\me\\config.yml"
+    argv, kw = run.calls[0]
+    assert argv[:4] == ["powershell", "-NoProfile", "-STA", "-Command"]
+    for part in ("OpenFileDialog", "TopMost", "*.yml;*.yaml", "UTF8"):
+        assert part in argv[4]
+    assert "creationflags" in kw
+
+
+def test_linux_prefers_zenity_then_kdialog():
+    run = Runner(stdout="/home/me/c.yml\n")
+    assert choose_file("T", Path("/home/me"), platform="linux", run=run, which=both) == "/home/me/c.yml"
+    assert run.calls[0][0][0] == "zenity"
+    run = Runner(stdout="/home/me/c.yml\n")
+    only_kde = lambda n: "/usr/bin/kdialog" if n == "kdialog" else None
+    choose_file("T", Path("/home/me"), platform="linux", run=run, which=only_kde)
+    assert run.calls[0][0][0] == "kdialog"
+
+
+def test_linux_without_tools_is_no_dialog():
+    with pytest.raises(NoDialog):
+        choose_file("T", Path("/x"), platform="linux", run=Runner(), which=lambda n: None)
+
+
+def test_quotes_are_escaped():
+    run = Runner(stdout="/a\n")
+    choose_file('Pick "this"', Path('/tmp/a"b'), platform="darwin", run=run, which=both)
+    script = " ".join(run.calls[0][0])
+    assert 'Pick \\"this\\"' in script
+    assert '/tmp/a\\"b' in script
+
+
+def test_path_with_spaces_and_chinese():
+    run = Runner(stdout="/Users/me/My Files/隧道.yml\n")
+    assert choose_file("t", None, platform="darwin", run=run, which=both) == "/Users/me/My Files/隧道.yml"
+
+
+def test_default_start(tmp_path):
+    assert default_start(tmp_path) == tmp_path
+    (tmp_path / ".cloudflared").mkdir()
+    assert default_start(tmp_path) == tmp_path / ".cloudflared"

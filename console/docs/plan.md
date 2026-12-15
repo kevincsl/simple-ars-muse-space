@@ -382,8 +382,8 @@ Test `console/tests/test_aiq.py`
   every question, revise, accept, reject; with no AI: the note from design §6.2), **Class** (start, progress
   with attempt, Open presenter page, presenter/audience links with Copy, AI in use, elapsed time, stop, results
   with Open folder / Open report; recovery offer; cloudflared download). Header: language menu (English /
-  繁體中文; saved only via `POST /api/settings` `ui_language` into `settings.json`; while `ui_language` is
-  null: any `zh*` browser language → 繁體中文, else English), update notice, settings (tunnel: Quick Tunnel / own address / same Wi-Fi only; AI API settings
+  中文, meaning Traditional Chinese (繁體中文, code `zh-TW`); saved only via `POST /api/settings` `ui_language` into `settings.json`; while `ui_language` is
+  null: any `zh*` browser language → 中文, else English), update notice, settings (tunnel: Quick Tunnel / own address / same Wi-Fi only; AI API settings
   form writing `.env`). `<html lang>` follows the choice. Polls `GET /api/state` every 1 s while a class or
   proposal is busy, else every 5 s, and not while hidden. Look: `/core/tokens.css` variables, light, plain.
 - [ ] **Steps:** `test_i18n.py`: `test_same_keys_in_both_languages`, `test_no_simplified_chinese` (a list of

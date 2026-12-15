@@ -246,11 +246,20 @@ Attachments and quiz sheets (C8, added 2026-12-14 (Samson)):
 
 ### 6.5 Language
 
-One page, a language menu (English / 繁體中文) in the header. The choice is saved in the console's
+One page, a language menu (English / 中文) in the header. 中文 in the interface means Traditional Chinese
+(繁體中文, code `zh-TW`). The choice is saved in the console's
 `settings.json` in the data folder (§6.7), like every other setting; until the first choice, the page follows
-the browser language (any `zh` → 繁體中文, else English). All interface text lives in
+the browser language (any `zh` → 中文, else English). All interface text lives in
 `static/i18n/en.json` and `zh-TW.json`; a test checks both have the same keys. The interface language is
 separate from a set's `language:`.
+
+Welcome card: while no interface language is saved, a card at the top of the page first asks the language
+(English / 中文); the choice is saved at once. It then asks "Add the sample question sets?" with **Add the
+samples**, **Not now** and **Don't ask again**. Add the samples copies every sample of the chosen language,
+with its pictures, into Question sets; a sample whose title is already listed is skipped. The samples come from
+the `questions/` folder of the simple-ars installation the console runs on (no network). The question comes
+back on every later start while Question sets is empty; **Not now** hides it until the next start, **Don't ask
+again** saves `ask_samples: false` in `settings.json`. A teacher with at least one set is never asked.
 
 ### 6.6 Look
 

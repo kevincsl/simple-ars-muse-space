@@ -211,7 +211,9 @@ def test_quick_start_en_is_english_only_and_covers_the_steps():
     for needed in ("Extract All", "OneDrive", "More info", "Run anyway", "-mac.zip", "winget install --id Cloudflare.cloudflared",
                    "brew install cloudflared", "Claude Code", "Antigravity", "API", "/releases"):
         assert needed in text, needed
-    assert "$" not in text  # no money amounts
+    import re
+    prose = re.sub(r"```.*?```", "", text, flags=re.S)  # shell lines in code blocks use $ for variables
+    assert "$" not in prose  # no money amounts
 
 
 def test_quick_start_zh_covers_the_steps():
@@ -233,3 +235,16 @@ def test_quick_starts_match_the_mac_app():
         for gone in (".command", "Open Anyway", "強制打開", "隱私權與安全性", "Privacy & Security",
                      "Privacy &amp; Security", "right-click **Start", "right-click <b>Start"):
             assert gone not in text, (page.name, gone)
+
+
+def test_quick_starts_explain_removing_everything():
+    repo = CONSOLE.parent
+    for path in (QUICK_EN, QUICK_ZH, repo / "site" / "console-quick-start.html",
+                 repo / "site" / "zh-tw" / "console-quick-start.html"):
+        text = path.read_text(encoding="utf-8")
+        for needed in ("%APPDATA%", "~/Library/Application Support", "uv cache clean", "python dir", "tool dir",
+                       "uvx.exe", "uvw.exe", "~/.local/bin/uvx", "sets", "runs"):
+            assert needed in text, (path.name, needed)
+    for path in (repo / "site" / "console-quick-start.html", repo / "site" / "zh-tw" / "console-quick-start.html"):
+        text = path.read_text(encoding="utf-8")
+        assert 'href="#remove"' in text and '<section id="remove">' in text, path.name

@@ -110,6 +110,35 @@ agy       # 選 Google OAuth，登入後離開
 
 你的題組和結果都會保留。新版本第一次啟動會稍微久一點。
 
+## 8. 移除主控台
+
+要把主控台放到電腦上的東西全部移除：
+
+1. 想保留題組或結果的話，請先複製出來：打開「設定」→「其他」→「開啟主控台資料夾」，把 `sets` 和 `runs` 兩個資料夾複製到別的地方。
+2. 結束主控台（關閉它的視窗）。
+3. 刪掉你解壓縮出來的 `simple-ars-console` 資料夾，以及下載的 zip 檔。
+4. 刪掉資料資料夾。這會刪掉你的題組、結果和設定。
+   - Windows：同時按 Windows 鍵和 R，輸入 `%APPDATA%`，按 Enter，刪掉 `simple-ars-console` 資料夾。
+   - macOS：在 Finder 選「前往」→「前往檔案夾⋯」，輸入 `~/Library/Application Support`，按 Return，把 `simple-ars-console` 資料夾丟到垃圾桶。
+5. 移除 uv 和它安裝的 Python。如果你還有其他程式在用 uv，或你的使用者資料夾裡沒有 `.local/bin/uv`（Windows：`.local\bin\uv.exe`），就跳過這一步：那表示 uv 不是主控台安裝的。打開「終端機」（macOS）或 PowerShell（Windows），貼上你的電腦那幾行，按 Enter：
+
+```
+# macOS (Terminal)
+~/.local/bin/uv cache clean
+rm -rf "$(~/.local/bin/uv python dir)" "$(~/.local/bin/uv tool dir)"
+rm ~/.local/bin/uv ~/.local/bin/uvx
+
+# Windows (PowerShell)
+$uv = "$HOME\.local\bin\uv.exe"
+& $uv cache clean
+Remove-Item -Recurse -Force (& $uv python dir), (& $uv tool dir)
+Remove-Item "$HOME\.local\bin\uv.exe", "$HOME\.local\bin\uvx.exe", "$HOME\.local\bin\uvw.exe"
+```
+
+請保留 `.local/bin` 資料夾和它在 PATH 裡的設定：其他程式（例如 Claude Code）可能會用到。
+
+Claude Code、Antigravity，以及用 Homebrew 或 winget 安裝的 `cloudflared` 是另外的程式；不再需要的話，請照它們自己的說明移除。
+
 ## 如果出了問題
 
 打開「設定」，在「其他」按「儲存問題回報記錄」。主控台會產生一個 zip 檔並告訴你它在哪裡；按「開啟資料夾」就能找到。請求協助時把這個檔案寄過來，例如在 https://github.com/samsonchen/simple-ars/issues 開一個新的 issue。檔案裡沒有 API 金鑰、題組或聽眾的答案。

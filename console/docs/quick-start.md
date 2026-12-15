@@ -110,6 +110,35 @@ The console tells you when a newer version is available. To update:
 
 Your sets and results stay where they are. The first start of a new version takes a little longer.
 
+## 8. Removing the console
+
+To remove everything the console put on your computer:
+
+1. To keep your sets or results, copy them first: open **Settings** → **Other** → **Open data folder**, and copy the `sets` and `runs` folders somewhere else.
+2. Quit the console (close its window).
+3. Delete the `simple-ars-console` folder you unzipped, and the downloaded zip.
+4. Delete the data folder. This deletes your sets, results and settings.
+   - Windows: press the Windows key and R together, type `%APPDATA%`, press Enter, and delete the `simple-ars-console` folder.
+   - macOS: in Finder, choose **Go** → **Go to Folder…**, type `~/Library/Application Support`, press Return, and move the `simple-ars-console` folder to the Trash.
+5. Remove uv and the Python it installed. Skip this step if another program of yours uses uv, or if `.local/bin/uv` (Windows: `.local\bin\uv.exe`) is not in your user folder: then the console did not install it. Open **Terminal** (macOS) or **PowerShell** (Windows), paste the lines for your computer and press Enter:
+
+```
+# macOS (Terminal)
+~/.local/bin/uv cache clean
+rm -rf "$(~/.local/bin/uv python dir)" "$(~/.local/bin/uv tool dir)"
+rm ~/.local/bin/uv ~/.local/bin/uvx
+
+# Windows (PowerShell)
+$uv = "$HOME\.local\bin\uv.exe"
+& $uv cache clean
+Remove-Item -Recurse -Force (& $uv python dir), (& $uv tool dir)
+Remove-Item "$HOME\.local\bin\uv.exe", "$HOME\.local\bin\uvx.exe", "$HOME\.local\bin\uvw.exe"
+```
+
+Leave the `.local/bin` folder and its place in your PATH: other programs, such as Claude Code, may use it.
+
+Claude Code, Antigravity and `cloudflared` from Homebrew or winget are separate programs; remove them as their own instructions say, if you no longer need them.
+
 ## If something goes wrong
 
 Open **Settings**, find **Other**, and press **Save logs for support**. The console makes one zip file and shows where it is; press **Open folder** to find it. Send that file when you ask for help, for example in a new issue at https://github.com/samsonchen/simple-ars/issues. It holds no API keys, sets or the audience's answers.

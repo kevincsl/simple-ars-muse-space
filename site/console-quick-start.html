@@ -22,6 +22,7 @@
       <a class="sec" href="#make">Make a set</a>
       <a class="sec" href="#run">Run a class</a>
       <a class="sec" href="#update">Update</a>
+      <a class="sec" href="#remove">Remove</a>
       <a href="console.html">Console</a>
       <a class="gh" href="https://github.com/samsonchen/simple-ars">GitHub</a>
     </nav>
@@ -205,6 +206,34 @@ agy       # choose Google OAuth, sign in, then quit</code></pre>
       <li>macOS: <code>~/Library/Application Support/simple-ars-console</code></li>
     </ul>
     <p class="note"><b>Settings</b> → <b>Other</b> → <b>Open data folder</b> opens it.</p>
+  </section>
+
+  <section id="remove">
+    <h2>Remove</h2>
+    <p>To remove everything the console put on your computer:</p>
+    <ol class="steps">
+      <li>To keep your sets or results, copy them first: open <b>Settings</b> → <b>Other</b> → <b>Open data folder</b>, and copy the <code>sets</code> and <code>runs</code> folders somewhere else.</li>
+      <li>Quit the console (close its window).</li>
+      <li>Delete the <code>simple-ars-console</code> folder you unzipped, and the downloaded zip.</li>
+      <li>Delete the data folder. This deletes your sets, results and settings.
+        <ul>
+          <li>Windows: press the Windows key and R together, type <code>%APPDATA%</code>, press Enter, and delete the <code>simple-ars-console</code> folder.</li>
+          <li>macOS: in Finder, choose <b>Go</b> → <b>Go to Folder…</b>, type <code>~/Library/Application Support</code>, press Return, and move the <code>simple-ars-console</code> folder to the Trash.</li>
+        </ul></li>
+      <li>Remove uv and the Python it installed. Skip this step if another program of yours uses uv, or if <code>.local/bin/uv</code> (Windows: <code>.local\bin\uv.exe</code>) is not in your user folder: then the console did not install it. Open <b>Terminal</b> (macOS) or <b>PowerShell</b> (Windows), paste the lines for your computer and press Enter:
+<pre><code># macOS (Terminal)
+~/.local/bin/uv cache clean
+rm -rf "$(~/.local/bin/uv python dir)" "$(~/.local/bin/uv tool dir)"
+rm ~/.local/bin/uv ~/.local/bin/uvx
+
+# Windows (PowerShell)
+$uv = "$HOME\.local\bin\uv.exe"
+&amp; $uv cache clean
+Remove-Item -Recurse -Force (&amp; $uv python dir), (&amp; $uv tool dir)
+Remove-Item "$HOME\.local\bin\uv.exe", "$HOME\.local\bin\uvx.exe", "$HOME\.local\bin\uvw.exe"</code></pre></li>
+    </ol>
+    <p>Leave the <code>.local/bin</code> folder and its place in your PATH: other programs, such as Claude Code, may use it.</p>
+    <p class="note">Claude Code, Antigravity and <code>cloudflared</code> from Homebrew or winget are separate programs; remove them as their own instructions say, if you no longer need them.</p>
   </section>
 
   <section id="help">

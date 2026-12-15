@@ -404,7 +404,7 @@ Each gets a line in `docs/decisions.md` written for launchers in general.
 - `tests/test_launchers.py` runs the Mac start script with a fake `uv` and `curl` (copies once, read-only app,
   half copies, old folders kept while a console runs, empty build refused) and checks that the four quick
   starts name the `-mac.zip`, the `-windows.zip` and **Simple-ARS Console**, with no `.command` or Open Anyway
-  steps; `tests/test_macapp.py` covers the app builder. Manual check on a Mac, once per release: download the
+  steps; `tests/test_macapp.py` covers the app layout, the signing check and the sign, notarize and zip steps (with fake tools). Manual check on a Mac, once per release: download the
   zip through a browser, unzip, double-click the app, click Open, and see the console start.
 - End-to-end with the tunnel and real AI: outside the sandbox, on macOS here; Windows by Samson on a Windows
   computer, following a written checklist in `console/docs/testing.md`.

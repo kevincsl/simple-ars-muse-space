@@ -223,11 +223,13 @@ def test_quick_start_zh_covers_the_steps():
 
 def test_quick_starts_match_the_mac_app():
     root = CONSOLE.parent
-    pages = [QUICK_EN, QUICK_ZH, root / "site" / "console-quick-start.html",
-             root / "site" / "zh-tw" / "console-quick-start.html"]
-    for page in pages:
+    pages = [(QUICK_EN, "**Simple-ARS Console**"), (QUICK_ZH, "Simple-ARS Console"),
+             (root / "site" / "console-quick-start.html", "<b>Simple-ARS Console</b>"),
+             (root / "site" / "zh-tw" / "console-quick-start.html", "Simple-ARS Console")]
+    for page, label in pages:
         text = page.read_text(encoding="utf-8")
-        for want in ("-mac.zip", "-windows.zip", "Simple-ARS Console"):
+        for want in ("-mac.zip", "-windows.zip", label):
             assert want in text, (page.name, want)
-        for gone in (".command", "Open Anyway", "強制打開", "隱私權與安全性"):
+        for gone in (".command", "Open Anyway", "強制打開", "隱私權與安全性", "Privacy & Security",
+                     "Privacy &amp; Security", "right-click **Start", "right-click <b>Start"):
             assert gone not in text, (page.name, gone)

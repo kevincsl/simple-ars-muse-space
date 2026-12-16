@@ -515,6 +515,7 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
         answers = engine.answers(s)
         pending = 0
         if q is not None and q.type == "text" and not q.word_cloud:
+            done = s.sorting is not None  # an answer list keeps the last good sort while it sorts again
             answers, pending = list_order(answers)
         else:
             answers = sorted(answers, key=lambda a: (a["rank"] is None, a["rank"] or 0))  # stable
@@ -646,6 +647,7 @@ def presenter_payload(engine: Engine, store: PictureStore, pages: PagePictures) 
                    "ai_failed": s.ai_failures >= MAX_FAILURES, "sort": engine.sort_status(s, q)}
         if q.type == "text" and not q.word_cloud:  # answers still waiting for the AI check ("3 being checked")
             session["pending"] = sum(a["pending"] for a in engine.answers(s))
+            session["sort_busy"] = engine.sort_busy  # a sort call runs now (lists sort while people answer)
         if not ((q.hide_results or quiz) and s.state == "voting"):  # idle/reading: empty results
             session["results"] = engine.results(s, q, shown_only=q.type == "text" and not q.word_cloud)
         if engine.named and s.state == "stopped" and q.type in ("choice", "text"):

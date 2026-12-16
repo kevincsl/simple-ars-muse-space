@@ -389,6 +389,7 @@ class Grouper:
         self.last_start = -1e9
         self.task: asyncio.Task | None = None
         self.task_session: int | None = None
+        self.last_kind: str | None = None  # "group", "sort" or "names": the latest call started
 
     @property
     def last_sort_start(self) -> float:
@@ -479,9 +480,10 @@ class Grouper:
                 return
         w = self.wanted()
         ws = self.wanted_sort()
-        # A due live sort goes before grouping, so steady answers can't keep it waiting; after Stop the
-        # final grouping pass comes first (wanted_sort waits for it).
-        if ws is not None and (w is None or ws[0].state == "voting"):
+        # A due live sort goes before grouping, so steady answers can't keep it waiting, but not twice in a
+        # row: after a sort slower than the 20 s gap, grouping (the AI check of new answers) gets its turn.
+        # After Stop the final grouping pass comes first (wanted_sort waits for it).
+        if ws is not None and (w is None or (ws[0].state == "voting" and self.last_kind != "sort")):
             s, q, items, covered = ws
             if not items:  # every answer was moderated: nothing to sort, don't leave "Sorting…" up
                 e.set_sorting(s, {"order": [], "picked": 0, "brief": ""}, seconds=0)
@@ -490,6 +492,7 @@ class Grouper:
             self.log(f"round {s.id} [{q.id}]: sorting {len(items)} answer{'s' if len(items) != 1 else ''}{live} "
                      f"with {getattr(self.run, 'label', 'claude -p')}…")
             self.last_start = self.last_sort_start = time.monotonic()
+            self.last_kind = "sort"
             self.task_session = s.id
             e.ai_busy = e.sort_busy = True
             e.bump()
@@ -501,6 +504,7 @@ class Grouper:
                 self.log(f"names: checking {len(wn)} name{'s' if len(wn) != 1 else ''} "
                          f"with {getattr(self.run, 'label', 'claude -p')}…")
                 self.last_start = time.monotonic()
+                self.last_kind = "names"
                 self.task_session = None  # run-wide; ai_busy is the round-bound calls' indicator, not set here
                 self.task = asyncio.create_task(self.check_names_once(wn))
                 return
@@ -512,6 +516,7 @@ class Grouper:
         final = " (final pass after Stop)" if s.state == "stopped" else ""
         self.log(f"round {s.id} [{q.id}]: grouping {len(texts)} answer{'s' if len(texts) != 1 else ''} with {getattr(self.run, 'label', 'claude -p')}{final}…")
         self.last_start = time.monotonic()
+        self.last_kind = "group"
         self.task_session = s.id
         e.ai_busy = True
         e.bump()

@@ -1411,9 +1411,31 @@ def test_list_with_sort_puts_new_answers_on_top(sink):
     assert [a["text"] for a in r["answers"]] == ["five", "four", "two", "one", "three"]
 
 
+def test_list_resort_keeps_the_last_brief_and_picked(sink):
+    e, app = _list_app(sink, LIST_FILE + "    sort_answers: pick the best\n")
+    _send_list(e, "one", "two")
+    e.set_grouping(e.session, _grouped(2), seconds=1.0)
+    e.set_sorting(e.session, {"order": ["a2", "a1"], "picked": 1, "brief": "Best first"}, seconds=1.0, covered=2)
+    _send_list(e, "three")
+    e.set_grouping(e.session, _grouped(3), seconds=1.0)
+    e.sort_busy = True  # the re-sort is running
+    p = presenter(app)
+    r = p.get(f"/api/presenter/answers?session_id={e.session.id}").json()
+    assert r["sort"] == {"status": "pending", "brief": "Best first", "picked": 1}
+    assert [(a["text"], a["rank"]) for a in r["answers"]] == [("three", None), ("two", 1), ("one", 2)]
+    assert p.get("/api/presenter/state").json()["session"]["sort_busy"] is True
+    e.sort_busy = False
+    e.sorting_failed(e.session, "x")
+    e.sorting_failed(e.session, "x")
+    r = p.get(f"/api/presenter/answers?session_id={e.session.id}").json()
+    assert r["sort"] == {"status": "failed", "brief": "Best first", "picked": 1}
+    assert p.get("/api/presenter/state").json()["session"]["sort_busy"] is False
+
+
 def test_cloud_question_has_no_pending_in_state(app, engine):
     act(app, "next")
-    assert "pending" not in presenter(app).get("/api/presenter/state").json()["session"]
+    session = presenter(app).get("/api/presenter/state").json()["session"]
+    assert "pending" not in session and "sort_busy" not in session
 
 
 def test_hide_answer_through_api(sink):

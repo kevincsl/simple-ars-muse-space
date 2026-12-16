@@ -607,6 +607,7 @@ def test_live_sort_waits_20s_between_calls(engine_list):
     assert fake.kinds.count("sort") == 1  # 19 s: still waiting
     g.last_sort_start -= 2
     assert status(e) == "pending"  # due
+    g.last_start = -1e9  # grouping's last call was more than 5 s ago
     run_steps(g, 2)
     assert fake.kinds.count("sort") == 2
     assert e.session.sorting["order"] == ["a2", "a1"] and e.session.sorting["covered"] == 2
@@ -732,3 +733,23 @@ def test_cloud_question_still_sorts_only_after_stop(engine_sorting):
     run_steps(g, 3)
     assert fake.kinds == ["group", "sort"]
     assert "covered" not in e.session.sorting  # cloud questions' saved data stays as before
+
+
+def test_slow_live_sorts_take_turns_with_grouping(engine_list):
+    e = engine_list
+    fake = FakeSorter()
+    g = make(e, fake)
+    on_text_question(e)
+    answer(e, "d1", "x")
+    run_steps(g, 3)
+    answer(e, "d2", "y")
+    g.last_start = -1e9
+    run_steps(g, 1)  # a2 checked
+    answer(e, "d3", "z")  # waiting for the check
+    g.last_start = g.last_sort_start = -1e9
+    run_steps(g, 1)
+    assert fake.kinds == ["group", "sort", "group", "sort"]  # the due sort went first
+    g.last_start = g.last_sort_start = -1e9  # that sort took over 20 s: another one would be due at once
+    run_steps(g, 1)  # one call, then the next step once it is done
+    assert fake.kinds[4:] == ["group", "sort"]  # grouping got its turn first, then the due sort
+    assert '"a3"' in fake.calls[-1]

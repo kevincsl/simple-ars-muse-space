@@ -448,7 +448,8 @@ class Grouper:
             if len(e.text_answers(s)) > covered and s.ai_failures < MAX_FAILURES:
                 return None  # grouping still wants its final pass (moderation decides what is sent)
         answers = e.answers(s)
-        items = [(a["id"], a["text"]) for a in answers if not a["moderated"] and not a["pending"]]
+        # Hidden (by the AI check or the presenter) and unchecked answers are not sent, so they can't be picked.
+        items = [(a["id"], a["text"]) for a in answers if not a["hidden"] and not a["pending"]]
         if q.word_cloud:
             return s, q, items, None
         return s, q, items, next((i for i, a in enumerate(answers) if a["pending"]), len(answers))

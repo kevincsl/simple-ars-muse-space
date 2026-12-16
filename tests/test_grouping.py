@@ -753,3 +753,16 @@ def test_slow_live_sorts_take_turns_with_grouping(engine_list):
     run_steps(g, 1)  # one call, then the next step once it is done
     assert fake.kinds[4:] == ["group", "sort"]  # grouping got its turn first, then the due sort
     assert '"a3"' in fake.calls[-1]
+
+
+def test_live_sort_leaves_out_answers_the_presenter_hid(engine_list):
+    e = engine_list
+    fake = FakeSorter()
+    g = make(e, fake)
+    on_text_question(e)
+    answer(e, "d1", "x")
+    answer(e, "d2", "y")
+    e.action("hide_answer", e.session.id, answer="a2")  # hidden at once, before the AI check
+    run_steps(g, 3)
+    assert fake.kinds == ["group", "sort"]
+    assert '"a1"' in fake.calls[-1] and '"a2"' not in fake.calls[-1]

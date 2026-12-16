@@ -109,7 +109,7 @@ class Players:
             "session_id": s.id,
             "started_at": s.started_at,
             "stopped_at": s.stopped_at,
-            "entries": {d: _entry(v, s.started_at) for d, v in s.votes.items()},
+            "entries": {d: _entry(v, s.started_at) for d, v in s.first_votes().items()},
         }
         return True
 
@@ -143,7 +143,7 @@ class Players:
         """The n fastest votes of this round (optionally only those `correct` accepts), fastest first."""
         if s.started_at is None:
             return []
-        times = [(d, seconds_between(s.started_at, v.at)) for d, v in s.votes.items()
+        times = [(d, seconds_between(s.started_at, v.at)) for d, v in s.first_votes().items()
                  if correct is None or correct(v)]
         return sorted(times, key=lambda t: (t[1], t[0]))[:n]
 

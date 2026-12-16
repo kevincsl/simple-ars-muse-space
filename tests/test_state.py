@@ -1129,3 +1129,72 @@ def test_pages_write_no_scores_and_are_not_ranked(sink):
     e.players.ranking = spy
     e.ranking()
     assert seen["ids"] == {"c1"}
+
+
+# ---- several answers per person (text, `multiple: true`) ----
+
+def _send(e, device, text, send_id):
+    vote(e, device, text=text, send_id=send_id)
+
+
+def test_multi_text_accepts_several_answers(engine_multi_text):
+    e = engine_multi_text
+    act(e, "start")
+    for n, t in enumerate(["one", "two", "three"], 1):
+        _send(e, "d1", t, f"s{n}")
+    assert e.text_answers(e.session) == ["one", "two", "three"]
+    assert e.sent_count(e.current, "d1") == 3
+    assert e.sent_count(e.current, "d2") == 0
+    assert e.has_voted(e.current, "d1") is False
+    assert list(e.session.votes) == ["d1", "d1#2", "d1#3"]
+    assert all(v.device_id == "d1" for v in e.session.votes.values())
+
+
+def test_multi_text_same_send_id_counts_once(engine_multi_text):
+    e = engine_multi_text
+    act(e, "start")
+    _send(e, "d1", "one", "s1")
+    _send(e, "d1", "one", "s1")
+    assert e.text_answers(e.session) == ["one"]
+    assert e.sent_count(e.current, "d1") == 1
+
+
+def test_multi_text_needs_send_id(engine_multi_text):
+    e = engine_multi_text
+    act(e, "start")
+    for bad in (None, "", 5, "x" * 41):
+        with pytest.raises(VoteError) as ei:
+            vote(e, "d1", text="hi", send_id=bad)
+        assert ei.value.code == "invalid"
+
+
+def test_single_text_still_already_voted(engine):
+    engine.action("next", engine.session.id)
+    act(engine, "start")
+    vote(engine, "d1", text="one")
+    with pytest.raises(VoteError) as ei:
+        vote(engine, "d1", text="two")
+    assert ei.value.code == "already_voted"
+
+
+def test_multi_text_resume_keeps_keys_and_order(engine_multi_text):
+    from simple_ars.state import Session
+
+    e = engine_multi_text
+    act(e, "start")
+    _send(e, "d1", "a", "s1")
+    _send(e, "d2", "b", "s2")
+    _send(e, "d1", "c", "s3")
+    s2 = Session.from_dict(e.session.to_dict())
+    assert list(s2.votes) == list(e.session.votes) == ["d1", "d2", "d1#2"]
+    assert [v.text for v in s2.votes.values()] == ["a", "b", "c"]
+
+
+def test_multi_text_rate_limited_after_10_per_minute(engine_multi_text):
+    e = engine_multi_text
+    act(e, "start")
+    for n in range(10):
+        _send(e, "d1", f"t{n}", f"s{n}")
+    with pytest.raises(VoteError) as ei:
+        _send(e, "d1", "more", "s10")
+    assert ei.value.code == "rate_limited"

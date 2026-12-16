@@ -166,7 +166,7 @@ def main(argv: list[str] | None = None) -> None:
     page_picture_line = page_pictures.summary()
     if args.check:
         kinds = [k for k, on in (("party", qfile.named), ("quiz", qfile.has_quiz)) if on] or ["talk"]
-        n_multi = sum(q.multi for q in qfile.questions)
+        n_multi = sum(q.multi and q.type == "choice" for q in qfile.questions)
         select_all = f", {n_multi} select-all" if n_multi else ""
         n_score = sum(q.type == "scoreboard" for q in qfile.questions)
         n_page = sum(q.type == "page" for q in qfile.questions)

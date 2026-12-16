@@ -322,7 +322,7 @@ def load_run(run_dir: str | Path) -> Run:
         nth[sid] = asked[qid]
         if q is not None:
             r.image = data_url(q.image) or ""
-            r.multi = q.multi
+            r.multi = q.multi and q.type == "choice"
         results = (ended.get(sid) or {}).get("results") or {}
         if r.type == "choice":
             r.counts = list(results.get("counts") or [])

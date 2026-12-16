@@ -112,6 +112,7 @@ def engine_quiz_named(sink):
 
 
 MULTI = SAMPLE.replace("    options: [A, B, C]\n", "    options: [Red, Green, Blue]\n    multiple: true\n")
+MULTI_TEXT = SAMPLE.replace("    title: Second?\n", "    title: Second?\n    multiple: true\n")
 MULTI_QUIZ = MULTI.replace("    multiple: true\n", "    answer: [1, 3]\n")
 
 
@@ -128,6 +129,14 @@ def make_engine(text, sink):
 def engine_multi(sink):
     """q1 is a select-all question with options Red, Green, Blue."""
     return make_engine(MULTI, sink)
+
+
+@pytest.fixture
+def engine_multi_text(sink):
+    """q2 is a text question with `multiple: true` (several answers per person); the engine stands on q2."""
+    e = make_engine(MULTI_TEXT, sink)
+    e.action("next", e.session.id)
+    return e
 
 
 @pytest.fixture

@@ -1322,3 +1322,20 @@ def test_named_title_page_keeps_its_own_count(sink):
     e.start()
     body = presenter(create_app(e)).get("/api/presenter/state").json()
     assert "joined" not in body and body["lobby"] is not None
+
+
+def test_state_reports_sent_count_on_multi_text(engine_multi_text):
+    e = engine_multi_text
+    app = create_app(e)
+    _start(e)
+    c = phone(app)
+    t = tok(e, "q2")
+    assert c.get(f"/api/q/{t}/state").json()["sent"] == 0
+    for n in (1, 2):
+        r = c.post(f"/api/q/{t}/vote", json={"session_id": e.session.id, "text": f"a{n}", "send_id": f"s{n}"})
+        assert r.status_code == 200
+    body = c.get(f"/api/q/{t}/state").json()
+    assert body["sent"] == 2 and body["has_voted"] is False
+    assert "multi" not in body["question"]
+    no_id = c.post(f"/api/q/{t}/vote", json={"session_id": e.session.id, "text": "x"})
+    assert no_id.status_code == 400 and no_id.json()["error"] == "invalid"

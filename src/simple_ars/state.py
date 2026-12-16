@@ -82,6 +82,9 @@ class Session:
     ai_failures: int = 0          # consecutive failed grouping calls; MAX_FAILURES → raw cloud for this session
     sorting: dict | None = None   # AI order of the answers after Stop (sorting.sanitize_sort output), sort_answers only
     sort_failures: int = 0        # failed sort calls; MAX_SORT_TRIES → "Couldn't sort"
+    # `multiple: true` text questions: send_ids already stored per device, so a retried send counts once.
+    # Memory only, not saved.
+    sent_ids: dict[str, set[str]] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return {
@@ -116,9 +119,23 @@ class Session:
             sorting=d.get("sorting"),
             sort_failures=d.get("sort_failures", 0),
         )
+        seen: dict[str, int] = {}
         for v in d.get("votes", []):
-            s.votes[v["device_id"]] = Vote(**v)
+            n = seen[v["device_id"]] = seen.get(v["device_id"], 0) + 1
+            s.votes[vote_key(v["device_id"], n)] = Vote(**v)
         return s
+
+    def first_votes(self) -> dict[str, Vote]:
+        """Each device's first vote, in insertion order (a `multiple: true` text question stores more)."""
+        first: dict[str, Vote] = {}
+        for v in self.votes.values():
+            first.setdefault(v.device_id, v)
+        return first
+
+
+def vote_key(device_id: str, n: int) -> str:
+    """Key of a device's n-th (1-based) vote in `Session.votes`: the device id, then `id#2`, `id#3`, ..."""
+    return device_id if n == 1 else f"{device_id}#{n}"
 
 
 def _vote_dict(v: Vote) -> dict:
@@ -580,8 +597,15 @@ class Engine:
             device_id is not None
             and self.session is not None
             and self.session.question_id == q.id
+            and not (q.type == "text" and q.multi)  # several answers: the form stays open (see sent_count)
             and device_id in self.session.votes
         )
+
+    def sent_count(self, q: Question, device_id: str | None) -> int:
+        """How many answers this device has sent to the question in play (`multiple: true` text questions)."""
+        if device_id is None or self.session is None or self.session.question_id != q.id:
+            return 0
+        return sum(v.device_id == device_id for v in self.session.votes.values())
 
     def vote(
         self,
@@ -592,6 +616,7 @@ class Engine:
         option: Any = None,
         options: Any = None,
         text: Any = None,
+        send_id: Any = None,
         ip: str | None = None,
     ) -> None:
         self.check_deadline()
@@ -604,6 +629,12 @@ class Engine:
             raise VoteError("not_open")
         if self.named and device_id not in self.players.guests:
             raise VoteError("name_required")
+        several = q.type == "text" and q.multi
+        if several:
+            if not isinstance(send_id, str) or not 1 <= len(send_id) <= 40:
+                raise VoteError("invalid")
+            if send_id in s.sent_ids.get(device_id, ()):
+                return  # the same send again (a retry): already stored
         if not self.device_limiter.allow(device_id) or (ip and not self.ip_limiter.allow(ip)):
             raise VoteError("rate_limited")
         if q.type == "choice" and q.multi:
@@ -625,9 +656,14 @@ class Engine:
             if not 1 <= len(cleaned) <= TEXT_MAX:
                 raise VoteError("invalid")
             vote = Vote(device_id=device_id, at=now_iso(), ip=ip, text=cleaned)
-        if device_id in s.votes:
-            raise VoteError("already_voted")
-        s.votes[device_id] = vote
+        if several:
+            key = vote_key(device_id, self.sent_count(q, device_id) + 1)
+            s.sent_ids.setdefault(device_id, set()).add(send_id)
+        else:
+            key = device_id
+            if device_id in s.votes:
+                raise VoteError("already_voted")
+        s.votes[key] = vote
         if vote.options is not None:
             self.sink.event("vote", session_id=s.id, question_id=q.id, device_id=device_id, ip=ip, options=vote.options)
         else:

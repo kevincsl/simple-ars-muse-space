@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 from typing import Any, Protocol
 
 from .cloud import raw_term, raw_terms
-from .grouping import MAX_FAILURES, term_lines
+from .grouping import LIVE_SORT_GAP, MAX_FAILURES, term_lines
 from .i18n import ui_strings
 from .pictures import letter
 from .players import NAME_MAX, Players, seconds_between
@@ -216,6 +216,8 @@ class Engine:
         self.ai_available: bool | None = None
         self.ai_off = False  # started with --ai none: no AI on purpose (not a failure, no warnings)
         self.ai_busy = False
+        self.sort_busy = False  # a sort call is running (set by grouping.Grouper)
+        self.last_sort_start = -1e9  # time.monotonic() of the latest sort call's start (answer lists' live sort)
         self.reload_error: str | None = None
         self.players = Players()
         self._ranking: tuple[int, list[dict]] | None = None
@@ -924,7 +926,12 @@ class Engine:
         self.sink.event("grouping_failed", session_id=s.id, reason=reason, failures=s.ai_failures)
         self._changed()
 
-    def set_sorting(self, s: Session, result: dict, seconds: float) -> None:
+    def set_sorting(self, s: Session, result: dict, seconds: float, covered: int | None = None) -> None:
+        """covered (answer lists only): how many text answers, by index, the sort saw; later ones ask for
+        another sort. A good sort also ends a run of failed ones there."""
+        if covered is not None:
+            result = {**result, "covered": covered}
+            s.sort_failures = 0
         s.sorting = result
         self.sink.event("sorting_done", session_id=s.id, answers=len(result["order"]), picked=result["picked"],
                         brief=result["brief"], seconds=seconds)
@@ -936,13 +943,26 @@ class Engine:
         self._changed()
 
     def sort_status(self, s: Session, q: Question) -> str | None:
-        """None: no sort for this round (no sort_answers, not stopped, no answers, or no AI);
-        otherwise "pending", "done" or "failed"."""
-        if not q.sort_answers or s.state != "stopped" or self.ai_available is False or not self._text_votes(s):
+        """None: no sort for this round (no sort_answers, nothing to sort, or no AI); otherwise "pending", "done"
+        or "failed". Word clouds sort once after Stop. Answer lists (`word_cloud: false`) also sort while voting:
+        "pending" when shown answers came after the last sort and a call is running or due (LIVE_SORT_GAP after
+        the last one started; after Stop at once), else "done"."""
+        if not q.sort_answers or self.ai_available is False:
             return None
-        if s.sorting is not None:
-            return "done"
-        return "failed" if s.sort_failures >= MAX_SORT_TRIES else "pending"
+        if q.word_cloud:
+            if s.state != "stopped" or not self._text_votes(s):
+                return None
+            if s.sorting is not None:
+                return "done"
+            return "failed" if s.sort_failures >= MAX_SORT_TRIES else "pending"
+        covered = s.sorting.get("covered", 0) if s.sorting else 0
+        new = any(i >= covered and not a["pending"] and not a["moderated"] for i, a in enumerate(self.answers(s)))
+        if new and s.state in ("voting", "stopped"):
+            if s.sort_failures >= MAX_SORT_TRIES:
+                return "failed"
+            if s.state == "stopped" or self.sort_busy or time.monotonic() - self.last_sort_start >= LIVE_SORT_GAP:
+                return "pending"
+        return "done" if s.sorting is not None else None
 
     # ---- persistence -----------------------------------------------------
 

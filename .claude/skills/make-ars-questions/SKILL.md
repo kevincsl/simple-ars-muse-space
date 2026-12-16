@@ -22,26 +22,28 @@ Talk in the presenter's language from your first message. Offer two ways, and le
 
 If their request already describes the event, skip the offer and go straight to the describe-it path.
 
-## Four settings first
+## Five settings first
 
-Before you draft any questions (on both paths), settle these four settings. Ask them in this order, **one per message**, never all at once. **Skip any that the request already answers** ("a wedding game in Chinese" settles 1 and 2; "our company blue" settles 3). Each message offers 2 to 4 choices with the recommended one first, marked "(recommended)", plus "or tell me in your own words".
+Before you draft any questions (on both paths), settle these five settings. Ask them in this order, **one per message**, never all at once. **Skip any that the request already answers** ("a wedding game in Chinese" settles 1 and 2; "our company blue" settles 3; "20 seconds per question" settles 4). Each message offers 2 to 5 choices with the recommended one first, marked "(recommended)", plus "or tell me in your own words".
 
 1. **Audience: named or anonymous.** Recommended: named for a party game (audience names, a podium of the fastest, scoreboards), anonymous for a talk or a quiz.
-   - **If named: name check, yes or no.** Always ask this in its own message right after, unless the request already says ("no name check", "names should show at once"). Never assume either answer, and mark neither as recommended. The two choices: **Yes**, the AI checks each name and a name shows only after its check, a few seconds later (longer in Muse), so rude names never reach the screen; **No**, names show the moment they are typed, which suits a class they know; the AI then also hides no text answers. Write `ai_moderation: true` or `ai_moderation: false` in the file either way.
+   - **If named: AI check, yes or no.** Always ask this in its own message right after, unless the request already says ("no name check", "names should show at once", "no AI check"). Never assume either answer, and mark neither as recommended. The two choices: **Yes**, the AI checks each name and a name shows only after its check, a few seconds later (longer in Muse), so rude names never reach the screen, and it hides rude text answers; **No**, names and answers show the moment they are sent, which suits a class they know. Write `ai_moderation: true` or `ai_moderation: false` in the file either way.
+   - **If anonymous: the same AI check, asked once the file has a text question.** If the request already asks for open questions, ask it here; otherwise ask it in its own message right after you draft the first text question, before the plain-text summary. Skip it when the request already says. Mark neither as recommended. The two choices: **Yes**, the AI hides rude, hateful or sexual answers and answers aimed at a person; on an answer list (`word_cloud: false`) each answer shows only after its check, a few seconds later; **No**, every answer shows the moment it is sent. Write `ai_moderation: true` or `ai_moderation: false` in the file either way. A file with no text question needs neither the question nor the key.
 2. **Language: English, Traditional Chinese, or both (`bilingual`).** Recommended: the language the presenter is writing in.
 3. **Look: your own look (colors, a font style, a logo), or the default?** Recommended: the default, which is fine and quick; for the default, write no `theme:` block. Otherwise propose 2 or 3 color schemes that suit the event, each with its hex codes, or let them give their own colors or logo. See "Your own look" below for the rules.
-4. **Anything in particular they want asked**: topics to cover, questions that must be in it. Recommended: "No, draft from what I told you."
+4. **Timing of the questions.** Say that the choice applies to every choice and text question, and that they can name questions that should be different later. The choices: **No time limit** (the presenter presses Start Vote and Stop Vote; leave `time_limit` out), **Timed** (for example 20 seconds after Start Vote: `time_limit: 20`), **Quick-fire** (for example 5 seconds to read, then 20 to answer: `[5, 20]`), **Speed round** (answering opens at once, for example 20 seconds: `[0, 20]`), **Opens at once, no time limit** (answering opens as soon as the question is shown and stays open until Stop Vote: `[0, 0]`). Recommended: no time limit for a talk or a class, quick-fire for a fast quiz night or party game. A question from the audience (see rules.md) always keeps `[0, 0]`, whatever they choose here.
+5. **Anything in particular they want asked**: topics to cover, questions that must be in it. Recommended: "No, draft from what I told you."
 
 ## Describe-it path
 
-After the four settings, draft the whole file from what they said, then ask only for what is missing or unclear (for example the correct answers). Do not ask about things that have a sensible default; say what you chose instead.
+After the five settings, draft the whole file from what they said, then ask only for what is missing or unclear (for example the correct answers). Do not ask about things that have a sensible default; say what you chose instead.
 
 ## Step-by-step path
 
 Ask one question per message, in this order:
 
 1. What the event is: a talk, a party game or a quiz (see "The three kinds of file" in rules.md).
-2. The four settings from "Four settings first" (audience, language, look, anything in particular), one per message, skipping any already answered. Do not ask the language again later.
+2. The five settings from "Five settings first" (audience, language, look, timing, anything in particular), one per message, skipping any already answered. Do not ask the language again later.
 3. The title, an optional subtitle, and a session code. Keep a code they give; otherwise propose a 4-digit one and say so.
 4. The items, one at a time. Offer three kinds: a choice question, an open text question, or an info page (text or a picture, projector only). For a question: the question, for a choice question whether the audience picks one or ticks all that apply, the options, and for a party or quiz the correct answer, or answers. For an info page: its title, and its text or its picture (see "Info pages" below).
 5. For a party: where the scoreboards go (suggest one halfway and one at the end).
@@ -92,7 +94,7 @@ rules.md lists what each sample is for. If you can read neither, the complete ex
 
 ## Your own look (optional)
 
-This is setting 3 of "Four settings first", asked before the questions are drafted, not after. The default is fine and quick; for the default, write no `theme:` block.
+This is setting 3 of "Five settings first", asked before the questions are drafted, not after. The default is fine and quick; for the default, write no `theme:` block.
 
 - From a description ("our company blue", "sage and gold"), a brand color or a logo they give (read the image if you can), pick `accent`, `background`, optionally `text`, and `font`. The rules are in the "Theme" section of rules.md.
 - Propose only themes that give no `--check` warnings: always a clearly light background, and the contrast and color rules in rules.md. Where you cannot run `--check`, work the contrast out by hand with the formula there.
@@ -131,11 +133,11 @@ Where you cannot run commands (a chat app without code), do not pretend to crop.
 
 Show the presenter the file as plain text, not YAML, and ask if it is right:
 
-- Title, subtitle, code, language, audience (anonymous or named), and for a named file the name check (on or off).
+- Title, subtitle, code, language, audience (anonymous or named), the AI check (on or off; for an anonymous file only when it has a text question), and the timing every question uses (for example "Timing: quick-fire, 5 s to read, 20 s to answer").
 - The look, if they chose one, in plain words with the hex codes: `Accent: deep blue #1f4e79 · Background: white #ffffff · Font: sans · Logo: logos/acme.png`. Otherwise "Look: default".
-- Each question in order: its type, title, options, and which option is correct (if any), marked with the word "(correct)", not a symbol or emoji. For a select-all question say "choice, select all that apply" and mark every correct option. For a text question say how its answers show ("word cloud" or "answer list"), and add "several answers per person" for `multiple: true` and "opens at once, no time limit" for `time_limit: [0, 0]`. Scoreboards as "Scoreboard: <title>". Info pages as "Info page (text): <title>" with the text, or "Info page (picture): <title>" with the picture's path.
+- Each question in order: its type, title, options, and which option is correct (if any), marked with the word "(correct)", not a symbol or emoji. For a select-all question say "choice, select all that apply" and mark every correct option. For a text question say how its answers show ("word cloud" or "answer list"), and add "several answers per person" for `multiple: true` and "opens at once, no time limit" for `time_limit: [0, 0]`. Give a question's timing only where it differs from the timing above. Scoreboards as "Scoreboard: <title>". Info pages as "Info page (text): <title>" with the text, or "Info page (picture): <title>" with the picture's path.
 
-After the summary, add one reminder line: if they want a time limit on some questions (`time_limit`, for example 20 seconds), or quick-fire questions (`time_limit: [read, answer]`, for example `[5, 20]`: 5 seconds to read, then voting opens and stops by itself), speed rounds (`[0, 20]`: no reading time, the host can announce "next is a speed round"), select-all questions where the audience ticks every option that applies (`multiple: true`, or a list of answers), questions from the audience (a text question that opens at once and lists the questions as they arrive: `time_limit: [0, 0]`, `word_cloud: false`, `multiple: true`), results hidden until Stop (`hide_results`), AI sorting of text answers (`sort_answers`), or other per-question settings, they can tell you and you will add them.
+After the summary, ask: "Every question uses <the timing>. Should any question be different?" Change only the ones they name. Then add one reminder line: if they want select-all questions where the audience ticks every option that applies (`multiple: true`, or a list of answers), questions from the audience (a text question that opens at once and lists the questions as they arrive: `time_limit: [0, 0]`, `word_cloud: false`, `multiple: true`), results hidden until Stop (`hide_results`), AI sorting of text answers (`sort_answers`), or other per-question settings, they can tell you and you will add them.
 
 Save only after they agree.
 

@@ -93,13 +93,25 @@ def test_skill_offers_a_theme():
         assert phrase in text, phrase
 
 
-def test_skill_asks_four_settings_first():
+def test_skill_asks_five_settings_first():
     text = _read("SKILL.md")
-    assert "Four settings first" in text
-    for phrase in ("named or anonymous", "bilingual", "Look:", "Anything in particular", "one per message",
-                   "(recommended)", "`time_limit`", "`hide_results`", "`sort_answers`"):
+    assert "Five settings first" in text
+    for phrase in ("named or anonymous", "bilingual", "Look:", "Timing of the questions", "Anything in particular",
+                   "one per message", "(recommended)", "`time_limit`", "`hide_results`", "`sort_answers`"):
         assert phrase in text, phrase
-    assert text.index("Four settings first") < text.index("## Describe-it path")
+    assert text.index("Five settings first") < text.index("## Describe-it path")
+
+
+def test_skill_asks_timing_and_ai_check():
+    text = _read("SKILL.md")
+    # every timing choice is offered, and the summary asks which questions differ
+    for phrase in ("No time limit", "`time_limit: 20`", "`[5, 20]`", "`[0, 20]`", "`[0, 0]`",
+                   "Should any question be different?"):
+        assert phrase in text, phrase
+    # the AI check is asked for named files and for anonymous files with a text question
+    assert "If named: AI check" in text
+    assert "If anonymous: the same AI check" in text
+    assert "anonymous file with a text question" in _read("rules.md")
 
 
 def test_picture_examples_present():

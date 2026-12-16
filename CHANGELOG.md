@@ -6,6 +6,20 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+## 1.8.3 — 2026-12-16
+
+### Changed
+
+- Phone pages: the credit line now links to the simple-ars website. For `zh-TW` question files, the link goes to the Chinese version of the site.
+
+<details>
+<summary>All commits (2)</summary>
+
+- The release script ends with a reminder that the console may need a patch release, and its command (a230810)
+- Phone pages: the credit line links to the simple-ars website, in Chinese for zh-TW question files (b6c7bb7)
+
+</details>
+
 ## 1.8.2 — 2026-12-16
 
 ### New

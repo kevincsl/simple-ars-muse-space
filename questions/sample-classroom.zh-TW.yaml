@@ -11,7 +11,7 @@ subtitle: "先輸入名字，再用手機作答"
 code: "0901"            # 場次代碼，每個畫面都會顯示
 language: zh-TW         # en | zh-TW | bilingual（中英並列）
 audience: named         # 聽眾輸入名字；標題頁會顯示已加入的人
-ai_moderation: false       # 名字馬上顯示，不經 AI 檢查
+ai_moderation: false    # 名字馬上顯示，不經 AI 檢查
 # 刪掉上面這一行，或在前面加上 # 變成註解，就會恢復名字檢查：預設是開啟的。
 
 questions:

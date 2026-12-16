@@ -11,7 +11,7 @@ subtitle: "Type your name, then answer on your phone"
 code: "0901"            # session code, shown on every screen
 language: en            # en | zh-TW (Traditional Chinese) | bilingual (both on every screen)
 audience: named         # the audience types a name; the title page shows who has joined
-ai_moderation: false       # names show at once, without the AI name check
+ai_moderation: false    # names show at once, without the AI name check
 # Delete the line above or comment it out (put # in front) to turn the name check back on: it is ON by default.
 
 questions:

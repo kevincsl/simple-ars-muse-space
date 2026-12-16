@@ -600,7 +600,7 @@ def test_name_check_off_shows_names_at_once_without_warning(engine_no_check):
 
 
 def test_ai_off_names_not_unchecked(engine_named):
-    e = engine_named  # name_check is on in the file
+    e = engine_named  # ai_moderation is on in the file
     e.ai_off, e.ai_available = True, False
     e.set_name("d1", "Amy")
     assert e.names_unchecked is False  # AI was left off on purpose: no warning
@@ -616,7 +616,7 @@ def test_ai_off_no_sort(engine_sorting):
 
 
 def test_ai_off_names_csv_says_off(engine_named, sink):
-    e = engine_named  # name_check is on in the file, but --ai none
+    e = engine_named  # ai_moderation is on in the file, but --ai none
     e.ai_off, e.ai_available = True, False
     e.set_name("d1", "Amy")
     e.shutdown()

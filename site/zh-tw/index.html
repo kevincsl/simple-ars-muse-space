@@ -96,7 +96,7 @@
       <li><b>選擇題</b><code>type: choice</code>，2 到 8 個選項。投影畫面隨著投票即時顯示長條圖。</li>
       <li><b>開放式問答</b><code>type: text</code>。中英文的簡短回答會變成文字雲，由 AI 分組。加上 <code>sort_answers</code>，停止投票後 AI 會挑選或排序回答。</li>
       <li><b>測驗題</b>選擇題加上 <code>answer:</code>。選項一直顯示在投影畫面上，結果等到停止投票才公布，每支手機會顯示自己是否答對。</li>
-      <li><b>可複選題</b>選擇題加上 <code>select: many</code>，或寫不只一個答案（<code>answer: [1, 3]</code>）。每個人勾選所有符合的選項；測驗時要全部選對才得分。</li>
+      <li><b>可複選題</b>選擇題加上 <code>multiple: true</code>，或寫不只一個答案（<code>answer: [1, 3]</code>）。每個人勾選所有符合的選項；測驗時要全部選對才得分。</li>
       <li><b>排行榜</b><code>type: scoreboard</code>，用在有聽眾名字的派對遊戲。顯示目前的排名，一路倒數到第一名。</li>
       <li><b>資訊頁</b><code>type: page</code>。在題目之間，於投影畫面上顯示休息時間、段落標題或一張投影片，可以是文字或填滿畫面的圖片。手機只會等待。</li>
     </ul>
@@ -134,7 +134,7 @@
       </figure>
     </div>
     <h3>可複選題</h3>
-    <p>在選擇題加上 <code>select: many</code>，就是「你用過哪些工具？」這類可複選的投票；測驗題寫不只一個答案（<code>answer: [1, 3]</code>）也一樣。手機上顯示「可複選」，每個人勾選所有符合的選項，再按「送出投票」。每條長條是投票的人當中勾選這個選項的比例，所以加起來可能超過 100%。請見參考資料中的 <a href="question-file.html#select">select</a>。</p>
+    <p>在選擇題加上 <code>multiple: true</code>，就是「你用過哪些工具？」這類可複選的投票；測驗題寫不只一個答案（<code>answer: [1, 3]</code>）也一樣。手機上顯示「可複選」，每個人勾選所有符合的選項，再按「送出投票」。每條長條是投票的人當中勾選這個選項的比例，所以加起來可能超過 100%。請見參考資料中的 <a href="question-file.html#multiple">multiple</a>。</p>
     <div class="grid2">
       <figure>
         <img class="shot" src="../img/zh-TW/presenter-select-all.png" width="1920" height="1080" loading="lazy"
@@ -411,7 +411,7 @@ questions:
         <figcaption><b>自己的結果。</b>題目有正確答案時，停止投票後每支手機只顯示自己的結果。</figcaption>
       </figure>
     </div>
-    <p>在題目檔加上 <code>audience: named</code>，並在想顯示名次的地方加入 <code>type: scoreboard</code>。在選擇題加上 <code>answer:</code> 就有正確答案：停止投票後，投影畫面會標出正確選項，每支手機只顯示自己的結果，不會看到票數或別人的名字。分數是答對的題數（檔案裡沒有 <code>answer:</code> 時，則是作答的題數）；同分時，總時間較短的排前面。每個名字都會由文字雲用的同一個 AI 檢查，不雅的名字不會出現在投影畫面上（預設開啟，<code>name_check: true</code>）；如果是你認識的班級，可以加上 <code>name_check: false</code> 跳過檢查，名字會馬上出現。名字只存在你筆電上的 <code>runs/</code> 資料夾。可以先用 <code>questions/sample-party.zh-TW.yaml</code> 試試看：</p>
+    <p>在題目檔加上 <code>audience: named</code>，並在想顯示名次的地方加入 <code>type: scoreboard</code>。在選擇題加上 <code>answer:</code> 就有正確答案：停止投票後，投影畫面會標出正確選項，每支手機只顯示自己的結果，不會看到票數或別人的名字。分數是答對的題數（檔案裡沒有 <code>answer:</code> 時，則是作答的題數）；同分時，總時間較短的排前面。每個名字都會由文字雲用的同一個 AI 檢查，不雅的名字不會出現在投影畫面上（預設開啟，<code>ai_moderation: true</code>）；如果是你認識的班級，可以加上 <code>ai_moderation: false</code> 跳過檢查，名字會馬上出現。名字只存在你筆電上的 <code>runs/</code> 資料夾。可以先用 <code>questions/sample-party.zh-TW.yaml</code> 試試看：</p>
 <pre><code>title: "新人小遊戲"
 code: "0520"
 language: zh-TW

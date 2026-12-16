@@ -15,7 +15,7 @@ Every key is also explained, for the presenter, on the website: English https://
 | `code` | no | The session code for the whole event: exactly 4 digits, in quotes (`code: "0520"`). Without quotes YAML reads it as a number and the file fails. Leave it out and the app makes one up at each start; set it if it will be printed on a slide or handout. |
 | `language` | no | `en`, `zh-TW` or `bilingual`. Default `bilingual`. Sets the app's fixed text on phones and the projector and the language of AI theme labels. It does not translate the questions: write them in the language of the audience (for `bilingual`, put one language in `title` and the other in `subtitle`). |
 | `audience` | no | `anonymous` (default) or `named`. `audience: named` makes the audience type a name (1 to 20 characters) before answering, shows a "Fastest" podium after each question, and allows scoreboards. |
-| `ai_moderation` | no | `true` (default) or `false`; it matters only with `audience: named`. `true`: the AI checks each name, and a name shows on the projector only after its check (a few seconds; longer in Muse). `false`: no check, names show at once; fits a class the presenter knows. In a named file always ask the presenter which they want and write the key either way; never choose for them. Leave it out of anonymous files (it has no effect there). |
+| `ai_moderation` | no | `true` (default) or `false`. `true`: the AI checks each name (named files), and a name shows on the projector only after its check (a few seconds; longer in Muse); it also hides abusive, hateful, sexual or person-targeting text answers, and on an answer list (`word_cloud: false`) an answer shows only after its check. `false`: no AI check at all; names show at once and the AI hides no answers; fits a class the presenter knows. In a named file always ask the presenter which they want and write the key either way; never choose for them. In an anonymous file leave it out unless the presenter asks to turn off the AI check of answers. The old key `name_check` is no longer accepted; never write it. |
 | `questions` | yes | A list of 1 to 200 items (questions, scoreboards and info pages), in presentation order. |
 | `theme` | no | Optional look: colors, a font style and a logo. See "Theme" below. Leave it out for the standard look. |
 | `math` | no | `true` or `false` (default). With `math: true`, `$...$` in titles, subtitles and options is a LaTeX formula, e.g. `'Find $\int_0^2 3x^2\,dx$'`; write `\$` for a dollar sign. Write formulas in single quotes or without quotes, never in double quotes. Offer `math: true` when the questions have formulas (math, physics, chemistry); write each formula in LaTeX and check it with `--check`. |
@@ -35,18 +35,22 @@ Any other top-level key is ignored with a warning. Do not add one.
 | `text` | no | `page` only. The text of an info page, 1–1000 characters. Line breaks are kept; a line that starts with `- ` is a bullet. Write it as a YAML block (`text: |`). Never together with `image`. |
 | `hide_results` | no | `true` or `false`. `true` hides the results (the count and bar for each option) until the presenter stops the vote; the options themselves and the total response count stay on the screen. Quiz questions (with `answer`) do the same by themselves. Not allowed on `scoreboard` or `page`. |
 | `sort_answers` | no | `text` questions only, 1–200 characters. An instruction for the AI to order the answers after the vote stops. Two kinds: a pick, `"pick the 3 most innovative answers"` (the picks first, highlighted), or a ranking, `"most practical first"` (all answers numbered). |
-| `time_limit` | no | `choice` or `text` only, never on `scoreboard` or `page`. Three kinds. **Timed**, one number, `time_limit: 20`: whole seconds to answer, 5–600; the presenter presses Start Vote, a countdown shows on the screen and on phones, and at zero the vote stops by itself. **Quick-fire**, two numbers, `time_limit: [5, 20]`: seconds to read (1–60), then seconds to answer (5–600); the Next button before it says "Next: Quick-fire", pressing it shows the question with a reading countdown, then voting opens and stops by itself. **Speed round**, reading time 0, `time_limit: [0, 20]`: the Next button says "Next: Speed round", so the host can announce it before anyone sees the question, and pressing it opens voting at once. For a speed round use at least 10 seconds to answer: phones need 1–3 seconds to reach a new question, and `--check` warns below 10. Clear Vote on a quick-fire question or speed round runs it again from the start. |
+| `time_limit` | no | `choice` or `text` only, never on `scoreboard` or `page`. Three kinds. **Timed**, one number, `time_limit: 20`: whole seconds to answer, 5–600; the presenter presses Start Vote, a countdown shows on the screen and on phones, and at zero the vote stops by itself. **Quick-fire**, two numbers, `time_limit: [5, 20]`: seconds to read (1–60), then seconds to answer (5–600); the Next button before it says "Next: Quick-fire", pressing it shows the question with a reading countdown, then voting opens and stops by itself. **Speed round**, reading time 0, `time_limit: [0, 20]`: the Next button says "Next: Speed round", so the host can announce it before anyone sees the question, and pressing it opens voting at once. For a speed round use at least 10 seconds to answer: phones need 1–3 seconds to reach a new question, and `--check` warns below 10. Clear Vote on a quick-fire question or speed round runs it again from the start. **Open-ended**, answer time 0: `time_limit: [0, 0]` opens voting the moment the question is reached and keeps it open until the presenter presses Stop Vote (the Next button before it says "Next: answering opens"; no countdown, not a speed round); `[5, 0]` gives a reading time, then answering with no limit. A single `time_limit: 0` is an error. |
 | `answer` | no | `choice` only, never on `page`. The correct option: its number counting from 1 (`2` is the second option), or its exact text. Makes the question a quiz question. For a select-all question, a list of the correct options, `answer: [1, 3]` (numbers or exact texts, each option at most once, never empty). A list with two or more entries makes the question select-all by itself. |
-| `multiple` | no | `true` or `false`, on `choice` and `text` questions. On a `choice` question `multiple: true` lets each audience member tick every option that applies. More than one `answer` does the same by itself. Points only for exactly the right set. Without `answer` it is a poll ("Which of these tools do you use?"); with a single `answer: 2` the one right set is option 2 alone. Not allowed on `scoreboard` or `page`. |
-| `word_cloud` | no | `text` only, `true` (default) or `false`. `false` shows the answers as a list on the presenter screen instead of a word cloud. Not allowed on `choice`, `scoreboard` or `page`. |
+| `multiple` | no | `true` or `false`, on `choice` and `text` questions. On a `choice` question `multiple: true` lets each audience member tick every option that applies. More than one `answer` does the same by itself. Points only for exactly the right set. Without `answer` it is a poll ("Which of these tools do you use?"); with a single `answer: 2` the one right set is option 2 alone. On a `text` question `multiple: true` lets each audience member send as many answers as they like (the phone clears the box after each send and says how many were sent). Not allowed on `scoreboard` or `page`. The old key `select` is no longer accepted; never write it. |
+| `word_cloud` | no | `text` only, `true` (default) or `false`. `false` shows the answers as a scrolling list on the presenter screen, while voting and after Stop, instead of a word cloud: newest first, or with `sort_answers` in the AI's order, sorted again while people answer. The presenter taps an answer to hide it. Fits questions whose answers must be read whole, such as questions from the audience. Not allowed on `choice`, `scoreboard` or `page`. |
 
 Which timing to suggest: a plain question needs none. Timed (`20`) keeps a talk or quiz moving. Quick-fire (`[5, 20]`) suits quiz rounds where everyone should read first, then answer fast. A speed round (`[0, 20]`) is a race; it fits named party games best, where the fastest appear after Stop. In an anonymous file it still works, but no one is named as the fastest. Suggest timing only when the presenter wants it; never add it unasked.
+
+**Questions from the audience.** When the presenter wants the audience to send questions (a Q&A at the end of a talk), make one `text` question with `time_limit: [0, 0]`, `word_cloud: false` and `multiple: true`, and offer a `sort_answers` ranking such as `"most asked first; put questions that ask the same thing next to each other"` (without it the newest is on top). The last item of `sample.yaml` is this.
 
 Any other question key is ignored with a warning. A `code` on a question is an old form: it is ignored with a warning. Never write one.
 
 Other facts the presenter may ask about:
 
 - Audience text answers are up to 140 characters. The word cloud groups them with AI.
+- Going back to a question shows its last round as it was left; only Clear Vote starts a new round. To ask the same question twice in one talk (before and after), use two items with different ids.
+- The presenter page also takes keys and presentation clickers: → or Page Down for Next, ← or Page Up for Previous, Enter for Start Vote / Stop Vote, ↑ and ↓ to scroll an answer list. Clear Vote has no key.
 - A quiz question hides its results while voting; after the vote stops the correct option is shown green.
 - A select-all question (`multiple: true` or more than one `answer`): phones show "Select all that apply" (in Chinese in zh-TW files) above tick boxes and a "Send vote" button; the vote is final once sent. On the screen each bar is the share of voters who ticked that option, so the bars can add up to more than 100%. After Stop every correct option is shown green. A point only for exactly the right set ticked: no part points. At least one option must be ticked, so "none of them" can't be answered by ticking nothing: add an option such as "None of these" and make it the answer.
 - Points: if any question has an `answer`, points are correct answers only (ties: less total time). Otherwise one point per answered question. Text questions never score.
@@ -221,7 +225,7 @@ Seven samples, each in English and in Traditional Chinese (Taiwan), so fourteen 
 
 | File | For |
 |---|---|
-| `sample.yaml` | A talk: choice polls, text questions, `hide_results`, `sort_answers`, and a text info page as a break between the two parts. |
+| `sample.yaml` | A talk: choice polls, text questions, `hide_results`, `sort_answers`, a text info page as a break between the two parts, and questions from the audience at the end (`time_limit: [0, 0]`, `word_cloud: false`, `multiple: true`). |
 | `sample.zh-TW.yaml` | The same talk in Traditional Chinese. |
 | `sample-party.yaml` | A wedding game: `audience: named`, quiz answers, a text question, two scoreboards, a theme with a logo, one timed question (`time_limit: 20`) and one quick-fire question (`[5, 20]`). |
 | `sample-party.zh-TW.yaml` | The same party game in Traditional Chinese. |
@@ -417,7 +421,7 @@ questions:
 ```
 
 ```yaml
-# wrong: an empty answer list, an option listed twice, select on a text question, select other than many
+# wrong: an empty answer list, an option listed twice, word_cloud other than true or false, the old key select
 title: "Quiz"
 code: "1234"
 
@@ -443,10 +447,10 @@ questions:
     type: choice
     title: "Which do you use?"
     options: ["Email", "Chat"]
-    select: all
+    select: many
 ```
 
-The fixes: `code: "0520"`; add `audience: named` or remove the scoreboard; remove `answer` from text questions; ids like `question-one`; 2–8 options; `answer` from 1 to the number of options, or an option's exact text; `accent: "#6b3a5b"` in quotes; `font` is `sans`, `serif` or `rounded`; an `answer` list has at least one entry and each option once (`answer: [1, 3]`); `multiple` and `word_cloud` only as `true` or `false` (`word_cloud` only on `text` questions); a page has `text` or `image`, and no `options` (make a vote a `choice` question instead).
+The fixes: `code: "0520"`; add `audience: named` or remove the scoreboard; remove `answer` from text questions; ids like `question-one`; 2–8 options; `answer` from 1 to the number of options, or an option's exact text; `accent: "#6b3a5b"` in quotes; `font` is `sans`, `serif` or `rounded`; an `answer` list has at least one entry and each option once (`answer: [1, 3]`); `multiple` and `word_cloud` only as `true` or `false` (`word_cloud` only on `text` questions); `multiple: true` instead of the old `select: many`; a page has `text` or `image`, and no `options` (make a vote a `choice` question instead).
 
 ## Checking
 

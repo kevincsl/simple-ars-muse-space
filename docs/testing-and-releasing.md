@@ -91,6 +91,6 @@ Then it:
 1. sets the new version in `pyproject.toml` and `uv.lock` (via `uv lock`),
 2. renames `## Unreleased` to `## <version> — <today>`, puts the AI summary and the folded commit list there (or the notes and `### Commits`), and puts an empty `## Unreleased` above it,
 3. commits `Release <version>`,
-4. pushes `main` as its last step: the release commit and every earlier commit not yet on GitHub. Before asking, it lists those commits; after pushing, it checks none is left behind.
+4. pushes `main` as its last step: the release commit and every earlier commit not yet on GitHub. Before asking, it lists those commits; after pushing, it checks none is left behind, then prints a reminder that the console may need a patch release, with its command.
 
 It does not make git tags.

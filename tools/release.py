@@ -281,6 +281,8 @@ def main() -> None:
     if left:
         fail(f"pushed, but {len(left)} commit(s) are still not on the remote: `git status` to check.")
     print(f"Released {new}. Everything on main is pushed.")
+    print("Don't forget: the console may need a patch release to be used with the latest core:\n"
+          "  uv run --directory console python tools/release.py patch")
 
 
 if __name__ == "__main__":

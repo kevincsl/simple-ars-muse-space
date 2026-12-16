@@ -724,7 +724,9 @@ function update() {
   if (refs.board) updateScoreboard();
   if (s && refs.n) {
     refs.n.textContent = String(s.count);
-    refs.nl.textContent = inline(s.count === 1 ? "response" : "responses");
+    refs.nl.textContent = s.people === undefined ? inline(s.count === 1 ? "response" : "responses")
+      : s.people !== 1 ? inline("answers_people", { p: s.people })
+      : inline(s.count === 1 ? "answer_person" : "answers_person"); // several answers each: count both
     if (refs.cloud && s.results && s.results.terms) updateText(s);
     if (refs.list) updateList(s);
     if (refs.bars && s.results && s.results.counts) {

@@ -1501,3 +1501,25 @@ def test_presenter_list_strings():
     en, zh = i18n.ui_strings("en"), i18n.ui_strings("zh-TW")
     assert en["checking_n"] == ["{n} being checked"] and zh["checking_n"] == ["{n} 則審核中"]
     assert en["next_opens_now"] == ["Next: answering opens ▶"] and zh["next_opens_now"] == ["下一題：直接開放作答 ▶"]
+
+
+def test_state_counts_people_and_answers_on_multi_text(engine_multi_text):
+    e = engine_multi_text
+    app = create_app(e)
+    _start(e)
+    t = tok(e, "q2")
+    for who, n in (("a", 3), ("b", 1)):
+        c = phone(app)  # one phone each
+        c.get(f"/api/q/{t}/state")  # gets its device cookie
+        for i in range(n):
+            r = c.post(f"/api/q/{t}/vote", json={"session_id": e.session.id, "text": f"{who}{i}", "send_id": f"s{i}"})
+            assert r.status_code == 200
+    s = presenter(app).get("/api/presenter/state").json()["session"]
+    assert s["count"] == 4 and s["people"] == 2
+
+
+def test_state_has_no_people_count_on_one_answer_questions(engine):
+    app = create_app(engine)
+    _start(engine)
+    s = presenter(app).get("/api/presenter/state").json()["session"]
+    assert "people" not in s

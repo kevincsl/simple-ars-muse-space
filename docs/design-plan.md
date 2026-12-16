@@ -283,7 +283,7 @@ A select-all question carries `multi: true` in the question JSON (phone and pres
 
 `POST /api/presenter/action`: see [§4.3](#43-actions).
 
-`GET /api/presenter/answers?session_id=`: raw text answers for [Show answers], with hidden ones flagged. In named files each answer also carries the name shown for its guest. For a `word_cloud: false` question it returns the list as shown (decisions.md Q58): answers still waiting for the AI check are left out and counted in `pending`; newest first, and once sorted, the answers that came after the sort on top (newest first) followed by the sorted ones. The presenter state of such a question adds `session.pending` ("3 being checked"), `session.sort_busy` and `session.hidden_answers`, and its `results` count only answers that can be shown.
+`GET /api/presenter/answers?session_id=`: raw text answers for [Show answers], with hidden ones flagged. In named files each answer also carries the name shown for its guest. For a `word_cloud: false` question it returns the list as shown (decisions.md Q58): answers still waiting for the AI check are left out and counted in `pending`; newest first, and once sorted, the answers that came after the sort on top (newest first) followed by the sorted ones. The presenter state of such a question adds `session.pending` ("3 being checked"), `session.sort_busy` and `session.hidden_answers`, and its `results` count only answers that can be shown. A `multiple: true` text question's presenter state also has `session.people`, the number of devices that sent its `session.count` answers ("12 answers · 8 people"); the report's line for it says the same.
 
 **Named mode** (`audience: named`; anonymous files get none of this):
 

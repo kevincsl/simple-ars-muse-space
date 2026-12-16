@@ -176,6 +176,8 @@ async def main() -> int:
             rows = await pres.evaluate(ROWS)
             check("list shows 30 rows", ok, len(rows))
             check("newest first", rows[:3] == ["Answer 30", "Answer 29", "Answer 28"] and rows[-1] == "Answer 1", rows[:3] + rows[-1:])
+            label = await pres.evaluate("() => (document.querySelector('#stage .count .l') || {}).textContent")
+            check("count line gives answers and people", label == f"answers · {DEVICES} people", label)
             info = await pres.evaluate(LIST)
             check("list is taller than its box (scrolls)", info["sh"] > info["ch"] + 50, info)
             shots.append(SHOTS / "answer_list_top.png")

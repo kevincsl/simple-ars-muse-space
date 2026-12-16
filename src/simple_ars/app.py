@@ -645,6 +645,8 @@ def presenter_payload(engine: Engine, store: PictureStore, pages: PagePictures) 
     if s is not None:
         session = {"id": s.id, "state": s.state, "count": len(s.votes), "hidden_terms": sorted(s.hidden_terms),
                    "ai_failed": s.ai_failures >= MAX_FAILURES, "sort": engine.sort_status(s, q)}
+        if q.type == "text" and q.multi:  # several answers each: "12 answers · 8 people"
+            session["people"] = len(s.first_votes())
         if q.type == "text" and not q.word_cloud:  # answers still waiting for the AI check ("3 being checked")
             session["pending"] = sum(a["pending"] for a in engine.answers(s))
             session["sort_busy"] = engine.sort_busy  # a sort call runs now (lists sort while people answer)

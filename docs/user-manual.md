@@ -396,7 +396,7 @@ An answer time of 0 means no time limit: voting opens by itself and runs until y
 - Scroll with the mouse wheel, by touch, or with ↑ and ↓.
 - With `hide_results: true` only the count shows while voting; the list appears after Stop.
 
-**Several answers per person (`multiple: true`).** On a text question each person can send as many answers as they like. After each send the box clears and the phone says "Sent 3. You can send another."; a sent answer can't be changed or taken back. The count on the projector counts answers, not people. It works with a word cloud or an answer list.
+**Several answers per person (`multiple: true`).** On a text question each person can send as many answers as they like. After each send the box clears and the phone says "Sent 3. You can send another."; a sent answer can't be changed or taken back. The projector shows both counts, for example "12 answers · 8 people", and so does the report. It works with a word cloud or an answer list.
 
 ### Questions from the audience
 

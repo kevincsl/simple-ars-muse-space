@@ -638,3 +638,39 @@ def test_report_without_pages_unchanged(run_dir):
     run = report.load_run(run_dir)
     assert [r.label for r in run.rounds] == ["Q1", "Q2"]
     assert all(r.type != "page" for r in run.rounds)
+
+
+@pytest.fixture
+def multi_text_run_dir(tmp_path):
+    qpath = tmp_path / "qa.yaml"
+    qpath.write_text("title: Q and A\nlanguage: en\nquestions:\n  - id: qa\n    type: text\n    multiple: true\n"
+                     "    word_cloud: false\n    title: Questions?\n", encoding="utf-8")
+    qfile, _ = load_questions(qpath)
+    d = tmp_path / "runs" / "20261217-100000"
+    storage = RunStorage(d)
+    e = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=storage, question_file=str(qpath))
+    e.public_url = "http://test.local"
+    e.start()
+    e.action("next", None)
+    sid = e.session.id
+    e.action("start", sid)
+    for n, (dev, text) in enumerate((("d1", "one"), ("d1", "two"), ("d1", "three"), ("d2", "four")), 1):
+        e.vote(qfile.questions[0], device_id=dev, session_id=sid, text=text, send_id=f"s{n}", ip="10.0.0.1")
+    e.action("stop", sid)
+    e.shutdown()
+    storage.close()
+    return d
+
+
+def test_report_counts_answers_and_people_on_multi_text(multi_text_run_dir):
+    run = report.load_run(multi_text_run_dir)
+    assert run.rounds[0].people == 2
+    assert "4 answers from 2 people" in report.render_html(run)
+    run.language = "zh-TW"
+    assert "4 則回答，來自 2 人" in report.render_html(run)
+
+
+def test_report_keeps_responses_line_on_one_answer_questions(multi_run_dir):
+    run = report.load_run(multi_run_dir)
+    assert run.rounds[0].people is None
+    assert "3 responses" in report.render_html(run)

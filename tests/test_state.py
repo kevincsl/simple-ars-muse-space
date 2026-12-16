@@ -1432,3 +1432,14 @@ def test_hidden_answers_not_in_state_json_when_empty(sink):
     e = _list_engine(sink, ai=False)
     vote(e, "d1", text="one", send_id="s1")
     assert "hidden_answers" not in e.session.to_dict()
+
+
+def test_multi_text_round_recorded_counts_people(engine_multi_text, sink):
+    e = engine_multi_text
+    act(e, "start")
+    for n, t in enumerate(["one", "two", "three"], 1):
+        _send(e, "d1", t, f"s{n}")
+    _send(e, "d2", "four", "s1")
+    act(e, "stop")
+    rec = [x for x in sink.events if x["type"] == "round_recorded"]
+    assert rec[-1]["entries"] == 2  # people, not answers

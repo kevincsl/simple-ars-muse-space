@@ -610,7 +610,7 @@ class Engine:
         s.stopped_at = now_iso()
         self.sink.event("voting_stopped", session_id=s.id, question_id=s.question_id, total=len(s.votes), by=by)
         if self.players.record_round(s):
-            self.sink.event("round_recorded", session_id=s.id, question_id=s.question_id, entries=len(s.votes))
+            self.sink.event("round_recorded", session_id=s.id, question_id=s.question_id, entries=len(s.first_votes()))
 
     def check_deadline(self) -> bool:
         """Open a quick-fire vote once its reading time is over, and stop a timed vote once its deadline and

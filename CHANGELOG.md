@@ -6,6 +6,49 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+## 1.8.2 — 2026-12-16
+
+### New
+- The Muse version offers the sample question sets on a welcome card when the space has none. It now starts with no question sets, so teachers see this card first.
+- The Muse version now works with a Cloudflare named tunnel. Classes start much faster than with Pinggy, but slower than on your own computer.
+- The console has a named tunnel choice, a port setting for your own address, and a 中文 menu choice.
+- The Muse version follows simple-ars 1.8.1. It adds select-all questions, info pages and "audience" wording.
+- The title page now shows how many phones have joined, even when the audience gives no names.
+
+### Changed
+- Both console zips unzip to a folder named `simple-ars-console`. Keep this folder and replace it when you update.
+- On a Mac, the quick start now says to download the app zip, double-click it and click Open.
+- The quick start explains how to remove the console completely, on Mac and Windows.
+- The shared-domain guide now covers listing tunnels and addresses from Cloudflare, and getting lost files back. It also says to keep each presenter's files in `~/.cloudflared/`, with the key file named after its tunnel.
+
+### Fixed
+- The Muse version no longer asks for a permission card for the update check.
+- Browsers no longer offer to translate the audience and presenter pages in Chinese talks. The pages now declare the talk's language.
+
+<details>
+<summary>All commits (18)</summary>
+
+- Muse version follows simple-ars 1.8.1: select-all questions, info pages, and "audience" wording (24de900)
+- Shared-domain guide: list tunnels and addresses from Cloudflare, and how to get lost files back (e78306a)
+- Console docs: the welcome card with the sample sets, and the 中文 menu choice (ce47881)
+- Console docs: the named tunnel choice and the port for my own address (a050f5e)
+- Console page: mention the sample sets and the Cloudflare named tunnel; CLAUDE.md notes console 1.2.0 (d27f614)
+- Muse version offers the sample question sets when the space has none (48d431a)
+- Muse version starts with no question sets, so the welcome card offering the samples is the first thing teachers see (c12def8)
+- Muse version starts classes faster on a Cloudflare named tunnel and no longer asks for a permission card for the update check (0db2cf5)
+- Docs: with a Cloudflare named tunnel, a class in Muse starts much faster than with Pinggy but slower than on your own computer (ab040a1)
+- Quick starts: on a Mac, download the app zip, double-click and click Open (0af4e79)
+- Console docs: tighter quick-start checks; CLAUDE.md names both downloads (7f85ed1)
+- Both console zips unzip to a folder named simple-ars-console, which teachers keep and replace on update (54d5d4a)
+- Quick start explains how to remove the console completely, on Mac and Windows (a3c2423)
+- Quick start: the removal steps just name the data folder to delete (371d35c)
+- Shared-domain guide: keep each presenter's files in ~/.cloudflared/, key file named after its tunnel (5230b5d)
+- Chinese talks no longer make browsers offer to translate the audience and presenter pages: the pages now declare the talk's language (802f272)
+- The title page now shows how many phones have joined, also when the audience gives no names (0700100)
+- Website: title-page screenshots show the number of phones that have joined (c2e244c)
+
+</details>
+
 ## 1.8.1 — 2026-12-15
 
 ### New

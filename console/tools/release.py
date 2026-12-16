@@ -146,6 +146,22 @@ def commits_since(start: str | None, root: Path = ROOT) -> list[str]:
     return lines
 
 
+def core_version_at(commit: str, root: Path = ROOT) -> str | None:
+    """simple-ars core's version (the root pyproject.toml) at `commit`; None if it can't be read."""
+    try:
+        m = VERSION_LINE.search(git("show", f"{commit}:pyproject.toml", root=root))
+    except subprocess.CalledProcessError:
+        return None
+    return m.group(1) if m else None
+
+
+def core_line(old: str | None, new: str | None) -> str | None:
+    """The changelog line for a core that changed since the last console release; None if it didn't."""
+    if not new or old == new:
+        return None
+    return f"Comes with simple-ars core {new} (the previous console release had {old})." if old else None
+
+
 def unpushed(root: Path = ROOT) -> list[str]:
     """Commits on main that the remote doesn't have yet (all of them if main has no upstream)."""
     try:
@@ -193,10 +209,11 @@ def ai_summary(notes: str, commits: list[str], run: Callable[..., subprocess.Com
     return "\n".join(lines).strip() or None
 
 
-def build_section(version: str, day: str, notes: str, commits: list[str], summary: str | None) -> str:
+def build_section(version: str, day: str, notes: str, commits: list[str], summary: str | None,
+                  core: str | None = None) -> str:
     """The new version's changelog section: the AI summary with the commit list folded away, or the
-    hand-written notes then "### Commits"."""
-    heading = f"## {version} ({day})"
+    hand-written notes then "### Commits". A newer core (core_line) is said first, under the heading."""
+    heading = f"## {version} ({day})" + (f"\n\n{core}" if core else "")
     if summary:
         parts = [heading, summary]
         if commits:
@@ -462,12 +479,20 @@ def main(argv: list[str] | None = None, root: Path = ROOT, *,
     if f"## {new} " in changelog:
         fail(f"console/CHANGELOG.md already has a {new} section.")
     before, notes, rest = split_unreleased(changelog)
-    if not commits and not notes:
-        fail(f"no console commits since the last release and nothing under \"{UNRELEASED}\": nothing to release.")
+    # The zips carry the core as it is now: a core released since the last console release is a reason
+    # to release on its own, and the changelog says which core teachers get.
+    core_now = core_version_at("HEAD", root)
+    core_before = core_version_at(start, root) if start else None
+    core = core_line(core_before, core_now)
+    if not commits and not notes and not core:
+        fail(f"no console commits since the last release, nothing under \"{UNRELEASED}\" and the same simple-ars "
+             f"core ({core_now}): nothing to release.")
 
-    summary = None if args.no_ai else ai_summary(notes, commits)
-    section = build_section(new, date.today().isoformat(), notes, commits, summary)
+    summary = None if args.no_ai or not (commits or notes) else ai_summary(notes, commits)
+    section = build_section(new, date.today().isoformat(), notes, commits, summary, core)
     print(f"Console release {old} -> {new}\n\n{section}\n")
+    if not core:
+        print(f"simple-ars core: {core_now}, the same as in the last console release.\n")
     print(f"Mac app: signing as {signing.identity}, notary profile {signing.profile}\n")
     waiting = unpushed(root)
     if waiting:

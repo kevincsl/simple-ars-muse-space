@@ -342,3 +342,50 @@ def test_ctrl_c_during_the_mac_build_says_how_to_recover(repo, capsys, no_quick_
     err = capsys.readouterr().err
     assert "Mac app: " in err and "Ctrl-C" in err and "not pushed" in err and "git reset --hard HEAD~1" in err
     assert not any("push" in c or c[0] == "gh" for c in calls)
+
+
+def core_repo(repo: Path) -> None:
+    """A console released with core 1.8.1, then core 1.8.2 released with no console commits after it."""
+    (repo / "pyproject.toml").write_text('[project]\nname = "simple-ars"\nversion = "1.8.1"\n')
+    (repo / "console").mkdir()
+    (repo / "console" / "pyproject.toml").write_text('[project]\nname = "c"\nversion = "1.3.0"\n')
+    (repo / "console" / "CHANGELOG.md").write_text("# Changelog\n\n## Unreleased\n\n## 1.3.0 (2026-12-15)\n")
+    sh(repo, "git", "add", ".")
+    sh(repo, "git", "commit", "-q", "-m", "Console release 1.3.0")
+    commit(repo, "src/x.py", "Phones count down")
+    (repo / "pyproject.toml").write_text('[project]\nname = "simple-ars"\nversion = "1.8.2"\n')
+    sh(repo, "git", "commit", "-q", "-am", "Release 1.8.2")
+
+
+def test_core_line():
+    assert release.core_line("1.8.1", "1.8.2") == "Comes with simple-ars core 1.8.2 (the previous console release had 1.8.1)."
+    assert release.core_line("1.8.2", "1.8.2") is None
+    assert release.core_line(None, "1.8.2") is None  # first console release: nothing to compare with
+    s = release.build_section("1.3.1", "2026-12-16", "", [], None, release.core_line("1.8.1", "1.8.2"))
+    assert s == "## 1.3.1 (2026-12-16)\n\nComes with simple-ars core 1.8.2 (the previous console release had 1.8.1)."
+
+
+def test_a_newer_core_alone_is_a_release(repo, capsys):
+    core_repo(repo)
+    release.main(["--dry-run"], root=repo, **MAC)  # nothing for the AI to sum up: no claude -p call
+    out = capsys.readouterr().out
+    assert "Console release 1.3.0 -> 1.3.1" in out
+    assert "Comes with simple-ars core 1.8.2 (the previous console release had 1.8.1)." in out
+
+
+def test_same_core_and_no_console_commits_is_nothing_to_release(repo, capsys):
+    core_repo(repo)
+    commit(repo, "console/a.py", "Console: settings page")
+    commit(repo, "console/pyproject.toml", "Console release 1.3.1")
+    with pytest.raises(SystemExit):
+        release.main(["--dry-run", "--no-ai"], root=repo, **MAC)
+    assert "same simple-ars core (1.8.2): nothing to release" in capsys.readouterr().err
+
+
+def test_same_core_is_said_but_not_in_the_changelog(repo, capsys):
+    core_repo(repo)
+    commit(repo, "console/pyproject.toml", "Console release 1.3.1")
+    commit(repo, "console/a.py", "Console: settings page")
+    release.main(["--dry-run", "--no-ai"], root=repo, **MAC)
+    out = capsys.readouterr().out
+    assert "Comes with" not in out and "simple-ars core: 1.8.2, the same as in the last console release." in out

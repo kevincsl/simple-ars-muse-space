@@ -362,6 +362,9 @@ setting) and shows "a newer version is available, download it"; it never updates
 - `console/tools/release.py [patch|minor|major]`: changelog from commits touching `console/` since the last
   `Console release X.Y.Z` commit (same AI summary style as the core script), commit `Console release X.Y.Z`,
   build both zips, push, create GitHub release `console-vX.Y.Z` with them (only when Samson runs it).
+  When the core version (root `pyproject.toml`) changed since the last console release, the section opens with
+  "Comes with simple-ars core X (the previous console release had Y).", and that alone is enough to release
+  (added 2026-12-16, Samson: the core release script reminds about this console patch release).
   It runs on Samson's Mac: before changing anything it checks signing (one "Developer ID Application" identity
   or `SIGN_IDENTITY`; the notary keychain profile `NOTARY_PROFILE`, default `careactive-notary`), and it signs,
   notarizes and staples the app before pushing. If notarizing fails, nothing is published. `--build-only` builds

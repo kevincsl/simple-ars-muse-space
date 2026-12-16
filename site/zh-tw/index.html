@@ -53,10 +53,10 @@
     <p class="sub">在現場問大家一個問題，立刻把答案投影出來，而且不用把任何人的資料交給第三方服務。</p>
     <ul class="points four">
       <li><b>選擇題投票</b>2 到 8 個選項，投影畫面即時顯示長條圖。</li>
-      <li><b>文字雲</b>中英文的開放式回答，由 AI 合併成圈起來的詞與主題。</li>
+      <li><b>文字雲和回答清單</b>中英文的開放式回答，由 AI 合併成圈起來的詞與主題，或依送出順序列成清單，適合讓聽眾提問。</li>
       <li><b>小測驗</b>標出正確選項，也可以不只一個。停止投票後，每支手機會顯示自己是否答對。</li>
       <li><b>派對遊戲</b>聽眾輸入名字，公布最快答對的人，排行榜一路倒數到第一名。</li>
-      <li><b>手機跟著你走</b>你切到下一題，所有手機自動跟著切換。</li>
+      <li><b>手機跟著你走</b>你切到下一題，所有手機自動跟著切換。可以用鍵盤或簡報筆操作。</li>
       <li><b>用 Claude 出題</b>描述你的活動，<code>/make-ars-questions</code> 就會寫好題目檔。</li>
       <li><b>在你的筆電上執行</b>手機透過免費的 Cloudflare Quick Tunnel 連進來，不需要雲端資料庫。</li>
       <li><b>結果留得住</b>CSV 檔可用 Excel 開啟，也可以產生附 AI 摘要的 PDF 報告。</li>
@@ -94,18 +94,20 @@
     <p class="sub">題目檔裡的每一項都是以下其中一種：題目、排行榜或資訊頁。另外有幾個選填設定可以改變一題的進行方式。這些都可以<a href="#make-ars-questions">請 Claude</a> 幫你設定。</p>
     <ul class="points three">
       <li><b>選擇題</b><code>type: choice</code>，2 到 8 個選項。投影畫面隨著投票即時顯示長條圖。</li>
-      <li><b>開放式問答</b><code>type: text</code>。中英文的簡短回答會變成文字雲，由 AI 分組。加上 <code>sort_answers</code>，停止投票後 AI 會挑選或排序回答。</li>
+      <li><b>開放式問答</b><code>type: text</code>。中英文的簡短回答會變成文字雲，由 AI 分組；寫 <code>word_cloud: false</code> 則列成清單，最新的在最上面。加上 <code>sort_answers</code>，AI 會挑選或排序回答。加上 <code>multiple: true</code>，每個人可以送好幾則。</li>
       <li><b>測驗題</b>選擇題加上 <code>answer:</code>。選項一直顯示在投影畫面上，結果等到停止投票才公布，每支手機會顯示自己是否答對。</li>
       <li><b>可複選題</b>選擇題加上 <code>multiple: true</code>，或寫不只一個答案（<code>answer: [1, 3]</code>）。每個人勾選所有符合的選項；測驗時要全部選對才得分。</li>
       <li><b>排行榜</b><code>type: scoreboard</code>，用在有聽眾名字的派對遊戲。顯示目前的排名，一路倒數到第一名。</li>
       <li><b>資訊頁</b><code>type: page</code>。在題目之間，於投影畫面上顯示休息時間、段落標題或一張投影片，可以是文字或填滿畫面的圖片。手機只會等待。</li>
     </ul>
     <h3>一題的進行方式</h3>
-    <ul class="points four">
+    <ul class="points three">
       <li><b>先不公布結果</b><code>hide_results: true</code>。現場看得到選項和已作答人數，但要等你按下「停止投票」才看得到票數。</li>
       <li><b>限時作答</b><code>time_limit: 20</code>。你按下「開始投票」後，投影畫面和每支手機都會倒數，時間到自動停止投票。</li>
       <li><b>快問快答</b><code>time_limit: [5, 20]</code>。「下一題」按鈕會顯示「快問快答」。大家先閱讀 5 秒，接著自動開放作答，20 秒後自動停止。</li>
       <li><b>搶答</b><code>time_limit: [0, 20]</code>。「下一題」按鈕會顯示「搶答」，你可以在大家看到題目前先預告。按下後立刻開放作答，比誰最快。</li>
+      <li><b>直接開放作答，不限時</b><code>time_limit: [0, 0]</code>。「下一題」按鈕會顯示「下一題：直接開放作答」。題目一出現就開放作答，直到你按下「停止投票」。</li>
+      <li><b>每人可送好幾則</b>文字題加上 <code>multiple: true</code>。每個人想送幾則都可以，投影畫面顯示「12 則回答 · 8 人」。</li>
     </ul>
     <h3>數學式</h3>
     <p>在題目檔最上面加上 <code>math: true</code>，再把 LaTeX 寫在標題、副標題和選項的 <code>$...$</code> 之間，例如 <code>'計算 $\int_0^2 3x^2\,dx$ 的值'</code>。投影畫面、手機和報告都會在句子裡顯示成真正的數學式。聽眾不需要輸入數學式。詳見設定說明的<a href="question-file.html#math-details">數學式</a>。</p>
@@ -163,6 +165,16 @@
       - 咖啡在 204 教室</code></pre>
       </div>
     </div>
+    <h3>聽眾提問</h3>
+    <p>要做問答時間，就放一個文字題，加上 <code>time_limit: [0, 0]</code>、<code>word_cloud: false</code> 和 <code>multiple: true</code>，像 <code>questions/sample.zh-TW.yaml</code> 的最後一題。一到這題就開放作答。投影畫面依送出順序列出問題，最新的在最上面，可以用滑鼠滾輪、手指或 ↑ 和 ↓ 捲動。點一則問題就會隱藏它。<code>ai_moderation</code> 開啟時，問題要等 AI 檢查過才會出現。加上 <code>sort_answers</code>，例如 <code>"最多人問的排前面"</code>，AI 會在大家還在送出時就排序，最多每 20 秒一次。請看說明頁的 <a href="question-file.html#word_cloud">word_cloud</a>。</p>
+<pre><code>  - id: audience-questions
+    type: text
+    title: "有什麼問題嗎？"
+    time_limit: [0, 0]
+    word_cloud: false
+    multiple: true</code></pre>
+    <h3>鍵盤和簡報筆</h3>
+    <p>講者頁面可以用按鍵操作，所以也可以用簡報筆：→ 或 Page Down 是下一題，← 或 Page Up 是上一題，Enter 是開始投票、停止投票或立即開始。清除投票沒有按鍵。大多數簡報筆送出的是 Page Down 和 Page Up。</p>
   </section>
 
   <section id="start">

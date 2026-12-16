@@ -53,10 +53,10 @@
     <p class="sub">Ask the room a question and show the answers live, without sending anyone's data to a third-party service.</p>
     <ul class="points four">
       <li><b>Multiple-choice polls</b>2–8 options, with a live bar chart on the projector.</li>
-      <li><b>Word clouds</b>Open answers in English or Chinese, grouped by AI into circled terms and themes.</li>
+      <li><b>Word clouds and answer lists</b>Open answers in English or Chinese, grouped by AI into circled terms and themes, or listed as they arrive, for questions from the audience.</li>
       <li><b>Quizzes</b>Mark the correct option, or several. After Stop, each phone shows whether it got it right.</li>
       <li><b>Party games</b>The audience types a name. The fastest and a scoreboard count down to first place.</li>
-      <li><b>Phones follow you</b>Move to the next question and every phone moves with you.</li>
+      <li><b>Phones follow you</b>Move to the next question and every phone moves with you. Use the keyboard or a presentation clicker.</li>
       <li><b>Questions by Claude</b>Describe your event, and <code>/make-ars-questions</code> writes the question file.</li>
       <li><b>Runs on your laptop</b>Phones reach it through a free Cloudflare Quick Tunnel. No cloud database.</li>
       <li><b>Results to keep</b>CSV files that open in Excel, and an optional PDF report with an AI summary.</li>
@@ -94,18 +94,20 @@
     <p class="sub">Each item in your file is one of these: a question, a scoreboard or an info page. A few optional settings change how a question runs. <a href="#make-ars-questions">Claude</a> can set all of them for you.</p>
     <ul class="points three">
       <li><b>Multiple choice</b><code>type: choice</code>, 2–8 options. The projector shows a live bar chart as votes come in.</li>
-      <li><b>Open answer</b><code>type: text</code>. Short answers in English or Chinese become a word cloud, grouped by AI. Add <code>sort_answers</code> and the AI picks or ranks the answers after Stop.</li>
+      <li><b>Open answer</b><code>type: text</code>. Short answers in English or Chinese become a word cloud, grouped by AI, or with <code>word_cloud: false</code> a list of the answers, newest first. Add <code>sort_answers</code> and the AI picks or ranks the answers. Add <code>multiple: true</code> and each person can send several.</li>
       <li><b>Quiz question</b>A multiple-choice question with <code>answer:</code>. The options stay on the projector, the results wait until Stop, and each phone then shows whether it was right.</li>
       <li><b>Select all that apply</b>A multiple-choice question with <code>multiple: true</code>, or more than one answer (<code>answer: [1, 3]</code>). Each person ticks every option that applies; in a quiz, a point only for exactly the right set.</li>
       <li><b>Scoreboard</b><code>type: scoreboard</code>, in party games with audience names. A slide with the ranking so far, counting down to first place.</li>
       <li><b>Info page</b><code>type: page</code>. A break, a section title or a slide on the projector between questions, with text or a full-screen picture. Phones just wait.</li>
     </ul>
     <h3>Ways to run a question</h3>
-    <ul class="points four">
+    <ul class="points three">
       <li><b>Hidden results</b><code>hide_results: true</code>. The room sees the options and how many have answered, but not the votes, until you press Stop.</li>
       <li><b>Timed</b><code>time_limit: 20</code>. You press Start, a countdown shows on the projector and every phone, and the vote stops by itself.</li>
       <li><b>Quick-fire</b><code>time_limit: [5, 20]</code>. The Next button says "Quick-fire". Everyone reads for 5 seconds, then voting opens and stops by itself after 20.</li>
       <li><b>Speed round</b><code>time_limit: [0, 20]</code>. The Next button says "Speed round", so you can announce it before anyone sees the question. Voting opens at once: a race.</li>
+      <li><b>Opens at once, no time limit</b><code>time_limit: [0, 0]</code>. The Next button says "Next: answering opens". Answering opens as soon as the question is shown and stays open until you press Stop Vote.</li>
+      <li><b>Several answers each</b><code>multiple: true</code> on a text question. Each person can send as many answers as they like; the projector shows "12 answers · 8 people".</li>
     </ul>
     <h3>Math formulas</h3>
     <p>Add <code>math: true</code> at the top of the file and write LaTeX between <code>$...$</code> in titles, subtitles and options, for example <code>'What is $\int_0^2 3x^2\,dx$ ?'</code>. Formulas show as real math on the projector, on phones and in the report, inside the sentence. The audience never types formulas. See <a href="question-file.html#math-details">Math formulas</a> in the reference.</p>
@@ -163,6 +165,16 @@
       - Coffee is in room 204</code></pre>
       </div>
     </div>
+    <h3>Questions from the audience</h3>
+    <p>For a Q&amp;A, make one text question with <code>time_limit: [0, 0]</code>, <code>word_cloud: false</code> and <code>multiple: true</code>, like the last question of <code>questions/sample.yaml</code>. Answering opens as soon as you reach it. The projector lists the questions as they arrive, newest on top, and you scroll the list with the mouse wheel, a finger or ↑ and ↓. Tap a question to hide it. With <code>ai_moderation</code> on, a question shows only after the AI has checked it. Add <code>sort_answers</code>, for example <code>"most asked first"</code>, and the AI sorts the list while people are still sending, at most every 20 seconds. See <a href="question-file.html#word_cloud">word_cloud</a> in the reference.</p>
+<pre><code>  - id: audience-questions
+    type: text
+    title: "Any questions?"
+    time_limit: [0, 0]
+    word_cloud: false
+    multiple: true</code></pre>
+    <h3>Keyboard and clicker</h3>
+    <p>The presenter page takes keys, so a presentation clicker works too: → or Page Down for Next, ← or Page Up for Previous, Enter for Start Vote, Stop Vote or Start now. Clear Vote has no key. Most clickers send Page Down and Page Up.</p>
   </section>
 
   <section id="start">

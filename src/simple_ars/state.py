@@ -828,7 +828,9 @@ class Engine:
 
     # ---- results ---------------------------------------------------------
 
-    def results(self, s: Session, q: Question) -> dict:
+    def results(self, s: Session, q: Question, *, shown_only: bool = False) -> dict:
+        """Counts (choice) or terms and themes (text). shown_only: leave out text answers still waiting for the
+        AI check, so their words never reach the projector (answer lists, `word_cloud: false`)."""
         if q.type == "choice":
             counts = [0] * len(q.options)
             for v in s.votes.values():
@@ -839,7 +841,10 @@ class Engine:
                 elif v.option is not None and 0 <= v.option < len(counts):
                     counts[v.option] += 1
             return {"counts": counts}
-        texts = self.text_answers(s)
+        answers = self.answers(s)
+        if shown_only:
+            answers = [a for a in answers if not a["pending"]]
+        texts = [a["text"] for a in answers]
         if s.grouping is None:
             return {"terms": raw_terms(texts, s.hidden_terms), "themes": [], "source": "raw", "moderated": 0}
         # AI terms for the answers the last grouping covered; answers that came in since then show raw
@@ -848,7 +853,7 @@ class Engine:
         theme_of: dict[str, str | None] = {}
         lines_of = {t["label"]: term_lines(t) for t in s.grouping["terms"]}
         moderated = 0
-        for a in self.answers(s):
+        for a in answers:
             if a["moderated"]:
                 moderated += 1
                 continue

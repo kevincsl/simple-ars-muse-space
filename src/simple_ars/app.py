@@ -647,7 +647,7 @@ def presenter_payload(engine: Engine, store: PictureStore, pages: PagePictures) 
         if q.type == "text" and not q.word_cloud:  # answers still waiting for the AI check ("3 being checked")
             session["pending"] = sum(a["pending"] for a in engine.answers(s))
         if not ((q.hide_results or quiz) and s.state == "voting"):  # idle/reading: empty results
-            session["results"] = engine.results(s, q)
+            session["results"] = engine.results(s, q, shown_only=q.type == "text" and not q.word_cloud)
         if engine.named and s.state == "stopped" and q.type in ("choice", "text"):
             correct = (lambda v: q.is_correct(v.option, v.options)) if q.is_quiz else None
             session["fastest"] = [{"name": engine.display(d), "seconds": sec}

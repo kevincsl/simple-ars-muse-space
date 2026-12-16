@@ -1391,7 +1391,7 @@ def test_list_answer_shown_after_grouping_covers_it(sink):
     p = presenter(app)
     r = p.get(f"/api/presenter/answers?session_id={e.session.id}").json()
     assert [a["text"] for a in r["answers"]] == ["one"] and r["pending"] == 1
-    assert all("pending" not in a or a["pending"] is False for a in r["answers"])
+    assert all(a["pending"] is False for a in r["answers"])
 
 
 def test_list_newest_first_without_sort(sink):
@@ -1424,3 +1424,17 @@ def test_hide_answer_through_api(sink):
     r = presenter(app).get(f"/api/presenter/answers?session_id={e.session.id}").json()
     assert r["answers"][0]["hidden"] is True
     assert act(app, "hide_answer", answer="a9").status_code == 409
+
+
+def test_unchecked_list_answer_text_not_in_presenter_state(sink):
+    e, app = _list_app(sink)
+    _send_list(e, "zebrafish secret")
+    p = presenter(app)
+    assert "zebrafish" not in json.dumps(p.get("/api/presenter/state").json())
+    e.set_grouping(e.session, {"covered": 1, "terms": [{"label": "fish", "lines": ["fish"], "theme": "",
+                                                        "ids": ["a1"]}], "themes": [], "hidden": {}}, seconds=1.0)
+    _send_list(e, "walrus secret")  # past the grouping's coverage: raw-term fallback must not leak it either
+    body = json.dumps(p.get("/api/presenter/state").json())
+    assert "walrus" not in body and "fish" in body
+    e.action("stop", e.session.id)
+    assert "walrus" not in json.dumps(p.get("/api/presenter/state").json())

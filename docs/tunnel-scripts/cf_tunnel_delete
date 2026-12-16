@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Delete a tunnel made by cf_tunnel_create, and its files in ~/.cloudflared.
+# See README.md in this folder.
+set -euo pipefail
+
+CF_DIR="$HOME/.cloudflared"
+
+usage() {
+  cat <<EOF
+Usage: $(basename "$0") <name> <domain> [--force]
+
+Deletes the Cloudflare named tunnel made by cf_tunnel_create <name> <domain>,
+and these files in ~/.cloudflared:
+
+  <tunnel-id>.json  <name>.<domain>.yml  <name>.<domain>.zip
+
+Runs only when ~/.cloudflared/<name>.<domain>.yml exists. Asks before deleting.
+
+  --force   delete the tunnel even while a laptop is connected to it
+
+The DNS record for <name>.<domain> stays: cloudflared can't remove it. Remove it
+in the Cloudflare dashboard (DNS > Records), or keep it and route it to a new tunnel.
+
+Example: $(basename "$0") room7 example.site
+EOF
+}
+
+die() { printf 'Error: %b\n' "$*" >&2; exit 1; }
+
+force=""
+args=()
+for a in "$@"; do
+  case "$a" in
+    --force|-f) force="-f" ;;
+    -h|--help) usage; exit 0 ;;
+    *) args+=("$a") ;;
+  esac
+done
+[ ${#args[@]} -eq 2 ] || { usage; exit 1; }
+
+name=$(printf '%s' "${args[0]}" | tr '[:upper:]' '[:lower:]')
+domain=$(printf '%s' "${args[1]}" | tr '[:upper:]' '[:lower:]')
+domain=${domain%.}
+host="$name.$domain"
+yml="$CF_DIR/$host.yml"
+zipf="$CF_DIR/$host.zip"
+
+[ -f "$yml" ] || die "$yml not found. Nothing deleted."
+command -v cloudflared >/dev/null || die "cloudflared is not installed."
+
+id=$(sed -n 's/^tunnel:[[:space:]]*\([0-9a-f-]\{36\}\)[[:space:]]*$/\1/p' "$yml" | head -n 1)
+[ -n "$id" ] || die "$yml has no 'tunnel: <tunnel-id>' line. Nothing deleted."
+grep -qE "hostname:[[:space:]]*$host[[:space:]]*$" "$yml" \
+  || die "$yml is not for $host (no 'hostname: $host' line). Nothing deleted."
+cred="$CF_DIR/$id.json"
+
+echo "This deletes tunnel $host (id $id) on Cloudflare and these files:"
+for f in "$cred" "$yml" "$zipf"; do [ -e "$f" ] && echo "  $f"; done
+echo "Anyone using this tunnel can no longer start it."
+read -r -p "Type yes to continue: " answer
+[ "$answer" = "yes" ] || { echo "Nothing deleted."; exit 1; }
+
+list=$(cloudflared tunnel list --id "$id" --output json 2>&1) \
+  || die "could not list your tunnels on Cloudflare. Nothing deleted.\n$list"
+if printf '%s' "$list" | grep -qF "\"$id\""; then
+  if ! out=$(cloudflared tunnel delete $force "$id" 2>&1); then
+    echo "$out" >&2
+    die "could not delete the tunnel; the files were kept. If a laptop is still connected, stop it or run again with --force."
+  fi
+  echo "Deleted tunnel $host on Cloudflare."
+else
+  echo "Tunnel $id is not on Cloudflare any more; removing the files only."
+fi
+
+rm -f "$cred" "$yml" "$zipf"
+echo "Removed the files."
+echo "The DNS record $host is still there: remove it in the Cloudflare dashboard (DNS > Records) if it is no longer needed."

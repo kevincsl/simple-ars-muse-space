@@ -565,7 +565,7 @@ def test_report_lists_info_pages(page_run_dir):
     assert '"id": "q2"' in prompt and "Second pick?" in prompt
 
 
-def test_report_lists_each_page_showing_once(tmp_path):
+def test_page_returned_to_is_listed_once(tmp_path):
     qpath = tmp_path / "pages.yaml"
     qpath.write_text(PAGE_QUESTIONS, encoding="utf-8")
     qfile, _ = load_questions(qpath)
@@ -586,21 +586,52 @@ def test_report_lists_each_page_showing_once(tmp_path):
     e.action("next", e.session.id)  # Break
     e.action("next", e.session.id)  # Q2
     ask(2)
-    e.action("prev", e.session.id)  # Break again, after Q2 was asked: listed again
-    e.action("prev", e.session.id)  # Q1, not asked
-    e.action("next", e.session.id)  # Break again, nothing asked since: not listed
-    e.action("next", e.session.id)  # Q2, not asked
+    e.action("prev", e.session.id)  # Break again: the same round comes back, listed once
+    e.action("prev", e.session.id)  # Q1's round comes back
+    e.action("next", e.session.id)  # Break again
+    e.action("next", e.session.id)  # Q2's round comes back
     e.shutdown()
     storage.close()
 
     run = report.load_run(d)
-    assert [r.type for r in run.rounds] == ["choice", "page", "choice", "page"]
+    assert [r.type for r in run.rounds] == ["choice", "page", "choice"]
     html = report.render_html(run)
-    assert html.count("Part two &lt;i&gt;starts&lt;/i&gt; here") == 2
+    assert html.count("Part two &lt;i&gt;starts&lt;/i&gt; here") == 1
     for m in re.finditer(r'<section class="([^"]*)"><div class="qn">Info page', html):
         assert "q" not in m.group(1).split()
-    assert html.count('class="page-item') == 2
+    assert html.count('class="page-item') == 1
     assert html.count('<section class="q">') == 2
+
+
+def test_report_lists_a_returned_round_once(tmp_path):
+    qpath = tmp_path / "talk.yaml"
+    qpath.write_text(QUESTIONS, encoding="utf-8")
+    qfile, _ = load_questions(qpath)
+    d = tmp_path / "runs" / "20261217-100000"
+    storage = RunStorage(d)
+    e = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=storage, question_file=str(qpath))
+    e.public_url = "http://test.local"
+    e.start()
+    e.action("next", None)
+    sid = e.session.id
+    e.action("start", sid)
+    e.vote(qfile.questions[0], device_id="d1", session_id=sid, option=1, ip="10.0.0.1")
+    e.action("stop", sid)
+    e.action("next", sid)
+    sid = e.session.id
+    e.action("start", sid)
+    e.vote(qfile.questions[1], device_id="d1", session_id=sid, text="hello", ip="10.0.0.1")
+    e.action("stop", sid)
+    e.action("prev", sid)   # Q1's round comes back
+    e.action("next", e.session.id)  # and Q2's
+    e.action("prev", e.session.id)
+    e.shutdown()
+    storage.close()
+
+    run = report.load_run(d)
+    assert [(r.label, r.total) for r in run.rounds] == [("Q1", 1), ("Q2", 1)]
+    assert run.rounds[0].counts == [0, 1]
+    assert [a["text"] for a in run.rounds[1].answers] == ["hello"]
 
 
 def test_report_without_pages_unchanged(run_dir):

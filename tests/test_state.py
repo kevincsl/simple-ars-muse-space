@@ -2,6 +2,8 @@ import pytest
 
 from simple_ars.state import ActionError, Engine, VoteError, make_token
 
+from conftest import SAMPLE, make_engine
+
 
 def act(e, action, **kw):
     e.action(action, e.session.id, **kw)
@@ -75,16 +77,108 @@ def test_unknown_action(engine):
     assert ei.value.code == "invalid"
 
 
-def test_coming_back_is_fresh(engine):
+def test_prev_then_next_brings_back_the_stopped_round(engine, sink):
     act(engine, "start")
     vote(engine, "d1", option=1)
     act(engine, "stop")
     act(engine, "next")
+    q2_round = engine.session.id
     act(engine, "prev")
     assert engine.current.id == "q1"
-    assert engine.session.state == "idle" and not engine.session.votes
+    assert engine.session.id == 1 and engine.session.state == "stopped"
+    assert [v.option for v in engine.session.votes.values()] == [1]
+    assert sink.events[-1] == {"type": "session_returned", "session_id": 1, "question_id": "q1"}
+    assert "sessions.csv" not in sink.csv  # leaving writes nothing
+    assert not [x for x in sink.events if x["type"] == "session_ended"]
+    act(engine, "next")
+    assert engine.session.id == q2_round and engine.session.state == "idle"
+    assert sink.snapshot["session"]["id"] == q2_round
+    assert [k["id"] for k in sink.snapshot["kept"]] == [1]
+
+
+def test_clear_on_a_returned_round_starts_new(engine, sink):
     act(engine, "start")
-    vote(engine, "d1", option=1)  # same phone may vote again
+    vote(engine, "d1", option=1)
+    act(engine, "stop")
+    act(engine, "next"); act(engine, "prev")
+    act(engine, "clear")
+    assert engine.session.id == 3 and engine.session.state == "idle" and not engine.session.votes
+    act(engine, "start")
+    vote(engine, "d1", option=1)  # same phone may vote again in the new round
+    act(engine, "stop")
+    engine.shutdown()
+    assert [r[0] for r in sink.csv["sessions.csv"]] == [1, 3]
+    assert [r[0] for r in sink.csv["answers.csv"]] == [1, 3]
+
+
+def test_title_page_and_back_brings_back_the_first_round(engine):
+    act(engine, "start")
+    vote(engine, "d1", option=0)
+    act(engine, "stop")
+    act(engine, "prev")
+    assert engine.on_title and engine.session is None
+    engine.action("next", None)
+    assert engine.session.id == 1 and engine.session.state == "stopped" and len(engine.session.votes) == 1
+
+
+OPENS_NOW = SAMPLE.replace("    title: Second?\n", "    title: Second?\n    time_limit: [0, 0]\n")
+
+
+def test_returning_to_opens_now_with_data_does_not_restart(sink):
+    e = make_engine(OPENS_NOW, sink)
+    act(e, "next")
+    assert e.current.id == "q2" and e.session.state == "voting"
+    vote(e, "d1", text="hello")
+    act(e, "stop")
+    sid = e.session.id
+    act(e, "prev"); act(e, "next")
+    assert e.session.id == sid and e.session.state == "stopped" and len(e.session.votes) == 1
+    act(e, "next"); act(e, "prev")
+    assert e.session.id == sid and e.session.state == "stopped"
+
+
+def test_previous_onto_untouched_opens_now_opens_voting(sink):
+    e = make_engine(OPENS_NOW, sink)
+    act(e, "next"); act(e, "stop"); act(e, "next")  # q3
+    e.kept.pop("q2")  # as if q2 had never been shown (e.g. after a resume that dropped its round)
+    act(e, "prev")
+    assert e.current.id == "q2" and e.session.state == "voting" and e.session.deadline is None
+
+
+def test_previous_onto_quick_fire_starts_nothing(engine_quick):
+    e = engine_quick
+    act(e, "start_now"); act(e, "stop"); act(e, "next")  # q2 reading
+    act(e, "start_now"); act(e, "stop"); act(e, "next")  # q3
+    e.kept.pop("q2")  # never shown
+    act(e, "prev")
+    assert e.current.id == "q2" and e.session.state == "idle" and e.read_left_ms() is None
+    act(e, "prev")  # q1's round comes back stopped: not read again
+    assert e.current.id == "q1" and e.session.state == "stopped" and e.read_left_ms() is None
+
+
+def test_next_onto_a_kept_idle_quick_fire_round_reads(engine_quick):
+    e = engine_quick
+    act(e, "start_now"); act(e, "stop"); act(e, "next")
+    act(e, "start_now"); act(e, "stop"); act(e, "next")  # q3
+    e.kept.pop("q2")
+    act(e, "prev")  # q2 idle, new round
+    sid = e.session.id
+    act(e, "prev"); act(e, "next")  # q2's idle round comes back by Next: read as on a first arrival
+    assert e.session.id == sid and e.session.state == "reading" and e.read_left_ms() == 10000
+
+
+def test_shutdown_writes_every_kept_round_once(engine, sink):
+    act(engine, "start"); vote(engine, "d1", option=0); act(engine, "stop")
+    act(engine, "next"); act(engine, "start"); vote(engine, "d1", text="hi"); act(engine, "stop")
+    act(engine, "next"); act(engine, "start"); act(engine, "stop")
+    act(engine, "prev"); act(engine, "prev")  # back on q1; q2 and q3 kept
+    engine.shutdown()
+    assert [r[0] for r in sink.csv["sessions.csv"]] == [1, 2, 3]
+    assert [r[0] for r in sink.csv["answers.csv"]] == [1, 2]
+    ended = [x for x in sink.events if x["type"] == "session_ended"]
+    assert [(x["session_id"], x["reason"]) for x in ended] == [(1, "shutdown"), (2, "shutdown"), (3, "shutdown")]
+    engine.shutdown()  # a second call writes nothing again
+    assert len(sink.csv["sessions.csv"]) == 3
 
 
 def test_one_vote_per_device_per_session(engine):
@@ -177,9 +271,12 @@ def test_events_and_state_written(engine, sink):
     act(engine, "next")
     types = [e["type"] for e in sink.events]
     assert types == ["run_started", "left_title_page", "session_started", "voting_started", "vote", "voting_stopped",
-                     "round_recorded", "session_ended", "session_started"]
-    assert sink.events[7]["reason"] == "navigate" and sink.events[7]["results"] == {"counts": [1, 0, 0]}
+                     "round_recorded", "session_started"]
     assert sink.snapshot["current_question_id"] == "q2"
+    assert sink.snapshot["kept"][0]["id"] == 1  # q1's round is kept, not ended
+    engine.shutdown()
+    ended = [e for e in sink.events if e["type"] == "session_ended" and e["session_id"] == 1]
+    assert len(ended) == 1 and ended[0]["reason"] == "shutdown" and ended[0]["results"] == {"counts": [1, 0, 0]}
     row = sink.csv["sessions.csv"][0]
     assert row[1] == "q1" and row[7] == 1 and "A: 1" in row[8]
 
@@ -395,9 +492,9 @@ def test_record_once_unless_cleared(engine_named):
     e.set_name("d1", "Amy"); e.set_name("d2", "Bo")
     named_round(e, ("d1", 0))
     assert set(e.players.records["q1"]["entries"]) == {"d1"}
-    act(e, "next"); act(e, "prev")  # round 2 of q1
-    named_round(e, ("d2", 1))
-    assert set(e.players.records["q1"]["entries"]) == {"d1"}
+    act(e, "next"); act(e, "prev")  # q1's round comes back, stopped: not recorded again
+    assert e.session.state == "stopped"
+    assert set(e.players.records["q1"]["entries"]) == {"d1"} and e.players.records["q1"]["session_id"] == 1
     act(e, "clear")
     assert "q1" not in e.players.records
     named_round(e, ("d2", 1))
@@ -445,7 +542,7 @@ def test_answers_csv_choice_rows_have_name_seconds_option(engine_named, sink):
     e = engine_named
     e.set_name("d1", "Amy")
     named_round(e, ("d1", 1))
-    act(e, "next")
+    act(e, "clear")
     row = sink.csv["answers.csv"][0]
     assert row[:2] == [1, "q1"] and row[3:5] == ["d1", "B"]
     assert row[5:9] == ["", "", "", ""]
@@ -594,7 +691,8 @@ def test_answers_csv_correct_column(engine_quiz, sink):
     act(e, "next")
     act(e, "start")
     e.vote(e.current, device_id="d1", session_id=e.session.id, text="hi")
-    act(e, "stop"); act(e, "clear")
+    act(e, "stop")
+    e.shutdown()
     rows = sink.csv["answers.csv"]
     by_dev = {(r[1], r[3]): r for r in rows}
     assert by_dev[("q1", "d1")][12] == "yes" and by_dev[("q1", "d2")][12] == "no"
@@ -776,10 +874,17 @@ def test_start_during_reading_opens_now(engine_quick):
     assert e.check_deadline() is False and e.session.state == "voting"  # opens_at passing changes nothing
 
 
+def idle_on_untouched_q1(e):
+    """From a quick-fire q1 in reading: answer q1 and q2, then Previous onto q1 as if it had never been shown."""
+    act(e, "start_now"); act(e, "stop"); act(e, "next")  # q2 reading
+    act(e, "start_now"); act(e, "stop")
+    e.kept.pop("q1")
+    act(e, "prev")
+
+
 def test_prev_lands_idle_then_start_reads(engine_quick):
     e = engine_quick
-    act(e, "start_now"); act(e, "stop"); act(e, "next")  # q2 reading
-    act(e, "start_now"); act(e, "stop"); act(e, "prev")  # back to q1
+    idle_on_untouched_q1(e)
     assert e.current.id == "q1" and e.session.state == "idle" and e.read_left_ms() is None
     e.clock.advance(60)
     assert e.check_deadline() is False and e.session.state == "idle"
@@ -819,7 +924,9 @@ def test_zero_reading_time_opens_voting_at_once(engine_quick0):
     assert e.current.id == "q2" and e.session.state == "voting" and e.time_left_ms() == 20000
     act(e, "stop"); act(e, "clear")
     assert e.session.state == "voting" and e.time_left_ms() == 20000
-    act(e, "stop"); act(e, "prev")
+    act(e, "stop")
+    e.kept.pop("q1")  # as if q1 had never been shown
+    act(e, "prev")
     assert e.current.id == "q1" and e.session.state == "idle"
     act(e, "start")
     assert e.session.state == "voting" and e.time_left_ms() == 20000
@@ -846,7 +953,7 @@ def test_session_opens_at_round_trips():
 
 def test_double_start_on_idle_quick_fire_keeps_reading(engine_quick):
     e = engine_quick
-    act(e, "start_now"); act(e, "stop"); act(e, "next"); act(e, "start_now"); act(e, "stop"); act(e, "prev")
+    idle_on_untouched_q1(e)
     sid = e.session.id  # q1, idle
     e.action("start", sid)
     with pytest.raises(ActionError) as err:
@@ -858,8 +965,7 @@ def test_double_start_on_idle_quick_fire_keeps_reading(engine_quick):
 def test_start_now_only_while_reading(engine_quick, engine_timed):
     for e in (engine_timed, engine_quick):
         if e is engine_quick:
-            act(e, "start_now"); act(e, "stop"); act(e, "next"); act(e, "start_now"); act(e, "stop")
-            act(e, "prev")  # idle
+            idle_on_untouched_q1(e)
         with pytest.raises(ActionError) as err:
             act(e, "start_now")
         assert err.value.code == "not_allowed"

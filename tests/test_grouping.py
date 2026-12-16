@@ -104,7 +104,7 @@ def test_results_use_grouping_and_server_counts(engine, sink):
     assert ans[3]["moderated"] and ans[3]["hidden"] and ans[3]["reason"] == "insult"
     assert ans[0]["term"] == "Cheaper" and ans[0]["hidden"]
     act(engine, "stop")
-    act(engine, "next")  # session ends → CSV rows carry AI terms and themes
+    act(engine, "clear")  # session ends → CSV rows carry AI terms and themes
     rows = sink.csv["answers.csv"]
     assert rows[0][5:8] == ["Cheaper", "Cost", "yes"] and rows[3][7] == "ai: insult"
     assert any(e["type"] == "grouping_done" for e in sink.events)

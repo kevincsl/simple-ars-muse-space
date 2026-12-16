@@ -197,6 +197,9 @@ class Engine:
         self.current_index = TITLE  # the run opens on the title page
         self.session_counter = 0
         self.session: Session | None = None
+        # Each question's last round while the presenter is elsewhere (question id → round). Going back to
+        # the question brings it back as it was; only Clear Vote starts a new one.
+        self.kept: dict[str, Session] = {}
         self.clock: Callable[[], datetime] = lambda: datetime.now().astimezone()  # tests replace it
         self.v = 1
         # Shown on the presenter screen; set by tunnel / AI / reload code.
@@ -277,7 +280,8 @@ class Engine:
         question tokens, the presenter link and the session code stay the same. Position is found by
         question id. The live round is kept with its votes unless its question was removed or changed so
         that the votes no longer fit; then the presenter is on that question with a fresh round (or on the
-        title page if the question is gone). Returns a short description for the terminal.
+        title page if the question is gone). Kept rounds of other questions come back the same way; one whose
+        question is gone or whose votes no longer fit is dropped. Returns a short description for the terminal.
         """
         self.session_counter = int(snap.get("session_counter") or 0)
         self.resumed_url = snap.get("public_url")
@@ -285,6 +289,14 @@ class Engine:
         qid = snap.get("current_question_id")
         i = self.qfile.index_of(qid) if qid else None
         self.current_index = TITLE if i is None else i
+        dropped = 0
+        for d in snap.get("kept") or []:
+            k = Session.from_dict(d)
+            j = self.qfile.index_of(k.question_id)
+            if j is None or j == i or not self._votes_fit(k, self.qfile.questions[j]):
+                dropped += 1
+            else:
+                self.kept[k.question_id] = k
         note = ""
         if i is not None:
             q = self.qfile.questions[i]
@@ -299,6 +311,9 @@ class Engine:
                 self.session = s
         elif qid:
             note = f"; question {qid!r} is no longer in the file, so back on the title page"
+        if dropped:
+            note += (f"; {dropped} earlier round{'s' if dropped != 1 else ''} no longer fit the file, so "
+                     f"{'they start' if dropped != 1 else 'it starts'} again")
         s = self.session
         self.sink.event("run_resumed", question_file=self.question_file, question_id=self.current.id if self.current else None,
                         session_id=s.id if s else None, votes=len(s.votes) if s else 0)
@@ -335,15 +350,17 @@ class Engine:
         self.sink.event("session_started", session_id=self.session.id, question_id=q.id)
 
     def _end_session(self, reason: str) -> None:
-        s = self.session
-        if s is None:
-            return
+        if self.session is not None:
+            self._end_round(self.session, reason)
+        self.session = None
+
+    def _end_round(self, s: Session, reason: str) -> None:
+        """Log a round as over and write its CSV rows (Clear, or shutdown for the live and kept rounds)."""
         i = self.qfile.index_of(s.question_id)
         q = self.qfile.questions[i] if i is not None else None
         summary = self.results(s, q) if q else {}
         self.sink.event("session_ended", session_id=s.id, question_id=s.question_id, reason=reason, results=summary)
         self._write_session_csv(s, q, reason, summary)
-        self.session = None
 
     def _write_session_csv(self, s: Session, q: Question | None, reason: str, summary: dict) -> None:
         if s.started_at is None:
@@ -430,9 +447,12 @@ class Engine:
         self.bump()
 
     def shutdown(self) -> None:
-        """Log the live session as ended. state.json is left as it was, so a restart can resume it."""
-        if self.session is not None:
-            self._end_session("shutdown")
+        """Log the live round and then every kept round as ended. state.json is left as it was, so a restart
+        can resume them."""
+        self._end_session("shutdown")
+        for s in sorted(self.kept.values(), key=lambda k: k.id):
+            self._end_round(s, "shutdown")
+        self.kept = {}
         if self.named:
             self._write_names()
             self._write_scores()
@@ -450,9 +470,7 @@ class Engine:
                 raise ActionError("not_allowed" if action in ACTIONS else "invalid")
             self.current_index = 0
             self.sink.event("left_title_page")
-            self._new_session()
-            if self.current.quick_fire:
-                self._begin_reading()
+            self._arrive("next")
             self._changed()
             return
         if session_id != s.id:
@@ -490,17 +508,13 @@ class Engine:
             target = self.current_index + (1 if action == "next" else -1)
             if not TITLE <= target < len(self.qfile.questions):
                 raise ActionError("not_allowed")
-            self._end_session("navigate")
+            self.kept[s.question_id] = s  # kept as it is, written when Cleared or at shutdown
+            self.session = None
             self.current_index = target
             if target == TITLE:
                 self.sink.event("back_to_title_page")
             else:
-                self._new_session()
-                if action == "next" and self.current.quick_fire:
-                    self._begin_reading()
-                if self.current.type == "scoreboard":
-                    self._changed()  # so the ranking is fresh when it is written
-                    self._write_scores()
+                self._arrive(action)
         elif action in ("hide_term", "unhide_term"):
             if s.state == "idle" or self.current is None or self.current.type != "text" or not isinstance(term, str) or not term:
                 raise ActionError("not_allowed")
@@ -513,6 +527,24 @@ class Engine:
         else:
             raise ActionError("invalid")
         self._changed()
+
+    def _arrive(self, action: str) -> None:
+        """Arrive at the current question by Next or Previous: bring back its kept round, or start a new one.
+        A stopped round stays as it is. An idle round is a first arrival: Next starts a quick-fire question's
+        reading time; `time_limit: [0, 0]` opens voting either way (no countdown, so nothing surprises)."""
+        q = self.current
+        assert q is not None
+        s = self.kept.pop(q.id, None)
+        if s is None:
+            self._new_session()
+        else:
+            self.session = s
+            self.sink.event("session_returned", session_id=s.id, question_id=q.id)
+        if self.session.state == "idle" and (q.opens_now or (action == "next" and q.quick_fire)):
+            self._begin_reading()
+        if q.type == "scoreboard":
+            self._changed()  # so the ranking is fresh when it is written
+            self._write_scores()
 
     def _begin_reading(self) -> None:
         """Quick-fire: show the question for its reading time; check_deadline() then opens voting.
@@ -895,5 +927,6 @@ class Engine:
             "session_counter": self.session_counter,
             "public_url": self.public_url,
             "session": self.session.to_dict() if self.session else None,
+            "kept": [k.to_dict() for k in sorted(self.kept.values(), key=lambda k: k.id)],
             "players": self.players.to_dict(),
         }

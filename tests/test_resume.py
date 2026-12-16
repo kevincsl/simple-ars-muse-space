@@ -54,6 +54,60 @@ def test_resume_keeps_question_round_votes_key_tokens_and_code(engine):
     assert e.session.id == 3  # numbering continues
 
 
+def test_snapshot_and_resume_keep_kept_rounds(engine):
+    act(engine, "start"); vote(engine, "d1", option=2); act(engine, "stop")
+    act(engine, "next"); act(engine, "start"); vote(engine, "d1", text="coding"); act(engine, "stop")
+    act(engine, "next")  # q3; q1 and q2 kept
+    e, where = restart(engine)
+    assert e.current.id == "q3" and e.session.id == 3
+    assert sorted(e.kept) == ["q1", "q2"]
+    act(e, "prev")
+    assert e.session.id == 2 and e.session.state == "stopped"
+    assert [v.text for v in e.session.votes.values()] == ["coding"]
+    act(e, "prev")
+    assert e.session.id == 1 and [v.option for v in e.session.votes.values()] == [2]
+    act(e, "clear")
+    assert e.session.id == 4  # numbering continues
+
+
+def test_resume_drops_kept_round_that_no_longer_fits(engine):
+    act(engine, "start"); vote(engine, "d1", option=2); act(engine, "stop")  # option C
+    act(engine, "next")
+    e, where = restart(engine, SAMPLE.replace("options: [A, B, C]", "options: [A, B]"))
+    assert e.current.id == "q2" and e.kept == {}
+    assert "1 earlier round" in where
+    act(e, "prev")
+    assert e.session.id == 3 and e.session.state == "idle" and not e.session.votes
+
+
+def test_resume_drops_kept_round_of_a_removed_question(engine):
+    act(engine, "next"); act(engine, "next")  # q3; q1 and q2 kept (never opened)
+    e, _ = restart(engine, SAMPLE.replace("  - id: q2\n    type: text\n    title: Second?\n", ""))
+    assert sorted(e.kept) == ["q1"]
+
+
+def test_resumed_kept_rounds_lose_their_shutdown_rows(tmp_path, qfile):
+    from simple_ars.__main__ import forget_reopened_rows
+    st = RunStorage(tmp_path)
+    e = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=st)
+    e.start(); e.action("next", None)
+    act(e, "start"); vote(e, "d1", option=0); act(e, "stop"); act(e, "next")  # round 1 kept
+    act(e, "start"); vote(e, "d1", text="coding")
+    snap = json.loads((tmp_path / "state.json").read_text(encoding="utf-8"))
+    e.shutdown()  # rounds 2 (live) and 1 (kept) written as "shutdown"
+    st.close()
+    st = RunStorage(tmp_path)
+    e2 = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=st)
+    e2.resume(snap)
+    forget_reopened_rows(st, e2, snap)
+    with open(tmp_path / "sessions.csv", encoding="utf-8-sig", newline="") as f:
+        assert [r[0] for r in csv.reader(f)] == ["session_id"]
+    e2.shutdown()
+    st.close()
+    with open(tmp_path / "sessions.csv", encoding="utf-8-sig", newline="") as f:
+        assert [r[0] for r in csv.reader(f)] == ["session_id", "2", "1"]
+
+
 def test_resume_on_title_page(qfile):
     e0 = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=NullStorage())
     e0.start()

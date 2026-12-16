@@ -1304,3 +1304,114 @@ def test_multi_text_rate_limited_after_10_per_minute(engine_multi_text):
     with pytest.raises(VoteError) as ei:
         _send(e, "d1", "more", "s10")
     assert ei.value.code == "rate_limited"
+
+
+# ---- AI moderation gate and per-answer hiding ------------------------------
+
+LIST_TEXT = SAMPLE.replace("    title: Second?\n", "    title: Second?\n    word_cloud: false\n    multiple: true\n")
+
+
+def _list_engine(sink, text=LIST_TEXT, ai=True):
+    e = make_engine(text, sink)
+    e.ai_available = ai
+    act(e, "next")
+    act(e, "start")
+    return e
+
+
+def _grouping(covered, hidden=None):
+    ids = [f"a{i + 1}" for i in range(covered) if f"a{i + 1}" not in (hidden or {})]
+    return {"covered": covered, "terms": [{"label": "t", "lines": ["t"], "theme": "", "ids": ids}] if ids else [],
+            "themes": [], "hidden": hidden or {}}
+
+
+def test_list_answer_waits_for_grouping(sink):
+    e = _list_engine(sink)
+    vote(e, "d1", text="one", send_id="s1")
+    assert [a["pending"] for a in e.answers(e.session)] == [True]
+    e.set_grouping(e.session, _grouping(1), seconds=1.0)
+    vote(e, "d1", text="two", send_id="s2")
+    assert [a["pending"] for a in e.answers(e.session)] == [False, True]
+
+
+def test_pending_answers_show_after_grouping_gives_up(sink):
+    from simple_ars.grouping import MAX_FAILURES
+
+    e = _list_engine(sink)
+    vote(e, "d1", text="one", send_id="s1")
+    for _ in range(MAX_FAILURES):
+        e.grouping_failed(e.session, "boom")
+    assert e.answers(e.session)[0]["pending"] is False
+
+
+def test_no_ai_shows_at_once(sink):
+    e = _list_engine(sink, ai=False)
+    vote(e, "d1", text="one", send_id="s1")
+    assert e.answers(e.session)[0]["pending"] is False
+
+
+def test_ai_moderation_false_ignores_hidden(sink):
+    e = _list_engine(sink, LIST_TEXT.replace("language: en\n", "language: en\nai_moderation: false\n"))
+    vote(e, "d1", text="one", send_id="s1")
+    assert e.answers(e.session)[0]["pending"] is False  # no AI check to wait for
+    e.set_grouping(e.session, _grouping(1, {"a1": "x"}), seconds=1.0)
+    a = e.answers(e.session)[0]
+    assert a["moderated"] is False and a["hidden"] is False
+    r = e.results(e.session, e.current)
+    assert r["moderated"] == 0 and sum(t["count"] for t in r["terms"]) == 1
+
+
+def test_ai_moderation_on_hides_moderated(sink):
+    e = _list_engine(sink)
+    vote(e, "d1", text="one", send_id="s1")
+    e.set_grouping(e.session, _grouping(1, {"a1": "x"}), seconds=1.0)
+    a = e.answers(e.session)[0]
+    assert a["moderated"] is True and a["hidden"] is True and a["pending"] is False
+
+
+def test_hide_answer_and_unhide(sink):
+    e = _list_engine(sink, ai=False)
+    vote(e, "d1", text="one", send_id="s1")
+    vote(e, "d2", text="two", send_id="s2")
+    act(e, "hide_answer", answer="a2")  # allowed while voting
+    assert [a["hidden"] for a in e.answers(e.session)] == [False, True]
+    assert sink.events[-1]["type"] == "answer_hidden" and sink.events[-1]["answer"] == "a2"
+    assert e.session.to_dict()["hidden_answers"] == ["a2"]
+    from simple_ars.state import Session
+    assert Session.from_dict(e.session.to_dict()).hidden_answers == {"a2"}
+    act(e, "stop")
+    act(e, "unhide_answer", answer="a2")
+    assert [a["hidden"] for a in e.answers(e.session)] == [False, False]
+    assert sink.events[-1]["type"] == "answer_unhidden"
+
+
+def test_hidden_answer_marked_in_answers_csv(sink):
+    e = _list_engine(sink, ai=False)
+    vote(e, "d1", text="one", send_id="s1")
+    act(e, "hide_answer", answer="a1")
+    act(e, "stop")
+    act(e, "clear")
+    assert sink.csv["answers.csv"][0][7] == "yes"
+
+
+def test_hide_answer_unknown_id_not_allowed(sink):
+    e = _list_engine(sink, ai=False)
+    vote(e, "d1", text="one", send_id="s1")
+    for bad in ("a2", "a0", "x1", "", None, 5):
+        with pytest.raises(ActionError) as ei:
+            act(e, "hide_answer", answer=bad)
+        assert ei.value.code == "not_allowed"
+
+
+def test_hide_answer_not_in_idle_or_on_choice(engine):
+    with pytest.raises(ActionError):
+        act(engine, "hide_answer", answer="a1")  # choice question
+    act(engine, "next")
+    with pytest.raises(ActionError):
+        act(engine, "hide_answer", answer="a1")  # idle
+
+
+def test_hidden_answers_not_in_state_json_when_empty(sink):
+    e = _list_engine(sink, ai=False)
+    vote(e, "d1", text="one", send_id="s1")
+    assert "hidden_answers" not in e.session.to_dict()

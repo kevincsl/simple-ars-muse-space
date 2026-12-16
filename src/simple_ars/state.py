@@ -38,7 +38,8 @@ class Sink(Protocol):
     def ai_call(self, record: dict) -> None: ...
 
 
-ACTIONS = ("start", "start_now", "stop", "clear", "next", "prev", "hide_term", "unhide_term")
+ACTIONS = ("start", "start_now", "stop", "clear", "next", "prev", "hide_term", "unhide_term", "hide_answer",
+           "unhide_answer")
 
 
 class ActionError(Exception):
@@ -78,6 +79,7 @@ class Session:
     opens_at: str | None = None  # ISO time voting opens by itself after the reading time (quick-fire questions)
     votes: dict[str, Vote] = field(default_factory=dict)
     hidden_terms: set[str] = field(default_factory=set)
+    hidden_answers: set[str] = field(default_factory=set)  # answer ids ("a3") the presenter hid one by one
     grouping: dict | None = None  # last good AI grouping (grouping.sanitize output), text questions only
     ai_failures: int = 0          # consecutive failed grouping calls; MAX_FAILURES → raw cloud for this session
     sorting: dict | None = None   # AI order of the answers after Stop (sorting.sanitize_sort output), sort_answers only
@@ -87,7 +89,7 @@ class Session:
     sent_ids: dict[str, set[str]] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
-        return {
+        d = {
             "id": self.id,
             "question_id": self.question_id,
             "state": self.state,
@@ -102,6 +104,9 @@ class Session:
             "sorting": self.sorting,
             "sort_failures": self.sort_failures,
         }
+        if self.hidden_answers:  # only when used, so other files' state.json keeps its layout
+            d["hidden_answers"] = sorted(self.hidden_answers, key=lambda a: int(a[1:]))
+        return d
 
     @classmethod
     def from_dict(cls, d: dict) -> Session:
@@ -114,6 +119,7 @@ class Session:
             deadline=d.get("deadline"),
             opens_at=d.get("opens_at"),
             hidden_terms=set(d.get("hidden_terms", [])),
+            hidden_answers=set(d.get("hidden_answers", [])),
             grouping=d.get("grouping"),
             ai_failures=d.get("ai_failures", 0),
             sorting=d.get("sorting"),
@@ -463,7 +469,7 @@ class Engine:
 
     # ---- presenter actions ----------------------------------------------
 
-    def action(self, action: str, session_id: int | None, term: str | None = None) -> None:
+    def action(self, action: str, session_id: int | None, term: str | None = None, answer: str | None = None) -> None:
         s = self.session
         if s is None:
             # Title page: the only move is Next to the first question. It carries session_id null.
@@ -527,6 +533,18 @@ class Engine:
             else:
                 s.hidden_terms.discard(term)
                 self.sink.event("term_unhidden", session_id=s.id, term=term)
+        elif action in ("hide_answer", "unhide_answer"):
+            # One answer in the list, by its id; also while voting, so a bad one can go at once.
+            n = len(self._text_votes(s))
+            if (s.state == "idle" or self.current is None or self.current.type != "text" or not isinstance(answer, str)
+                    or answer not in {f"a{i + 1}" for i in range(n)}):
+                raise ActionError("not_allowed")
+            if action == "hide_answer":
+                s.hidden_answers.add(answer)
+                self.sink.event("answer_hidden", session_id=s.id, answer=answer)
+            else:
+                s.hidden_answers.discard(answer)
+                self.sink.event("answer_unhidden", session_id=s.id, answer=answer)
         else:
             raise ActionError("invalid")
         self._changed()
@@ -859,9 +877,15 @@ class Engine:
     def answers(self, s: Session) -> list[dict]:
         """Text answers, oldest first, with their term/theme and whether they are hidden.
 
-        moderated: hidden by the AI moderation pass; hidden: moderated, or its term was hidden by the presenter.
+        moderated: hidden by the AI moderation pass (never with `ai_moderation: false`); hidden: moderated, its
+        term was hidden by the presenter, or the presenter hid the answer itself. pending: still waiting for the
+        AI check (a grouping pass that covers it); False when there is no check to wait for (moderation off, no
+        AI, or grouping gave up for this round), so nothing gets stuck.
         """
         g = s.grouping
+        moderate = self.qfile.ai_moderation
+        checking = moderate and self.ai_available is True and s.ai_failures < MAX_FAILURES
+        covered = g["covered"] if g else 0
         rank_of = {aid: n + 1 for n, aid in enumerate(s.sorting["order"])} if s.sorting else {}
         picked = s.sorting["picked"] if s.sorting else 0
         term_of: dict[str, tuple[str, str]] = {}
@@ -872,14 +896,15 @@ class Engine:
         out = []
         for i, v in enumerate(self._text_votes(s)):
             aid = f"a{i + 1}"
-            reason = g["hidden"].get(aid) if g else None
+            reason = g["hidden"].get(aid) if g and moderate else None
             term, theme = term_of.get(aid, (raw_term(v.text or ""), ""))
             moderated = reason is not None
             rank = rank_of.get(aid)
             out.append({"id": aid, "device_id": v.device_id, "rank": rank, "picked": rank is not None and rank <= picked,
                         "text": v.text, "at": v.at, "term": "" if moderated else term, "theme": "" if moderated else theme,
                         "moderated": moderated, "reason": reason or "",
-                        "hidden": moderated or term in s.hidden_terms})
+                        "hidden": moderated or term in s.hidden_terms or aid in s.hidden_answers,
+                        "pending": checking and i >= covered})
         return out
 
     def set_grouping(self, s: Session, result: dict, seconds: float) -> None:

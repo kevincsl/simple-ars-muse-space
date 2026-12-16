@@ -497,7 +497,7 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
         async with lock:
             engine.check_deadline()  # an action just after a reading or answering time ended sees the true state
             try:
-                engine.action(str(data.get("action", "")), data.get("session_id"), data.get("term"))
+                engine.action(str(data.get("action", "")), data.get("session_id"), data.get("term"), data.get("answer"))
             except ActionError as e:
                 return _json({"error": e.code}, 400 if e.code == "invalid" else 409)
         return _json({"ok": True})
@@ -512,11 +512,16 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
         q = engine.current
         status = engine.sort_status(s, q) if q is not None else None
         done = status == "done" and s.sorting is not None
-        answers = sorted(engine.answers(s), key=lambda a: (a["rank"] is None, a["rank"] or 0))  # stable
+        answers = engine.answers(s)
+        pending = 0
+        if q is not None and q.type == "text" and not q.word_cloud:
+            answers, pending = list_order(answers)
+        else:
+            answers = sorted(answers, key=lambda a: (a["rank"] is None, a["rank"] or 0))  # stable
         for a in answers:
             device_id = a.pop("device_id", None)
             a["name"] = engine.display(device_id) if engine.named and device_id else ""
-        return _json({"session_id": s.id, "answers": answers,
+        return _json({"session_id": s.id, "answers": answers, "pending": pending,
                       "sort": {"status": status, "brief": s.sorting["brief"] if done else "",
                                "picked": s.sorting["picked"] if done else 0}})
 
@@ -561,6 +566,18 @@ def remote_link_lines(engine: Engine, port: int) -> list[str]:
         return []
     return [f"Presenter Remote: {remote_presenter_url(engine)}",
             f"Presenter Remote QR: http://localhost:{port}/present/qr?key={engine.presenter_key}"]
+
+
+def list_order(answers: list[dict]) -> tuple[list[dict], int]:
+    """The answer list of a `word_cloud: false` question, and how many answers still wait for the AI check.
+
+    Answers waiting for the check are left out. Newest first; when the AI has sorted them, answers that came
+    after the sort stay on top (newest first) and the sorted ones follow in the AI's order.
+    """
+    shown = [a for a in answers if not a["pending"]]
+    newest_first = [a for a in reversed(shown) if a["rank"] is None]
+    ranked = sorted((a for a in shown if a["rank"] is not None), key=lambda a: a["rank"])
+    return newest_first + ranked, len(answers) - len(shown)
 
 
 def title_join_url(engine: Engine) -> str:
@@ -627,6 +644,8 @@ def presenter_payload(engine: Engine, store: PictureStore, pages: PagePictures) 
     if s is not None:
         session = {"id": s.id, "state": s.state, "count": len(s.votes), "hidden_terms": sorted(s.hidden_terms),
                    "ai_failed": s.ai_failures >= MAX_FAILURES, "sort": engine.sort_status(s, q)}
+        if q.type == "text" and not q.word_cloud:  # answers still waiting for the AI check ("3 being checked")
+            session["pending"] = sum(a["pending"] for a in engine.answers(s))
         if not ((q.hide_results or quiz) and s.state == "voting"):  # idle/reading: empty results
             session["results"] = engine.results(s, q)
         if engine.named and s.state == "stopped" and q.type in ("choice", "text"):

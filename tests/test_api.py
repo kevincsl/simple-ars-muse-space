@@ -1460,3 +1460,36 @@ def test_unchecked_list_answer_text_not_in_presenter_state(sink):
     assert "walrus" not in body and "fish" in body
     e.action("stop", e.session.id)
     assert "walrus" not in json.dumps(p.get("/api/presenter/state").json())
+
+
+def test_list_question_payload_for_the_presenter_page(sink):
+    e, app = _list_app(sink, ai=False)
+    _send_list(e, "one", "two")
+    p = presenter(app)
+    st = p.get("/api/presenter/state").json()
+    assert st["question"]["word_cloud"] is False and "multi" not in st["question"]
+    assert st["session"]["hidden_answers"] == []
+    act(app, "hide_answer", answer="a2")
+    assert p.get("/api/presenter/state").json()["session"]["hidden_answers"] == ["a2"]
+
+
+def test_cloud_question_payload_has_no_list_keys(app, engine):
+    act(app, "next")
+    st = presenter(app).get("/api/presenter/state").json()
+    assert "word_cloud" not in st["question"] and "hidden_answers" not in st["session"]
+
+
+def test_presenter_questions_say_which_open_at_once(sink):
+    from conftest import make_engine
+    e = make_engine(LIST_FILE.replace("    multiple: true\n", "    multiple: true\n    time_limit: [0, 0]\n")
+                    + "  - id: t2\n    type: text\n    title: Timed\n    time_limit: [0, 20]\n", sink)
+    qs = presenter(create_app(e)).get("/api/presenter/state").json()["questions"]
+    assert [(x["opens_now"], x["speed_round"], x["quick_fire"]) for x in qs] == [(True, False, True), (False, True, True)]
+
+
+def test_presenter_list_strings():
+    from simple_ars import i18n
+
+    en, zh = i18n.ui_strings("en"), i18n.ui_strings("zh-TW")
+    assert en["checking_n"] == ["{n} being checked"] and zh["checking_n"] == ["{n} 則審核中"]
+    assert en["next_opens_now"] == ["Next: answering opens"] and zh["next_opens_now"] == ["下一題：直接開放作答"]

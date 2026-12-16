@@ -323,3 +323,25 @@ body.fatal #turn { display: none; }
 .overlay-fade .status-items:empty { display: none; }
 /* Formulas (`math: true`, decisions.md Q41): math fonts run small next to the sans text. */
 math { font-size: 1.1em; }
+
+/* Answer list (`word_cloud: false`): fills the cloud's box and scrolls (wheel, touch); a tap hides a row. */
+.count-row .checking { font-size: 15px; font-weight: 600; color: var(--text-secondary); }
+.listbox { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 12px; background: var(--surface-card);
+  border: 1px solid var(--border-hairline); border-radius: var(--radius-lg); padding: 12px 20px; }
+.listbox .ans-head { flex: none; padding: 2px 0 8px; color: var(--blue-400); }
+.listbox .ans-head[hidden] { display: none; }
+.anslist { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.anslist .ans { font-size: 22px; line-height: 1.35; color: var(--text-primary); padding: 10px 0;
+  border-bottom: 1px solid var(--border-hairline); overflow-wrap: anywhere; cursor: pointer; }
+.anslist .ans:hover { background: var(--surface-card-raised); }
+.anslist .ans.new { border-left: 4px solid var(--border-strong); padding-left: 10px; }
+.anslist .ans.picked { font-weight: 700; border-left: 4px solid var(--blue-400); padding-left: 10px; background: var(--surface-card-raised); }
+.anslist .ans-n { display: inline-block; min-width: 2.2em; font-family: var(--font-mono); font-size: 18px; color: var(--text-muted); }
+.anslist .ans.picked .ans-n { color: var(--blue-400); }
+.anslist .ans-name { color: var(--text-muted); font-weight: 600; margin-right: 10px; }
+.anslist .ans-divider { margin-top: 14px; padding-bottom: 6px; border-bottom: 1px solid var(--border-strong);
+  font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); }
+.anslist details { margin-top: 12px; color: var(--text-muted); font-size: 16px; }
+.anslist details .ans { font-size: 17px; color: var(--text-muted); }
+.anslist summary { cursor: pointer; padding: 6px 0; }
+.list-empty { padding: 40px 0; text-align: center; color: var(--text-muted); font-size: 22px; font-weight: 600; }

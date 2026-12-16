@@ -68,6 +68,7 @@ STRINGS: dict[str, tuple[str, str]] = {
     "next": ("Next ▶", "下一題 ▶"),
     "next_quick_fire": ("Next: Quick-fire ▶", "下一題：快問快答 ▶"),
     "next_speed_round": ("Next: Speed round ▶", "下一題：搶答 ▶"),
+    "next_opens_now": ("Next: answering opens", "下一題：直接開放作答"),
     "responses": ("responses", "份回應"),
     "response": ("response", "份回應"),
     "results_after_stop": ("Results will show when voting stops", "停止投票後顯示結果"),
@@ -89,6 +90,7 @@ STRINGS: dict[str, tuple[str, str]] = {
     "hidden_n": ("Hidden", "已隱藏"),
     "grouping": ("Grouping…", "分組中…"),
     "no_answers_yet": ("No answers yet", "還沒有回答"),
+    "checking_n": ("{n} being checked", "{n} 則審核中"),
     "join_scan_or_code": ("Scan to join, or open this address and enter the code", "掃描 QR code 加入，或開啟這個網址並輸入代碼"),
     # presenter: named mode
     "guests_n": ("{n} in the audience", "{n} 位聽眾"),

@@ -209,10 +209,13 @@ function drawCountdown() {
 }
 // Timed questions: a line under the title that the whole room can read. Before Start it says the limit
 // (a quick-fire question says both times); while reading, "Voting starts in" with the big number and a
-// shrinking bar; while voting, "Time left" likewise; after Stop, the limit.
+// shrinking bar; while voting, "Time left" likewise; after Stop, the limit. An answer time of 0 (time_limit
+// null: `[0, 0]` or `[r, 0]`) has no limit to show, so there is no line then (null), except the reading time.
 function timeBox(q, state) {
+  const n = q.time_limit, r = q.read_time;
+  if (!n && !(r && (state === "reading" || state === "idle"))) return null;
   const box = el("div", `timebox ${state}`);
-  if (state === "voting" || state === "reading") {
+  if (state === "reading" || (state === "voting" && n)) {
     refs.timeBox = box;
     refs.reading = state === "reading";
     refs.limitMs = (refs.reading ? q.read_time : q.time_limit) * 1000;
@@ -221,10 +224,10 @@ function timeBox(q, state) {
     refs.timeFill = el("div", "fill");
     bar.append(refs.timeFill);
     box.append(el("span", "lbl", inline(refs.reading ? "voting_starts_in" : "time_left_label")), refs.timer, bar);
-  } else if (state === "idle" && q.read_time === 0) {
-    box.append(el("span", "lbl", inline("speed_round_rule", { a: q.time_limit })));
-  } else if (state === "idle" && q.read_time) {
-    box.append(el("span", "lbl", inline("quick_fire_rule", { r: q.read_time, a: q.time_limit })));
+  } else if (state === "idle" && r === 0) {
+    box.append(el("span", "lbl", inline("speed_round_rule", { a: n })));
+  } else if (state === "idle" && r) {
+    box.append(el("span", "lbl", n ? inline("quick_fire_rule", { r, a: n }) : inline("reading_rule", { r })));
   } else {
     box.append(el("span", "lbl", inline("time_limit_short", { n: q.time_limit })));
   }
@@ -232,10 +235,12 @@ function timeBox(q, state) {
 }
 
 // Next button label: it warns the room when the next question is quick-fire or a speed round (reading time 0),
-// so the host can announce it before anyone sees the question.
+// so the host can announce it before anyone sees the question. `time_limit: [0, 0]` is neither: answering
+// simply opens, with no countdown.
 function nextButton(fn) {
   const nq = S.questions[S.current_index + 1];  // from the title page (index -1) this is the first question
-  const b = stacked(el("button", "btn"), nq && nq.speed_round ? "next_speed_round" : nq && nq.quick_fire ? "next_quick_fire" : "next");
+  const k = !nq ? "next" : nq.opens_now ? "next_opens_now" : nq.speed_round ? "next_speed_round" : nq.quick_fire ? "next_quick_fire" : "next";
+  const b = stacked(el("button", "btn"), k);
   b.type = "button";
   b.onclick = fn;
   return b;
@@ -344,7 +349,7 @@ function render() {
   const k = [q.id, q.type, s && s.id, s && s.state, hideNow, S.public_url, S.current_index,
     S.questions.map((x) => x.type).join(","), q.title, q.subtitle, (q.options || []).join("\u0001"), !!q.title_rich, S.code, S.language,
     q.image && q.image.url, (q.option_images || []).map((p) => p && p.url).join(","),
-    !!S.named, q.answer, !!q.multi, (q.answers || []).join(","), !!(s && s.fastest && s.fastest.length), q.time_limit, q.read_time,
+    !!S.named, q.answer, !!q.multi, q.word_cloud === false, (q.answers || []).join(","), !!(s && s.fastest && s.fastest.length), q.time_limit, q.read_time,
     JSON.stringify(q.text_lines || null), q.page_image && q.page_image.url].join("|");
   if (k !== layoutKey) {
     layoutKey = k;
@@ -457,7 +462,7 @@ function eyebrowNode(q, state) {
   if (num) eb.append(document.createTextNode(inline("question_n_of_m", num)));
   const add = (cls, k) => { eb.append(document.createTextNode(" · ")); eb.append(el("span", cls, inline(k))); };
   if (state === "reading") add("live", "quick_fire");
-  if (state === "voting" && q.read_time === 0) add("live", "speed_round");
+  if (state === "voting" && q.read_time === 0 && q.time_limit) add("live", "speed_round");  // [0, 0] is not one
   if (state === "voting") add("live", "voting");
   if (state === "stopped") add("closed", "voting_closed");
   return eb;
@@ -500,7 +505,8 @@ function build() {
     titleCol.append(row);
   } else if (sub || sa) titleCol.append(sub || sa);
   refs.timer = null;
-  if (q.time_limit) titleCol.append(timeBox(q, state));
+  const tb = timeBox(q, state);
+  if (tb) titleCol.append(tb);
   if (q.image) {
     const row = el("div", "qhead");
     // The box takes the picture's shape, at most 460x200, so a wide strip leaves no empty band below it.
@@ -678,6 +684,7 @@ function update() {
     refs.n.textContent = String(s.count);
     refs.nl.textContent = inline(s.count === 1 ? "response" : "responses");
     if (refs.cloud && s.results && s.results.terms) updateText(s);
+    if (refs.list) updateList(s);
     if (refs.bars && s.results && s.results.counts) {
       const counts = s.results.counts;
       const total = s.count; // voters, not ticks: on a select-all question the percentages add up past 100
@@ -1057,6 +1064,7 @@ function updateScoreboard() {
 
 
 function buildText(res, cnt, state) {
+  if (S.question.word_cloud === false) { buildList(res, cnt); return; }
   const row = el("div", "count-row");
   row.append(cnt);
   refs.grouping = el("span", "grouping", "");
@@ -1326,6 +1334,101 @@ async function loadAnswers() {
     panel.textContent = "";
     panel.append(el("div", "ans", "Couldn't load answers."));
   }
+}
+
+// ---------- text questions with `word_cloud: false`: the answer list ----------
+
+// The box that holds the cloud holds a scrolling list instead (no canvas, no side list). Tapping a row hides
+// it from the projector; hidden rows sit under "Hidden" at the end, where a tap brings them back.
+function buildList(res, cnt) {
+  const row = el("div", "count-row");
+  row.append(cnt);
+  refs.checking = el("span", "checking", "");  // "3 being checked": answers waiting for the AI check
+  refs.grouping = el("span", "grouping", "");  // "Sorting…" while a sort call runs
+  row.append(refs.checking, refs.grouping);
+  res.append(row);
+  const box = el("div", "listbox");
+  refs.listHead = el("div", "eyebrow ans-head");
+  refs.listHead.hidden = true;
+  refs.list = el("div", "anslist");
+  box.append(refs.listHead, refs.list);
+  res.append(box);
+  refs.listSig = null;
+}
+
+// Reload only when something in the list can have changed: answers in, the AI check, a sort, a hide.
+function updateList(s) {
+  const pending = s.pending || 0;
+  refs.checking.textContent = pending > 0 ? inline("checking_n", { n: pending }) : "";
+  refs.grouping.textContent = s.sort_busy ? inline("sorting") : "";
+  const sig = [s.id, s.count, pending, s.sort, !!s.sort_busy, (s.hidden_answers || []).join(",")].join("|");
+  if (sig === refs.listSig) return;
+  refs.listSig = sig;
+  loadList();
+}
+
+async function loadList() {
+  const list = refs.list, sid = S.session.id;
+  const seq = refs.listSeq = (refs.listSeq || 0) + 1;  // only the latest request may fill the list
+  let data;
+  try {
+    const r = await fetch(`/api/presenter/answers?session_id=${sid}`, { headers: { "X-ARS-Key": key }, cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    data = await r.json();
+  } catch {
+    if (seq === refs.listSeq && list === refs.list) refs.listSig = null;  // try again at the next poll
+    return;
+  }
+  if (seq !== refs.listSeq || list !== refs.list) return;
+  fillList(list, data);
+}
+
+// Newest first, or the AI's order with the newest answers since the last sort on top. Whenever a sort exists
+// its brief heads the list, and the sorted rows are numbered with the picked ones first and highlighted.
+function fillList(list, data) {
+  const sort = data.sort || { status: null, brief: "", picked: 0 };
+  const answers = data.answers || [];
+  const shown = answers.filter((a) => !a.hidden), hidden = answers.filter((a) => a.hidden);
+  const sorted = shown.some((a) => a.rank != null);
+  const head = sort.brief || (!sorted && sort.status === "failed" ? inline("sort_failed") : "");
+  refs.listHead.textContent = head;
+  refs.listHead.hidden = !head;
+
+  // Keep the scroll: at the top it stays at the top (new answers come into view); scrolled down, the row
+  // at the top of the box stays where it is while rows are added above it.
+  const anchor = list.scrollTop > 0 ? [...list.querySelectorAll(".ans[data-id]")].find((r) => r.offsetTop + r.offsetHeight > list.scrollTop) : null;
+  const anchorId = anchor && anchor.dataset.id, anchorGap = anchor ? anchor.offsetTop - list.scrollTop : 0;
+  const wasOpen = !!list.querySelector("details[open]"), oldTop = list.scrollTop;
+
+  list.textContent = "";
+  const rowFor = (a, cls, action) => {
+    const row = el("div", cls);
+    row.dataset.id = a.id;
+    if (a.name) row.append(el("span", "ans-name", a.name));
+    row.append(document.createTextNode(a.text));
+    row.onclick = () => act(action, { answer: a.id });
+    return row;
+  };
+  let n = 0;
+  const nPicked = shown.filter((a) => a.picked).length;
+  for (const a of shown) {
+    const ranked = a.rank != null;
+    if (ranked && nPicked && n === nPicked) list.append(el("div", "ans-divider", inline("other_answers")));
+    const row = rowFor(a, ranked ? (a.picked ? "ans picked" : "ans") : sorted ? "ans new" : "ans", "hide_answer");
+    if (ranked) { n++; row.prepend(el("span", "ans-n", String(n))); }
+    list.append(row);
+  }
+  if (hidden.length) {
+    const d = el("details", "ans-hidden");
+    d.open = wasOpen;
+    d.append(el("summary", null, `${inline("hidden_n")} (${hidden.length})`));
+    hidden.forEach((a) => d.append(rowFor(a, "ans", "unhide_answer")));
+    list.append(d);
+  }
+  if (!shown.length && !hidden.length) list.append(el("div", "list-empty", inline("no_answers_yet")));
+
+  const again = anchorId && [...list.querySelectorAll(".ans[data-id]")].find((r) => r.dataset.id === anchorId && r.offsetHeight);
+  list.scrollTop = again ? again.offsetTop - anchorGap : oldTop;  // the anchor row was hidden: same place
 }
 
 loop();

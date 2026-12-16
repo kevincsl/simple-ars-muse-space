@@ -608,7 +608,7 @@ def presenter_payload(engine: Engine, store: PictureStore, pages: PagePictures) 
         "language": qf.language,
         "ui": ui_strings(qf.language),
         "questions": [{"id": x.id, "title": x.title, "type": x.type, "quick_fire": x.quick_fire,
-                       "speed_round": x.speed_round} for x in qf.questions],
+                       "speed_round": x.speed_round, "opens_now": x.opens_now} for x in qf.questions],
         "code": code,  # the session code, shown on every screen
         "qr": qr,      # the one QR code, shown on every screen
         "current_index": engine.current_index,
@@ -648,6 +648,7 @@ def presenter_payload(engine: Engine, store: PictureStore, pages: PagePictures) 
         if q.type == "text" and not q.word_cloud:  # answers still waiting for the AI check ("3 being checked")
             session["pending"] = sum(a["pending"] for a in engine.answers(s))
             session["sort_busy"] = engine.sort_busy  # a sort call runs now (lists sort while people answer)
+            session["hidden_answers"] = sorted(s.hidden_answers, key=lambda a: int(a[1:]))  # the list reloads on a change
         if not ((q.hide_results or quiz) and s.state == "voting"):  # idle/reading: empty results
             session["results"] = engine.results(s, q, shown_only=q.type == "text" and not q.word_cloud)
         if engine.named and s.state == "stopped" and q.type in ("choice", "text"):
@@ -676,6 +677,7 @@ def presenter_payload(engine: Engine, store: PictureStore, pages: PagePictures) 
             "read_time": q.read_time,
             "read_left_ms": engine.read_left_ms(),
             **({"multi": True} if q.multi and q.type == "choice" else {}),
+            **({"word_cloud": False} if q.type == "text" and not q.word_cloud else {}),  # the answer list instead
             **(({"answers": list(q.answers)} if q.multi else {"answer": q.answer})
                if quiz and s is not None and s.state == "stopped" else {}),
         }))),

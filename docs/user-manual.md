@@ -550,7 +550,7 @@ Each run has its own folder, `runs/<date-time>/`:
 
 | File | Contents |
 |---|---|
-| `sessions.csv` | One row per round, in round order, written when the round is cleared or the run ends: question, start and stop time, total, results. Opens in Excel, Chinese included. |
+| `sessions.csv` | One row per round, written when you clear it, move to another item or stop the run: question, start and stop time, total, results. Opens in Excel, Chinese included. |
 | `answers.csv` | Every answer, choice and text, with its grouped word, theme, whether it was hidden, and its `rank` when the question has `sort_answers`. The last columns are `name` (blank in anonymous runs), `seconds` (time from Start Vote to the answer), `option` (the option number of a choice question) and `correct` (`yes` or `no` for a question with an `answer:`, otherwise blank). |
 | `names.csv` | Named runs: one row per name typed (`device_id`, `guest_number`, `name`, `check`, `reason`, `set_at`, `current`). |
 | `scores.csv` | Named runs with a scoreboard: `place`, `name`, `device_id`, `points`, `answered`, `correct`, `total_seconds`. Written when a scoreboard is shown and when the run ends. |

@@ -571,7 +571,7 @@ questions:
 
 | 檔案 | 內容 |
 |---|---|
-| `sessions.csv` | 每一輪一列，依各輪的順序，在清除那一輪或結束執行時寫入：題目、開始和停止時間、總數、結果。可以用 Excel 開啟，中文也沒問題。 |
+| `sessions.csv` | 每一輪一列，在清除那一輪、換到其他項目或結束執行時寫入：題目、開始和停止時間、總數、結果。可以用 Excel 開啟，中文也沒問題。 |
 | `answers.csv` | 每一則回答（選擇和文字），包括分組後的詞、主題、是否被隱藏，以及題目有 `sort_answers` 時的 `rank`。最後幾欄是 `name`（匿名執行時留白）、`seconds`（從按「開始投票」到作答的時間）、`option`（選擇題的選項編號）和 `correct`（有 `answer:` 的題目是 `yes` 或 `no`，其他留白）。 |
 | `names.csv` | 具名執行：每個輸入過的名字一列（`device_id`、`guest_number`、`name`、`check`、`reason`、`set_at`、`current`）。 |
 | `scores.csv` | 有排行榜的具名執行：`place`、`name`、`device_id`、`points`、`answered`、`correct`、`total_seconds`。顯示排行榜時和執行結束時寫入。 |

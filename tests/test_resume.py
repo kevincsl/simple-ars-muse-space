@@ -95,7 +95,7 @@ def test_resume_skips_a_kept_round_of_the_current_question_silently(engine):
     assert "no longer fit" not in where
 
 
-def test_resumed_kept_rounds_lose_their_shutdown_rows(tmp_path, qfile):
+def test_resume_keeps_the_rows_of_kept_rounds(tmp_path, qfile):
     from simple_ars.__main__ import forget_reopened_rows
     st = RunStorage(tmp_path)
     e = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=st)
@@ -103,20 +103,36 @@ def test_resumed_kept_rounds_lose_their_shutdown_rows(tmp_path, qfile):
     act(e, "start"); vote(e, "d1", option=0); act(e, "stop"); act(e, "next")  # round 1 kept
     act(e, "start"); vote(e, "d1", text="coding")
     snap = json.loads((tmp_path / "state.json").read_text(encoding="utf-8"))
-    e.shutdown()  # rounds 2 (live) and 1 (kept) written as "shutdown"
+    e.shutdown()  # round 2 (live) written as "shutdown"; round 1 was written on leaving
     st.close()
     st = RunStorage(tmp_path)
     e2 = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=st)
     e2.resume(snap)
     forget_reopened_rows(st, e2, snap)
     with open(tmp_path / "sessions.csv", encoding="utf-8-sig", newline="") as f:
-        assert [r[0] for r in csv.reader(f)] == ["session_id"]
+        assert [r[0] for r in csv.reader(f)] == ["session_id", "1"]  # the kept round keeps its row
+    act(e2, "stop")
+    act(e2, "prev")  # round 1 live again: its rows go; round 2 written on leaving
+    act(e2, "next")  # round 1 written again, round 2 live again
     e2.shutdown()
     st.close()
     with open(tmp_path / "sessions.csv", encoding="utf-8-sig", newline="") as f:
-        assert [r[0] for r in csv.reader(f)] == ["session_id", "1", "2"]  # in round order
+        assert sorted(r[0] for r in list(csv.reader(f))[1:]) == ["1", "2"]  # each round once
     with open(tmp_path / "answers.csv", encoding="utf-8-sig", newline="") as f:
-        assert [r[0] for r in csv.reader(f)] == ["session_id", "1", "2"]
+        assert sorted(r[0] for r in list(csv.reader(f))[1:]) == ["1", "2"]
+
+
+def test_crash_after_moving_on_keeps_the_round_for_the_report(tmp_path, qfile):
+    from simple_ars.report import load_run
+    st = RunStorage(tmp_path)
+    e = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=st)
+    e.start(); e.action("next", None)
+    act(e, "start"); vote(e, "d1", option=0); act(e, "stop"); act(e, "next")
+    st.close()  # crash: no shutdown
+    with open(tmp_path / "sessions.csv", encoding="utf-8-sig", newline="") as f:
+        assert [r[0] for r in csv.reader(f)] == ["session_id", "1"]
+    run = load_run(tmp_path)
+    assert [r.session_id for r in run.rounds] == [1]
 
 
 def test_resume_on_title_page(qfile):

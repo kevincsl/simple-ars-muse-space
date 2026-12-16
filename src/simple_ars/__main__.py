@@ -334,12 +334,10 @@ def quick_tunnel_new_run_note(runs_dir: str, question_file: str) -> None:
 
 
 def forget_reopened_rows(storage, engine, snap: dict) -> None:
-    """Ctrl-C wrote the live round and the kept rounds as "shutdown"; the ones a resume brought back are open
-    again and get their real rows when they end."""
+    """Ctrl-C wrote the live round as "shutdown"; if the resume brought it back, it is open again and gets its
+    real rows when it ends. Kept rounds keep the rows written when the presenter left them."""
     if engine.session is not None and engine.session.id == (snap.get("session") or {}).get("id"):
         storage.forget_session_rows(engine.session.id)
-    for s in engine.kept.values():
-        storage.forget_session_rows(s.id)
 
 
 def offer_resume(runs_dir: str, question_file: str, ask=input, now: float | None = None) -> Path | None:

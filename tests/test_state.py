@@ -88,8 +88,9 @@ def test_prev_then_next_brings_back_the_stopped_round(engine, sink):
     assert engine.session.id == 1 and engine.session.state == "stopped"
     assert [v.option for v in engine.session.votes.values()] == [1]
     assert sink.events[-1] == {"type": "session_returned", "session_id": 1, "question_id": "q1"}
-    assert "sessions.csv" not in sink.csv  # leaving writes nothing
-    assert not [x for x in sink.events if x["type"] == "session_ended"]
+    ended = [(x["session_id"], x["reason"]) for x in sink.events if x["type"] == "session_ended"]
+    assert ended == [(1, "navigate"), (2, "navigate")]  # written on leaving (q2's round never opened: no row) ...
+    assert sink.csv["sessions.csv"] == [] and sink.csv["answers.csv"] == []  # ... and taken out again on return
     act(engine, "next")
     assert engine.session.id == q2_round and engine.session.state == "idle"
     assert sink.snapshot["session"]["id"] == q2_round
@@ -167,18 +168,36 @@ def test_next_onto_a_kept_idle_quick_fire_round_reads(engine_quick):
     assert e.session.id == sid and e.session.state == "reading" and e.read_left_ms() == 10000
 
 
-def test_shutdown_writes_every_kept_round_once(engine, sink):
+def test_every_round_is_written_exactly_once(engine, sink):
     act(engine, "start"); vote(engine, "d1", option=0); act(engine, "stop")
     act(engine, "next"); act(engine, "start"); vote(engine, "d1", text="hi"); act(engine, "stop")
     act(engine, "next"); act(engine, "start"); act(engine, "stop")
-    act(engine, "prev")  # back on q2 (live); q1 and q3 kept
+    act(engine, "prev")  # back on q2 (live, its rows taken out again); q1 and q3 kept with their rows
+    assert sorted(r[0] for r in sink.csv["sessions.csv"]) == [1, 3]
     engine.shutdown()
-    assert [r[0] for r in sink.csv["sessions.csv"]] == [1, 2, 3]
-    assert [r[0] for r in sink.csv["answers.csv"]] == [1, 2]
-    ended = [x for x in sink.events if x["type"] == "session_ended"]
-    assert [(x["session_id"], x["reason"]) for x in ended] == [(1, "shutdown"), (2, "shutdown"), (3, "shutdown")]
+    assert sorted(r[0] for r in sink.csv["sessions.csv"]) == [1, 2, 3]
+    assert sorted(r[0] for r in sink.csv["answers.csv"]) == [1, 2]
+    assert [r[6] for r in sorted(sink.csv["sessions.csv"])] == ["navigate", "shutdown", "navigate"]
     engine.shutdown()  # a second call writes nothing again
     assert len(sink.csv["sessions.csv"]) == 3
+
+
+def test_return_then_clear_writes_each_round_once(engine, sink):
+    act(engine, "start"); vote(engine, "d1", option=0); act(engine, "stop")
+    act(engine, "next"); act(engine, "prev"); act(engine, "next"); act(engine, "prev")
+    act(engine, "clear")
+    act(engine, "start"); vote(engine, "d1", option=1); act(engine, "stop")
+    engine.shutdown()
+    assert [(r[0], r[6]) for r in sink.csv["sessions.csv"]] == [(1, "clear"), (3, "shutdown")]
+    assert [r[0] for r in sink.csv["answers.csv"]] == [1, 3]
+
+
+def test_moving_past_a_round_writes_its_rows_at_once(engine, sink):
+    """A crash (no shutdown) after Stop and Next must not lose the round."""
+    act(engine, "start"); vote(engine, "d1", option=2); act(engine, "stop")
+    act(engine, "next")
+    assert [(r[0], r[6]) for r in sink.csv["sessions.csv"]] == [(1, "navigate")]
+    assert [r[0] for r in sink.csv["answers.csv"]] == [1]
 
 
 def test_one_vote_per_device_per_session(engine):
@@ -271,12 +290,10 @@ def test_events_and_state_written(engine, sink):
     act(engine, "next")
     types = [e["type"] for e in sink.events]
     assert types == ["run_started", "left_title_page", "session_started", "voting_started", "vote", "voting_stopped",
-                     "round_recorded", "session_started"]
+                     "round_recorded", "session_ended", "session_started"]
+    assert sink.events[7]["reason"] == "navigate" and sink.events[7]["results"] == {"counts": [1, 0, 0]}
     assert sink.snapshot["current_question_id"] == "q2"
-    assert sink.snapshot["kept"][0]["id"] == 1  # q1's round is kept, not ended
-    engine.shutdown()
-    ended = [e for e in sink.events if e["type"] == "session_ended" and e["session_id"] == 1]
-    assert len(ended) == 1 and ended[0]["reason"] == "shutdown" and ended[0]["results"] == {"counts": [1, 0, 0]}
+    assert sink.snapshot["kept"][0]["id"] == 1  # q1's round is kept, and its rows are already written
     row = sink.csv["sessions.csv"][0]
     assert row[1] == "q1" and row[7] == 1 and "A: 1" in row[8]
 

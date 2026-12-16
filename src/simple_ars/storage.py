@@ -61,8 +61,9 @@ class RunStorage:
         os.replace(tmp, path)
 
     def forget_session_rows(self, session_id: int) -> None:
-        """Drop one round's rows from sessions.csv and answers.csv. Used when a resumed run reopens a round
-        that Ctrl-C had closed with reason "shutdown": it gets its real row when it ends again."""
+        """Drop one round's rows from sessions.csv and answers.csv. Used when a round that already has rows is
+        live again: the presenter came back to its question, or a resumed run reopens the round Ctrl-C had closed
+        with reason "shutdown". It gets its real rows when it ends again."""
         for name in ("sessions.csv", "answers.csv"):
             path = self.dir / name
             if not path.exists():
@@ -125,6 +126,11 @@ class NullStorage:
 
     def write_csv(self, name: str, header: list[str], rows: list[list[Any]]) -> None:
         self.files[name] = [header, *rows]
+
+    def forget_session_rows(self, session_id: int) -> None:
+        for name in ("sessions.csv", "answers.csv"):
+            if name in self.csv:
+                self.csv[name] = [r for r in self.csv[name] if r[0] != session_id]
 
     def close(self) -> None:
         pass

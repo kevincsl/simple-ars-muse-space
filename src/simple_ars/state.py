@@ -35,6 +35,7 @@ class Sink(Protocol):
     def save_state(self, snapshot: dict) -> None: ...
     def append_csv(self, name: str, header: list[str], rows: list[list[Any]]) -> None: ...
     def write_csv(self, name: str, header: list[str], rows: list[list[Any]]) -> None: ...
+    def forget_session_rows(self, session_id: int) -> None: ...
     def ai_call(self, record: dict) -> None: ...
 
 
@@ -365,7 +366,7 @@ class Engine:
         self.session = None
 
     def _end_round(self, s: Session, reason: str) -> None:
-        """Log a round as over and write its CSV rows (Clear, or shutdown for the live and kept rounds)."""
+        """Log a round as over and write its CSV rows (Clear, leaving its question, or shutdown for the live round)."""
         i = self.qfile.index_of(s.question_id)
         q = self.qfile.questions[i] if i is not None else None
         summary = self.results(s, q) if q else {}
@@ -457,11 +458,10 @@ class Engine:
         self.bump()
 
     def shutdown(self) -> None:
-        """Log the live round and every kept round as ended, in round order. state.json is left as it was, so a restart
-        can resume them."""
-        rounds = [*self.kept.values(), *([self.session] if self.session is not None else [])]
-        for s in sorted(rounds, key=lambda k: k.id):
-            self._end_round(s, "shutdown")
+        """Log the live round as ended. Kept rounds already got their rows when the presenter left them.
+        state.json is left as it was, so a restart can resume them all."""
+        if self.session is not None:
+            self._end_round(self.session, "shutdown")
         self.session = None
         self.kept = {}
         if self.named:
@@ -519,7 +519,10 @@ class Engine:
             target = self.current_index + (1 if action == "next" else -1)
             if not TITLE <= target < len(self.qfile.questions):
                 raise ActionError("not_allowed")
-            self.kept[s.question_id] = s  # kept as it is, written when Cleared or at shutdown
+            # Written now, so a crash loses no round the presenter has moved past; kept as it is, and its rows are
+            # taken out again if the presenter comes back to it.
+            self._end_round(s, "navigate")
+            self.kept[s.question_id] = s
             self.session = None
             self.current_index = target
             if target == TITLE:
@@ -562,6 +565,7 @@ class Engine:
             self._new_session()
         else:
             self.session = s
+            self.sink.forget_session_rows(s.id)  # live again: it gets its rows when it ends again
             self.sink.event("session_returned", session_id=s.id, question_id=q.id)
         if self.session.state == "idle" and (q.opens_now or (action == "next" and q.quick_fire)):
             self._begin_reading()

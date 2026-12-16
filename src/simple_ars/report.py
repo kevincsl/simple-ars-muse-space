@@ -309,7 +309,8 @@ def load_run(run_dir: str | Path) -> Run:
     rounds: list[Round] = []
     asked: collections.Counter = collections.Counter()
     nth: dict[int, int] = {}  # session_id -> which time its question was asked
-    for row in _read_csv(d / "sessions.csv"):
+    # Rows are written when a round ends, which is not always round order (kept rounds): read them in round order.
+    for row in sorted(_read_csv(d / "sessions.csv"), key=lambda r: int(r["session_id"])):
         sid = int(row["session_id"])
         qid = row["question_id"]
         idx, q = qs.get(qid, (None, None))

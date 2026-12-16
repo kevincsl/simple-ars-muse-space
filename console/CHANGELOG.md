@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- Windows: the first start no longer fails with "invalid peer certificate: UnknownIssuer" on networks that inspect HTTPS (some schools, offices and antivirus programs). The start file now trusts the Windows certificate store.
+
 ## 1.3.2 (2026-12-16)
 
 Comes with simple-ars core 1.8.3 (the previous console release had 1.8.2).

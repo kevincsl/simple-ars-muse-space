@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 1.3.1 (2026-12-16)
+
+### New
+- The Quick start now explains how to remove the console completely, on Mac and Windows. The steps tell you which data folder to delete.
+
+### Fixed
+- The console page now declares its language from the start. Browsers set to Chinese no longer offer to translate it.
+
+<details>
+<summary>All commits (3)</summary>
+
+- Quick start explains how to remove the console completely, on Mac and Windows (a3c2423)
+- Quick start: the removal steps just name the data folder to delete (371d35c)
+- Console: the page declares its language from the start, so browsers set to Chinese no longer offer to translate it (79f68ef)
+
+</details>
+
 ## 1.3.0 (2026-12-15)
 
 ### New

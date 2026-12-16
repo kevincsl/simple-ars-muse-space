@@ -2,8 +2,18 @@
 
 ## Unreleased
 
+## 1.3.3 (2026-12-16)
+
 ### Fixed
 - Windows: the first start no longer fails with "invalid peer certificate: UnknownIssuer" on networks that inspect HTTPS (some schools, offices and antivirus programs). The start file now trusts the Windows certificate store.
+
+<details>
+<summary>All commits (2)</summary>
+
+- Console Windows launcher: trust the Windows certificate store, so installs work on networks that inspect HTTPS (c70016e)
+- Console changelog: note the Windows certificate fix for the next release (1a49177)
+
+</details>
 
 ## 1.3.2 (2026-12-16)
 

@@ -268,6 +268,43 @@ function setButtonsDisabled(d) {
   document.querySelectorAll(".foot .btn, .phone-col .btn").forEach((b) => (b.disabled = d));
 }
 
+// Keyboard and clicker keys: the same actions as the footer buttons, and only those the footer offers.
+// Arrows or Page Up/Down move between items, Enter starts or stops, Up/Down scroll the open answer list.
+// While an action is in flight (act waits for the new state from the server) every key is ignored.
+function keyAction(code) {
+  if (!S) return null;
+  const q = S.question, s = S.session;
+  const last = S.current_index >= S.questions.length - 1;
+  if (!q) return code === "next" ? "next" : null;  // title page: only forward
+  if (q.type === "page" || q.type === "scoreboard") {
+    return code === "next" ? (last ? null : "next") : code === "prev" ? "prev" : null;
+  }
+  const state = s ? s.state : "idle";
+  if (code === "next") return (state === "idle" || state === "stopped") && !last ? "next" : null;
+  if (code === "prev") return state === "idle" || state === "stopped" ? "prev" : null;
+  if (code === "enter") return state === "idle" ? "start" : state === "voting" ? "stop" : state === "reading" ? "start_now" : null;
+  return null;
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || inFlight) return;
+  const code = { ArrowRight: "next", PageDown: "next", ArrowLeft: "prev", PageUp: "prev", Enter: "enter" }[e.key];
+  if (code) {
+    const action = keyAction(code);
+    if (!action) return;
+    e.preventDefault();
+    act(action);
+    return;
+  }
+  if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+    const box = refs && ((refs.answers && !refs.answers.hidden && refs.answers) || refs.list);
+    if (!box || box.scrollHeight <= box.clientHeight) return;
+    const row = box.querySelector(".ans");
+    e.preventDefault();
+    box.scrollTop += (e.key === "ArrowDown" ? 1 : -1) * (row ? row.offsetHeight : 40);
+  }
+});
+
 function loop() {
   const run = () => poll().finally(() => setTimeout(run, 1000));
   run();

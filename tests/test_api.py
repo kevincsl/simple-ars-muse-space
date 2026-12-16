@@ -1492,4 +1492,4 @@ def test_presenter_list_strings():
 
     en, zh = i18n.ui_strings("en"), i18n.ui_strings("zh-TW")
     assert en["checking_n"] == ["{n} being checked"] and zh["checking_n"] == ["{n} 則審核中"]
-    assert en["next_opens_now"] == ["Next: answering opens"] and zh["next_opens_now"] == ["下一題：直接開放作答"]
+    assert en["next_opens_now"] == ["Next: answering opens ▶"] and zh["next_opens_now"] == ["下一題：直接開放作答 ▶"]

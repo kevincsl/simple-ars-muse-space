@@ -68,7 +68,7 @@ STRINGS: dict[str, tuple[str, str]] = {
     "next": ("Next ▶", "下一題 ▶"),
     "next_quick_fire": ("Next: Quick-fire ▶", "下一題：快問快答 ▶"),
     "next_speed_round": ("Next: Speed round ▶", "下一題：搶答 ▶"),
-    "next_opens_now": ("Next: answering opens", "下一題：直接開放作答"),
+    "next_opens_now": ("Next: answering opens ▶", "下一題：直接開放作答 ▶"),
     "responses": ("responses", "份回應"),
     "response": ("response", "份回應"),
     "results_after_stop": ("Results will show when voting stops", "停止投票後顯示結果"),

@@ -75,6 +75,7 @@ def start_server(qpath: Path, port: int, runs: Path) -> tuple[subprocess.Popen, 
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env,
         cwd=str(qpath.parent))
     deadline = time.monotonic() + 30
+    assert proc.stdout is not None
     for line in proc.stdout:
         if line.startswith("READY_JSON "):
             return proc, json.loads(line.split(" ", 1)[1])
@@ -152,8 +153,8 @@ async def main() -> int:
 
             # Title page: the Next button says what will happen, and it is not called quick-fire or a speed round.
             await wait_until(pres, "() => document.querySelectorAll('#stage .foot .btn').length > 0")
-            label = await pres.locator("#stage .foot .btn").last.text_content()
-            check("title page Next says 'Next: answering opens'", "Next: answering opens" in label, label)
+            label = await pres.locator("#stage .foot .btn").last.text_content() or ""
+            check("title page Next says 'Next: answering opens ▶'", "Next: answering opens ▶" in label, label)
 
             await press("Next")
             ok = await wait_until(pres, "() => !!document.querySelector('#stage .anslist')")
@@ -181,6 +182,7 @@ async def main() -> int:
             await pres.screenshot(path=str(shots[-1]))
 
             box = await pres.locator("#stage .anslist").bounding_box()
+            assert box is not None
             await pres.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
             await pres.mouse.wheel(0, 400)
             ok = await wait_until(pres, "() => document.querySelector('#stage .anslist').scrollTop > 100")
@@ -266,7 +268,7 @@ async def main() -> int:
             await asyncio.sleep(1.0)  # the page's clock lagged while the other page was in front: let its button guard pass
 
             # `time_limit: [3, 0]`: the reading countdown as quick-fire, then voting with no countdown.
-            label = await pres.locator("#stage .foot .btn", has_text="Next").first.text_content()
+            label = await pres.locator("#stage .foot .btn", has_text="Next").first.text_content() or ""
             check("Next onto [3, 0] says Quick-fire", "Quick-fire" in label, label)
             await press("Next")
             await asyncio.sleep(0.5)

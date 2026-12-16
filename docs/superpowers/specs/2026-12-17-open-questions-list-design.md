@@ -87,6 +87,21 @@ an accidental Previous/Next.
    - The live sort (goal 4) orders only answers that can be shown; how the one AI call slot is shared between
      grouping and the 20 s sort is the builder's call, as long as moderation of new answers is not starved.
 
+7. **Keyboard and clicker control on the presenter page** (Samson, 2026-12-17; reverses Q17 "No keyboard or
+   clicker shortcuts", which was decided before any real talk):
+   - → and PageDown: Next. ← and PageUp: Previous (most presentation clickers send PageDown/PageUp, some ←/→).
+   - Enter: Start Vote when idle, Stop Vote while voting, Start now while a quick-fire question is being read.
+   - ↑ / ↓: scroll the answer list (goal 2) and the [Show answers] list.
+   - Clear has no key.
+   - Guards against accidental input: keys held down (auto-repeat, `event.repeat`) are ignored; after a key sends
+     an action, no further action key is taken until the presenter page has the new state from the server (so a
+     double Enter can't Start then Stop); keys with a modifier (Ctrl/Cmd/Alt) are left to the browser. The server
+     rules stay the only real gate (e.g. ←/→ while voting do nothing, as the buttons do).
+   - The keys send the same actions as the buttons; nothing new on the server.
+   - Explained in both user manuals (`docs/user-manual.md`, `docs/user-manual.zh-TW.md`), with a line about
+     clickers; also on the website if it lists presenter controls (builder checks).
+   - Also update `docs/product-plan.md` (non-goals and "Accidental taps" row) and Q17 in decisions.md.
+
 ## Non-goals
 
 - More than one open vote at a time, or switching questions while a vote is open (Samson: meaningless).

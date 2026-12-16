@@ -334,6 +334,8 @@ math { font-size: 1.1em; }
 .anslist .ans { font-size: 22px; line-height: 1.35; color: var(--text-primary); padding: 10px 0;
   border-bottom: 1px solid var(--border-hairline); overflow-wrap: anywhere; cursor: pointer; }
 .anslist .ans:hover { background: var(--surface-card-raised); }
+.anslist .ans.locked { cursor: default; }
+.anslist .ans.locked:hover { background: none; }
 .anslist .ans.new { border-left: 4px solid var(--border-strong); padding-left: 10px; }
 .anslist .ans.picked { font-weight: 700; border-left: 4px solid var(--blue-400); padding-left: 10px; background: var(--surface-card-raised); }
 .anslist .ans-n { display: inline-block; min-width: 2.2em; font-family: var(--font-mono); font-size: 18px; color: var(--text-muted); }

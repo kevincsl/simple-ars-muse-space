@@ -1448,7 +1448,7 @@ function fillList(list, data) {
     row.dataset.id = a.id;
     if (a.name) row.append(el("span", "ans-name", a.name));
     row.append(document.createTextNode(a.text));
-    row.onclick = () => act(action, { answer: a.id });
+    if (action) row.onclick = () => act(action, { answer: a.id });
     return row;
   };
   let n = 0;
@@ -1464,7 +1464,8 @@ function fillList(list, data) {
     const d = el("details", "ans-hidden");
     d.open = wasOpen;
     d.append(el("summary", null, `${inline("hidden_n")} (${hidden.length})`));
-    hidden.forEach((a) => d.append(rowFor(a, "ans", "unhide_answer")));
+    // An answer the AI check hid stays hidden: only the presenter's own hides can be undone.
+    hidden.forEach((a) => d.append(a.moderated ? rowFor(a, "ans locked", null) : rowFor(a, "ans", "unhide_answer")));
     list.append(d);
   }
   if (!shown.length && !hidden.length) list.append(el("div", "list-empty", inline("no_answers_yet")));

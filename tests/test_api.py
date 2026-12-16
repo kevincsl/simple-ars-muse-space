@@ -1444,8 +1444,16 @@ def test_hide_answer_through_api(sink):
     r = act(app, "hide_answer", answer="a1")
     assert r.status_code == 200
     r = presenter(app).get(f"/api/presenter/answers?session_id={e.session.id}").json()
-    assert r["answers"][0]["hidden"] is True
+    assert r["answers"][0]["hidden"] is True and r["answers"][0]["moderated"] is False
     assert act(app, "hide_answer", answer="a9").status_code == 409
+
+
+def test_presenter_answers_say_which_the_ai_hid(sink):
+    e, app = _list_app(sink)
+    _send_list(e, "one")
+    e.set_grouping(e.session, {"covered": 1, "terms": [], "themes": [], "hidden": {"a1": "rude"}}, seconds=1.0)
+    a = presenter(app).get(f"/api/presenter/answers?session_id={e.session.id}").json()["answers"][0]
+    assert a["hidden"] is True and a["moderated"] is True  # the page gives this row no tap
 
 
 def test_unchecked_list_answer_text_not_in_presenter_state(sink):

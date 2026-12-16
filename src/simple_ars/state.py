@@ -539,9 +539,11 @@ class Engine:
                 s.hidden_terms.discard(term)
                 self.sink.event("term_unhidden", session_id=s.id, term=term)
         elif action in ("hide_answer", "unhide_answer"):
-            # One answer in the list, by its id; also while voting, so a bad one can go at once.
+            # One answer in the list, by its id; also while voting, so a bad one can go at once. Only on an answer
+            # list: a word cloud hides terms instead.
             n = len(self._text_votes(s))
-            if (s.state == "idle" or self.current is None or self.current.type != "text" or not isinstance(answer, str)
+            if (s.state == "idle" or self.current is None or self.current.type != "text" or self.current.word_cloud
+                    or not isinstance(answer, str)
                     or answer not in {f"a{i + 1}" for i in range(n)}):
                 raise ActionError("not_allowed")
             if action == "hide_answer":

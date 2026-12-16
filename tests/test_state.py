@@ -1428,6 +1428,16 @@ def test_hide_answer_not_in_idle_or_on_choice(engine):
         act(engine, "hide_answer", answer="a1")  # idle
 
 
+def test_hide_answer_not_on_a_word_cloud_question(engine):
+    act(engine, "next")  # q2: a text question with a word cloud
+    act(engine, "start")
+    vote(engine, "d1", text="hi")
+    for action in ("hide_answer", "unhide_answer"):
+        with pytest.raises(ActionError) as ei:
+            act(engine, action, answer="a1")
+        assert ei.value.code == "not_allowed"
+
+
 def test_hidden_answers_not_in_state_json_when_empty(sink):
     e = _list_engine(sink, ai=False)
     vote(e, "d1", text="one", send_id="s1")

@@ -86,6 +86,15 @@ def test_resume_drops_kept_round_of_a_removed_question(engine):
     assert sorted(e.kept) == ["q1"]
 
 
+def test_resume_skips_a_kept_round_of_the_current_question_silently(engine):
+    act(engine, "next")  # q2; q1 kept
+    snap = engine.sink.snapshot
+    snap["kept"].append({"id": 9, "question_id": "q2", "state": "idle"})  # cannot happen; ignored
+    e, where = restart(engine)
+    assert sorted(e.kept) == ["q1"] and e.session.id == 2
+    assert "no longer fit" not in where
+
+
 def test_resumed_kept_rounds_lose_their_shutdown_rows(tmp_path, qfile):
     from simple_ars.__main__ import forget_reopened_rows
     st = RunStorage(tmp_path)
@@ -105,7 +114,9 @@ def test_resumed_kept_rounds_lose_their_shutdown_rows(tmp_path, qfile):
     e2.shutdown()
     st.close()
     with open(tmp_path / "sessions.csv", encoding="utf-8-sig", newline="") as f:
-        assert [r[0] for r in csv.reader(f)] == ["session_id", "2", "1"]
+        assert [r[0] for r in csv.reader(f)] == ["session_id", "1", "2"]  # in round order
+    with open(tmp_path / "answers.csv", encoding="utf-8-sig", newline="") as f:
+        assert [r[0] for r in csv.reader(f)] == ["session_id", "1", "2"]
 
 
 def test_resume_on_title_page(qfile):

@@ -293,7 +293,9 @@ class Engine:
         for d in snap.get("kept") or []:
             k = Session.from_dict(d)
             j = self.qfile.index_of(k.question_id)
-            if j is None or j == i or not self._votes_fit(k, self.qfile.questions[j]):
+            if j is not None and j == i:
+                continue  # the current question's round is the live one, never a kept one
+            if j is None or not self._votes_fit(k, self.qfile.questions[j]):
                 dropped += 1
             else:
                 self.kept[k.question_id] = k
@@ -447,11 +449,12 @@ class Engine:
         self.bump()
 
     def shutdown(self) -> None:
-        """Log the live round and then every kept round as ended. state.json is left as it was, so a restart
+        """Log the live round and every kept round as ended, in round order. state.json is left as it was, so a restart
         can resume them."""
-        self._end_session("shutdown")
-        for s in sorted(self.kept.values(), key=lambda k: k.id):
+        rounds = [*self.kept.values(), *([self.session] if self.session is not None else [])]
+        for s in sorted(rounds, key=lambda k: k.id):
             self._end_round(s, "shutdown")
+        self.session = None
         self.kept = {}
         if self.named:
             self._write_names()

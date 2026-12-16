@@ -171,7 +171,7 @@ def test_shutdown_writes_every_kept_round_once(engine, sink):
     act(engine, "start"); vote(engine, "d1", option=0); act(engine, "stop")
     act(engine, "next"); act(engine, "start"); vote(engine, "d1", text="hi"); act(engine, "stop")
     act(engine, "next"); act(engine, "start"); act(engine, "stop")
-    act(engine, "prev"); act(engine, "prev")  # back on q1; q2 and q3 kept
+    act(engine, "prev")  # back on q2 (live); q1 and q3 kept
     engine.shutdown()
     assert [r[0] for r in sink.csv["sessions.csv"]] == [1, 2, 3]
     assert [r[0] for r in sink.csv["answers.csv"]] == [1, 2]

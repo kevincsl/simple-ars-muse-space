@@ -175,6 +175,13 @@ async def main() -> int:
             cur = await key_and_wait("Enter")
             check("Enter on a stopped question does nothing (same session, no Clear)",
                   cur["st"] == "stopped" and cur["sid"] == stopped["sid"], cur)
+            for k in ("Enter", "Space"):
+                await pres.locator("#stage .foot .btn.clear, #stage .foot .btn", has_text="Clear").first.click()
+                armed = await pres.evaluate("() => !!document.querySelector('#stage .foot .btn.armed')")
+                cur = await key_and_wait(k)
+                check(f"{k} on an armed Clear does not clear", armed and cur["st"] == "stopped" and cur["sid"] == stopped["sid"],
+                      (armed, cur))
+                await asyncio.sleep(3.2)  # the armed state times out
             cur = await key_and_wait("ArrowRight", i=1)
             check("Right moves on from a stopped question", cur["i"] == 1 and cur["st"] == "idle", cur)
 

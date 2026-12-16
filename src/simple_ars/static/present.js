@@ -287,7 +287,12 @@ function keyAction(code) {
 }
 
 document.addEventListener("keydown", (e) => {
-  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || inFlight) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = e.target && e.target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable)) return;
+  // Enter and Space never click a focused footer button (an armed Clear): Enter does only what keyAction says.
+  if (e.key === "Enter" || e.key === " ") e.preventDefault();
+  if (e.repeat || inFlight) return;
   const code = { ArrowRight: "next", PageDown: "next", ArrowLeft: "prev", PageUp: "prev", Enter: "enter" }[e.key];
   if (code) {
     const action = keyAction(code);

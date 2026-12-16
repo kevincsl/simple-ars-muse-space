@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## 1.3.2 (2026-12-16)
+
+Comes with simple-ars core 1.8.3 (the previous console release had 1.8.2).
+
+### Changed
+
+- Each release's changelog now names the simple-ars core version that comes with it.
+- A new simple-ars core now triggers a new Console release, so you get core updates sooner.
+
+<details>
+<summary>All commits (1)</summary>
+
+- Console release: a newer simple-ars core is reason enough to release, and the changelog names the core it comes with (53aa216)
+
+</details>
+
 ## 1.3.1 (2026-12-16)
 
 ### New

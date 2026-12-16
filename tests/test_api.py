@@ -1258,6 +1258,18 @@ def test_bilingual_pages_follow_the_talks_own_text(sink):
     assert _html_langs(*_lang_app(sink, "bilingual", "Which one?")) == {"en"}
 
 
+def _credit_links(e, app):
+    c = TestClient(app)
+    pages = [c.get("/"), c.get(f"/q/{e.token_for('q1')}")]
+    return {re.search(r'<footer class="credit">.*?href="([^"]+)"', p.text).group(1) for p in pages}
+
+
+def test_phone_credit_links_to_the_website_in_the_files_language(sink):
+    en, zh = "https://samsonchen.github.io/simple-ars/", "https://samsonchen.github.io/simple-ars/zh-tw/"
+    assert _credit_links(*_lang_app(sink, "en")) == {en}
+    assert _credit_links(*_lang_app(sink, "zh-TW")) == {zh}
+    assert _credit_links(*_lang_app(sink, "bilingual", "你最喜歡哪一個？")) == {en}
+
 def test_html_lang_of_question_file():
     from simple_ars.questions import parse_questions
     from conftest import SAMPLE

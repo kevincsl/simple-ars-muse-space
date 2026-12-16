@@ -37,6 +37,7 @@ SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
 IMMUTABLE = "public, max-age=31536000, immutable"
 PRIVATE_IMMUTABLE = "private, max-age=31536000, immutable"  # info-page pictures: presenter only
 STYLESHEET_LINK = re.compile(r'<link rel="stylesheet" href="/static/[a-z]+\.css">')
+SITE_URL = "https://samsonchen.github.io/simple-ars/"  # the phone pages' credit link; zh-TW files get zh-tw/
 
 
 def app_version() -> str:
@@ -164,10 +165,13 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
 
     def page(name: str) -> Response:
         lang = engine.qfile.html_lang
-        if not head_extra and lang == "en":
+        chinese_site = engine.qfile.language == "zh-TW"  # bilingual files link the English site
+        if not head_extra and lang == "en" and not chinese_site:
             return FileResponse(STATIC / name, headers=NO_STORE)
         html = (STATIC / name).read_text(encoding="utf-8")
         html = html.replace('<html lang="en">', f'<html lang="{lang}">', 1)
+        if chinese_site:
+            html = html.replace(SITE_URL, SITE_URL + "zh-tw/")
         if head_extra:
             html = STYLESHEET_LINK.sub(lambda m: m.group(0) + head_extra, html, count=1)
         return HTMLResponse(html, headers=NO_STORE)

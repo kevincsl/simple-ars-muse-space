@@ -26,6 +26,7 @@ def test_bat_is_crlf_utf8_and_installs_uv_for_the_user():
     assert r"%USERPROFILE%\.local\bin\uv.exe" in text
     assert 'powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"' in text
     assert "pause" in text
+    assert 'set "UV_SYSTEM_CERTS=1"' in text  # networks that inspect HTTPS
 
 
 def test_command_is_lf_bash_and_installs_uv_for_the_user():

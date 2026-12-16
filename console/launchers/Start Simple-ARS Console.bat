@@ -40,6 +40,8 @@ pause
 exit /b 1
 
 :run
+rem Offices, schools and some antivirus programs inspect HTTPS with their own certificate that only Windows knows about; let uv trust the Windows certificate store.
+set "UV_SYSTEM_CERTS=1"
 echo %M_START%
 echo.
 "%UV%" run --project app/console simple-ars-console

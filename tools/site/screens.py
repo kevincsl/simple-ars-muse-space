@@ -135,6 +135,11 @@ async def run(lang: str) -> None:
             await page.screenshot(path=str(out / f"{name}.png"))
             print(f"  {lang}/{name}.png")
 
+        # A room that has started to join: the title page counts each phone from its second poll.
+        for _ in range(23):
+            device = (await client.get("/api/current")).json()["device"]
+            await client.get("/api/current", headers={"X-ARS-Device": device})
+            client.cookies.clear()
         await pres.goto(f"{BASE}/present?key={key}")
         await pres.wait_for_timeout(1500)
         await shot(pres, "presenter-title")

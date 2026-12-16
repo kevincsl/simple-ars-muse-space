@@ -226,15 +226,15 @@ class Engine:
     @property
     def names_unchecked(self) -> bool:
         """The AI name check is wanted but not working: no AI at all, or it failed MAX_FAILURES calls in a row.
-        The presenter screen warns about this; `name_check: false` and `--ai none` are the presenter's
+        The presenter screen warns about this; `ai_moderation: false` and `--ai none` are the presenter's
         choice and get no warning."""
-        return (self.named and self.qfile.name_check and not self.ai_off
+        return (self.named and self.qfile.ai_moderation and not self.ai_off
                 and (self.ai_available is False or self.players.check_failures >= MAX_FAILURES))
 
     @property
     def show_unchecked_names(self) -> bool:
-        """Show names still waiting for the AI check: `name_check: false`, or the check is not working."""
-        return self.named and (not self.qfile.name_check or self.ai_off or self.names_unchecked)
+        """Show names still waiting for the AI check: `ai_moderation: false`, or the check is not working."""
+        return self.named and (not self.qfile.ai_moderation or self.ai_off or self.names_unchecked)
 
     @property
     def on_title(self) -> bool:
@@ -378,7 +378,7 @@ class Engine:
         for g in self.players.guests.values():
             last = len(g.history) - 1
             for i, h in enumerate(g.history):
-                check = "off" if h["check"] == "pending" and (not self.qfile.name_check or self.ai_off) else h["check"]
+                check = "off" if h["check"] == "pending" and (not self.qfile.ai_moderation or self.ai_off) else h["check"]
                 rows.append([g.device_id, g.number, h["name"], check, g.reason if i == last else "",
                              h["at"], "yes" if i == last else ""])
         self.sink.write_csv("names.csv", ["device_id", "guest_number", "name", "check", "reason", "set_at", "current"], rows)

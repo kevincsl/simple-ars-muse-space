@@ -66,8 +66,8 @@ questions:
       <dd>手機與講者畫面上固定文字的語言，以及 AI 文字雲標籤的語言：<code>en</code> | <code>zh-TW</code> | <code>bilingual</code>（預設，中英並列）。它不會翻譯你的題目。</dd>
       <dt id="audience">audience:</dt>
       <dd><code>anonymous</code>（預設，匿名）| <code>named</code>（具名）。具名時，每位聽眾作答前要輸入名字（1 到 20 字），而且只有在標題頁時才能修改（晚到的人加入時再輸入）。AI 會檢查每個名字，不通過的會顯示成「聽眾 7」。標題頁會列出已加入的人，停止投票後會公布最快作答的 5 位。</dd>
-      <dt id="name_check">name_check:</dt>
-      <dd>只用於具名檔案：<code>true</code>（預設）| <code>false</code>。設成 false 就不用 AI 檢查名字，聽眾一輸入，名字就馬上出現在投影畫面，不用等待。適合你認識的班級。匿名檔案會忽略它，並顯示警告。</dd>
+      <dt id="ai_moderation">ai_moderation:</dt>
+      <dd>只用於具名檔案：<code>true</code>（預設）| <code>false</code>。設成 false 就不用 AI 檢查名字，聽眾一輸入，名字就馬上出現在投影畫面，不用等待。適合你認識的班級。匿名檔案裡它沒有作用。</dd>
       <dt id="theme">theme:</dt>
       <dd>選填。自訂顏色、字體風格和標誌；以下每一項都是選填，沒有 <code>theme:</code> 就是標準外觀。版面配置不會改變。更多說明見<a href="#theme-details">主題外觀細節</a>。
         <dl class="keys sub">
@@ -126,8 +126,10 @@ questions:
       <dt id="answer">answer:</dt>
       <dd>只限選擇題。正確選項，可寫編號（<code>2</code> = 第二個選項）或完全相同的選項文字（只有圖的選項要寫編號）。寫了就成為測驗題：停止投票後，每支手機會看到自己是否答對，得分只計算答對的題目。<br>
         寫成清單，<code>answer: [1, 3]</code>（編號或完全相同的選項文字，每個選項只能寫一次，不能是空清單）：可複選題的所有正確選項。清單裡有兩個以上的答案，這題就自動成為可複選題。</dd>
-      <dt id="select">select:</dt>
-      <dd>只限選擇題，唯一的值是 <code>many</code>。<code>select: many</code> 讓每個人勾選所有符合的選項。寫了不只一個 <code>answer</code> 也一樣是可複選。必須全部選對（不多不少）才得分。沒有 <code>answer</code> 時是一般投票（「你平常用哪些工具？」）；只寫一個 <code>answer: 2</code> 時，正確答案就是只選第 2 個。每個人至少要勾一個選項，所以「都不是」不能用什麼都不勾來回答：請加一個「以上皆非」之類的選項，並把它設為答案。手機在選項上方顯示「可複選」，下面是勾選框和「送出投票」按鈕；送出後就不能再改。講者畫面上每條長條是勾選該選項的人數占投票人數的比例，所以加起來可能超過 100%；停止投票後會標出每一個正確選項。</dd>
+      <dt id="multiple">multiple:</dt>
+      <dd>選擇題和文字題：<code>true</code> | <code>false</code>（預設）。選擇題寫 <code>multiple: true</code> 讓每個人勾選所有符合的選項。寫了不只一個 <code>answer</code> 也一樣是可複選。必須全部選對（不多不少）才得分。沒有 <code>answer</code> 時是一般投票（「你平常用哪些工具？」）；只寫一個 <code>answer: 2</code> 時，正確答案就是只選第 2 個。每個人至少要勾一個選項，所以「都不是」不能用什麼都不勾來回答：請加一個「以上皆非」之類的選項，並把它設為答案。手機在選項上方顯示「可複選」，下面是勾選框和「送出投票」按鈕；送出後就不能再改。講者畫面上每條長條是勾選該選項的人數占投票人數的比例，所以加起來可能超過 100%；停止投票後會標出每一個正確選項。</dd>
+      <dt id="word_cloud">word_cloud:</dt>
+      <dd>只限文字題：<code>true</code>（預設）| <code>false</code>。設成 false 時，講者畫面把答案列成清單，不畫文字雲。</dd>
       <dt id="sort-answers">sort_answers:</dt>
       <dd>只限文字題，最多 200 字。停止投票後，AI 依這個指示排序回答，供「顯示回答」使用。指示有兩種：挑選，<code>"挑出最有創意的 3 則回答"</code>（挑中的排最前面並標示）；排名，<code>"最實用的排最前面"</code>（全部編號）。AI 只負責排序，不會新增、刪除或改寫任何回答。</dd>
     </dl>
@@ -189,7 +191,7 @@ questions:
       <li><b>圖片頁：</b>圖片填滿整個畫面，保持原本的比例。畫面上不會有 QR code、場次代碼、標誌或出處那一行，只有「上一題」「下一題」按鈕、「上一題」下方一個小小的通道狀態框，以及下一題有圖片時「下一題」下方的下載計數。它們在頁面打開時和滑鼠移動時短暫出現，滑鼠停在它們上面時會一直顯示；滑鼠停在別處 0.3 秒後淡出；在觸控螢幕上，點一下會顯示 3 秒。按鈕隱藏時點一下，只會讓它們出現，不會按到按鈕。標題不會顯示在畫面上，但終端機和報告會用到。晚到的人在圖片頁看不到 QR code，所以還有人在加入時，請切到文字頁或題目再顯示。</li>
       <li><b>圖片頁的圖不會縮小</b>，只送到講者畫面，不會送到手機。請用投影機的尺寸，大約 1920×1080。PNG 或 JPEG，最大 20 MB。<code>--check</code> 會另外列出它們的總大小，例如 <code>Info-page pictures: 1, 2.1 MB in all (presenter only, not shrunk)</code>。</li>
       <li>「第 n 題，共 m 題」只計算選擇題和文字題。排行榜上方改顯示「排行榜」，資訊頁上方不顯示這一行。</li>
-      <li>資訊頁不能用：<code>options</code>、<code>answer</code>、<code>select</code>、<code>hide_results</code>、<code>sort_answers</code>、<code>time_limit</code>。</li>
+      <li>資訊頁不能用：<code>options</code>、<code>answer</code>、<code>multiple</code>、<code>word_cloud</code>、<code>hide_results</code>、<code>sort_answers</code>、<code>time_limit</code>。</li>
     </ul>
   </section>
 
@@ -239,7 +241,7 @@ questions:
       <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-math.zh-TW.yaml">sample-math.zh-TW.yaml</a></td><td>數學測驗，用 <code>math: true</code> 顯示數學式。</td></tr>
       <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pictures.zh-TW.yaml">sample-pictures.zh-TW.yaml</a></td><td>有圖片的測驗：題目附圖、只有圖的選項，以及文字加圖的選項，還有一個圖片頁和一個文字頁。圖放在 <code>questions/figures/sample-pictures/</code>。</td></tr>
       <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-math-ee.zh-TW.yaml">sample-math-ee.zh-TW.yaml</a></td><td>具名課堂小測驗：一題有數學式，電學題附電路圖，最後有排行榜。圖放在 <code>questions/figures/sample-math-ee/</code>。</td></tr>
-      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-classroom.zh-TW.yaml">sample-classroom.zh-TW.yaml</a></td><td>你認識的班級：具名，加上 <code>name_check: false</code>，名字馬上顯示；有測驗題、文字雲和排行榜。</td></tr>
+      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-classroom.zh-TW.yaml">sample-classroom.zh-TW.yaml</a></td><td>你認識的班級：具名，加上 <code>ai_moderation: false</code>，名字馬上顯示；有測驗題、文字雲和排行榜。</td></tr>
     </table>
     </div>
 <pre><code>cp questions/sample.zh-TW.yaml questions/my-talk.yaml
@@ -261,7 +263,7 @@ uv run simple-ars questions/my-talk.yaml</code></pre>
       <tr><td><code>answer: "巴黎黎"</code></td><td>文字必須和某個選項完全相同。<code>answer must be 1–3 or one of the options</code>。寫編號比較省事。</td></tr>
       <tr><td>選項 A 只有圖，卻寫 <code>answer: "A"</code></td><td>代號不是選項文字。<code>answer must be 1–4; picture options are given by number</code>。請寫 <code>answer: 1</code>。</td></tr>
       <tr><td><code>answer: []</code> 或 <code>answer: [1, 1]</code></td><td>清單至少要有一個選項，每個選項只能寫一次。<code>answer list must not be empty</code>、<code>answer lists an option twice</code>。</td></tr>
-      <tr><td>文字題寫了 <code>select: many</code>，或寫成 <code>select: all</code></td><td><code>select is only for choice questions</code>、<code>select must be 'many'</code>。</td></tr>
+      <tr><td>文字題寫了 <code>select: many</code>（舊的寫法），或 <code>multiple: many</code></td><td><code>select is no longer used</code>、<code>multiple must be true or false</code>。</td></tr>
       <tr><td>同一個資訊頁同時寫了 <code>text</code> 和 <code>image</code></td><td><code>a page has text or image, not both</code>。請分成兩頁。</td></tr>
       <tr><td>資訊頁寫了 <code>options</code></td><td><code>pages have no options</code>。要投票請用 <code>type: choice</code>。</td></tr>
       <tr><td>檔案沒有 <code>audience: named</code>，卻用了 <code>type: scoreboard</code></td><td><code>scoreboard items need `audience: named` at the top of the file</code></td></tr>

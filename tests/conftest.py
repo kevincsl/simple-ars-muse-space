@@ -68,8 +68,8 @@ NAMED = SAMPLE.replace("language: en\n", "language: en\naudience: named\n") + ""
 
 @pytest.fixture
 def engine_no_check(sink):
-    """A named run with `name_check: false`, standing on q1."""
-    qf = parse_questions(NAMED.replace("audience: named\n", "audience: named\nname_check: false\n"))[0]
+    """A named run with `ai_moderation: false`, standing on q1."""
+    qf = parse_questions(NAMED.replace("audience: named\n", "audience: named\nai_moderation: false\n"))[0]
     e = Engine(qf, run_secret=b"s" * 32, presenter_key="k" * 24, sink=sink)
     e.public_url = "http://test.local"
     e.start()
@@ -111,8 +111,8 @@ def engine_quiz_named(sink):
     return e
 
 
-MULTI = SAMPLE.replace("    options: [A, B, C]\n", "    options: [Red, Green, Blue]\n    select: many\n")
-MULTI_QUIZ = MULTI.replace("    select: many\n", "    answer: [1, 3]\n")
+MULTI = SAMPLE.replace("    options: [A, B, C]\n", "    options: [Red, Green, Blue]\n    multiple: true\n")
+MULTI_QUIZ = MULTI.replace("    multiple: true\n", "    answer: [1, 3]\n")
 
 
 def make_engine(text, sink):

@@ -1,6 +1,6 @@
 """Browser check of the presenter page on a phone (issue #2, decisions.md Q48).
 
-Builds its own named question file (choice, scoreboard, choice; `name_check: false`, so no AI), runs the app on
+Builds its own named question file (choice, scoreboard, choice; `ai_moderation: false`, so no AI), runs the app on
 127.0.0.1:8797 (no tunnel), and checks with Playwright: on a phone held sideways the footer buttons move into
 touch-sized columns at the sides of the stage and still work (Start, Stop, Clear twice across a resize, Next,
 Previous); held upright the page asks to turn the phone; desktop 1280x720 and a touch tablet held sideways look
@@ -42,7 +42,7 @@ QUESTIONS = """title: Phone presenter check
 code: "4321"
 language: en
 audience: named
-name_check: false
+ai_moderation: false
 questions:
   - id: q1
     type: choice

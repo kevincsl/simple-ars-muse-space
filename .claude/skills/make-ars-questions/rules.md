@@ -15,7 +15,7 @@ Every key is also explained, for the presenter, on the website: English https://
 | `code` | no | The session code for the whole event: exactly 4 digits, in quotes (`code: "0520"`). Without quotes YAML reads it as a number and the file fails. Leave it out and the app makes one up at each start; set it if it will be printed on a slide or handout. |
 | `language` | no | `en`, `zh-TW` or `bilingual`. Default `bilingual`. Sets the app's fixed text on phones and the projector and the language of AI theme labels. It does not translate the questions: write them in the language of the audience (for `bilingual`, put one language in `title` and the other in `subtitle`). |
 | `audience` | no | `anonymous` (default) or `named`. `audience: named` makes the audience type a name (1 to 20 characters) before answering, shows a "Fastest" podium after each question, and allows scoreboards. |
-| `name_check` | no | `true` (default) or `false`, only with `audience: named`. `true`: the AI checks each name, and a name shows on the projector only after its check (a few seconds; longer in Muse). `false`: no check, names show at once; fits a class the presenter knows. In a named file always ask the presenter which they want and write the key either way; never choose for them. Leave it out of anonymous files (there it is ignored with a warning). |
+| `ai_moderation` | no | `true` (default) or `false`; it matters only with `audience: named`. `true`: the AI checks each name, and a name shows on the projector only after its check (a few seconds; longer in Muse). `false`: no check, names show at once; fits a class the presenter knows. In a named file always ask the presenter which they want and write the key either way; never choose for them. Leave it out of anonymous files (it has no effect there). |
 | `questions` | yes | A list of 1 to 200 items (questions, scoreboards and info pages), in presentation order. |
 | `theme` | no | Optional look: colors, a font style and a logo. See "Theme" below. Leave it out for the standard look. |
 | `math` | no | `true` or `false` (default). With `math: true`, `$...$` in titles, subtitles and options is a LaTeX formula, e.g. `'Find $\int_0^2 3x^2\,dx$'`; write `\$` for a dollar sign. Write formulas in single quotes or without quotes, never in double quotes. Offer `math: true` when the questions have formulas (math, physics, chemistry); write each formula in LaTeX and check it with `--check`. |
@@ -37,7 +37,8 @@ Any other top-level key is ignored with a warning. Do not add one.
 | `sort_answers` | no | `text` questions only, 1–200 characters. An instruction for the AI to order the answers after the vote stops. Two kinds: a pick, `"pick the 3 most innovative answers"` (the picks first, highlighted), or a ranking, `"most practical first"` (all answers numbered). |
 | `time_limit` | no | `choice` or `text` only, never on `scoreboard` or `page`. Three kinds. **Timed**, one number, `time_limit: 20`: whole seconds to answer, 5–600; the presenter presses Start Vote, a countdown shows on the screen and on phones, and at zero the vote stops by itself. **Quick-fire**, two numbers, `time_limit: [5, 20]`: seconds to read (1–60), then seconds to answer (5–600); the Next button before it says "Next: Quick-fire", pressing it shows the question with a reading countdown, then voting opens and stops by itself. **Speed round**, reading time 0, `time_limit: [0, 20]`: the Next button says "Next: Speed round", so the host can announce it before anyone sees the question, and pressing it opens voting at once. For a speed round use at least 10 seconds to answer: phones need 1–3 seconds to reach a new question, and `--check` warns below 10. Clear Vote on a quick-fire question or speed round runs it again from the start. |
 | `answer` | no | `choice` only, never on `page`. The correct option: its number counting from 1 (`2` is the second option), or its exact text. Makes the question a quiz question. For a select-all question, a list of the correct options, `answer: [1, 3]` (numbers or exact texts, each option at most once, never empty). A list with two or more entries makes the question select-all by itself. |
-| `select` | no | `choice` only; the only value is `many`. `select: many` lets each audience member tick every option that applies. More than one `answer` does the same by itself. Points only for exactly the right set. Without `answer` it is a poll ("Which of these tools do you use?"); with a single `answer: 2` the one right set is option 2 alone. Not allowed on `text`, `scoreboard` or `page`. |
+| `multiple` | no | `true` or `false`, on `choice` and `text` questions. On a `choice` question `multiple: true` lets each audience member tick every option that applies. More than one `answer` does the same by itself. Points only for exactly the right set. Without `answer` it is a poll ("Which of these tools do you use?"); with a single `answer: 2` the one right set is option 2 alone. Not allowed on `scoreboard` or `page`. |
+| `word_cloud` | no | `text` only, `true` (default) or `false`. `false` shows the answers as a list on the presenter screen instead of a word cloud. Not allowed on `choice`, `scoreboard` or `page`. |
 
 Which timing to suggest: a plain question needs none. Timed (`20`) keeps a talk or quiz moving. Quick-fire (`[5, 20]`) suits quiz rounds where everyone should read first, then answer fast. A speed round (`[0, 20]`) is a race; it fits named party games best, where the fastest appear after Stop. In an anonymous file it still works, but no one is named as the fastest. Suggest timing only when the presenter wants it; never add it unasked.
 
@@ -47,7 +48,7 @@ Other facts the presenter may ask about:
 
 - Audience text answers are up to 140 characters. The word cloud groups them with AI.
 - A quiz question hides its results while voting; after the vote stops the correct option is shown green.
-- A select-all question (`select: many` or more than one `answer`): phones show "Select all that apply" (in Chinese in zh-TW files) above tick boxes and a "Send vote" button; the vote is final once sent. On the screen each bar is the share of voters who ticked that option, so the bars can add up to more than 100%. After Stop every correct option is shown green. A point only for exactly the right set ticked: no part points. At least one option must be ticked, so "none of them" can't be answered by ticking nothing: add an option such as "None of these" and make it the answer.
+- A select-all question (`multiple: true` or more than one `answer`): phones show "Select all that apply" (in Chinese in zh-TW files) above tick boxes and a "Send vote" button; the vote is final once sent. On the screen each bar is the share of voters who ticked that option, so the bars can add up to more than 100%. After Stop every correct option is shown green. A point only for exactly the right set ticked: no part points. At least one option must be ticked, so "none of them" can't be answered by ticking nothing: add an option such as "None of these" and make it the answer.
 - Points: if any question has an `answer`, points are correct answers only (ties: less total time). Otherwise one point per answered question. Text questions never score.
 - Anonymous files have no scoreboard; each phone shows only its own quiz result.
 - "Question n of m" on the screen counts only `choice` and `text` questions. Scoreboards and info pages get no number: a scoreboard's top line reads "Scoreboard", an info page has none.
@@ -72,7 +73,7 @@ An item with `type: page` is a slide for the projector only: a break, a section 
 - **Picture page** (`image`): the picture fills the screen, keeping its shape. The title is not drawn on the screen; it is shown in the terminal, the report and the "turn your phone sideways" message, so still write a clear one. No `subtitle`. It shows no QR code, session code, logo or credit line, only the Previous and Next buttons, a small tunnel-status box under Previous and (when the next question has pictures) the download counter under Next, which show briefly when the page opens and whenever the mouse moves, stay while the mouse is on them, and fade 0.3 seconds after the mouse stops elsewhere (on a touch screen a tap shows them for 3 seconds).
 - Picture page pictures are **never shrunk** and go only to the presenter's screen, as they are. Suggest pictures at the projector's size, about 1920×1080 (16:9). Same files as for pictures: `.png`, `.jpg` or `.jpeg`, at most 20 MB, in `questions/figures/<name>/`.
 - Phones show only the waiting card on a page: no title, text or picture. In a named file an audience member without a name can still type one there.
-- Not allowed on a page: `options`, `answer`, `select`, `hide_results`, `sort_answers`, `time_limit`. Nothing is voted on a page, and points ignore it.
+- Not allowed on a page: `options`, `answer`, `multiple`, `word_cloud`, `hide_results`, `sort_answers`, `time_limit`. Nothing is voted on a page, and points ignore it.
 
 Add info pages only when the presenter asks for them; never add them unasked.
 
@@ -232,7 +233,7 @@ Seven samples, each in English and in Traditional Chinese (Taiwan), so fourteen 
 | `sample-math.zh-TW.yaml` | The same math quiz in Traditional Chinese. |
 | `sample-pictures.yaml` | An anonymous quiz with pictures: a question picture with text options, four picture-only options (`answer` by number), and text-with-picture options next to a text-only one, plus a picture page and a text page. Its pictures are in `figures/sample-pictures/` next to it. |
 | `sample-pictures.zh-TW.yaml` | The same picture quiz in Traditional Chinese, using the same pictures. |
-| `sample-classroom.yaml` | A class the teacher knows: `audience: named` with `name_check: false` (names show at once), three choice questions with `answer`, timed and quick-fire, a word cloud and a scoreboard at the end. |
+| `sample-classroom.yaml` | A class the teacher knows: `audience: named` with `ai_moderation: false` (names show at once), three choice questions with `answer`, timed and quick-fire, a word cloud and a scoreboard at the end. |
 | `sample-classroom.zh-TW.yaml` | The same class review in Traditional Chinese. |
 
 Never write over a sample; save a new file. Only `sample-pictures.yaml` uses pictures; the "Pictures" section above has the rules.
@@ -273,7 +274,7 @@ subtitle: "How well do you know the couple?"
 code: "0520"
 language: en
 audience: named
-name_check: true
+ai_moderation: true
 
 questions:
   - id: how-we-met
@@ -342,7 +343,7 @@ questions:
     type: choice
     title: "Which of these tools do you use?"
     options: ["Email", "Chat", "Video calls", "Shared documents"]
-    select: many
+    multiple: true
 ```
 
 ## Common mistakes
@@ -436,7 +437,7 @@ questions:
   - id: q3
     type: text
     title: "Your favorite fruit?"
-    select: many
+    word_cloud: maybe
 
   - id: q4
     type: choice
@@ -445,7 +446,7 @@ questions:
     select: all
 ```
 
-The fixes: `code: "0520"`; add `audience: named` or remove the scoreboard; remove `answer` from text questions; ids like `question-one`; 2–8 options; `answer` from 1 to the number of options, or an option's exact text; `accent: "#6b3a5b"` in quotes; `font` is `sans`, `serif` or `rounded`; an `answer` list has at least one entry and each option once (`answer: [1, 3]`); `select` only on `choice` questions and only as `select: many`; a page has `text` or `image`, and no `options` (make a vote a `choice` question instead).
+The fixes: `code: "0520"`; add `audience: named` or remove the scoreboard; remove `answer` from text questions; ids like `question-one`; 2–8 options; `answer` from 1 to the number of options, or an option's exact text; `accent: "#6b3a5b"` in quotes; `font` is `sans`, `serif` or `rounded`; an `answer` list has at least one entry and each option once (`answer: [1, 3]`); `multiple` and `word_cloud` only as `true` or `false` (`word_cloud` only on `text` questions); a page has `text` or `image`, and no `options` (make a vote a `choice` question instead).
 
 ## Checking
 

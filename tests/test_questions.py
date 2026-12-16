@@ -131,24 +131,25 @@ def test_audience_invalid():
     assert "audience: must be one of anonymous, named" in errs(BASE_FILE.replace("questions:", "audience: secret\nquestions:"))
 
 
-def test_name_check_default_on():
+def test_ai_moderation_default_true_and_false():
     qf, warnings = parse_questions(NAMED_FILE)
-    assert qf.name_check is True and warnings == []
-
-
-def test_name_check_off_in_named_file():
-    qf, warnings = parse_questions(NAMED_FILE.replace("questions:", "name_check: false\nquestions:"))
-    assert qf.name_check is False and warnings == []
+    assert qf.ai_moderation is True and warnings == []
+    qf, warnings = parse_questions(NAMED_FILE.replace("questions:", "ai_moderation: false\nquestions:"))
+    assert qf.ai_moderation is False and warnings == []
 
 
 @pytest.mark.parametrize("value", ["true", "false"])
-def test_name_check_without_named_is_a_warning(value):
-    qf, warnings = parse_questions(BASE_FILE.replace("questions:", f"name_check: {value}\nquestions:"))
-    assert "name_check only matters with `audience: named`; it is ignored here" in warnings
+def test_ai_moderation_in_anonymous_file_gives_no_warning(value):
+    qf, warnings = parse_questions(BASE_FILE.replace("questions:", f"ai_moderation: {value}\nquestions:"))
+    assert qf.ai_moderation is (value == "true") and warnings == []
 
 
-def test_name_check_must_be_bool():
-    assert "name_check: must be true or false" in errs(NAMED_FILE.replace("questions:", "name_check: maybe\nquestions:"))
+def test_ai_moderation_must_be_bool():
+    assert "ai_moderation: must be true or false" in errs(NAMED_FILE.replace("questions:", "ai_moderation: maybe\nquestions:"))
+
+
+def test_name_check_is_retired():
+    assert "ai_moderation: false" in errs(NAMED_FILE.replace("questions:", "name_check: false\nquestions:"))
 
 
 def test_scoreboard_item_in_named_file():
@@ -202,7 +203,7 @@ def test_classroom_sample_loads(path):
     from simple_ars.questions import load_questions
 
     qf, warnings = load_questions(path)
-    assert qf.named and qf.name_check is False and qf.has_quiz
+    assert qf.named and qf.ai_moderation is False and qf.has_quiz
     assert any(q.type == "scoreboard" for q in qf.questions)
     assert warnings == []
 
@@ -280,7 +281,7 @@ def test_time_limit_parsed_and_checked():
     assert qf.questions[0].time_limit is None
     for v in ("5", "600"):
         assert parse_questions(base + f"    time_limit: {v}\n")[0].questions[0].time_limit == int(v)
-    for bad in ("true", "4", "601", "20.5", '"30"', "0", "-5"):
+    for bad in ("true", "4", "601", "20.5", '"30"', "-5"):
         assert "time_limit must be a whole number of seconds from 5 to 600" in errs(base + f"    time_limit: {bad}\n")
 
 
@@ -303,8 +304,9 @@ def test_time_limit_pair_parsed():
     for ok in ("[0, 20]", "[3, 5]", "[60, 600]"):
         assert parse_questions(base + f"    time_limit: {ok}\n")[0].questions[0].quick_fire
     msg = ("time_limit must be one number (seconds to answer, 5 to 600) or two: "
-           "[seconds to read, 0 to 60, seconds to answer, 5 to 600]")
-    for bad in ("[5]", "[5, 20, 30]", "[-1, 20]", "[5, true]", "[]", "[61, 20]", "[5, 4]", "[5, 601]", "[5.5, 20]",
+           "[seconds to read, 0 to 60, seconds to answer, 0 or 5 to 600] "
+           "(0 seconds to answer: no limit; [0, 0] opens voting at once)")
+    for bad in ("[5]", "[5, 20, 30]", "[-1, 20]", "[5, true]", "[5, false]", "[]", "[61, 20]", "[5, 4]", "[5, 601]", "[5.5, 20]",
                 '["5", 20]'):
         out = errs(base + f"    time_limit: {bad}\n")
         assert f"question 'q1': {msg}" in out, bad
@@ -534,6 +536,10 @@ def test_out_of_range_number_in_lettered_question(tmp_path):
     assert len(e) == 1 and "picture options are given by number" in e[0]
 
 
+def _text(extra):
+    return f"title: X\nquestions:\n  - {{id: q, type: text, title: T, {extra}}}\n"
+
+
 def _choice(extra, opts="[Red, Green, Blue]"):
     return f"title: X\nquestions:\n  - {{id: q, type: choice, title: T, options: {opts}, {extra}}}\n"
 
@@ -548,15 +554,65 @@ def test_answer_list_by_text():
     assert q.multi and q.answers == (0, 2)
 
 
+def test_multiple_true_on_choice_is_select_all():
+    assert parse_questions(_choice("multiple: true"))[0].questions[0].multi
+
+
+def test_multiple_true_on_text():
+    assert parse_questions(_text("multiple: true"))[0].questions[0].multi
+
+
+def test_multiple_false_is_single():
+    assert not parse_questions(_choice("multiple: false"))[0].questions[0].multi
+
+
+@pytest.mark.parametrize("value", ["many", "1", "[true]"])
+def test_multiple_must_be_bool(value):
+    assert "multiple must be true or false" in errs(_choice(f"multiple: {value}"))
+
+
+def test_select_is_retired():
+    assert "multiple: true" in errs(_choice("select: many"))
+
+
+def test_word_cloud_false_on_text():
+    q = parse_questions(_text("word_cloud: false"))[0].questions[0]
+    assert q.word_cloud is False
+    assert parse_questions(_text("multiple: true"))[0].questions[0].word_cloud is True
+
+
+def test_word_cloud_on_choice_is_error():
+    assert "word_cloud is only for text questions" in errs(_choice("word_cloud: false"))
+
+
+def test_time_limit_0_0_opens_now_without_limit():
+    q = parse_questions(_text("time_limit: [0, 0]"))[0].questions[0]
+    assert q.read_time == 0 and q.time_limit is None and q.opens_now and not q.speed_round and q.quick_fire
+
+
+def test_time_limit_read_then_no_limit():
+    q = parse_questions(_text("time_limit: [10, 0]"))[0].questions[0]
+    assert q.read_time == 10 and q.time_limit is None and q.quick_fire and not q.opens_now and not q.speed_round
+
+
+def test_time_limit_single_zero_is_error():
+    assert "[0, 0]" in errs(_text("time_limit: 0"))
+
+
+@pytest.mark.parametrize("bad", ["[0, 1]", "[0, 3]", "[0, 4]", "[5, false]", "[0, -1]"])
+def test_time_limit_answer_1_to_4_still_error(bad):
+    assert "time_limit must be one number" in errs(_text(f"time_limit: {bad}"))
+
+
 def test_select_many_without_answer():
-    qf, _ = parse_questions(_choice("select: many"))
+    qf, _ = parse_questions(_choice("multiple: true"))
     q = qf.questions[0]
     assert q.multi is True and q.answers == () and not q.is_quiz and not qf.has_quiz
 
 
 def test_select_many_with_single_answer():
     for a in ("2", "[2]"):
-        q = parse_questions(_choice(f"select: many, answer: {a}"))[0].questions[0]
+        q = parse_questions(_choice(f"multiple: true, answer: {a}"))[0].questions[0]
         assert q.multi and q.answers == (1,) and q.answer is None
 
 
@@ -571,8 +627,8 @@ def test_single_questions_unchanged_by_select_all_fields():
 
 
 @pytest.mark.parametrize("extra, needle", [
-    ("select: one", "select must be 'many'"),
-    ("select: [many]", "select must be 'many'"),
+    ("multiple: many", "multiple must be true or false"),
+    ("multiple: [true]", "multiple must be true or false"),
     ("answer: []", "answer list must not be empty"),
     ("answer: [1, 1]", "answer lists an option twice"),
     ("answer: [1, 9]", "answer must be 1–3"),
@@ -581,10 +637,9 @@ def test_select_errors(extra, needle):
     assert needle in errs(_choice(extra))
 
 
-@pytest.mark.parametrize("qtype", ["text", "scoreboard"])
-def test_select_only_for_choice(qtype):
-    text = f"title: X\naudience: named\nquestions:\n  - {{id: q, type: {qtype}, title: T, select: many}}\n"
-    assert "select is only for choice questions" in errs(text)
+def test_multiple_not_for_scoreboard():
+    text = "title: X\naudience: named\nquestions:\n  - {id: q, type: scoreboard, title: T, multiple: true}\n"
+    assert "multiple is only for choice and text questions" in errs(text)
 
 
 def test_list_answer_by_text_on_picture_only_option(tmp_path):
@@ -649,7 +704,7 @@ def test_page_image(tmp_path):
         (", subtitle: S, image: fig.png", "picture pages have no subtitle"),
         (", options: [a, b]", "pages have no options"),
         (", answer: 1", "pages have no answer"),
-        (", select: many", "pages have no select"),
+        (", multiple: true", "pages have no multiple"),
         (", hide_results: true", "pages have no hide_results"),
         (", sort_answers: by length", "pages have no sort_answers"),
         (", time_limit: 30", "pages have no time_limit"),

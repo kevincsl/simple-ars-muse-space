@@ -430,7 +430,7 @@ class Grouper:
     def wanted_names(self) -> list[tuple[str, str, str]] | None:
         """(nN, device_id, name) of the guest names waiting for the AI check; names are run-wide."""
         e = self.engine
-        if not e.named or not e.qfile.name_check or e.ai_available is not True or e.players.check_failures >= MAX_FAILURES:
+        if not e.named or not e.qfile.ai_moderation or e.ai_available is not True or e.players.check_failures >= MAX_FAILURES:
             return None
         if time.monotonic() - self.last_start < MIN_GAP:
             return None

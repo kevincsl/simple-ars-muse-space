@@ -1076,7 +1076,7 @@ def test_presenter_answers_after_stop_multi(client_multi_quiz, engine_multi_quiz
 def test_named_multi_quiz_podium_only_exact(sink):
     from conftest import MULTI_QUIZ, make_engine
 
-    e = make_engine(MULTI_QUIZ.replace("language: en\n", "language: en\naudience: named\nname_check: false\n"), sink)
+    e = make_engine(MULTI_QUIZ.replace("language: en\n", "language: en\naudience: named\nai_moderation: false\n"), sink)
     app = create_app(e)
     t = tok(e, "q1")
     guests = {}

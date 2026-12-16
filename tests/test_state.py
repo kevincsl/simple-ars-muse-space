@@ -796,6 +796,20 @@ def test_clear_restarts_the_reading_time(engine_quick):
     assert len(events(e, "reading_started")) == 2
 
 
+def test_zero_zero_opens_voting_with_no_limit_and_never_stops_by_time(sink):
+    from conftest import QUICK0, FakeClock
+    from simple_ars.questions import parse_questions
+    e = Engine(parse_questions(QUICK0.replace("[0, 20]", "[0, 0]"))[0], run_secret=b"s" * 32,
+               presenter_key="k" * 24, sink=sink)
+    e.public_url = "http://test.local"
+    e.clock = FakeClock()
+    e.start()
+    e.action("next", None)
+    assert e.session.state == "voting" and e.time_left_ms() is None and e.session.deadline is None
+    e.clock.advance(100000)
+    assert e.check_deadline() is False and e.session.state == "voting"
+
+
 def test_zero_reading_time_opens_voting_at_once(engine_quick0):
     e = engine_quick0  # Next from the title page
     assert e.session.state == "voting" and e.time_left_ms() == 20000 and e.read_left_ms() is None

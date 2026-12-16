@@ -112,7 +112,7 @@ def test_resume_drops_multi_vote_with_duplicate_options(engine_multi):
 
 
 def test_reload_single_to_multi_ends_round(engine):
-    text = SAMPLE.replace("options: [A, B, C]", "options: [A, B, C]\n    select: many")
+    text = SAMPLE.replace("options: [A, B, C]", "options: [A, B, C]\n    multiple: true")
     act(engine, "start")
     vote(engine, "d1", option=1)
     e, where = restart(engine, text)

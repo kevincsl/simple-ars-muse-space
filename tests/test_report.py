@@ -462,7 +462,7 @@ def test_report_still_builds_when_the_picture_files_are_gone(picture_run_dir, tm
 @pytest.fixture
 def multi_run_dir(tmp_path):
     qpath = tmp_path / "multi.yaml"
-    qpath.write_text("title: Multi talk\nlanguage: en\nquestions:\n  - id: m\n    type: choice\n    select: many\n"
+    qpath.write_text("title: Multi talk\nlanguage: en\nquestions:\n  - id: m\n    type: choice\n    multiple: true\n"
                      "    title: Which?\n    options: [A, B, C]\n", encoding="utf-8")
     qfile, _ = load_questions(qpath)
     d = tmp_path / "runs" / "20261214-100000"

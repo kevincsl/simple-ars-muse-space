@@ -21,9 +21,12 @@ ID_RE = re.compile(r"^[a-z0-9-]{1,40}$")
 _HAN = re.compile(r"[㐀-䶿一-鿿豈-﫿]")
 CODE_RE = re.compile(r"^[0-9]{4}$")
 
-TOP_KEYS = {"title", "subtitle", "code", "language", "audience", "name_check", "questions", "theme", "math"}
-QUESTION_KEYS = {"id", "type", "title", "subtitle", "options", "hide_results", "sort_answers", "answer", "time_limit", "image", "select", "text"}
+TOP_KEYS = {"title", "subtitle", "code", "language", "audience", "ai_moderation", "questions", "theme", "math"}
+QUESTION_KEYS = {"id", "type", "title", "subtitle", "options", "hide_results", "sort_answers", "answer", "time_limit", "image", "multiple", "word_cloud", "text"}
 RETIRED_KEYS = {"cloud_language": "cloud_language is no longer used: AI theme labels follow the top-level `language`"}
+# Renamed keys: using the old one is an error that names the new one.
+RENAMED_QUESTION_KEYS = {"select": "select is no longer used: write `multiple: true` instead of `select: many`"}
+RENAMED_TOP_KEYS = {"name_check": "name_check is no longer used: write `ai_moderation: false` instead of `name_check: false`"}
 # Per-question codes were dropped on 2026-12-02: phones follow the presenter, so one session code is enough.
 QUESTION_CODE_RETIRED = ("per-question `code` is no longer used (ignored in {where}); people join with the one "
                          "top-level `code`, shown on every screen")
@@ -52,9 +55,10 @@ class Question:
     options: tuple[str, ...] = ()
     hide_results: bool = False
     sort_answers: str = ""  # AI instruction for ordering revealed text answers; "" = no sort
-    time_limit: int | None = None  # seconds (5-600) after which the vote stops by itself
+    time_limit: int | None = None  # seconds (5-600) after which the vote stops by itself; None = no limit
     answer: int | None = None  # quiz: 0-based index of the correct option (choice questions only)
-    multi: bool = False  # select-all: guests may tick several options
+    multi: bool = False  # `multiple: true`: select-all (choice) or several answers per person (text)
+    word_cloud: bool = True  # text questions: False = a list of answers on the presenter screen, no word cloud
     answers: tuple[int, ...] = ()  # multi quiz: sorted 0-based indexes of the correct options (`answer` stays None)
     read_time: int | None = None  # quick-fire: seconds (0-60) to read before voting opens by itself; 0 opens it at once
     image: Picture | None = None  # one picture shown with the question
@@ -102,7 +106,12 @@ class Question:
     def speed_round(self) -> bool:
         """`time_limit: [0, answer]`: quick-fire with no reading time; voting opens at once. Shown as
         "Speed round" so the host can announce it before anyone sees the question."""
-        return self.read_time == 0
+        return self.read_time == 0 and self.time_limit is not None
+
+    @property
+    def opens_now(self) -> bool:
+        """`time_limit: [0, 0]`: voting opens the moment the question is reached and runs until Stop Vote."""
+        return self.read_time == 0 and self.time_limit is None
 
 
 @dataclass(frozen=True)
@@ -113,7 +122,7 @@ class QuestionFile:
     subtitle: str = ""        # shown on the title page
     code: str | None = None   # session code, shown on every screen; None → the engine makes one up at start
     audience: str = "anonymous"  # "named" = guests give a name (party games)
-    name_check: bool = True      # named runs: False shows names at once, with no AI check
+    ai_moderation: bool = True   # False: names show as typed (named runs), no AI name calls
     theme: Theme | None = None   # optional colors, font style and logo; None = today's look
     math: bool = False           # `math: true`: $...$ in titles, subtitles and options are LaTeX formulas
     rich: dict[str, list[Segment]] = field(default_factory=dict, compare=False)  # text -> segments, math files only
@@ -203,7 +212,7 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
         raise QuestionFileError(["the file must be a mapping with a 'questions' list"])
 
     for key in data:
-        if key not in TOP_KEYS:
+        if key not in TOP_KEYS and key not in RENAMED_TOP_KEYS:
             warnings.append(f"unknown top-level key '{key}' ignored")
 
     title = data.get("title")
@@ -235,12 +244,13 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
         errors.append(f"audience: must be one of {', '.join(AUDIENCES)} (got {audience!r})")
         audience = "anonymous"
 
-    name_check = data.get("name_check", True)
-    if not isinstance(name_check, bool):
-        errors.append("name_check: must be true or false")
-        name_check = True
-    elif "name_check" in data and audience != "named":
-        warnings.append("name_check only matters with `audience: named`; it is ignored here")
+    for old, message in RENAMED_TOP_KEYS.items():
+        if old in data:
+            errors.append(message)
+    ai_moderation = data.get("ai_moderation", True)
+    if not isinstance(ai_moderation, bool):
+        errors.append("ai_moderation: must be true or false")
+        ai_moderation = True
 
     math = data.get("math", False)
     if not isinstance(math, bool):
@@ -273,7 +283,9 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
             errors.append(f"{label}: id must match [a-z0-9-]{{1,40}} (got {qid!r})")
 
         for key in raw:
-            if key in RETIRED_KEYS:
+            if key in RENAMED_QUESTION_KEYS:
+                errors.append(f"{label}: {RENAMED_QUESTION_KEYS[key]}")
+            elif key in RETIRED_KEYS:
                 warnings.append(f"{label}: {RETIRED_KEYS[key]} (ignored)")
             elif key not in QUESTION_KEYS and key != "code":  # old per-question code: one warning below
                 warnings.append(f"{label}: unknown key '{key}' ignored")
@@ -310,7 +322,7 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
         if qtype == "page":
             if "image" in raw and subtitle:
                 errors.append(f"{label}: picture pages have no subtitle")
-            for key in ("options", "answer", "select", "hide_results", "sort_answers", "time_limit"):
+            for key in ("options", "answer", "multiple", "word_cloud", "hide_results", "sort_answers", "time_limit"):
                 if key in raw:
                     errors.append(f"{label}: pages have no {key}")
 
@@ -406,29 +418,45 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
             elif qtype == "scoreboard":
                 errors.append(f"{label}: time_limit is not allowed on a scoreboard")
             elif isinstance(value, list):
-                if len(value) == 2 and _whole(value[0], 0, 60) and _whole(value[1], 5, 600):
-                    read_time, time_limit = value
-                    if read_time == 0 and time_limit < 10:
+                if len(value) == 2 and _whole(value[0], 0, 60) and (_whole(value[1], 0, 0) or _whole(value[1], 5, 600)):
+                    read_time = value[0]
+                    time_limit = value[1] or None
+                    if read_time == 0 and time_limit is not None and time_limit < 10:
                         warnings.append(f"{label}: time_limit [0, {time_limit}] opens voting the moment you press "
                                         "Next; phones may arrive 1-3 s late, so the audience gets less time to answer")
                 else:
                     errors.append(f"{label}: time_limit must be one number (seconds to answer, 5 to 600) or two: "
-                                  "[seconds to read, 0 to 60, seconds to answer, 5 to 600]")
+                                  "[seconds to read, 0 to 60, seconds to answer, 0 or 5 to 600] "
+                                  "(0 seconds to answer: no limit; [0, 0] opens voting at once)")
             elif _whole(value, 5, 600):
                 time_limit = value
+            elif _whole(value, 0, 0):
+                errors.append(f"{label}: time_limit: 0 is not allowed; leave time_limit out for no limit, "
+                              "or write [0, 0] to open voting at once with no limit")
             else:
                 errors.append(f"{label}: time_limit must be a whole number of seconds from 5 to 600")
 
         multi = False
-        if "select" in raw:
+        if "multiple" in raw:
             if qtype == "page":
                 pass
-            elif qtype != "choice":
-                errors.append(f"{label}: select is only for choice questions")
-            elif raw["select"] != "many":
-                errors.append(f"{label}: select must be 'many'")
+            elif qtype not in ("choice", "text"):
+                errors.append(f"{label}: multiple is only for choice and text questions")
+            elif not isinstance(raw["multiple"], bool):
+                errors.append(f"{label}: multiple must be true or false")
             else:
-                multi = True
+                multi = raw["multiple"]
+
+        word_cloud = True
+        if "word_cloud" in raw:
+            if qtype == "page":
+                pass
+            elif qtype != "text":
+                errors.append(f"{label}: word_cloud is only for text questions")
+            elif not isinstance(raw["word_cloud"], bool):
+                errors.append(f"{label}: word_cloud must be true or false")
+            else:
+                word_cloud = raw["word_cloud"]
 
         answer: int | None = None
         answers: tuple[int, ...] = ()
@@ -478,6 +506,7 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
                 time_limit=time_limit,
                 answer=answer,
                 multi=multi,
+                word_cloud=word_cloud,
                 answers=answers,
                 read_time=read_time,
                 image=image,
@@ -520,6 +549,6 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
     qf = QuestionFile(
         title=title.strip(), language=language, questions=tuple(questions),
         subtitle=file_subtitle.strip(), code=session_code, audience=audience,
-        name_check=name_check, theme=theme, math=math, rich=rich_map,
+        ai_moderation=ai_moderation, theme=theme, math=math, rich=rich_map,
     )
     return qf, warnings

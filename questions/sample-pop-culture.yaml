@@ -14,7 +14,7 @@ code: "2000"            # session code, shown on every screen
 language: en
 audience: named         # the audience gives a name; the fastest are shown after each question
 # Name check is ON by default: the AI checks each name before it shows on the projector.
-# To skip it (a class you know), add name_check: false, as in questions/sample-classroom.yaml
+# To skip it (a class you know), add ai_moderation: false, as in questions/sample-classroom.yaml
 
 theme:
   accent: "#8a1c5c"        # deep magenta, like a 2000-era pop magazine

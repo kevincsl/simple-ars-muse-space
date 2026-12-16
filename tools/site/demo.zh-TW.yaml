@@ -22,5 +22,5 @@ questions:
   - id: which-tools
     type: choice
     title: "你用過哪些 AI 工具？"
-    select: many
+    multiple: true
     options: ["ChatGPT", "Claude", "Gemini", "Microsoft Copilot", "其他"]

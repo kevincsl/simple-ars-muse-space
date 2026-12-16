@@ -327,7 +327,7 @@ async def main():
         ok, t = await turn_has(["Phone presenter check", "Turn your device sideways to present"])
         check("8b upright title page: talk title and turn line", ok and "Question" not in (t or ""), t)
         for _ in range(3):
-            await pact("next")
+            await pact("next")  # back on q3: its stopped round comes back (only Clear Vote starts a new one)
         await wait_until(u, "() => document.getElementById('turn').textContent.includes('Last question')")
         await u.close()
 
@@ -352,7 +352,7 @@ async def main():
         L = await layout(p)
         check("10 touch 1280x720: data-phone is empty", L["phone"] == "", L["phone"])
         check("10 touch 1280x720: buttons back in #stage .foot, side columns empty",
-              has(L["foot"], "Start Vote") == 1 and has(L["foot"], "Previous") == 1 and L["sideChildren"] == 0,
+              has(L["foot"], "Clear Vote") == 1 and has(L["foot"], "Previous") == 1 and L["sideChildren"] == 0,
               (L["foot"], L["sideChildren"]))
         await pctx.close()
         server.should_exit = True

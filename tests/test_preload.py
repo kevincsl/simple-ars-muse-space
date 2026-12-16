@@ -105,3 +105,14 @@ def test_no_preload_without_next_pictures(app_pictures, engine_pictures):
     assert "preload" not in p.get("/api/presenter/state").json()
     engine_pictures.action("next", engine_pictures.session.id)  # last
     assert "preload" not in p.get("/api/presenter/state").json()
+
+
+def test_joined_counts_every_phone_ever_seen():
+    t = PreloadTracker()
+    t.seen("d1", None, now=0)
+    t.seen("d1", None, now=1)
+    t.seen("d2", None, now=2)
+    t.seen(None, None, now=3)
+    assert t.joined() == 2
+    t.counts(K, None, now=WINDOW_S * 10)  # gone quiet: still joined
+    assert t.joined() == 2

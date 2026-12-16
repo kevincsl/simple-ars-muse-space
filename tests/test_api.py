@@ -1270,3 +1270,43 @@ def test_html_lang_of_question_file():
     assert lang("zh-TW") == "zh-Hant-TW"
     assert lang("bilingual") == "en"
     assert lang("bilingual", "你好") == "zh-Hant-TW"
+
+
+# ---- audience count on the title page (anonymous runs) ---------------------
+
+def _title_engine(sink):
+    from simple_ars.questions import parse_questions
+    from conftest import SAMPLE
+
+    e = Engine(parse_questions(SAMPLE)[0], run_secret=b"s" * 32, presenter_key=KEY, sink=sink)
+    e.public_url = "http://test.local"
+    e.start()
+    return e
+
+
+def test_title_page_counts_phones_that_joined(sink):
+    e = _title_engine(sink)
+    app = create_app(e)
+    p = presenter(app)
+    first = p.get("/api/presenter/state")
+    assert first.json()["joined"] == 0
+    for _ in range(2):
+        c = phone(app)
+        dev = c.get("/api/current").json()["device"]
+        c.get("/api/current", headers={"X-ARS-Device": dev})  # counted from the poll that carries its id
+        c.get("/api/current")
+    again = p.get("/api/presenter/state", headers={"If-None-Match": first.headers["etag"]})
+    assert again.status_code == 200 and again.json()["joined"] == 2
+    e.action("next", None)
+    assert "joined" not in p.get("/api/presenter/state").json()
+
+
+def test_named_title_page_keeps_its_own_count(sink):
+    from simple_ars.questions import parse_questions
+    from conftest import NAMED
+
+    e = Engine(parse_questions(NAMED)[0], run_secret=b"s" * 32, presenter_key=KEY, sink=sink)
+    e.public_url = "http://test.local"
+    e.start()
+    body = presenter(create_app(e)).get("/api/presenter/state").json()
+    assert "joined" not in body and body["lobby"] is not None

@@ -423,6 +423,9 @@ function buildTitlePage() {
     refs.lobbySig = null;
     lobby.append(refs.lobbyCount, refs.lobbyNames);
     text.append(lobby);
+  } else {
+    refs.joined = el("div", "lobby-count tp-joined");  // anonymous run: only the number of phones
+    text.append(refs.joined);
   }
   page.append(text, qrImage());
   stage.append(page);
@@ -665,6 +668,10 @@ function update() {
   const q = S.question, s = S.session;
   drawCountdown();
   if (refs.lobbyNames) updateLobby();
+  if (refs.joined) {
+    const n = S.joined || 0;
+    refs.joined.textContent = n === 1 ? inline("guest_1") : inline("guests_n", { n });
+  }
   if (refs.podium && s && s.fastest) updatePodium(s.fastest);
   if (refs.board) updateScoreboard();
   if (s && refs.n) {

@@ -253,6 +253,7 @@ body.fatal #turn { display: none; }
 .title-page.named .logo-title { max-height: 72px; margin-bottom: 16px; }  /* leaves room for the name wall */
 .title-page.named .tp-code { margin-top: 16px; align-self: flex-start; }
 .title-page.named .tp-text > .lobby { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin-top: 24px; }
+.title-page .tp-joined { margin-top: 28px; font-size: 22px; }
 .lobby-count { font-size: 15px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--blue-400); }
 .lobby-names { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; max-height: 156px; min-height: 0; overflow: hidden; align-content: flex-start; }
 .lobby .nm { font-size: 18px; font-weight: 600; color: var(--text-primary); background: var(--surface-card);

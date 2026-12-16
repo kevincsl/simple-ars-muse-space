@@ -464,12 +464,18 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
             guests = set(engine.players.guests) if engine.named else None
             ready, total = tracker.counts(next_key(ahead), guests)
             preload = {"ready": ready, "total": total}
+        # Title page of an anonymous run: how many phones have joined (a named run counts its names instead).
+        joined = tracker.joined() if engine.current is None and not engine.named else None
         etag = f'"{engine.v}-{preload["ready"]}-{preload["total"]}"' if preload else f'"{engine.v}"'
+        if joined is not None:
+            etag = f'{etag[:-1]}-j{joined}"'
         if _not_modified(request, etag):
             return Response(status_code=304, headers={**NO_STORE, "ETag": etag})
         payload = presenter_payload(engine, store, pages)
         if preload:
             payload["preload"] = preload
+        if joined is not None:
+            payload["joined"] = joined
         return _json(payload, etag=etag)
 
     @app.post("/api/presenter/action")

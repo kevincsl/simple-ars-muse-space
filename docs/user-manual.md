@@ -302,7 +302,7 @@ The presenter address contains a key. Anyone with that address can control the s
 
 ### Title page
 
-The run opens on a title page: your title, the address, the session code, and a large QR code. Leave it up while people come in. Scanning the QR code is the same as typing the session code: the phone shows "You're in" and waits.
+The run opens on a title page: your title, the address, the session code, and a large QR code. Leave it up while people come in. Scanning the QR code is the same as typing the session code: the phone shows "You're in" and waits. Under the code you see how many phones have joined ("12 in the audience"); a phone still counts after its screen turns off. In a file with audience names the title page lists the names instead (see [Party games: named mode](#party-games-named-mode)).
 
 The title page has only **Next ▶**.
 

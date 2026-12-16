@@ -163,10 +163,13 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
         head_extra += f'\n<meta name="ars-logo" content="/theme/logo.{logo_hash}{logo_ext}">'
 
     def page(name: str) -> Response:
-        if not head_extra:
+        lang = engine.qfile.html_lang
+        if not head_extra and lang == "en":
             return FileResponse(STATIC / name, headers=NO_STORE)
         html = (STATIC / name).read_text(encoding="utf-8")
-        html = STYLESHEET_LINK.sub(lambda m: m.group(0) + head_extra, html, count=1)
+        html = html.replace('<html lang="en">', f'<html lang="{lang}">', 1)
+        if head_extra:
+            html = STYLESHEET_LINK.sub(lambda m: m.group(0) + head_extra, html, count=1)
         return HTMLResponse(html, headers=NO_STORE)
 
     @app.get("/theme.{digest}.css")

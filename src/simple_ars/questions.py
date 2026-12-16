@@ -18,6 +18,7 @@ AUDIENCES = ("anonymous", "named")
 TYPES = ("choice", "text", "scoreboard", "page")
 PAGE_TEXT_WARN_LINES = 14  # more lines than this may not fit on the 1280×720 stage
 ID_RE = re.compile(r"^[a-z0-9-]{1,40}$")
+_HAN = re.compile(r"[㐀-䶿一-鿿豈-﫿]")
 CODE_RE = re.compile(r"^[0-9]{4}$")
 
 TOP_KEYS = {"title", "subtitle", "code", "language", "audience", "name_check", "questions", "theme", "math"}
@@ -126,6 +127,20 @@ class QuestionFile:
     @property
     def named(self) -> bool:
         return self.audience == "named"
+
+    @property
+    def html_lang(self) -> str:
+        """The `lang` of the served pages. Browsers offer to translate a page whose declared language
+        differs from the reader's, so a Chinese talk must not say "en". A bilingual file shows both
+        languages in its buttons; the talk's own text decides: any Chinese character → Chinese."""
+        if self.language == "zh-TW":
+            return "zh-Hant-TW"
+        if self.language == "en":
+            return "en"
+        texts = [self.title, self.subtitle]
+        for q in self.questions:
+            texts += [q.title, q.subtitle, q.text, *q.options]
+        return "zh-Hant-TW" if any(_HAN.search(t or "") for t in texts) else "en"
 
     @property
     def has_quiz(self) -> bool:

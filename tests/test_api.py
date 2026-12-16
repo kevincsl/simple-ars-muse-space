@@ -1225,3 +1225,48 @@ def test_ui_has_scoreboard_string():
 
     assert i18n.ui_strings("en")["scoreboard"][0] == "Scoreboard"
     assert i18n.ui_strings("zh-TW")["scoreboard"][0] == "排行榜"
+
+
+# ---- page language ---------------------------------------------------------
+
+def _lang_app(sink, lang, title="First?"):
+    from simple_ars.questions import parse_questions
+    from conftest import SAMPLE
+
+    text = SAMPLE.replace("language: en", f"language: {lang}").replace("title: First?", f"title: {title}")
+    e = Engine(parse_questions(text)[0], run_secret=b"s" * 32, presenter_key=KEY, sink=sink)
+    e.public_url = "http://test.local"
+    e.start()
+    e.action("next", None)
+    return e, create_app(e)
+
+
+def _html_langs(e, app):
+    c = TestClient(app)
+    pages = [c.get("/"), c.get(f"/q/{e.token_for('q1')}"), c.get(f"/present?key={KEY}")]
+    return {re.search(r'<html lang="([^"]+)">', p.text).group(1) for p in pages}
+
+
+def test_pages_declare_the_files_language(sink):
+    # A Chinese page marked lang="en" makes browsers set to Chinese offer to translate it.
+    assert _html_langs(*_lang_app(sink, "zh-TW")) == {"zh-Hant-TW"}
+    assert _html_langs(*_lang_app(sink, "en")) == {"en"}
+
+
+def test_bilingual_pages_follow_the_talks_own_text(sink):
+    assert _html_langs(*_lang_app(sink, "bilingual", "你最喜歡哪一個？")) == {"zh-Hant-TW"}
+    assert _html_langs(*_lang_app(sink, "bilingual", "Which one?")) == {"en"}
+
+
+def test_html_lang_of_question_file():
+    from simple_ars.questions import parse_questions
+    from conftest import SAMPLE
+
+    def lang(language, title="First?"):
+        text = SAMPLE.replace("language: en", f"language: {language}").replace("title: First?", f"title: {title}")
+        return parse_questions(text)[0].html_lang
+
+    assert lang("en", "你好") == "en"
+    assert lang("zh-TW") == "zh-Hant-TW"
+    assert lang("bilingual") == "en"
+    assert lang("bilingual", "你好") == "zh-Hant-TW"

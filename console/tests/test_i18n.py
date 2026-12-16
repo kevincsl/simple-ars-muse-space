@@ -136,3 +136,15 @@ def test_pictures_line_has_a_chinese_line(tmp_path):
     result = check_text(text, tmp_path)
     assert result.ok and result.pictures, result
     assert any(part in result.pictures for part, _ in load("engine.zh-TW.json"))
+
+
+def test_page_declares_its_language_from_the_start(tmp_path):
+    # Browsers decide whether to offer translation from the first lang they see, before console.js runs.
+    c = TestClient(app_module.create_app(tmp_path, detect=_no_ai), base_url="http://127.0.0.1:8300")
+    assert '<html lang="en">' in c.get("/").text
+    assert '<html lang="zh-TW">' in c.get("/", headers={"Accept-Language": "zh-TW,zh;q=0.9,en;q=0.8"}).text
+    c.post("/api/settings", json={"ui_language": "zh-TW"}, headers=H)
+    assert '<html lang="zh-TW">' in c.get("/").text
+    assert '<html lang="zh-TW">' in c.get("/index.html").text
+    c.post("/api/settings", json={"ui_language": "en"}, headers=H)
+    assert '<html lang="en">' in c.get("/", headers={"Accept-Language": "zh-TW"}).text

@@ -882,6 +882,18 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         con.download_cloudflared()
         return {"ok": True}
 
+    @api.get("/")
+    @api.get("/index.html")
+    def index(request: Request):
+        # The page's language is in the HTML from the start: a browser that reads lang="en" on a page that
+        # then turns Chinese offers to translate it. Same rule as the page itself: the saved choice, else
+        # the browser's first language.
+        lang = con.settings.ui_language or ("zh-TW" if request.headers.get("accept-language", "").strip().lower()
+                                            .startswith("zh") else "en")
+        html = (STATIC / "index.html").read_text(encoding="utf-8")
+        return Response(html.replace('<html lang="en">', f'<html lang="{lang}">', 1),
+                        media_type="text/html; charset=utf-8")
+
     api.mount("/", StaticFiles(directory=STATIC, html=True), name="static")
     api.add_middleware(Guard, port=port)
     return api

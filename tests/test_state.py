@@ -1342,6 +1342,15 @@ def _grouping(covered, hidden=None):
             "themes": [], "hidden": hidden or {}}
 
 
+def test_list_answer_waits_while_the_ai_start_check_runs(sink):
+    """At start the AI is still being checked (ai_available None): answers wait, they are not shown unchecked."""
+    e = _list_engine(sink, ai=None)
+    vote(e, "d1", text="one", send_id="s1")
+    assert e.answers(e.session)[0]["pending"] is True
+    e.ai_available = False  # the check failed: nothing to wait for
+    assert e.answers(e.session)[0]["pending"] is False
+
+
 def test_list_answer_waits_for_grouping(sink):
     e = _list_engine(sink)
     vote(e, "d1", text="one", send_id="s1")

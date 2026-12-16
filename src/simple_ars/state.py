@@ -892,12 +892,13 @@ class Engine:
 
         moderated: hidden by the AI moderation pass (never with `ai_moderation: false`); hidden: moderated, its
         term was hidden by the presenter, or the presenter hid the answer itself. pending: still waiting for the
-        AI check (a grouping pass that covers it); False when there is no check to wait for (moderation off, no
-        AI, or grouping gave up for this round), so nothing gets stuck.
+        AI check (a grouping pass that covers it), also while the AI itself is still being checked at start; False
+        when there is no check to wait for (moderation off, no AI, or grouping gave up for this round), so nothing
+        gets stuck.
         """
         g = s.grouping
         moderate = self.qfile.ai_moderation
-        checking = moderate and self.ai_available is True and s.ai_failures < MAX_FAILURES
+        checking = moderate and self.ai_available is not False and s.ai_failures < MAX_FAILURES  # None: still being checked
         covered = g["covered"] if g else 0
         rank_of = {aid: n + 1 for n, aid in enumerate(s.sorting["order"])} if s.sorting else {}
         picked = s.sorting["picked"] if s.sorting else 0

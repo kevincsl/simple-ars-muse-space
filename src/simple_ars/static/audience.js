@@ -213,13 +213,15 @@ function startCountdown() {
   if (localDeadline === null) {
     // Before Start, a timed question says so: "Time limit: 20 seconds" (quick-fire: both times).
     const q = S && S.status === "idle" && S.question;
-    const n = q && q.time_limit;
-    if (n) {
-      if (q.read_time === 0) say(t, "speed_round_rule", { a: n });
-      else if (q.read_time) say(t, "quick_fire_rule", { r: q.read_time, a: n });
-      else say(t, "time_limit_short", { n });
-    }
-    t.hidden = !n;
+    const n = q && q.time_limit; // null: no limit on the answer (time_limit: [r, 0] or [0, 0])
+    const r = q && q.read_time;
+    let shown = true;
+    if (n && r === 0) say(t, "speed_round_rule", { a: n });
+    else if (n && r) say(t, "quick_fire_rule", { r, a: n });
+    else if (n) say(t, "time_limit_short", { n });
+    else if (r) say(t, "reading_rule", { r });
+    else shown = false;
+    t.hidden = !shown;
     return;
   }
   if (document.hidden) return;
@@ -330,7 +332,7 @@ function render() {
   // The name area has its own key, so a half-typed name survives the start of a new round.
   const mk = [meShown, me && me.name, me && me.rejected, me && me.can_change, showBox].join("|");
   if (mk !== meKey) { meKey = mk; renderMe(meShown, me, showBox); }
-  const k = [S.status, S.session_id, S.has_voted, JSON.stringify(S.you || null), q.type, !!q.multi, q.options.join("\u0001"), !!q.options_rich, needName,
+  const k = [S.status, S.session_id, S.has_voted, JSON.stringify(S.you || null), q.type, !!q.multi, S.sent, q.options.join("\u0001"), !!q.options_rich, needName,
     JSON.stringify([q.option_images, q.picture_only])].join("|");
   if (k === viewKey) return;
   if (S.session_id !== lastSession) { lastSession = S.session_id; selected = null; setNote(pendingNote); pendingNote = null; }
@@ -347,7 +349,7 @@ function render() {
   if (q.type === "choice") {
     const [list, btns] = optionButtons(q);
     btns.forEach((b) => { b.disabled = true; }); // pictures stay zoomable
-    if (q.multi) content.append(say(el("div", "select-all"), "select_all"));
+    if (q.type === "choice" && q.multi) content.append(say(el("div", "select-all"), "select_all"));
     content.append(list);
   }
   if (S.status !== "reading") content.append(say(el("div", "msg"), "waiting"));
@@ -458,8 +460,12 @@ function renderForm(q) {
     ta.disabled = needName;
     ta.oninput = upd;
     upd();
-    send.onclick = () => submit({ text: ta.value }, send);
+    const several = typeof S.sent === "number"; // multiple: true: the form stays after a send
+    send.onclick = () => submit(several ? { text: ta.value, send_id: newSendId() } : { text: ta.value }, send);
     content.append(ta, counter, send);
+    if (several && S.sent > 0) content.append(say(el("div", "msg"), S.sent === 1 ? "sent_1" : "sent_n", { n: S.sent }));
+    if (several && refocus && !needName) ta.focus();
+    refocus = false;
   }
   if (needName) content.append(say(el("div", "msg warn"), "name_first"));
 }
@@ -467,6 +473,11 @@ function renderForm(q) {
 // Send the answer. A temporary failure (no signal, timeout, Cloudflare 429/5xx, our rate limit) keeps the
 // answer on screen and sends it again by itself until it gets through or the round moves on. A vote that
 // did arrive before a lost response comes back as already_voted, so retrying never counts twice.
+let refocus = false;
+// A new id for each send; a retry of the same send reuses the payload, so the server stores it once.
+function newSendId() {
+  return (crypto.randomUUID && crypto.randomUUID()) || `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+}
 async function submit(payload, btn) {
   if (sending) return;
   sending = true;
@@ -485,7 +496,7 @@ async function submit(payload, btn) {
       });
       data = await r.json().catch(() => ({}));
     } catch {}
-    if (r && r.ok) { selected = null; break; }
+    if (r && r.ok) { selected = null; refocus = !!payload.send_id; break; }
     if (data.error === "stale_session") { pendingNote = "round_changed"; break; } // shown when the new round renders
     if (data.error === "name_required") break; // the refreshed state has me = null: the name box shows
     if (data.error === "already_voted" || data.error === "not_open") break; // the refreshed state shows the right view

@@ -10,9 +10,9 @@ from simple_ars.theme import FONTS, THEME_KEYS
 
 SITE = Path(__file__).resolve().parent.parent / "site"
 PAGES = {"en": SITE / "question-file.html", "zh-TW": SITE / "zh-tw" / "question-file.html"}
-ANCHORS = ["title", "subtitle", "code", "language", "audience", "theme", "math", "questions", "id", "type",
-           "options", "hide-results", "answer", "time-limit", "sort-answers", "text", "info-pages", "samples",
-           "mistakes"]
+ANCHORS = ["title", "subtitle", "code", "language", "audience", "ai_moderation", "theme", "math", "questions", "id",
+           "type", "options", "hide-results", "answer", "time-limit", "multiple", "word_cloud", "sort-answers", "text",
+           "info-pages", "samples", "mistakes"]
 
 
 def _read(lang: str) -> str:

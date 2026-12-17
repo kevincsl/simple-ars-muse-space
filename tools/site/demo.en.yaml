@@ -22,5 +22,5 @@ questions:
   - id: which-tools
     type: choice
     title: "Which AI tools have you tried?"
-    select: many
+    multiple: true
     options: ["ChatGPT", "Claude", "Gemini", "Microsoft Copilot", "Something else"]

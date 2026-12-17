@@ -7,6 +7,7 @@ simple-ars 可以在演講時進行即時投票和文字雲，適合大約 100 �
 - **選擇題投票**：投影畫面上即時顯示長條圖。
 - **開放式文字題**：顯示文字雲。意思相同的回答會由 Claude 分成一組，英文或中文都可以。
 - **可複選題**：每個人勾選所有符合的選項。
+- **聽眾提問**：一個會自己開放的回答清單，每個人可以送好幾個問題，投影畫面隨時列出新收到的問題。
 - **資訊頁**：在題目之間，於投影畫面上顯示休息時間、段落標題或一張投影片。
 
 結果只顯示在投影畫面上，手機上永遠看不到。唯一的例外是測驗題（有 `answer:` 的選擇題）：停止投票後，每支手機只顯示自己的結果，不會顯示票數或別人的回答。
@@ -15,10 +16,10 @@ simple-ars 可以在演講時進行即時投票和文字雲，適合大約 100 �
 
 | 用途 | 檔案 | 內容 |
 |---|---|---|
-| 演講或課堂 | `questions/sample.zh-TW.yaml` | 匿名投票和文字雲，有 AI 分組和排序過的回答，兩個段落之間有一個休息頁。 |
+| 演講或課堂 | `questions/sample.zh-TW.yaml` | 匿名投票和文字雲，有 AI 分組和排序過的回答，兩個段落之間有一個休息頁，最後是聽眾提問。 |
 | 派對遊戲（婚禮、團隊聚會） | `questions/sample-party.zh-TW.yaml` | 聽眾輸入名字；每題結束後公布最快的聽眾，排行榜會倒數揭曉。選擇題有正確答案。 |
 | 課堂或訓練的小測驗 | `questions/sample-quiz.zh-TW.yaml` | 匿名。每個選擇題都有正確答案，其中一題是可複選題；停止投票後，每支手機顯示自己的結果。 |
-| 你認識的班級 | `questions/sample-classroom.zh-TW.yaml` | 具名，加上 `name_check: false`：名字不經 AI 檢查，馬上顯示。有測驗題、文字雲和排行榜。 |
+| 你認識的班級 | `questions/sample-classroom.zh-TW.yaml` | 具名，加上 `ai_moderation: false`：名字不經 AI 檢查，馬上顯示。有測驗題、文字雲和排行榜。 |
 | 快節奏的益智之夜 | `questions/sample-pop-culture.zh-TW.yaml` | 具名。1995 到 2005 年的流行文化，每一題都是快問快答或搶答。中文版的內容是台灣。 |
 
 ---
@@ -218,12 +219,12 @@ questions:
 **每個設定的說明。** 網站上的[題目檔說明](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html)列出每個設定：它的作用、可以填哪些值，以及出錯時 `--check` 會說什麼。可以從這幾個開始看：
 
 - 代碼要加引號（`code: "0123"`）：沒有引號的話，YAML 會把 `0123` 當成數字。題目本身沒有代碼。
-- 最上層：[`title`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#title)、[`code`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#code)、[`language`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#language)、[`audience`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#audience)。
+- 最上層：[`title`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#title)、[`code`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#code)、[`language`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#language)、[`audience`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#audience)、[`ai_moderation`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#ai_moderation)。
 - 自訂顏色、字型風格和 logo：[`theme`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#theme)。最簡單的方法是請 Claude 幫忙：`/make-ars-questions` 最後會問你要不要自己的外觀，並挑選容易閱讀的顏色。說「用我上次演講的主題外觀」，它就會從那個檔案複製整段設定。難以閱讀的顏色只會產生警告，程式照樣啟動。
 - 標題和選項裡的數學式：[`math`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#math)。
-- 每一題：[`id`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#id)、[`type`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#type)、[`options`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#options)、[`answer`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#answer)、[`time_limit`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#time-limit)、[`sort_answers`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#sort-answers)。
+- 每一題：[`id`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#id)、[`type`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#type)、[`options`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#options)、[`answer`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#answer)、[`time_limit`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#time-limit)、[`multiple`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#multiple)、[`word_cloud`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#word_cloud)、[`sort_answers`](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html#sort-answers)。
 
-這些設定在上台時怎麼運作，請看第 4 節的「派對遊戲：具名模式」、「限時題」、「快問快答題」、「測驗題」和「文字題」。每個範例檔的開頭也都有連到說明頁。
+這些設定在上台時怎麼運作，請看第 4 節的「派對遊戲：具名模式」、「限時題」、「快問快答題」、「測驗題」、「文字題」和「聽眾提問」。每個範例檔的開頭也都有連到說明頁。
 
 如果檔案有錯，程式會印出哪裡錯、在第幾行，並且不會啟動。你自己放在 `questions/` 裡的題目檔不會加進 git；只有範例檔（`questions/sample*.yaml`）會。
 
@@ -327,12 +328,29 @@ Press Ctrl-C to stop. Results are saved when it stops.
 
 - 有 `time_limit` 的題目會自己停止；見下方的「限時題」。
 - 你切到某一題時，每支開著頁面的手機會在大約 2 秒內自己跟過去，等你按「開始投票」。按下「開始投票」後，手機就能作答。
-- 每支手機每一輪只能投一票。
+- 每支手機每一輪只能投一票（有 `multiple: true` 的文字題可以送好幾則）。
 - 「**清除投票**」要按兩次：第一次按下後會變成「再按一次清除」。它會在同一題開始新的一輪；每個人都能再投一次。
-- 離開某一題再回來，也會開始新的一輪。之前每一輪的結果都留在結果檔案裡。
+- 離開某一題再回來，會顯示你離開時那一輪的樣子，票數都還在。只有「清除投票」會開始新的一輪。如果同一題想在演講前後各問一次，請按「清除投票」，或做成兩題、用不同的 id。
 - 在第 1 題按「◀ 上一題」會回到標題頁。
 - 同樣的 QR code 和場次代碼在每一題、每種狀態都會顯示，晚到的人隨時都能加入。他們會直接進到你目前的那一題。（圖片頁例外，它不顯示這兩項；見「資訊頁」。）
 - 上方的「第 n 題，共 m 題」只計算選擇題和文字題。排行榜在那裡顯示「排行榜」；資訊頁上方不顯示這一行。
+
+<a id="keyboard-and-clicker"></a>
+### 鍵盤和簡報筆
+
+講者頁面也可以用按鍵操作，所以可以用簡報筆。大多數簡報筆送出的是 Page Down 和 Page Up，有些是 → 和 ←。
+
+| 按鍵 | 作用 |
+|---|---|
+| → 或 Page Down | 下一題 ▶ |
+| ← 或 Page Up | ◀ 上一題 |
+| Enter | 待命時是「開始投票」，投票中是「停止投票」，快問快答的閱讀時間內是「立即開始」 |
+| ↑ / ↓ | 捲動回答清單或「顯示回答」 |
+
+- 「清除投票」沒有按鍵，請在畫面上按兩次。
+- 按鍵只做當下按鈕能做的事：投票中按 → 和 ← 沒有作用。
+- 按住不放只算一次。按了一個鍵之後，要等畫面變了（大約一秒）下一個鍵才有作用。
+- 同時按著 Ctrl、Cmd 或 Alt 的按鍵交給瀏覽器處理。
 
 <a id="timed-questions"></a>
 ### 限時題
@@ -351,12 +369,15 @@ Press Ctrl-C to stop. Results are saved when it stops.
 
 `time_limit` 寫兩個數字，`time_limit: [5, 20]`：先是閱讀的秒數（0 到 60），再來是作答的秒數（5 到 600）。適合要讓大家先讀題目、再快速作答的時候。寫成 `[0, 20]` 就沒有閱讀時間，這一題就是**搶答**：「下一題」按鈕會顯示「下一題：搶答 ▶」；按下去立刻開始投票，標題上方那一行顯示「搶答 · 投票中」。如果是用「◀ 上一題」回到這一題，兩邊畫面都顯示「搶答：作答 20 秒」。手機跟著你換到新題目需要 1 到 3 秒，所以閱讀時間是 0 時，聽眾會少掉這麼多作答時間；作答時間少於 10 秒時，`simple-ars --check` 會發出警告。
 
+作答時間寫 0 就是不限時：投票會自己開始，一直到你按「停止投票」。`time_limit: [0, 0]` 一到這題就開放作答；前面的「下一題」按鈕會顯示「下一題：直接開放作答 ▶」。它不是搶答，也不會倒數。`time_limit: [5, 0]` 會先顯示閱讀倒數，再開放作答，作答不倒數。只寫一個 `time_limit: 0` 是錯誤；請寫 `[0, 0]`。
+
 - 快問快答題前面的「下一題」按鈕會顯示「下一題：快問快答 ▶」（標題頁和排行榜上也是）。
 - 按下去會立刻顯示題目。投影畫面顯示「開始作答倒數 5」和一條長條（標題上方的小字寫「快問快答」）；手機上的選項是灰色的，並顯示「5 秒後開始作答」。
 - 閱讀時間結束時，投票會自己開始，並照「限時題」所說的方式倒數，然後自己停止。
 - 閱讀時間內，按鈕會變成「立即開始」，可以提早開始投票。在投票開始之前，不能按「上一題」和「下一題」。
 - 在快問快答題按「清除投票」會重跑一次：票數清除，閱讀倒數立刻開始，就像按「下一題」一樣。
-- 如果是用「◀ 上一題」回到快問快答題，不會自己開始。兩邊畫面都顯示「快問快答：閱讀 5 秒，作答 20 秒」，按「開始投票」會先跑閱讀時間，再跑作答時間。
+- 回到一題已經停止的快問快答題時，會再顯示它的結果，不會重新開始。
+- 如果是用「◀ 上一題」回到快問快答題，不會自己開始（`[0, 0]` 例外：從哪個方向回來都會開放作答）。兩邊畫面都顯示「快問快答：閱讀 5 秒，作答 20 秒」，按「開始投票」會先跑閱讀時間，再跑作答時間。
 - `events.jsonl` 會記錄 `reading_started`，而 `voting_started` 和 `voting_stopped` 帶有 `by`：`presenter` 或 `time`。
 
 <a id="text-questions"></a>
@@ -365,7 +386,7 @@ Press Ctrl-C to stop. Results are saved when it stops.
 - 文字雲一開始顯示原本輸入的回答。Claude 分組完成後（通常 5 到 15 秒），文字雲會換成分組後的詞，右邊的清單會列出主題和數量。Claude 處理中時會顯示一個小小的「分組中…」。
 - 詞語保留聽眾自己用的語言。合併了不同語言回答的一組，會在一個圓圈裡每種寫法各佔一行，例如「cooking」上面、「燒飯」下面。
 - 點一個詞或圓圈，就能把它從投影畫面上隱藏。文字雲下方會出現「已隱藏：… ✕」標籤；點它就能把那個詞放回來。
-- 辱罵、仇恨、色情或針對個人的回答會自動隱藏。
+- 辱罵、仇恨、色情或針對個人的回答會自動隱藏。要關掉這個功能（連同名字檢查），在檔案最上層寫 `ai_moderation: false`。
 - 按「停止投票」後，「**顯示回答**」會列出每一則原本輸入的回答。自動隱藏的回答放在「已隱藏 (n)」底下。這也會顯示在投影畫面上，所以按之前請先確認。
 
 **排序回答（`sort_answers`）。** 給文字題一句指示，按「停止投票」後 AI 就會幫回答排序：
@@ -373,11 +394,39 @@ Press Ctrl-C to stop. Results are saved when it stops.
 - **挑選：** `sort_answers: "選出最有創意的 3 個回答"`。「顯示回答」會先列出這 3 個選出的回答並加上醒目標示，接著一行「其他回答」和其餘的回答。幾則意思相同的回答算同一個想法，所以選出的 3 個是 3 個不同的想法。
 - **排名：** `sort_answers: "最實用的排最前面"`。所有回答依這個順序編號，不加醒目標示。
 - 最上面有一行短短的說明，說明這個順序代表什麼（例如「最有創意的前 3 名」），使用題目檔的 `language`。
-- 排序在最後一次分組之後立刻執行，通常要 5 到 20 秒。如果在完成前打開「顯示回答」，清單會顯示「排序中…」，排序結果一到就自己重新排列。如果失敗兩次，清單會顯示「無法排序」，並保持原本的順序。
+- 排序在最後一次分組之後立刻執行，通常要 5 到 20 秒（回答清單在作答時也會排序；見下面的「回答清單」）。如果在完成前打開「顯示回答」，清單會顯示「排序中…」，排序結果一到就自己重新排列。如果失敗兩次，清單會顯示「無法排序」，並保持原本的順序。
 - AI 只負責排序：它不能新增、刪除或改寫任何回答，自動隱藏的回答也不會送給它。
 - 它用的模型比分組強：Claude 用 Sonnet，Antigravity 用 `gemini-4-hydrogen-medium`（或你的 `--ai-model`）。用 AI API 時：有設定 `SIMPLE_ARS_AI_SORT_MODEL` 就用它，否則用和分組相同的模型（`--ai anthropic` 沒有設定模型時：`claude-sonnet-5-5`）。
 - 沒有 AI CLI 時，回答維持收到的順序。
 - `answers.csv` 的 `rank` 欄會記下這個順序。
+
+**回答清單（`word_cloud: false`）。** 文字題加上 `word_cloud: false`，投影畫面在投票中和停止後都會列出回答，不顯示文字雲。
+
+- 沒有 `sort_answers` 時，最新的回答在最上面，所以回答進來時清單會跟著動。
+- 有 `sort_answers` 時，AI 在作答期間就會排序，最多每 20 秒一次，停止後再排一次。上次排序之後才進來的回答放在最上面，最新的在前，等下一次排序。重新排序時，編號和最上面那行說明會保留。
+- AI 審核開啟時（預設），回答要等 AI 檢查過才會顯示，通常 5 到 15 秒；等待中的回答，清單會顯示「3 則審核中」。用 `ai_moderation: false`，或 AI 無法使用時，回答會馬上顯示。
+- 點一則回答就會隱藏它。它會移到清單最後的「已隱藏 (n)」；在那裡再點一次就放回來。
+- 可以用滑鼠滾輪、手指或 ↑ 和 ↓ 捲動。
+- 有 `hide_results: true` 時，投票中只顯示人數，停止後才出現清單。
+
+**每個人可以送好幾則（`multiple: true`）。** 文字題加上這個設定，每個人想送幾則都可以。每次送出後文字框會清空，手機顯示「已送出 3 則，可以再送」；送出的回答不能修改或收回。投影畫面會同時顯示回答數和人數，例如「12 則回答 · 8 人」，報告也一樣。文字雲和回答清單都可以用。
+
+<a id="questions-from-the-audience"></a>
+### 聽眾提問
+
+演講最後想收聽眾的問題，就在一個文字題放這四個設定（`questions/sample.zh-TW.yaml` 的最後一題）：
+
+```yaml
+  - id: your-questions
+    type: text
+    title: "你的問題"
+    time_limit: [0, 0]          # 一到這題就開放作答，不限時
+    word_cloud: false           # 列出回答，不顯示文字雲
+    multiple: true              # 每個人可以送好幾則
+    sort_answers: "最多人問的排前面；問同一件事的放在一起"
+```
+
+按「下一題」到這一題，就會立刻開放作答，問題出現在清單裡，你邊捲動邊回答。不寫 `sort_answers` 的話，最新的問題一直在最上面。回答完按「停止投票」。停止後如果不小心按了「◀ 上一題」，再按「下一題」清單就回來了。
 
 <a id="quiz-questions"></a>
 ### 測驗題
@@ -401,7 +450,7 @@ Press Ctrl-C to stop. Results are saved when it stops.
 
 #### 可複選
 
-選擇題可以讓每個人勾選所有符合的選項。寫不只一個答案，`answer: [1, 3]`（編號或完全相同的選項文字），或寫 `select: many`（可以有或沒有 `answer:`；沒有的話就是一般投票）：
+選擇題可以讓每個人勾選所有符合的選項。寫不只一個答案，`answer: [1, 3]`（編號或完全相同的選項文字），或寫 `multiple: true`（可以有或沒有 `answer:`；沒有的話就是一般投票）：
 
 ```yaml
   - id: keep-clear
@@ -473,7 +522,7 @@ questions:
 
 - **名字。** 手機會先要求輸入名字。名字要 1 到 20 個字。兩位聽眾可以同名；第二位會顯示成「小美 (2)」。你還在標題頁時，聽眾可以在手機上點「修改」換一個名字，各處會同時更新。你一進入題目，名字就固定了。晚到的聽眾仍然要輸入一次名字，名字被退回的聽眾隨時都能再選一個。沒有名字的手機不能作答。
 - **名字檢查。** 和文字雲同一個 AI（Claude Code、Antigravity 或你設定的 AI API）會分批檢查新名字，標準和回答一樣：辱罵、仇恨、色情或針對個人的名字會被拒絕。名字還沒檢查完，或被拒絕時，投影畫面會改顯示「聽眾 7」；被拒絕的聽眾會在手機上看到「請換一個名字」。沒有手動隱藏名字的按鈕。如果 AI 連續失敗三次或沒有安裝，名字會不經檢查直接顯示，狀態列會顯示「名字未經檢查」。
-- **不檢查名字。** 預設會檢查名字（`name_check: true`）。在 `audience: named` 下面加上 `name_check: false` 就會跳過檢查：聽眾一輸入，名字就馬上出現在投影畫面，不用等待，也不會有警告。適合你認識的班級，想讓名字快點出現、不需要過濾名字的時候。匿名檔案會忽略這個設定，並顯示警告。
+- **不檢查名字。** 預設會檢查名字（`ai_moderation: true`）。在 `audience: named` 下面加上 `ai_moderation: false` 就會跳過檢查：聽眾一輸入，名字就馬上出現在投影畫面，不用等待，也不會有警告。這時 AI 也不會隱藏任何文字回答。適合你認識的班級，想讓名字快點出現、不需要過濾的時候。
 - **標題頁。** 列出已經加入的聽眾（「12 位聽眾」，最多 30 個名字，最新的會淡入）。
 - **停止投票後。** 「最快」面板顯示最快的 5 位聽眾，從第 5 名到第 1 名，第 1 名比較大；QR code 會變小，但仍然在。時間由伺服器計算，從按「開始投票」到聽眾作答。文字題的「顯示回答」會在每則回答旁顯示名字。
 - **排行榜。** `type: scoreboard` 的項目（一個 `title`、一個選填的 `subtitle`，其他都沒有）在你切到它時顯示前 10 名：第 10 到第 4 名一起出現，然後第 3、2、1 名一次揭曉一位，第 1 名比較大。中場放一個，最後放一個。只有 `audience: named` 時才能用排行榜。手機會顯示一段簡短的等待訊息。
@@ -507,7 +556,7 @@ questions:
 1. 他們掃 QR code（或打開網址、輸入場次代碼）。手機會進到你目前的那一題；如果你還在標題頁，就等待。
 2. 你已經在某一題、但還沒開始時：顯示題目和「等待講者開放投票」。
 3. 投票中：可以點的選項，或一個文字框，然後一個「送出」按鈕。可複選題要勾選所有符合的選項，再按「送出投票」。
-4. 送出後：「已收到你的投票，謝謝」。
+4. 送出後：「已收到你的投票，謝謝」。有 `multiple: true` 的文字題則是文字框清空，顯示「已送出 1 則，可以再送」。
 5. 你換到另一題時，他們的頁面會跟過去。
 6. 在排行榜或資訊頁上：顯示等待畫面。
 
@@ -522,7 +571,7 @@ questions:
 
 | 檔案 | 內容 |
 |---|---|
-| `sessions.csv` | 每一輪一列：題目、開始和停止時間、總數、結果。可以用 Excel 開啟，中文也沒問題。 |
+| `sessions.csv` | 每一輪一列，在清除那一輪、換到其他項目或結束執行時寫入：題目、開始和停止時間、總數、結果。可以用 Excel 開啟，中文也沒問題。 |
 | `answers.csv` | 每一則回答（選擇和文字），包括分組後的詞、主題、是否被隱藏，以及題目有 `sort_answers` 時的 `rank`。最後幾欄是 `name`（匿名執行時留白）、`seconds`（從按「開始投票」到作答的時間）、`option`（選擇題的選項編號）和 `correct`（有 `answer:` 的題目是 `yes` 或 `no`，其他留白）。 |
 | `names.csv` | 具名執行：每個輸入過的名字一列（`device_id`、`guest_number`、`name`、`check`、`reason`、`set_at`、`current`）。 |
 | `scores.csv` | 有排行榜的具名執行：`place`、`name`、`device_id`、`points`、`answered`、`correct`、`total_seconds`。顯示排行榜時和執行結束時寫入。 |
@@ -568,7 +617,7 @@ uv run simple-ars-report runs/20261204-140544 --ai openai      # 或 anthropic�
 
 文字題會用你自己的 Claude 登入，以 Haiku 模型呼叫 `claude -p`（用 `--ai antigravity` 時是 `agy -p`，見第 1 節）。回答陸續進來時，最多每 5 秒呼叫一次，按「停止投票」後如果有新回答，再呼叫一次。回答很多的題目會用到幾十次呼叫；每一次都算進你 Claude 方案的用量。
 
-有 `sort_answers` 的題目在按「停止投票」後多一次呼叫，用 Sonnet 而不是 Haiku（Antigravity：`gemini-4-hydrogen-medium`）。大約要 5 到 20 秒。
+有 `sort_answers` 的題目在按「停止投票」後多一次呼叫，用 Sonnet 而不是 Haiku（Antigravity：`gemini-4-hydrogen-medium`）。大約要 5 到 20 秒。回答清單（`word_cloud: false`）在作答期間也會排序，最多每 20 秒一次。
 
 終端機每次呼叫印一行，例如：
 

@@ -1,6 +1,6 @@
 """Browser check of the presenter page on a phone (issue #2, decisions.md Q48).
 
-Builds its own named question file (choice, scoreboard, choice; `name_check: false`, so no AI), runs the app on
+Builds its own named question file (choice, scoreboard, choice; `ai_moderation: false`, so no AI), runs the app on
 127.0.0.1:8797 (no tunnel), and checks with Playwright: on a phone held sideways the footer buttons move into
 touch-sized columns at the sides of the stage and still work (Start, Stop, Clear twice across a resize, Next,
 Previous); held upright the page asks to turn the phone; desktop 1280x720 and a touch tablet held sideways look
@@ -42,7 +42,7 @@ QUESTIONS = """title: Phone presenter check
 code: "4321"
 language: en
 audience: named
-name_check: false
+ai_moderation: false
 questions:
   - id: q1
     type: choice
@@ -327,7 +327,7 @@ async def main():
         ok, t = await turn_has(["Phone presenter check", "Turn your device sideways to present"])
         check("8b upright title page: talk title and turn line", ok and "Question" not in (t or ""), t)
         for _ in range(3):
-            await pact("next")
+            await pact("next")  # back on q3: its stopped round comes back (only Clear Vote starts a new one)
         await wait_until(u, "() => document.getElementById('turn').textContent.includes('Last question')")
         await u.close()
 
@@ -352,7 +352,7 @@ async def main():
         L = await layout(p)
         check("10 touch 1280x720: data-phone is empty", L["phone"] == "", L["phone"])
         check("10 touch 1280x720: buttons back in #stage .foot, side columns empty",
-              has(L["foot"], "Start Vote") == 1 and has(L["foot"], "Previous") == 1 and L["sideChildren"] == 0,
+              has(L["foot"], "Clear Vote") == 1 and has(L["foot"], "Previous") == 1 and L["sideChildren"] == 0,
               (L["foot"], L["sideChildren"]))
         await pctx.close()
         server.should_exit = True

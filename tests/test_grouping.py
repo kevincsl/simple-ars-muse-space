@@ -104,7 +104,7 @@ def test_results_use_grouping_and_server_counts(engine, sink):
     assert ans[3]["moderated"] and ans[3]["hidden"] and ans[3]["reason"] == "insult"
     assert ans[0]["term"] == "Cheaper" and ans[0]["hidden"]
     act(engine, "stop")
-    act(engine, "next")  # session ends → CSV rows carry AI terms and themes
+    act(engine, "clear")  # session ends → CSV rows carry AI terms and themes
     rows = sink.csv["answers.csv"]
     assert rows[0][5:8] == ["Cheaper", "Cost", "yes"] and rows[3][7] == "ai: insult"
     assert any(e["type"] == "grouping_done" for e in sink.events)
@@ -549,3 +549,220 @@ def test_sanitize_keeps_one_wording_per_language_the_answers_use():
 def test_sanitize_falls_back_to_the_answer_when_no_wording_fits():
     raw = {"themes": ["Life"], "terms": [{"labels": ["天空"], "theme": "Life", "answer_ids": ["a1"]}], "hidden": []}
     assert sanitize(raw, ["the sky"], "en")["terms"][0]["lines"] == ["the sky"]
+
+
+# ---- live sort for answer lists (word_cloud: false) --------------------------
+
+@pytest.fixture
+def engine_list(qfile, sink):
+    """The text question q2 is an answer list with sort_answers (AI check on, as by default)."""
+    from dataclasses import replace
+
+    from simple_ars.state import Engine
+
+    qs = list(qfile.questions)
+    qs[1] = replace(qs[1], sort_answers="pick the best answer", word_cloud=False)
+    e = Engine(replace(qfile, questions=tuple(qs)), run_secret=b"s" * 32, presenter_key="k" * 24, sink=sink)
+    e.public_url = "http://test.local"
+    e.start()
+    e.action("next", None)
+    return e
+
+
+def status(e):
+    return e.sort_status(e.session, e.current)
+
+
+def test_live_sort_runs_while_voting_for_list_question(engine_list, sink):
+    e = engine_list
+    fake = FakeSorter()
+    g = make(e, fake)
+    on_text_question(e)
+    run_steps(g, 2)
+    assert fake.kinds == [] and status(e) is None  # nothing to sort yet
+    answer(e, "d1", "x")
+    run_steps(g, 3)
+    assert fake.kinds == ["group", "sort"]  # the AI check first, then the sort, still voting
+    s = e.session
+    assert s.state == "voting"
+    assert s.sorting["order"] == ["a1"] and s.sorting["covered"] == 1
+    assert status(e) == "done"
+    assert e.ai_busy is False
+
+
+def test_live_sort_waits_20s_between_calls(engine_list):
+    e = engine_list
+    fake = FakeSorter()
+    g = make(e, fake)
+    on_text_question(e)
+    answer(e, "d1", "x")
+    run_steps(g, 3)
+    answer(e, "d2", "y")
+    g.last_start = -1e9  # grouping's own 5 s gap has passed
+    run_steps(g, 2)
+    assert fake.kinds == ["group", "sort", "group"]  # a2 checked, but the sort waits
+    assert status(e) == "done"
+    g.last_sort_start -= grouping.LIVE_SORT_GAP - 1
+    run_steps(g, 2)
+    assert fake.kinds.count("sort") == 1  # 19 s: still waiting
+    g.last_sort_start -= 2
+    assert status(e) == "pending"  # due
+    g.last_start = -1e9  # grouping's last call was more than 5 s ago
+    run_steps(g, 2)
+    assert fake.kinds.count("sort") == 2
+    assert e.session.sorting["order"] == ["a2", "a1"] and e.session.sorting["covered"] == 2
+    assert status(e) == "done"
+
+
+def test_live_sort_goes_before_grouping_when_due(engine_list):
+    e = engine_list
+    fake = FakeSorter()
+    g = make(e, fake)
+    on_text_question(e)
+    answer(e, "d1", "x")
+    run_steps(g, 3)
+    answer(e, "d2", "y")
+    g.last_start = -1e9
+    run_steps(g, 1)  # a2 checked; the sort still waits
+    answer(e, "d3", "z")  # waiting for the check
+    g.last_start = g.last_sort_start = -1e9  # both calls are due
+    run_steps(g, 1)
+    assert fake.kinds == ["group", "sort", "group", "sort"]
+    assert '"a2"' in fake.calls[-1] and '"a3"' not in fake.calls[-1]
+    assert e.session.sorting["covered"] == 2
+
+
+def test_live_sort_skips_pending_answers(engine_list):
+    e = engine_list
+    fake = FakeSorter()
+    g = make(e, fake)
+    on_text_question(e)
+    answer(e, "d1", "x")
+    run_steps(g, 3)
+    answer(e, "d2", "y")  # not checked yet: grouping's gap has not passed
+    g.last_sort_start = -1e9
+    assert status(e) == "done"
+    run_steps(g, 1)
+    assert fake.kinds == ["group", "sort"]  # no sort for an answer still waiting for the AI check
+
+
+def test_live_sort_skips_moderated_answers(engine_list):
+    e = engine_list
+    fake = FakeSorter(hide={"a2"})
+    g = make(e, fake)
+    on_text_question(e)
+    answer(e, "d1", "x")
+    answer(e, "d2", "rude")
+    run_steps(g, 3)
+    assert fake.kinds == ["group", "sort"]
+    assert '"a2"' not in fake.calls[-1] and e.session.sorting["order"] == ["a1"]
+    g.last_start = g.last_sort_start = -1e9
+    run_steps(g, 2)
+    assert fake.kinds == ["group", "sort"]  # the moderated answer never asks for another sort
+
+
+def test_final_sort_after_stop_only_when_new_answers(engine_list):
+    e = engine_list
+    fake = FakeSorter()
+    g = make(e, fake)
+    on_text_question(e)
+    answer(e, "d1", "x")
+    run_steps(g, 3)
+    act(e, "stop")
+    run_steps(g, 3)
+    assert fake.kinds == ["group", "sort"]  # the live sort already saw every answer
+    assert status(e) == "done"
+    act(e, "clear")
+    act(e, "start")
+    answer(e, "d1", "x")
+    answer(e, "d2", "y")
+    g.last_start = -1e9
+    run_steps(g, 1)
+    assert fake.kinds == ["group", "sort", "group"]  # the 20 s gap still runs from the last sort
+    act(e, "stop")
+    assert status(e) == "pending"
+    run_steps(g, 2)
+    assert fake.kinds == ["group", "sort", "group", "sort"]  # the final sort does not wait
+    assert e.session.sorting["order"] == ["a2", "a1"] and status(e) == "done"
+
+
+def test_live_sort_gives_up_after_failures(engine_list):
+    e = engine_list
+    fake = FakeSorter(fail_sort=True)
+    g = make(e, fake)
+    on_text_question(e)
+    answer(e, "d1", "x")
+    run_steps(g, 3)
+    assert fake.kinds == ["group", "sort"] and e.session.sort_failures == 1
+    g.last_sort_start = -1e9
+    run_steps(g, 2)
+    assert fake.kinds.count("sort") == 2 and status(e) == "failed"
+    answer(e, "d2", "y")
+    g.last_start = g.last_sort_start = -1e9
+    run_steps(g, 3)
+    assert fake.kinds == ["group", "sort", "sort", "group"]  # grouping goes on; no more sorts this round
+    act(e, "stop")
+    run_steps(g, 2)
+    assert fake.kinds.count("sort") == 2 and status(e) == "failed"
+
+
+def test_live_sort_success_resets_failures(engine_list):
+    e = engine_list
+    fake = FakeSorter(fail_sort=True)
+    g = make(e, fake)
+    on_text_question(e)
+    answer(e, "d1", "x")
+    run_steps(g, 3)
+    assert e.session.sort_failures == 1
+    fake.fail_sort = False
+    g.last_sort_start = -1e9
+    run_steps(g, 2)
+    assert e.session.sort_failures == 0 and status(e) == "done"
+
+
+def test_cloud_question_still_sorts_only_after_stop(engine_sorting):
+    e = engine_sorting
+    fake = FakeSorter()
+    g = make(e, fake)
+    on_text_question(e)
+    answer(e, "d1", "x")
+    g.last_sort_start = -1e9
+    run_steps(g, 3)
+    assert fake.kinds == ["group"] and status(e) is None
+    act(e, "stop")
+    run_steps(g, 3)
+    assert fake.kinds == ["group", "sort"]
+    assert "covered" not in e.session.sorting  # cloud questions' saved data stays as before
+
+
+def test_slow_live_sorts_take_turns_with_grouping(engine_list):
+    e = engine_list
+    fake = FakeSorter()
+    g = make(e, fake)
+    on_text_question(e)
+    answer(e, "d1", "x")
+    run_steps(g, 3)
+    answer(e, "d2", "y")
+    g.last_start = -1e9
+    run_steps(g, 1)  # a2 checked
+    answer(e, "d3", "z")  # waiting for the check
+    g.last_start = g.last_sort_start = -1e9
+    run_steps(g, 1)
+    assert fake.kinds == ["group", "sort", "group", "sort"]  # the due sort went first
+    g.last_start = g.last_sort_start = -1e9  # that sort took over 20 s: another one would be due at once
+    run_steps(g, 1)  # one call, then the next step once it is done
+    assert fake.kinds[4:] == ["group", "sort"]  # grouping got its turn first, then the due sort
+    assert '"a3"' in fake.calls[-1]
+
+
+def test_live_sort_leaves_out_answers_the_presenter_hid(engine_list):
+    e = engine_list
+    fake = FakeSorter()
+    g = make(e, fake)
+    on_text_question(e)
+    answer(e, "d1", "x")
+    answer(e, "d2", "y")
+    e.action("hide_answer", e.session.id, answer="a2")  # hidden at once, before the AI check
+    run_steps(g, 3)
+    assert fake.kinds == ["group", "sort"]
+    assert '"a1"' in fake.calls[-1] and '"a2"' not in fake.calls[-1]

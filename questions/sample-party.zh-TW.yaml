@@ -12,7 +12,7 @@ code: "0520"            # 場次代碼，每個畫面都會顯示
 language: zh-TW         # en | zh-TW | bilingual（中英並列）
 audience: named         # 賓客輸入名字；標題頁會顯示已加入的人
 # 預設會檢查名字（開啟）：AI 檢查過的名字才會出現在投影畫面。
-# 要跳過檢查（例如你認識的班級），加上 name_check: false，見 questions/sample-classroom.zh-TW.yaml
+# 要跳過檢查（例如你認識的班級），加上 ai_moderation: false，見 questions/sample-classroom.zh-TW.yaml
 
 # theme: 可有可無。顏色不易閱讀時，--check 只會提醒，不會擋下。
 # 最簡單的做法：用 /make-ars-questions 請 Claude 幫你設定。

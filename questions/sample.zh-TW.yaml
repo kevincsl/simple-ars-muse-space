@@ -2,6 +2,7 @@
 #   cp questions/sample.zh-TW.yaml questions/my-talk.yaml
 #   uv run simple-ars questions/my-talk.yaml
 # 題目之間的資訊頁（休息或進入新段落）：見下面的 `part-2`。
+# 最後讓聽眾提問（一到就開放、每人可送好幾則、即時列出）：見下面的 `your-questions`。
 # 有圖片的測驗（題目附圖、選項是圖）：questions/sample-pictures.zh-TW.yaml
 # 不啟動、只檢查檔案：uv run simple-ars --check questions/my-file.yaml
 # 每個設定的說明：https://samsonchen.github.io/simple-ars/zh-tw/question-file.html
@@ -72,3 +73,12 @@ questions:
     type: text
     title: "AI 會推動你的未來，還是拖慢它？"
     subtitle: "先寫一個詞，再用一句話說明原因。"
+
+  - id: your-questions
+    type: text
+    title: "你的問題"
+    subtitle: "想問幾個都可以。"
+    time_limit: [0, 0]          # 一到這題就開放作答，沒有時間限制
+    word_cloud: false           # 列出回答，不顯示文字雲
+    multiple: true              # 每個人可以送好幾則
+    sort_answers: "最多人問的排前面；問同一件事的放在一起"   # 排序

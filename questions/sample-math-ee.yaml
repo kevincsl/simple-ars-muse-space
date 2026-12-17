@@ -15,7 +15,7 @@ code: "0708"
 language: en
 audience: named
 # Name check is ON by default: the AI checks each name before it shows on the projector.
-# To skip it (a class you know), add name_check: false, as in questions/sample-classroom.yaml
+# To skip it (a class you know), add ai_moderation: false, as in questions/sample-classroom.yaml
 math: true              # $...$ below are formulas; formulas go in single quotes
 
 theme:

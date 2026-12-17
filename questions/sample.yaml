@@ -2,6 +2,7 @@
 #   cp questions/sample.yaml questions/my-talk.yaml
 #   uv run simple-ars questions/my-talk.yaml
 # An info page between questions (a break or a new part): see `part-2` below.
+# Audience questions at the end (open at once, several per person, listed live): see `your-questions` below.
 # A quiz with pictures (figures, picture options): questions/sample-pictures.yaml
 # Check a file without starting anything: uv run simple-ars --check questions/my-file.yaml
 # Every key explained: https://samsonchen.github.io/simple-ars/question-file.html
@@ -72,3 +73,12 @@ questions:
     type: text
     title: "Will AI push your future forward, or hold it back?"
     subtitle: "One word, then one sentence why."
+
+  - id: your-questions
+    type: text
+    title: "Your questions"
+    subtitle: "Send as many as you like."
+    time_limit: [0, 0]          # answering opens as soon as you get here, with no time limit
+    word_cloud: false           # a list of the answers instead of a word cloud
+    multiple: true              # each person may send several
+    sort_answers: "most asked first; put questions that ask the same thing next to each other"   # a ranking

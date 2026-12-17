@@ -7,6 +7,7 @@ simple-ars runs live polls and word clouds for a talk of up to about 100 people.
 - **Multiple-choice polls** show live bar charts on the projector.
 - **Open-text questions** show a word cloud. Answers that mean the same thing are grouped by Claude, in English or Chinese.
 - **Select-all questions** let each person tick every option that applies.
+- **Questions from the audience**: an answer list that opens by itself, takes several questions from each person and lists them on the projector as they arrive.
 - **Info pages** show a break, a section title or a slide on the projector between questions.
 
 Results appear only on the projector, never on phones. The one exception is a quiz question (a choice question with an `answer:`): after Stop, each phone shows its own result, never counts or other people's answers.
@@ -15,10 +16,10 @@ Results appear only on the projector, never on phones. The one exception is a qu
 
 | Use | File | What it shows |
 |---|---|---|
-| A talk or lecture | `questions/sample.yaml` | Anonymous polls and word clouds, with AI grouping and sorted answers, and a break page between the two parts. |
+| A talk or lecture | `questions/sample.yaml` | Anonymous polls and word clouds, with AI grouping and sorted answers, a break page between the two parts, and questions from the audience at the end. |
 | A party game (wedding, team night) | `questions/sample-party.yaml` | Audience members type a name; the fastest after each question, scoreboards with a countdown. Choice questions have a correct answer. |
 | A quiz for a class or training | `questions/sample-quiz.yaml` | Anonymous. Each choice question has a correct answer, one of them select-all; each phone shows its own result after Stop. |
-| A class you know | `questions/sample-classroom.yaml` | Named, with `name_check: false`: names show at once, without the AI check. Quiz questions, a word cloud and a scoreboard. |
+| A class you know | `questions/sample-classroom.yaml` | Named, with `ai_moderation: false`: names show at once, without the AI check. Quiz questions, a word cloud and a scoreboard. |
 | A fast quiz night | `questions/sample-pop-culture.yaml` | Named. Pop culture from 1995 to 2005; every question is quick-fire or a speed round. The Chinese version is about Taiwan. |
 
 ---
@@ -213,12 +214,12 @@ questions:
 **Every key explained.** The [question-file reference](https://samsonchen.github.io/simple-ars/question-file.html) on the website lists every key, with what it does, what values are allowed and what `--check` says when something is wrong. A few places to start:
 
 - Put the code in quotes (`code: "0123"`): without quotes, YAML reads `0123` as a number. Questions have no codes of their own.
-- Top level: [`title`](https://samsonchen.github.io/simple-ars/question-file.html#title), [`code`](https://samsonchen.github.io/simple-ars/question-file.html#code), [`language`](https://samsonchen.github.io/simple-ars/question-file.html#language), [`audience`](https://samsonchen.github.io/simple-ars/question-file.html#audience).
+- Top level: [`title`](https://samsonchen.github.io/simple-ars/question-file.html#title), [`code`](https://samsonchen.github.io/simple-ars/question-file.html#code), [`language`](https://samsonchen.github.io/simple-ars/question-file.html#language), [`audience`](https://samsonchen.github.io/simple-ars/question-file.html#audience), [`ai_moderation`](https://samsonchen.github.io/simple-ars/question-file.html#ai_moderation).
 - Your own colors, font style and logo: [`theme`](https://samsonchen.github.io/simple-ars/question-file.html#theme). The easiest way is to ask Claude: at the end, `/make-ars-questions` asks whether you want your own look, and picks colors that read well. "Use the theme from my last talk" copies the block from that file. Hard-to-read colors only give a warning; the app still starts.
 - Formulas in titles and options: [`math`](https://samsonchen.github.io/simple-ars/question-file.html#math).
-- Each question: [`id`](https://samsonchen.github.io/simple-ars/question-file.html#id), [`type`](https://samsonchen.github.io/simple-ars/question-file.html#type), [`options`](https://samsonchen.github.io/simple-ars/question-file.html#options), [`answer`](https://samsonchen.github.io/simple-ars/question-file.html#answer), [`time_limit`](https://samsonchen.github.io/simple-ars/question-file.html#time-limit), [`sort_answers`](https://samsonchen.github.io/simple-ars/question-file.html#sort-answers).
+- Each question: [`id`](https://samsonchen.github.io/simple-ars/question-file.html#id), [`type`](https://samsonchen.github.io/simple-ars/question-file.html#type), [`options`](https://samsonchen.github.io/simple-ars/question-file.html#options), [`answer`](https://samsonchen.github.io/simple-ars/question-file.html#answer), [`time_limit`](https://samsonchen.github.io/simple-ars/question-file.html#time-limit), [`multiple`](https://samsonchen.github.io/simple-ars/question-file.html#multiple), [`word_cloud`](https://samsonchen.github.io/simple-ars/question-file.html#word_cloud), [`sort_answers`](https://samsonchen.github.io/simple-ars/question-file.html#sort-answers).
 
-How the keys behave while you present is in §4: "Party games: named mode", "Timed questions", "Quick-fire questions", "Quiz questions" and "Text questions". Every sample also links to the reference at the top.
+How the keys behave while you present is in §4: "Party games: named mode", "Timed questions", "Quick-fire questions", "Quiz questions", "Text questions" and "Questions from the audience". Every sample also links to the reference at the top.
 
 If the file has a mistake, the app prints what is wrong and on which line, and doesn't start. Your own question files in `questions/` are not added to git; only the samples (`questions/sample*.yaml`) are.
 
@@ -318,12 +319,28 @@ Each question has three states. Only the buttons allowed in that state are shown
 
 - A question with `time_limit` stops by itself; see "Timed questions" below.
 - When you go to a question, every phone with the page open moves to it by itself within about 2 seconds and waits for Start Vote. When you press Start Vote, phones can answer.
-- Each phone gets one vote per round.
+- Each phone gets one vote per round (on a text question with `multiple: true`, any number of answers).
 - **Clear Vote** needs two taps: the first changes it to "Tap again to clear". It starts a new round on the same question; everyone can vote again.
-- Leaving a question and coming back also starts a new round. Earlier rounds are kept in the results files.
+- Leaving a question and coming back shows its last round as you left it, with its votes. Only Clear Vote starts a new round. To ask the same question again later (before and after a talk), press Clear Vote, or make two questions with different ids.
 - ◀ Previous on question 1 goes back to the title page.
 - The same QR code and session code stay on screen on every question and in every state, so latecomers can join any time. They land on the question you are on. (A picture page is the exception: it shows neither; see "Info pages".)
 - "Question n of m" at the top counts only choice and text questions. A scoreboard reads "Scoreboard" there; an info page has no top line.
+
+### Keyboard and clicker
+
+The presenter page also takes keys, so you can use a presentation clicker. Most clickers send Page Down and Page Up; some send → and ←.
+
+| Key | Does |
+|---|---|
+| → or Page Down | Next ▶ |
+| ← or Page Up | ◀ Previous |
+| Enter | Start Vote when idle, Stop Vote while voting, Start now during a quick-fire reading time |
+| ↑ / ↓ | Scroll the answer list or [Show answers] |
+
+- Clear Vote has no key; tap it twice on the screen.
+- A key does only what its button can do at that moment: → and ← do nothing while voting.
+- Holding a key down sends it once. After a key, the next key works once the screen has changed (about a second).
+- Keys with Ctrl, Cmd or Alt are left to the browser.
 
 ### Timed questions
 
@@ -340,12 +357,15 @@ Add `time_limit` (whole seconds, 5 to 600) to a choice or text question, for exa
 
 Write `time_limit` with two numbers, `time_limit: [5, 20]`: seconds to read (0 to 60), then seconds to answer (5 to 600). Use it when the room must read the question first, then answer fast. With `[0, 20]` there is no reading time, and the question is a **speed round** (the Chinese screens call it by its Chinese name): the [Next] button reads "Next: Speed round ▶"; pressing it opens voting at once, and the line above the title says "Speed round · Voting". If you reach it with ◀ Previous, both screens say "Speed round: 20 s to answer". Phones need 1 to 3 seconds to follow you to a new question, so with 0 the audience loses that much answer time; `simple-ars --check` warns when the answer time is under 10 seconds.
 
+An answer time of 0 means no time limit: voting opens by itself and runs until you press Stop Vote. `time_limit: [0, 0]` opens voting the moment you reach the question; the [Next] button before it reads "Next: answering opens ▶". It is not a speed round and shows no countdown. `time_limit: [5, 0]` shows the reading countdown, then opens voting with no answer countdown. A single `time_limit: 0` is an error; write `[0, 0]`.
+
 - The [Next] button before a quick-fire question reads "Next: Quick-fire ▶" (also on the title page and on scoreboards).
 - Pressing it shows the question at once. The projector shows "Voting starts in 5" with a bar (the small line above the title says "Quick-fire"); phones show the options grayed out and "Voting starts in 5 s".
 - When the reading time ends, voting opens by itself and counts down as described under "Timed questions", then stops by itself.
 - During the reading time, the button is labelled [Start now] and opens voting early. Previous and Next are blocked until voting has started.
 - Clear Vote on a quick-fire question runs it again: the votes are cleared and the reading countdown starts at once, as with Next.
-- If you reach a quick-fire question with ◀ Previous, nothing starts by itself. Both screens say "Quick-fire: 5 s to read, 20 s to answer", and [Start Vote] runs the reading time, then the answering time.
+- If you come back to a quick-fire question you already stopped, its results show again and nothing starts.
+- If you reach a quick-fire question with ◀ Previous, nothing starts by itself (`[0, 0]` is the exception: it opens voting either way). Both screens say "Quick-fire: 5 s to read, 20 s to answer", and [Start Vote] runs the reading time, then the answering time.
 - `events.jsonl` records `reading_started`, and `voting_started` and `voting_stopped` carry `by`: `presenter` or `time`.
 
 ### Text questions
@@ -353,7 +373,7 @@ Write `time_limit` with two numbers, `time_limit: [5, 20]`: seconds to read (0 t
 - The word cloud first shows answers as typed. After Claude groups them (usually 5–15 seconds), the cloud switches to grouped words, and the list on the right shows themes with counts. A small "Grouping…" label shows while Claude is working.
 - Words keep the audience's own language. A group that merged answers in different languages is drawn with each wording on its own line inside a circle, e.g. "cooking" over "cocinar".
 - Click a word or circle to hide it from the projector. A "Hidden: … ✕" chip appears below the cloud; click it to bring the word back.
-- Answers that are abusive, hateful, sexual, or aimed at a person are hidden automatically.
+- Answers that are abusive, hateful, sexual, or aimed at a person are hidden automatically. To turn this off, along with the name check, write `ai_moderation: false` at the top of the file.
 - After Stop Vote, **Show answers** lists every answer as typed. Automatically hidden ones are under "Hidden (n)". This is on the projector too, so check before you click it.
 
 **Sorting answers (`sort_answers`).** Give a text question an instruction, and the AI orders its answers once you press Stop Vote:
@@ -361,11 +381,38 @@ Write `time_limit` with two numbers, `time_limit: [5, 20]`: seconds to read (0 t
 - **A pick:** `sort_answers: "pick the 3 most innovative answers"`. Show answers lists the 3 picks first, highlighted, then a line "Other answers" and the rest. Several answers with the same idea count as one idea, so the 3 picks are 3 different ideas.
 - **A ranking:** `sort_answers: "most practical first"`. All answers are numbered in that order, with nothing highlighted.
 - A short line on top says what the order means (e.g. "Top 3 most innovative"), in the file's `language`.
-- The sort runs right after the last grouping pass and usually takes 5–20 seconds. If you open Show answers before it's done, the list shows "Sorting…" and re-sorts by itself when the sort arrives. If it fails twice, the list says "Couldn't sort" and keeps the original order.
+- The sort runs right after the last grouping pass and usually takes 5–20 seconds (on an answer list it also runs while people answer; see "Answer lists" below). If you open Show answers before it's done, the list shows "Sorting…" and re-sorts by itself when the sort arrives. If it fails twice, the list says "Couldn't sort" and keeps the original order.
 - The AI only orders the answers: it can't add, remove or reword one, and automatically hidden answers are not sent to it.
 - It uses a stronger model than grouping: Sonnet with Claude, `gemini-4-hydrogen-medium` with Antigravity (or your `--ai-model`). With an AI API: `SIMPLE_ARS_AI_SORT_MODEL` if set, else the same model as grouping (`--ai anthropic` with no model set: `claude-sonnet-5-5`).
 - Without an AI CLI, the answers stay in the order they came in.
 - `answers.csv` gets the order in its `rank` column.
+
+**Answer lists (`word_cloud: false`).** A text question with `word_cloud: false` shows the answers as a list on the projector, while voting and after Stop, instead of a word cloud.
+
+- Without `sort_answers` the newest answer is on top, so the list moves as answers arrive.
+- With `sort_answers` the AI sorts the list while people answer, at most every 20 seconds, and once more after Stop. Answers that came after the last sort show on top, newest first, until the next sort. The numbers and the line on top stay while it sorts again.
+- With AI moderation on (the default), an answer shows only after the AI has checked it, usually within 5–15 seconds; the list says "3 being checked" for those waiting. With `ai_moderation: false`, or when the AI is not working, answers show at once.
+- Tap an answer to hide it. It moves to "Hidden (n)" at the end of the list; tap it there to bring it back.
+- Scroll with the mouse wheel, by touch, or with ↑ and ↓.
+- With `hide_results: true` only the count shows while voting; the list appears after Stop.
+
+**Several answers per person (`multiple: true`).** On a text question each person can send as many answers as they like. After each send the box clears and the phone says "Sent 3. You can send another."; a sent answer can't be changed or taken back. The projector shows both counts, for example "12 answers · 8 people", and so does the report. It works with a word cloud or an answer list.
+
+### Questions from the audience
+
+To collect questions from the audience at the end of a talk, put these four keys on one text question (the last item of `questions/sample.yaml`):
+
+```yaml
+  - id: your-questions
+    type: text
+    title: "Your questions"
+    time_limit: [0, 0]          # answering opens when you get here, no time limit
+    word_cloud: false           # a list instead of a word cloud
+    multiple: true              # several questions per person
+    sort_answers: "most asked first; put questions that ask the same thing next to each other"
+```
+
+Press Next onto it: voting opens at once, questions appear in the list, and you scroll through them and answer. Leave out `sort_answers` to keep the newest on top. Press Stop Vote when you are done. If you press ◀ Previous by mistake after Stop, Next brings the list back.
 
 ### Quiz questions
 
@@ -388,7 +435,7 @@ Add `answer:` to a choice question and it has a correct answer. Start from `ques
 
 #### Select all that apply
 
-A choice question can let each audience member tick every option that applies. Write more than one answer, `answer: [1, 3]` (numbers or exact option texts), or write `select: many` (with or without `answer:`; without it, it is a plain poll):
+A choice question can let each audience member tick every option that applies. Write more than one answer, `answer: [1, 3]` (numbers or exact option texts), or write `multiple: true` (with or without `answer:`; without it, it is a plain poll):
 
 ```yaml
   - id: keep-clear
@@ -457,7 +504,7 @@ questions:
 
 - **Names.** A phone asks for a name before anything else. It must be 1 to 20 characters. Two audience members can have the same name; the second shows as "Amy (2)". An audience member can tap "change" on the phone and pick another name while you are on the title page, and it changes everywhere at once. Once you move to the questions, names stay put. Audience members who join late still type their name once, and one whose name was turned down can always pick another one. A phone with no name can't answer.
 - **Name check.** The same AI as the word cloud (Claude Code, Antigravity or the AI API you set up) checks new names in batches, with the same standard as answers: abusive, hateful, sexual or person-targeting names are refused. Until a name is checked, and if it is refused, the projector shows "Audience 7" instead; someone whose name is refused sees "Please choose another name" on their phone. There is no button to hide a name by hand. If the AI fails three times in a row or isn't installed, names are shown unchecked and the status line says "Names are not being checked".
-- **No name check.** The check is on by default (`name_check: true`). Add `name_check: false` under `audience: named` to skip the check: each name shows on the projector as soon as it is typed, with no wait and no warning. Use it for a class you know, where speed matters more than screening names. In an anonymous file the key is ignored, with a warning.
+- **No name check.** The check is on by default (`ai_moderation: true`). Add `ai_moderation: false` under `audience: named` to skip the check: each name shows on the projector as soon as it is typed, with no wait and no warning. The AI then also hides no text answers. Use it for a class you know, where speed matters more than screening.
 - **Title page.** It lists the audience members who have joined ("12 in the audience", up to 30 names, the newest fading in).
 - **After Stop Vote.** A "Fastest" panel shows the 5 fastest audience members, from 5th to 1st, with 1st larger; the QR code gets smaller but stays. Time is measured by the server from Start Vote to the answer. [Show answers] on a text question shows the name beside each answer.
 - **Scoreboard.** An item with `type: scoreboard` (a `title`, an optional `subtitle`, nothing else) shows the top 10 when you arrive on it: places 10 to 4 appear together, then 3, 2 and 1 one at a time, with 1st larger. Put one halfway and one at the end. Scoreboards are allowed only when `audience: named`. Phones show a short waiting message.
@@ -489,7 +536,7 @@ If the tunnel restarts, its address changes. The QR codes update by themselves a
 1. They scan the QR code (or open the address and type the session code). The phone goes to the question you are on, or waits if you are still on the title page.
 2. While you are on a question but haven't started: the question and "Waiting for the presenter to open voting".
 3. While voting: options to tap, or a text box, then a Send button. On a select-all question they tick every option that applies, then press Send vote.
-4. After sending: "Vote received. Thank you."
+4. After sending: "Vote received. Thank you." On a text question with `multiple: true` the box clears and "Sent 1. You can send another." shows instead.
 5. When you move to another question, their page follows.
 6. On a scoreboard or an info page: a waiting card.
 
@@ -503,7 +550,7 @@ Each run has its own folder, `runs/<date-time>/`:
 
 | File | Contents |
 |---|---|
-| `sessions.csv` | One row per round: question, start and stop time, total, results. Opens in Excel, Chinese included. |
+| `sessions.csv` | One row per round, written when you clear it, move to another item or stop the run: question, start and stop time, total, results. Opens in Excel, Chinese included. |
 | `answers.csv` | Every answer, choice and text, with its grouped word, theme, whether it was hidden, and its `rank` when the question has `sort_answers`. The last columns are `name` (blank in anonymous runs), `seconds` (time from Start Vote to the answer), `option` (the option number of a choice question) and `correct` (`yes` or `no` for a question with an `answer:`, otherwise blank). |
 | `names.csv` | Named runs: one row per name typed (`device_id`, `guest_number`, `name`, `check`, `reason`, `set_at`, `current`). |
 | `scores.csv` | Named runs with a scoreboard: `place`, `name`, `device_id`, `points`, `answered`, `correct`, `total_seconds`. Written when a scoreboard is shown and when the run ends. |
@@ -548,7 +595,7 @@ It writes `runs/20261204-140544/ars_report_20261204-140544.pdf` (`--out FILE` to
 
 Text questions call `claude -p` with the Haiku model, using your own Claude login (or `agy -p` with `--ai antigravity`, see §1). While answers arrive, it is called at most once every 5 seconds, plus once after Stop Vote if new answers came in. A busy question uses a few dozen calls; each counts against your Claude plan's usage.
 
-A question with `sort_answers` makes one more call after Stop Vote, with Sonnet instead of Haiku (Antigravity: `gemini-4-hydrogen-medium`). It takes about 5–20 seconds.
+A question with `sort_answers` makes one more call after Stop Vote, with Sonnet instead of Haiku (Antigravity: `gemini-4-hydrogen-medium`). It takes about 5–20 seconds. On an answer list (`word_cloud: false`) it also runs while people answer, at most every 20 seconds.
 
 The terminal prints one line per call, for example:
 

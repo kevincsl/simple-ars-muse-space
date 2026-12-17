@@ -105,6 +105,10 @@ TEXT = {
     "choice": ("multiple choice", "選擇題"),
     "text": ("open text", "開放回答"),
     "meta": ("{n} responses · voting open {dur} · {at}", "{n} 份回應 · 投票 {dur} · {at}"),
+    "meta_people": ("{n} answers from {p} people · voting open {dur} · {at}",
+                    "{n} 則回答，來自 {p} 人 · 投票 {dur} · {at}"),
+    "meta_person": ("{n} answers from 1 person · voting open {dur} · {at}", "{n} 則回答，來自 1 人 · 投票 {dur} · {at}"),
+    "meta_one": ("1 answer from 1 person · voting open {dur} · {at}", "1 則回答，來自 1 人 · 投票 {dur} · {at}"),
     "round": ("round {n}", "第 {n} 輪"),
     "info_page": ("Info page", "資訊頁"),
     "themes": ("Themes (AI grouping)", "主題（AI 分組）"),
@@ -185,6 +189,7 @@ class Round:
     option_images: list[str] = field(default_factory=list)  # one data: URL ("" if none) per option
     option_letters: list[str] = field(default_factory=list)  # "B" before a text option of a lettered question
     multi: bool = False  # select-all question: counts are per option, and `total` is the number of voters
+    people: int | None = None  # text question with several answers each: how many people sent the `total` answers
 
 
 @dataclass
@@ -309,7 +314,8 @@ def load_run(run_dir: str | Path) -> Run:
     rounds: list[Round] = []
     asked: collections.Counter = collections.Counter()
     nth: dict[int, int] = {}  # session_id -> which time its question was asked
-    for row in _read_csv(d / "sessions.csv"):
+    # Rows are written when a round ends, which is not always round order (kept rounds): read them in round order.
+    for row in sorted(_read_csv(d / "sessions.csv"), key=lambda r: int(r["session_id"])):
         sid = int(row["session_id"])
         qid = row["question_id"]
         idx, q = qs.get(qid, (None, None))
@@ -322,7 +328,7 @@ def load_run(run_dir: str | Path) -> Run:
         nth[sid] = asked[qid]
         if q is not None:
             r.image = data_url(q.image) or ""
-            r.multi = q.multi
+            r.multi = q.multi and q.type == "choice"
         results = (ended.get(sid) or {}).get("results") or {}
         if r.type == "choice":
             r.counts = list(results.get("counts") or [])
@@ -346,6 +352,8 @@ def load_run(run_dir: str | Path) -> Run:
             rows.sort(key=lambda a: (a.get("rank", "") == "", int(a["rank"]) if a.get("rank") else 0, a.get("at", "")))
             r.answers = [{"text": a["answer"], "term": a.get("term", ""), "hidden": a.get("hidden", ""),
                           "rank": int(a["rank"]) if a.get("rank") else None} for a in rows]
+            if q is not None and q.multi:
+                r.people = len({a["device_id"] for a in rows if a.get("device_id")})
         r.by_name = _by_name(answers_by_session.get(str(sid), []))
         rounds.append(r)
     # Info pages never start a vote, so they have no sessions.csv row: list each showing by its title.
@@ -720,7 +728,10 @@ def render_html(run: Run, summary: dict | None = None, ai_label: str = "") -> st
         if start and stop:
             secs = int((stop - start).total_seconds())
             dur = pair("minutes", d=f"{secs // 60}:{secs % 60:02d}")
-        h.append(f'<p class="meta">{E(tr("meta", lang, n=r.total, dur=dur or "-", at=_hm(r.started_at)))}</p>')
+        meta = (tr("meta", lang, n=r.total, dur=dur or "-", at=_hm(r.started_at)) if r.people is None
+                else tr("meta_people" if r.people != 1 else "meta_person" if r.total != 1 else "meta_one",
+                        lang, n=r.total, p=r.people, dur=dur or "-", at=_hm(r.started_at)))
+        h.append(f'<p class="meta">{E(meta)}</p>')
         if per.get(qid):
             h.append(_summary_block(per[qid], by, bool(run.rich)))
         if r.total == 0:

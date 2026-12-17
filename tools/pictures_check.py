@@ -69,7 +69,7 @@ questions:
     type: choice
     title: A long title that takes two full lines on the projector stage, with eight plain options below it
     subtitle: A subtitle too
-    select: many
+    multiple: true
     image: figs/shared figure.png
     options: [Option one, Option two, Option three, Option four, Option five, Option six, Option seven, Option eight]
   - id: q5

@@ -13,7 +13,7 @@ code: "0520"            # session code, shown on every screen
 language: en            # en | zh-TW (Traditional Chinese) | bilingual (both on every screen)
 audience: named         # the audience gives a name; the title page shows who has joined
 # Name check is ON by default: the AI checks each name before it shows on the projector.
-# To skip it (a class you know), add name_check: false, as in questions/sample-classroom.yaml
+# To skip it (a class you know), add ai_moderation: false, as in questions/sample-classroom.yaml
 
 # theme: is optional. Colors that are hard to read only give a warning in --check.
 # The easy way: ask Claude with /make-ars-questions.

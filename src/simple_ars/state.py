@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 from typing import Any, Protocol
 
 from .cloud import raw_term, raw_terms
-from .grouping import MAX_FAILURES, term_lines
+from .grouping import LIVE_SORT_GAP, MAX_FAILURES, term_lines
 from .i18n import ui_strings
 from .pictures import letter
 from .players import NAME_MAX, Players, seconds_between
@@ -35,10 +35,12 @@ class Sink(Protocol):
     def save_state(self, snapshot: dict) -> None: ...
     def append_csv(self, name: str, header: list[str], rows: list[list[Any]]) -> None: ...
     def write_csv(self, name: str, header: list[str], rows: list[list[Any]]) -> None: ...
+    def forget_session_rows(self, session_id: int) -> None: ...
     def ai_call(self, record: dict) -> None: ...
 
 
-ACTIONS = ("start", "start_now", "stop", "clear", "next", "prev", "hide_term", "unhide_term")
+ACTIONS = ("start", "start_now", "stop", "clear", "next", "prev", "hide_term", "unhide_term", "hide_answer",
+           "unhide_answer")
 
 
 class ActionError(Exception):
@@ -78,13 +80,17 @@ class Session:
     opens_at: str | None = None  # ISO time voting opens by itself after the reading time (quick-fire questions)
     votes: dict[str, Vote] = field(default_factory=dict)
     hidden_terms: set[str] = field(default_factory=set)
+    hidden_answers: set[str] = field(default_factory=set)  # answer ids ("a3") the presenter hid one by one
     grouping: dict | None = None  # last good AI grouping (grouping.sanitize output), text questions only
     ai_failures: int = 0          # consecutive failed grouping calls; MAX_FAILURES → raw cloud for this session
     sorting: dict | None = None   # AI order of the answers after Stop (sorting.sanitize_sort output), sort_answers only
     sort_failures: int = 0        # failed sort calls; MAX_SORT_TRIES → "Couldn't sort"
+    # `multiple: true` text questions: send_ids already stored per device, so a retried send counts once.
+    # Memory only, not saved.
+    sent_ids: dict[str, set[str]] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
-        return {
+        d = {
             "id": self.id,
             "question_id": self.question_id,
             "state": self.state,
@@ -99,6 +105,9 @@ class Session:
             "sorting": self.sorting,
             "sort_failures": self.sort_failures,
         }
+        if self.hidden_answers:  # only when used, so other files' state.json keeps its layout
+            d["hidden_answers"] = sorted(self.hidden_answers, key=lambda a: int(a[1:]))
+        return d
 
     @classmethod
     def from_dict(cls, d: dict) -> Session:
@@ -111,14 +120,29 @@ class Session:
             deadline=d.get("deadline"),
             opens_at=d.get("opens_at"),
             hidden_terms=set(d.get("hidden_terms", [])),
+            hidden_answers=set(d.get("hidden_answers", [])),
             grouping=d.get("grouping"),
             ai_failures=d.get("ai_failures", 0),
             sorting=d.get("sorting"),
             sort_failures=d.get("sort_failures", 0),
         )
+        seen: dict[str, int] = {}
         for v in d.get("votes", []):
-            s.votes[v["device_id"]] = Vote(**v)
+            n = seen[v["device_id"]] = seen.get(v["device_id"], 0) + 1
+            s.votes[vote_key(v["device_id"], n)] = Vote(**v)
         return s
+
+    def first_votes(self) -> dict[str, Vote]:
+        """Each device's first vote, in insertion order (a `multiple: true` text question stores more)."""
+        first: dict[str, Vote] = {}
+        for v in self.votes.values():
+            first.setdefault(v.device_id, v)
+        return first
+
+
+def vote_key(device_id: str, n: int) -> str:
+    """Key of a device's n-th (1-based) vote in `Session.votes`: the device id, then `id#2`, `id#3`, ..."""
+    return device_id if n == 1 else f"{device_id}#{n}"
 
 
 def _vote_dict(v: Vote) -> dict:
@@ -180,6 +204,9 @@ class Engine:
         self.current_index = TITLE  # the run opens on the title page
         self.session_counter = 0
         self.session: Session | None = None
+        # Each question's last round while the presenter is elsewhere (question id → round). Going back to
+        # the question brings it back as it was; only Clear Vote starts a new one.
+        self.kept: dict[str, Session] = {}
         self.clock: Callable[[], datetime] = lambda: datetime.now().astimezone()  # tests replace it
         self.v = 1
         # Shown on the presenter screen; set by tunnel / AI / reload code.
@@ -190,6 +217,8 @@ class Engine:
         self.ai_available: bool | None = None
         self.ai_off = False  # started with --ai none: no AI on purpose (not a failure, no warnings)
         self.ai_busy = False
+        self.sort_busy = False  # a sort call is running (set by grouping.Grouper)
+        self.last_sort_start = -1e9  # time.monotonic() of the latest sort call's start (answer lists' live sort)
         self.reload_error: str | None = None
         self.players = Players()
         self._ranking: tuple[int, list[dict]] | None = None
@@ -226,15 +255,15 @@ class Engine:
     @property
     def names_unchecked(self) -> bool:
         """The AI name check is wanted but not working: no AI at all, or it failed MAX_FAILURES calls in a row.
-        The presenter screen warns about this; `name_check: false` and `--ai none` are the presenter's
+        The presenter screen warns about this; `ai_moderation: false` and `--ai none` are the presenter's
         choice and get no warning."""
-        return (self.named and self.qfile.name_check and not self.ai_off
+        return (self.named and self.qfile.ai_moderation and not self.ai_off
                 and (self.ai_available is False or self.players.check_failures >= MAX_FAILURES))
 
     @property
     def show_unchecked_names(self) -> bool:
-        """Show names still waiting for the AI check: `name_check: false`, or the check is not working."""
-        return self.named and (not self.qfile.name_check or self.ai_off or self.names_unchecked)
+        """Show names still waiting for the AI check: `ai_moderation: false`, or the check is not working."""
+        return self.named and (not self.qfile.ai_moderation or self.ai_off or self.names_unchecked)
 
     @property
     def on_title(self) -> bool:
@@ -260,7 +289,8 @@ class Engine:
         question tokens, the presenter link and the session code stay the same. Position is found by
         question id. The live round is kept with its votes unless its question was removed or changed so
         that the votes no longer fit; then the presenter is on that question with a fresh round (or on the
-        title page if the question is gone). Returns a short description for the terminal.
+        title page if the question is gone). Kept rounds of other questions come back the same way; one whose
+        question is gone or whose votes no longer fit is dropped. Returns a short description for the terminal.
         """
         self.session_counter = int(snap.get("session_counter") or 0)
         self.resumed_url = snap.get("public_url")
@@ -268,6 +298,16 @@ class Engine:
         qid = snap.get("current_question_id")
         i = self.qfile.index_of(qid) if qid else None
         self.current_index = TITLE if i is None else i
+        dropped = 0
+        for d in snap.get("kept") or []:
+            k = Session.from_dict(d)
+            j = self.qfile.index_of(k.question_id)
+            if j is not None and j == i:
+                continue  # the current question's round is the live one, never a kept one
+            if j is None or not self._votes_fit(k, self.qfile.questions[j]):
+                dropped += 1
+            else:
+                self.kept[k.question_id] = k
         note = ""
         if i is not None:
             q = self.qfile.questions[i]
@@ -282,6 +322,9 @@ class Engine:
                 self.session = s
         elif qid:
             note = f"; question {qid!r} is no longer in the file, so back on the title page"
+        if dropped:
+            note += (f"; {dropped} earlier round{'s' if dropped != 1 else ''} no longer fit the file, so "
+                     f"{'they start' if dropped != 1 else 'it starts'} again")
         s = self.session
         self.sink.event("run_resumed", question_file=self.question_file, question_id=self.current.id if self.current else None,
                         session_id=s.id if s else None, votes=len(s.votes) if s else 0)
@@ -318,15 +361,17 @@ class Engine:
         self.sink.event("session_started", session_id=self.session.id, question_id=q.id)
 
     def _end_session(self, reason: str) -> None:
-        s = self.session
-        if s is None:
-            return
+        if self.session is not None:
+            self._end_round(self.session, reason)
+        self.session = None
+
+    def _end_round(self, s: Session, reason: str) -> None:
+        """Log a round as over and write its CSV rows (Clear, leaving its question, or shutdown for the live round)."""
         i = self.qfile.index_of(s.question_id)
         q = self.qfile.questions[i] if i is not None else None
         summary = self.results(s, q) if q else {}
         self.sink.event("session_ended", session_id=s.id, question_id=s.question_id, reason=reason, results=summary)
         self._write_session_csv(s, q, reason, summary)
-        self.session = None
 
     def _write_session_csv(self, s: Session, q: Question | None, reason: str, summary: dict) -> None:
         if s.started_at is None:
@@ -378,7 +423,7 @@ class Engine:
         for g in self.players.guests.values():
             last = len(g.history) - 1
             for i, h in enumerate(g.history):
-                check = "off" if h["check"] == "pending" and (not self.qfile.name_check or self.ai_off) else h["check"]
+                check = "off" if h["check"] == "pending" and (not self.qfile.ai_moderation or self.ai_off) else h["check"]
                 rows.append([g.device_id, g.number, h["name"], check, g.reason if i == last else "",
                              h["at"], "yes" if i == last else ""])
         self.sink.write_csv("names.csv", ["device_id", "guest_number", "name", "check", "reason", "set_at", "current"], rows)
@@ -413,9 +458,12 @@ class Engine:
         self.bump()
 
     def shutdown(self) -> None:
-        """Log the live session as ended. state.json is left as it was, so a restart can resume it."""
+        """Log the live round as ended. Kept rounds already got their rows when the presenter left them.
+        state.json is left as it was, so a restart can resume them all."""
         if self.session is not None:
-            self._end_session("shutdown")
+            self._end_round(self.session, "shutdown")
+        self.session = None
+        self.kept = {}
         if self.named:
             self._write_names()
             self._write_scores()
@@ -423,7 +471,7 @@ class Engine:
 
     # ---- presenter actions ----------------------------------------------
 
-    def action(self, action: str, session_id: int | None, term: str | None = None) -> None:
+    def action(self, action: str, session_id: int | None, term: str | None = None, answer: str | None = None) -> None:
         s = self.session
         if s is None:
             # Title page: the only move is Next to the first question. It carries session_id null.
@@ -433,9 +481,7 @@ class Engine:
                 raise ActionError("not_allowed" if action in ACTIONS else "invalid")
             self.current_index = 0
             self.sink.event("left_title_page")
-            self._new_session()
-            if self.current.quick_fire:
-                self._begin_reading()
+            self._arrive("next")
             self._changed()
             return
         if session_id != s.id:
@@ -473,17 +519,16 @@ class Engine:
             target = self.current_index + (1 if action == "next" else -1)
             if not TITLE <= target < len(self.qfile.questions):
                 raise ActionError("not_allowed")
-            self._end_session("navigate")
+            # Written now, so a crash loses no round the presenter has moved past; kept as it is, and its rows are
+            # taken out again if the presenter comes back to it.
+            self._end_round(s, "navigate")
+            self.kept[s.question_id] = s
+            self.session = None
             self.current_index = target
             if target == TITLE:
                 self.sink.event("back_to_title_page")
             else:
-                self._new_session()
-                if action == "next" and self.current.quick_fire:
-                    self._begin_reading()
-                if self.current.type == "scoreboard":
-                    self._changed()  # so the ranking is fresh when it is written
-                    self._write_scores()
+                self._arrive(action)
         elif action in ("hide_term", "unhide_term"):
             if s.state == "idle" or self.current is None or self.current.type != "text" or not isinstance(term, str) or not term:
                 raise ActionError("not_allowed")
@@ -493,9 +538,42 @@ class Engine:
             else:
                 s.hidden_terms.discard(term)
                 self.sink.event("term_unhidden", session_id=s.id, term=term)
+        elif action in ("hide_answer", "unhide_answer"):
+            # One answer in the list, by its id; also while voting, so a bad one can go at once. Only on an answer
+            # list: a word cloud hides terms instead.
+            n = len(self._text_votes(s))
+            if (s.state == "idle" or self.current is None or self.current.type != "text" or self.current.word_cloud
+                    or not isinstance(answer, str)
+                    or answer not in {f"a{i + 1}" for i in range(n)}):
+                raise ActionError("not_allowed")
+            if action == "hide_answer":
+                s.hidden_answers.add(answer)
+                self.sink.event("answer_hidden", session_id=s.id, answer=answer)
+            else:
+                s.hidden_answers.discard(answer)
+                self.sink.event("answer_unhidden", session_id=s.id, answer=answer)
         else:
             raise ActionError("invalid")
         self._changed()
+
+    def _arrive(self, action: str) -> None:
+        """Arrive at the current question by Next or Previous: bring back its kept round, or start a new one.
+        A stopped round stays as it is. An idle round is a first arrival: Next starts a quick-fire question's
+        reading time; `time_limit: [0, 0]` opens voting either way (no countdown, so nothing surprises)."""
+        q = self.current
+        assert q is not None
+        s = self.kept.pop(q.id, None)
+        if s is None:
+            self._new_session()
+        else:
+            self.session = s
+            self.sink.forget_session_rows(s.id)  # live again: it gets its rows when it ends again
+            self.sink.event("session_returned", session_id=s.id, question_id=q.id)
+        if self.session.state == "idle" and (q.opens_now or (action == "next" and q.quick_fire)):
+            self._begin_reading()
+        if q.type == "scoreboard":
+            self._changed()  # so the ranking is fresh when it is written
+            self._write_scores()
 
     def _begin_reading(self) -> None:
         """Quick-fire: show the question for its reading time; check_deadline() then opens voting.
@@ -534,7 +612,7 @@ class Engine:
         s.stopped_at = now_iso()
         self.sink.event("voting_stopped", session_id=s.id, question_id=s.question_id, total=len(s.votes), by=by)
         if self.players.record_round(s):
-            self.sink.event("round_recorded", session_id=s.id, question_id=s.question_id, entries=len(s.votes))
+            self.sink.event("round_recorded", session_id=s.id, question_id=s.question_id, entries=len(s.first_votes()))
 
     def check_deadline(self) -> bool:
         """Open a quick-fire vote once its reading time is over, and stop a timed vote once its deadline and
@@ -580,8 +658,15 @@ class Engine:
             device_id is not None
             and self.session is not None
             and self.session.question_id == q.id
+            and not (q.type == "text" and q.multi)  # several answers: the form stays open (see sent_count)
             and device_id in self.session.votes
         )
+
+    def sent_count(self, q: Question, device_id: str | None) -> int:
+        """How many answers this device has sent to the question in play (`multiple: true` text questions)."""
+        if device_id is None or self.session is None or self.session.question_id != q.id:
+            return 0
+        return sum(v.device_id == device_id for v in self.session.votes.values())
 
     def vote(
         self,
@@ -592,6 +677,7 @@ class Engine:
         option: Any = None,
         options: Any = None,
         text: Any = None,
+        send_id: Any = None,
         ip: str | None = None,
     ) -> None:
         self.check_deadline()
@@ -604,6 +690,12 @@ class Engine:
             raise VoteError("not_open")
         if self.named and device_id not in self.players.guests:
             raise VoteError("name_required")
+        several = q.type == "text" and q.multi
+        if several:
+            if not isinstance(send_id, str) or not 1 <= len(send_id) <= 40:
+                raise VoteError("invalid")
+            if send_id in s.sent_ids.get(device_id, ()):
+                return  # the same send again (a retry): already stored
         if not self.device_limiter.allow(device_id) or (ip and not self.ip_limiter.allow(ip)):
             raise VoteError("rate_limited")
         if q.type == "choice" and q.multi:
@@ -625,9 +717,14 @@ class Engine:
             if not 1 <= len(cleaned) <= TEXT_MAX:
                 raise VoteError("invalid")
             vote = Vote(device_id=device_id, at=now_iso(), ip=ip, text=cleaned)
-        if device_id in s.votes:
-            raise VoteError("already_voted")
-        s.votes[device_id] = vote
+        if several:
+            key = vote_key(device_id, self.sent_count(q, device_id) + 1)
+            s.sent_ids.setdefault(device_id, set()).add(send_id)
+        else:
+            key = device_id
+            if device_id in s.votes:
+                raise VoteError("already_voted")
+        s.votes[key] = vote
         if vote.options is not None:
             self.sink.event("vote", session_id=s.id, question_id=q.id, device_id=device_id, ip=ip, options=vote.options)
         else:
@@ -739,7 +836,9 @@ class Engine:
 
     # ---- results ---------------------------------------------------------
 
-    def results(self, s: Session, q: Question) -> dict:
+    def results(self, s: Session, q: Question, *, shown_only: bool = False) -> dict:
+        """Counts (choice) or terms and themes (text). shown_only: leave out text answers still waiting for the
+        AI check, so their words never reach the projector (answer lists, `word_cloud: false`)."""
         if q.type == "choice":
             counts = [0] * len(q.options)
             for v in s.votes.values():
@@ -750,7 +849,10 @@ class Engine:
                 elif v.option is not None and 0 <= v.option < len(counts):
                     counts[v.option] += 1
             return {"counts": counts}
-        texts = self.text_answers(s)
+        answers = self.answers(s)
+        if shown_only:
+            answers = [a for a in answers if not a["pending"]]
+        texts = [a["text"] for a in answers]
         if s.grouping is None:
             return {"terms": raw_terms(texts, s.hidden_terms), "themes": [], "source": "raw", "moderated": 0}
         # AI terms for the answers the last grouping covered; answers that came in since then show raw
@@ -759,7 +861,7 @@ class Engine:
         theme_of: dict[str, str | None] = {}
         lines_of = {t["label"]: term_lines(t) for t in s.grouping["terms"]}
         moderated = 0
-        for a in self.answers(s):
+        for a in answers:
             if a["moderated"]:
                 moderated += 1
                 continue
@@ -788,9 +890,16 @@ class Engine:
     def answers(self, s: Session) -> list[dict]:
         """Text answers, oldest first, with their term/theme and whether they are hidden.
 
-        moderated: hidden by the AI moderation pass; hidden: moderated, or its term was hidden by the presenter.
+        moderated: hidden by the AI moderation pass (never with `ai_moderation: false`); hidden: moderated, its
+        term was hidden by the presenter, or the presenter hid the answer itself. pending: still waiting for the
+        AI check (a grouping pass that covers it), also while the AI itself is still being checked at start; False
+        when there is no check to wait for (moderation off, no AI, or grouping gave up for this round), so nothing
+        gets stuck.
         """
         g = s.grouping
+        moderate = self.qfile.ai_moderation
+        checking = moderate and self.ai_available is not False and s.ai_failures < MAX_FAILURES  # None: still being checked
+        covered = g["covered"] if g else 0
         rank_of = {aid: n + 1 for n, aid in enumerate(s.sorting["order"])} if s.sorting else {}
         picked = s.sorting["picked"] if s.sorting else 0
         term_of: dict[str, tuple[str, str]] = {}
@@ -801,14 +910,15 @@ class Engine:
         out = []
         for i, v in enumerate(self._text_votes(s)):
             aid = f"a{i + 1}"
-            reason = g["hidden"].get(aid) if g else None
+            reason = g["hidden"].get(aid) if g and moderate else None
             term, theme = term_of.get(aid, (raw_term(v.text or ""), ""))
             moderated = reason is not None
             rank = rank_of.get(aid)
             out.append({"id": aid, "device_id": v.device_id, "rank": rank, "picked": rank is not None and rank <= picked,
                         "text": v.text, "at": v.at, "term": "" if moderated else term, "theme": "" if moderated else theme,
                         "moderated": moderated, "reason": reason or "",
-                        "hidden": moderated or term in s.hidden_terms})
+                        "hidden": moderated or term in s.hidden_terms or aid in s.hidden_answers,
+                        "pending": checking and i >= covered})
         return out
 
     def set_grouping(self, s: Session, result: dict, seconds: float) -> None:
@@ -823,7 +933,12 @@ class Engine:
         self.sink.event("grouping_failed", session_id=s.id, reason=reason, failures=s.ai_failures)
         self._changed()
 
-    def set_sorting(self, s: Session, result: dict, seconds: float) -> None:
+    def set_sorting(self, s: Session, result: dict, seconds: float, covered: int | None = None) -> None:
+        """covered (answer lists only): how many text answers, by index, the sort saw; later ones ask for
+        another sort. A good sort also ends a run of failed ones there."""
+        if covered is not None:
+            result = {**result, "covered": covered}
+            s.sort_failures = 0
         s.sorting = result
         self.sink.event("sorting_done", session_id=s.id, answers=len(result["order"]), picked=result["picked"],
                         brief=result["brief"], seconds=seconds)
@@ -835,13 +950,26 @@ class Engine:
         self._changed()
 
     def sort_status(self, s: Session, q: Question) -> str | None:
-        """None: no sort for this round (no sort_answers, not stopped, no answers, or no AI);
-        otherwise "pending", "done" or "failed"."""
-        if not q.sort_answers or s.state != "stopped" or self.ai_available is False or not self._text_votes(s):
+        """None: no sort for this round (no sort_answers, nothing to sort, or no AI); otherwise "pending", "done"
+        or "failed". Word clouds sort once after Stop. Answer lists (`word_cloud: false`) also sort while voting:
+        "pending" when shown answers came after the last sort and a call is running or due (LIVE_SORT_GAP after
+        the last one started; after Stop at once), else "done"."""
+        if not q.sort_answers or self.ai_available is False:
             return None
-        if s.sorting is not None:
-            return "done"
-        return "failed" if s.sort_failures >= MAX_SORT_TRIES else "pending"
+        if q.word_cloud:
+            if s.state != "stopped" or not self._text_votes(s):
+                return None
+            if s.sorting is not None:
+                return "done"
+            return "failed" if s.sort_failures >= MAX_SORT_TRIES else "pending"
+        covered = s.sorting.get("covered", 0) if s.sorting else 0
+        new = any(i >= covered and not a["pending"] and not a["moderated"] for i, a in enumerate(self.answers(s)))
+        if new and s.state in ("voting", "stopped"):
+            if s.sort_failures >= MAX_SORT_TRIES:
+                return "failed"
+            if s.state == "stopped" or self.sort_busy or time.monotonic() - self.last_sort_start >= LIVE_SORT_GAP:
+                return "pending"
+        return "done" if s.sorting is not None else None
 
     # ---- persistence -----------------------------------------------------
 
@@ -859,5 +987,6 @@ class Engine:
             "session_counter": self.session_counter,
             "public_url": self.public_url,
             "session": self.session.to_dict() if self.session else None,
+            "kept": [k.to_dict() for k in sorted(self.kept.values(), key=lambda k: k.id)],
             "players": self.players.to_dict(),
         }

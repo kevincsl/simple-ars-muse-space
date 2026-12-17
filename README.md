@@ -11,7 +11,8 @@ A small self-hosted audience response system for talks, classes and meetups of u
 - **Multiple-choice polls** with live bar charts.
 - **Open-text word clouds.** Answers that mean the same thing, in English or Chinese, are grouped by `claude -p` into words for the cloud and broader themes for the side list. Abusive answers are hidden from the projector (you can still see them under [Show answers] → Hidden).
 - **Quizzes.** Put `answer:` on a choice question and it has a correct answer: the projector marks it after Stop, and each phone shows its own result. For a class or a training check; also works in party games.
-- **Select all that apply.** `select: many`, or more than one `answer:` (`answer: [1, 3]`), lets each audience member tick every option that applies; a quiz point only for exactly the right set.
+- **Select all that apply.** `multiple: true`, or more than one `answer:` (`answer: [1, 3]`), lets each audience member tick every option that applies; a quiz point only for exactly the right set.
+- **Questions from the audience.** A text question with `time_limit: [0, 0]`, `word_cloud: false` and `multiple: true` opens by itself, takes several questions from each person and lists them on the projector as they arrive, newest first or sorted by the AI.
 - **Info pages** (`type: page`). A break, a section title or a full-screen slide picture on the projector between questions; phones just wait.
 - **Party games** (`audience: named`). Audience members type a name; the projector shows who joined, the fastest after each question, and scoreboards that count down to first place. For a wedding, a year-end party or a team night.
 
@@ -47,7 +48,7 @@ Claude Code (or Antigravity) is optional. It runs only on the presenter's laptop
   - **Automatic hiding of abusive answers.** Every answer can reach the projector.
   - **Sorting the revealed answers** (`sort_answers`). They stay in the order they came in.
 
-Timed questions: add `time_limit: 20` (whole seconds, 5 to 600) to a choice or text question. A countdown shows on the projector and on every phone, and the vote stops by itself at zero; [Stop Vote] still ends it early. For quick-fire questions write two numbers, `time_limit: [5, 20]`: 5 seconds to read, then voting opens by itself and stops 20 seconds later.
+Timed questions: add `time_limit: 20` (whole seconds, 5 to 600) to a choice or text question. A countdown shows on the projector and on every phone, and the vote stops by itself at zero; [Stop Vote] still ends it early. For quick-fire questions write two numbers, `time_limit: [5, 20]`: 5 seconds to read, then voting opens by itself and stops 20 seconds later. An answer time of 0 means no limit: `time_limit: [0, 0]` opens voting as soon as you reach the question and keeps it open until [Stop Vote].
 
 Tips: add `hide_results: true` to a text question so only the count shows until Stop, and check the answers under [Show answers] before revealing. Click a word in the cloud to hide it. Short "one word" questions give the best plain cloud.
 
@@ -59,10 +60,10 @@ Start with a sample: there is a sample question file for each kind of event. Eac
 
 | Use | File | What it shows |
 |---|---|---|
-| A talk, class or meetup | `questions/sample.yaml` | Anonymous polls and word clouds, with AI grouping and sorted answers, and a break page between the two parts. Nobody gives a name. |
+| A talk, class or meetup | `questions/sample.yaml` | Anonymous polls and word clouds, with AI grouping and sorted answers, a break page between the two parts, and questions from the audience at the end. Nobody gives a name. |
 | A party game (wedding, year-end party, team night) | `questions/sample-party.yaml` | Audience members type a name; the title page lists who joined, the fastest appear after each question, and scoreboards count down to first place. Choice questions have a correct answer. |
 | A quiz for a class or a training session | `questions/sample-quiz.yaml` | Anonymous. Each choice question has a correct answer; after Stop, each phone shows its own result. |
-| A class you know | `questions/sample-classroom.yaml` | Named, with `name_check: false`: names show on the projector as soon as they are typed. Quiz questions, a word cloud and a scoreboard. |
+| A class you know | `questions/sample-classroom.yaml` | Named, with `ai_moderation: false`: names show on the projector as soon as they are typed. Quiz questions, a word cloud and a scoreboard. |
 | A fast quiz night (pop culture, 1995–2005) | `questions/sample-pop-culture.yaml` | Named. Every question is quick-fire or a speed round, so the fastest in the audience win; a word cloud and two scoreboards. The Chinese version is about Taiwan. |
 
 Run it:
@@ -129,7 +130,9 @@ Each question is in one of three states:
 2. **Voting**: live results. Only **Stop Vote** is shown.
 3. **Stopped**: final results. Buttons: **Clear Vote** (tap twice), Previous, Next.
 
-Leaving a question and coming back, or pressing Clear Vote, starts a fresh round: everyone can vote again. Results never appear on phones.
+Leaving a question and coming back shows its last round as you left it. Clear Vote starts a fresh round: everyone can vote again. Results never appear on phones.
+
+Keys and presentation clickers work too: → or Page Down for Next, ← or Page Up for Previous, Enter for Start Vote, Stop Vote or Start now, ↑ and ↓ to scroll an answer list. Clear Vote has no key. A key held down counts once.
 
 Scoreboards and info pages have only Previous and Next. "Question n of m" at the top counts only choice and text questions.
 
@@ -159,11 +162,13 @@ questions:
 
 `sort_answers` (text questions only) is an instruction for the AI: a pick ("pick the 3 most innovative answers") or a ranking ("most practical first"). After Stop, [Show answers] lists the answers numbered in that order, picks highlighted, with a short line saying what the order means. The AI only orders them; it never adds, drops or rewrites an answer. It uses Sonnet with Claude (`gemini-4-hydrogen-medium` with Antigravity), one call per round ([AI sorting cost](#ai-sorting-cost)).
 
-`audience: named` is for party games. Audience members type a name on their phone before they answer (1 to 20 characters; they can change it only while you are on the title page). The title page lists who has joined; after Stop, the fastest 5 appear one by one from 5th to 1st; [Show answers] shows who wrote what; and an item `type: scoreboard` (a `title`, optional `subtitle`, no options) shows the top 10 with a countdown. Scoreboards are allowed only in named files. Points = questions answered, ties to the lower total time (when a question has an `answer:`, see below, points = correct answers). Each name is checked by the same AI CLI as the word cloud (Claude Code or Antigravity); a name that fails shows as "Audience 7" on the projector. The check is on by default (`name_check: true`): a name shows only after its check, which takes a few seconds. For a class you know, `name_check: false` skips the check and names show at once. Names are kept only in `runs/` on your laptop. Try `questions/sample-party.yaml`.
+`audience: named` is for party games. Audience members type a name on their phone before they answer (1 to 20 characters; they can change it only while you are on the title page). The title page lists who has joined; after Stop, the fastest 5 appear one by one from 5th to 1st; [Show answers] shows who wrote what; and an item `type: scoreboard` (a `title`, optional `subtitle`, no options) shows the top 10 with a countdown. Scoreboards are allowed only in named files. Points = questions answered, ties to the lower total time (when a question has an `answer:`, see below, points = correct answers). Each name is checked by the same AI CLI as the word cloud (Claude Code or Antigravity); a name that fails shows as "Audience 7" on the projector. The check is on by default (`ai_moderation: true`): a name shows only after its check, which takes a few seconds. For a class you know, `ai_moderation: false` skips the check and names show at once (it also stops the AI from hiding text answers). Names are kept only in `runs/` on your laptop. Try `questions/sample-party.yaml`.
 
 `answer:` (choice questions only) makes a question a quiz question. Write the number of the correct option (`answer: 2` is the second option) or the option's exact text. While voting, the projector shows only the count; after Stop, the correct option is marked green. Each phone then shows its own result only ("Correct! 3.1 s", or "Not this time. The answer was: …"; in a named file also "You're #2 · 3 points"). Phones still never show counts, bars or other people's names. If a file has any `answer:`, points count correct answers only, ties go to the lower total time over the correct answers, and text questions and choice questions without `answer:` score nothing. Try `questions/sample-quiz.yaml`.
 
-A choice question becomes **select-all** with `select: many`, or with more than one answer, `answer: [1, 3]`. Phones show "Select all that apply", the audience ticks every option that applies and press [Send vote]. Each bar is the share of voters who ticked that option, so the bars can add up to more than 100%. In a quiz, a point only for exactly the right set. Try `questions/sample-quiz.yaml`.
+A choice question becomes **select-all** with `multiple: true`, or with more than one answer, `answer: [1, 3]`. Phones show "Select all that apply", the audience ticks every option that applies and press [Send vote]. Each bar is the share of voters who ticked that option, so the bars can add up to more than 100%. In a quiz, a point only for exactly the right set. Try `questions/sample-quiz.yaml`.
+
+On a text question, `multiple: true` lets each person send several answers (the phone says "Sent 3. You can send another."), and `word_cloud: false` shows the answers as a list on the projector instead of a word cloud: newest first, or in the AI's order with `sort_answers`, which then also sorts while people answer, at most every 20 seconds. Tap an answer in the list to hide it. With AI moderation on, an answer appears in the list only after the AI has checked it. The last item of `questions/sample.yaml` puts these together for questions from the audience.
 
 An **info page** (`type: page`) shows a break, a section title or a slide on the projector, between questions. It has a `title` and either `text` (lines starting with `- ` are bullets; a text page keeps the QR code) or an `image` (the picture fills the screen, as it is, and only Previous and Next show when you move the mouse). Phones show the waiting card. Nothing is voted on, and "Question n of m" counts only choice and text questions. Try `questions/sample.yaml` (a break page) and `questions/sample-pictures.yaml` (a picture page).
 
@@ -171,7 +176,7 @@ An **info page** (`type: page`) shows a break, a section title or a slide on the
   - id: tools
     type: choice
     title: "Which of these do you use?"
-    select: many        # tick all that apply; or answer: [1, 3] in a quiz
+    multiple: true      # tick all that apply; or answer: [1, 3] in a quiz
     options: ["Email", "Chat", "Video calls"]
   - id: break
     type: page
@@ -280,7 +285,7 @@ With `--ai openai` or `--ai anthropic`, the same calls go to the API you set up,
 
 ## AI sorting cost
 
-A text question with `sort_answers` makes one more AI call per round, after Stop and after the last grouping call. It uses a stronger model than grouping, because picking the best answers needs more judgment:
+A text question with `sort_answers` makes one more AI call per round, after Stop and after the last grouping call. On an answer list (`word_cloud: false`) it also runs while people answer, at most once every 20 seconds. It uses a stronger model than grouping, because picking the best answers needs more judgment:
 
 - **Claude:** `claude -p` with Sonnet instead of Haiku. In testing it took 3–10 seconds; it counts against your Claude plan's usage like any other call.
 - **Antigravity:** `agy -p` with `gemini-4-hydrogen-medium` instead of `-low`. In testing it took about 17 seconds; usage counts against your Google plan's limits. If you start with `--ai-model`, that model is used for both grouping and sorting.

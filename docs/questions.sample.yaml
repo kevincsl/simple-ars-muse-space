@@ -17,7 +17,7 @@
 #   - id: unique, lowercase letters/digits/hyphens.
 #   - type: choice (needs 2–8 options) or text (max 140 chars per answer); also scoreboard
 #     (named files) and page (an info page with text or a picture, projector only).
-#   - choice: `select: many`, or `answer: [1, 3]` with 2+ entries, makes it select-all.
+#   - choice: `multiple: true`, or `answer: [1, 3]` with 2+ entries, makes it select-all.
 #   - hide_results: true → presenter sees only the response count until Stop.
 #   - AI grouping keeps each answer's own language in the word cloud (never translated);
 #     AI theme labels follow `language` below (bilingual = "English / 中文").

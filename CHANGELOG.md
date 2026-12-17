@@ -6,6 +6,14 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+- **Two keys are renamed. A question file that still uses an old key no longer loads**, and the error says what to write instead:
+  - `select: many` → `multiple: true`
+  - `name_check: false` → `ai_moderation: false` (it now also stops the AI from hiding text answers)
+- Questions from the audience: `time_limit: [0, 0]` opens answering as soon as you reach the question, with no time limit; `word_cloud: false` lists the answers on the projector instead of a word cloud; `multiple: true` on a text question lets each person send several answers. The last item of `questions/sample.yaml` shows all three.
+- Going back to a question now shows its last round. Only Clear Vote starts a new one.
+- The presenter page takes keys and presentation clickers: → / Page Down for Next, ← / Page Up for Previous, Enter for Start Vote and Stop Vote.
+- simple-ars-console users: wait for the next console release before updating simple-ars. Question sets saved by console 1.2.0 or older may use `select` or `name_check` and would not load.
+
 ## 1.8.3 — 2026-12-16
 
 ### Changed

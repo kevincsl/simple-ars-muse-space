@@ -166,7 +166,7 @@ def main(argv: list[str] | None = None) -> None:
     page_picture_line = page_pictures.summary()
     if args.check:
         kinds = [k for k, on in (("party", qfile.named), ("quiz", qfile.has_quiz)) if on] or ["talk"]
-        n_multi = sum(q.multi for q in qfile.questions)
+        n_multi = sum(q.multi and q.type == "choice" for q in qfile.questions)
         select_all = f", {n_multi} select-all" if n_multi else ""
         n_score = sum(q.type == "scoreboard" for q in qfile.questions)
         n_page = sum(q.type == "page" for q in qfile.questions)
@@ -246,8 +246,7 @@ def main(argv: list[str] | None = None) -> None:
     resumed = None
     if snap:
         resumed = engine.resume(snap)
-        if engine.session is not None and engine.session.id == (snap.get("session") or {}).get("id"):
-            storage.forget_session_rows(engine.session.id)  # Ctrl-C wrote it as "shutdown"; it's open again
+        forget_reopened_rows(storage, engine, snap)
         if engine.resumed_url and engine.public_url and engine.public_url != engine.resumed_url:
             engine.tunnel_restarts += 1  # a fixed address (--public-url, named tunnel, --no-tunnel) different from before
     else:
@@ -332,6 +331,13 @@ def quick_tunnel_new_run_note(runs_dir: str, question_file: str) -> None:
     if found is not None:
         print(f"Starting a new session. To continue the earlier run instead, start with --resume {found} "
               "(the audience will need to scan the new QR code).", flush=True)
+
+
+def forget_reopened_rows(storage, engine, snap: dict) -> None:
+    """Ctrl-C wrote the live round as "shutdown"; if the resume brought it back, it is open again and gets its
+    real rows when it ends. Kept rounds keep the rows written when the presenter left them."""
+    if engine.session is not None and engine.session.id == (snap.get("session") or {}).get("id"):
+        storage.forget_session_rows(engine.session.id)
 
 
 def offer_resume(runs_dir: str, question_file: str, ask=input, now: float | None = None) -> Path | None:

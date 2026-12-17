@@ -266,3 +266,21 @@ def test_fastest_multi_exact_only():
     p = Players()
     s = make_session("q1", {"d1": (3.0, [0, 2]), "d2": (1.0, [0]), "d3": (2.0, [0, 1, 2]), "d4": (4.0, [0, 2])})
     assert p.fastest(s, correct=lambda v: v.options == [0, 2]) == [("d1", 3.0), ("d4", 4.0)]
+
+
+def test_record_round_counts_a_guest_once_with_several_answers():
+    p = Players()
+    s = make_session(offsets={"d1": (2.0, None), "d2": (3.0, None)})
+    t0 = datetime.fromisoformat(s.started_at)
+    s.votes["d1#2"] = Vote(device_id="d1", at=(t0 + timedelta(seconds=9)).isoformat(timespec="milliseconds"), text="x")
+    assert p.record_round(s) is True
+    assert p.records["q1"]["entries"] == {"d1": {"option": None, "seconds": 2.0},
+                                          "d2": {"option": None, "seconds": 3.0}}
+
+
+def test_fastest_lists_a_guest_once():
+    p = Players()
+    s = make_session(offsets={"d1": (2.0, None), "d2": (3.0, None)})
+    t0 = datetime.fromisoformat(s.started_at)
+    s.votes["d2#2"] = Vote(device_id="d2", at=(t0 + timedelta(seconds=9)).isoformat(timespec="milliseconds"), text="x")
+    assert p.fastest(s) == [("d1", 2.0), ("d2", 3.0)]

@@ -358,10 +358,11 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
                 **({"title": ""} if q.type == "page" else {"title": q.title, "subtitle": q.subtitle}),
                 "type": q.type, "options": list(q.options),
                 "time_limit": q.time_limit, "read_time": q.read_time,
-                **({"multi": True} if q.multi else {})})),
+                **({"multi": True} if q.multi and q.type == "choice" else {})})),
             "status": status,
             "session_id": engine.session.id if status != "not_current" and engine.session else None,
             "has_voted": engine.has_voted(q, device),
+            **({"sent": engine.sent_count(q, device)} if q.type == "text" and q.multi else {}),
             "named": engine.named,
             "me": me(engine, device),
         }
@@ -415,6 +416,7 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
                     option=data.get("option"),
                     options=data.get("options"),
                     text=data.get("text"),
+                    send_id=data.get("send_id"),
                     ip=client_ip(request),
                 )
                 resp = _json({"ok": True})
@@ -495,7 +497,7 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
         async with lock:
             engine.check_deadline()  # an action just after a reading or answering time ended sees the true state
             try:
-                engine.action(str(data.get("action", "")), data.get("session_id"), data.get("term"))
+                engine.action(str(data.get("action", "")), data.get("session_id"), data.get("term"), data.get("answer"))
             except ActionError as e:
                 return _json({"error": e.code}, 400 if e.code == "invalid" else 409)
         return _json({"ok": True})
@@ -510,11 +512,17 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
         q = engine.current
         status = engine.sort_status(s, q) if q is not None else None
         done = status == "done" and s.sorting is not None
-        answers = sorted(engine.answers(s), key=lambda a: (a["rank"] is None, a["rank"] or 0))  # stable
+        answers = engine.answers(s)
+        pending = 0
+        if q is not None and q.type == "text" and not q.word_cloud:
+            done = s.sorting is not None  # an answer list keeps the last good sort while it sorts again
+            answers, pending = list_order(answers)
+        else:
+            answers = sorted(answers, key=lambda a: (a["rank"] is None, a["rank"] or 0))  # stable
         for a in answers:
             device_id = a.pop("device_id", None)
             a["name"] = engine.display(device_id) if engine.named and device_id else ""
-        return _json({"session_id": s.id, "answers": answers,
+        return _json({"session_id": s.id, "answers": answers, "pending": pending,
                       "sort": {"status": status, "brief": s.sorting["brief"] if done else "",
                                "picked": s.sorting["picked"] if done else 0}})
 
@@ -561,6 +569,18 @@ def remote_link_lines(engine: Engine, port: int) -> list[str]:
             f"Presenter Remote QR: http://localhost:{port}/present/qr?key={engine.presenter_key}"]
 
 
+def list_order(answers: list[dict]) -> tuple[list[dict], int]:
+    """The answer list of a `word_cloud: false` question, and how many answers still wait for the AI check.
+
+    Answers waiting for the check are left out. Newest first; when the AI has sorted them, answers that came
+    after the sort stay on top (newest first) and the sorted ones follow in the AI's order.
+    """
+    shown = [a for a in answers if not a["pending"]]
+    newest_first = [a for a in reversed(shown) if a["rank"] is None]
+    ranked = sorted((a for a in shown if a["rank"] is not None), key=lambda a: a["rank"])
+    return newest_first + ranked, len(answers) - len(shown)
+
+
 def title_join_url(engine: Engine) -> str:
     return f"{engine.public_url}/join?code={engine.join_code}"
 
@@ -588,7 +608,7 @@ def presenter_payload(engine: Engine, store: PictureStore, pages: PagePictures) 
         "language": qf.language,
         "ui": ui_strings(qf.language),
         "questions": [{"id": x.id, "title": x.title, "type": x.type, "quick_fire": x.quick_fire,
-                       "speed_round": x.speed_round} for x in qf.questions],
+                       "speed_round": x.speed_round, "opens_now": x.opens_now} for x in qf.questions],
         "code": code,  # the session code, shown on every screen
         "qr": qr,      # the one QR code, shown on every screen
         "current_index": engine.current_index,
@@ -625,8 +645,14 @@ def presenter_payload(engine: Engine, store: PictureStore, pages: PagePictures) 
     if s is not None:
         session = {"id": s.id, "state": s.state, "count": len(s.votes), "hidden_terms": sorted(s.hidden_terms),
                    "ai_failed": s.ai_failures >= MAX_FAILURES, "sort": engine.sort_status(s, q)}
+        if q.type == "text" and q.multi:  # several answers each: "12 answers · 8 people"
+            session["people"] = len(s.first_votes())
+        if q.type == "text" and not q.word_cloud:  # answers still waiting for the AI check ("3 being checked")
+            session["pending"] = sum(a["pending"] for a in engine.answers(s))
+            session["sort_busy"] = engine.sort_busy  # a sort call runs now (lists sort while people answer)
+            session["hidden_answers"] = sorted(s.hidden_answers, key=lambda a: int(a[1:]))  # the list reloads on a change
         if not ((q.hide_results or quiz) and s.state == "voting"):  # idle/reading: empty results
-            session["results"] = engine.results(s, q)
+            session["results"] = engine.results(s, q, shown_only=q.type == "text" and not q.word_cloud)
         if engine.named and s.state == "stopped" and q.type in ("choice", "text"):
             correct = (lambda v: q.is_correct(v.option, v.options)) if q.is_quiz else None
             session["fastest"] = [{"name": engine.display(d), "seconds": sec}
@@ -652,7 +678,8 @@ def presenter_payload(engine: Engine, store: PictureStore, pages: PagePictures) 
             "time_left_ms": engine.time_left_ms(),
             "read_time": q.read_time,
             "read_left_ms": engine.read_left_ms(),
-            **({"multi": True} if q.multi else {}),
+            **({"multi": True} if q.multi and q.type == "choice" else {}),
+            **({"word_cloud": False} if q.type == "text" and not q.word_cloud else {}),  # the answer list instead
             **(({"answers": list(q.answers)} if q.multi else {"answer": q.answer})
                if quiz and s is not None and s.state == "stopped" else {}),
         }))),

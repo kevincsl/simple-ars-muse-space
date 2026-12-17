@@ -1076,7 +1076,7 @@ def test_presenter_answers_after_stop_multi(client_multi_quiz, engine_multi_quiz
 def test_named_multi_quiz_podium_only_exact(sink):
     from conftest import MULTI_QUIZ, make_engine
 
-    e = make_engine(MULTI_QUIZ.replace("language: en\n", "language: en\naudience: named\nname_check: false\n"), sink)
+    e = make_engine(MULTI_QUIZ.replace("language: en\n", "language: en\naudience: named\nai_moderation: false\n"), sink)
     app = create_app(e)
     t = tok(e, "q1")
     guests = {}
@@ -1322,3 +1322,204 @@ def test_named_title_page_keeps_its_own_count(sink):
     e.start()
     body = presenter(create_app(e)).get("/api/presenter/state").json()
     assert "joined" not in body and body["lobby"] is not None
+
+
+def test_state_reports_sent_count_on_multi_text(engine_multi_text):
+    e = engine_multi_text
+    app = create_app(e)
+    _start(e)
+    c = phone(app)
+    t = tok(e, "q2")
+    assert c.get(f"/api/q/{t}/state").json()["sent"] == 0
+    for n in (1, 2):
+        r = c.post(f"/api/q/{t}/vote", json={"session_id": e.session.id, "text": f"a{n}", "send_id": f"s{n}"})
+        assert r.status_code == 200
+    body = c.get(f"/api/q/{t}/state").json()
+    assert body["sent"] == 2 and body["has_voted"] is False
+    assert "multi" not in body["question"]
+    no_id = c.post(f"/api/q/{t}/vote", json={"session_id": e.session.id, "text": "x"})
+    assert no_id.status_code == 400 and no_id.json()["error"] == "invalid"
+
+
+# ---- answer list (word_cloud: false) -----------------------------------------
+
+LIST_FILE = """
+title: Test talk
+language: en
+questions:
+  - id: t1
+    type: text
+    title: Questions?
+    word_cloud: false
+    multiple: true
+"""
+
+
+def _list_app(sink, text=LIST_FILE, ai=True):
+    from conftest import make_engine
+    e = make_engine(text, sink)
+    e.ai_available = ai
+    e.action("start", e.session.id)
+    return e, create_app(e)
+
+
+def _send_list(e, *texts):
+    for t in texts:
+        e.vote(e.current, device_id="d1", session_id=e.session.id, text=t, send_id=f"s{len(e.session.votes) + 1}")
+
+
+def _grouped(covered):
+    return {"covered": covered, "terms": [{"label": "t", "lines": ["t"], "theme": "",
+                                           "ids": [f"a{i + 1}" for i in range(covered)]}],
+            "themes": [], "hidden": {}}
+
+
+def test_list_answer_waits_for_grouping_api(sink):
+    e, app = _list_app(sink)
+    _send_list(e, "one")
+    p = presenter(app)
+    r = p.get(f"/api/presenter/answers?session_id={e.session.id}").json()
+    assert r["answers"] == [] and r["pending"] == 1
+    st = p.get("/api/presenter/state").json()["session"]
+    assert st["pending"] == 1 and st["count"] == 1
+
+
+def test_list_answer_shown_after_grouping_covers_it(sink):
+    e, app = _list_app(sink)
+    _send_list(e, "one", "two")
+    e.set_grouping(e.session, _grouped(1), seconds=1.0)
+    p = presenter(app)
+    r = p.get(f"/api/presenter/answers?session_id={e.session.id}").json()
+    assert [a["text"] for a in r["answers"]] == ["one"] and r["pending"] == 1
+    assert all(a["pending"] is False for a in r["answers"])
+
+
+def test_list_newest_first_without_sort(sink):
+    e, app = _list_app(sink, ai=False)
+    _send_list(e, "one", "two", "three")
+    r = presenter(app).get(f"/api/presenter/answers?session_id={e.session.id}").json()
+    assert [a["text"] for a in r["answers"]] == ["three", "two", "one"] and r["pending"] == 0
+    assert presenter(app).get("/api/presenter/state").json()["session"]["pending"] == 0
+
+
+def test_list_with_sort_puts_new_answers_on_top(sink):
+    e, app = _list_app(sink, LIST_FILE + "    sort_answers: best first\n", ai=False)
+    _send_list(e, "one", "two", "three")
+    e.set_sorting(e.session, {"order": ["a2", "a1", "a3"], "picked": 0, "brief": ""}, seconds=1.0)
+    _send_list(e, "four", "five")
+    r = presenter(app).get(f"/api/presenter/answers?session_id={e.session.id}").json()
+    assert [a["text"] for a in r["answers"]] == ["five", "four", "two", "one", "three"]
+
+
+def test_list_resort_keeps_the_last_brief_and_picked(sink):
+    e, app = _list_app(sink, LIST_FILE + "    sort_answers: pick the best\n")
+    _send_list(e, "one", "two")
+    e.set_grouping(e.session, _grouped(2), seconds=1.0)
+    e.set_sorting(e.session, {"order": ["a2", "a1"], "picked": 1, "brief": "Best first"}, seconds=1.0, covered=2)
+    _send_list(e, "three")
+    e.set_grouping(e.session, _grouped(3), seconds=1.0)
+    e.sort_busy = True  # the re-sort is running
+    p = presenter(app)
+    r = p.get(f"/api/presenter/answers?session_id={e.session.id}").json()
+    assert r["sort"] == {"status": "pending", "brief": "Best first", "picked": 1}
+    assert [(a["text"], a["rank"]) for a in r["answers"]] == [("three", None), ("two", 1), ("one", 2)]
+    assert p.get("/api/presenter/state").json()["session"]["sort_busy"] is True
+    e.sort_busy = False
+    e.sorting_failed(e.session, "x")
+    e.sorting_failed(e.session, "x")
+    r = p.get(f"/api/presenter/answers?session_id={e.session.id}").json()
+    assert r["sort"] == {"status": "failed", "brief": "Best first", "picked": 1}
+    assert p.get("/api/presenter/state").json()["session"]["sort_busy"] is False
+
+
+def test_cloud_question_has_no_pending_in_state(app, engine):
+    act(app, "next")
+    session = presenter(app).get("/api/presenter/state").json()["session"]
+    assert "pending" not in session and "sort_busy" not in session
+
+
+def test_hide_answer_through_api(sink):
+    e, app = _list_app(sink, ai=False)
+    _send_list(e, "one")
+    r = act(app, "hide_answer", answer="a1")
+    assert r.status_code == 200
+    r = presenter(app).get(f"/api/presenter/answers?session_id={e.session.id}").json()
+    assert r["answers"][0]["hidden"] is True and r["answers"][0]["moderated"] is False
+    assert act(app, "hide_answer", answer="a9").status_code == 409
+
+
+def test_presenter_answers_say_which_the_ai_hid(sink):
+    e, app = _list_app(sink)
+    _send_list(e, "one")
+    e.set_grouping(e.session, {"covered": 1, "terms": [], "themes": [], "hidden": {"a1": "rude"}}, seconds=1.0)
+    a = presenter(app).get(f"/api/presenter/answers?session_id={e.session.id}").json()["answers"][0]
+    assert a["hidden"] is True and a["moderated"] is True  # the page gives this row no tap
+
+
+def test_unchecked_list_answer_text_not_in_presenter_state(sink):
+    e, app = _list_app(sink)
+    _send_list(e, "zebrafish secret")
+    p = presenter(app)
+    assert "zebrafish" not in json.dumps(p.get("/api/presenter/state").json())
+    e.set_grouping(e.session, {"covered": 1, "terms": [{"label": "fish", "lines": ["fish"], "theme": "",
+                                                        "ids": ["a1"]}], "themes": [], "hidden": {}}, seconds=1.0)
+    _send_list(e, "walrus secret")  # past the grouping's coverage: raw-term fallback must not leak it either
+    body = json.dumps(p.get("/api/presenter/state").json())
+    assert "walrus" not in body and "fish" in body
+    e.action("stop", e.session.id)
+    assert "walrus" not in json.dumps(p.get("/api/presenter/state").json())
+
+
+def test_list_question_payload_for_the_presenter_page(sink):
+    e, app = _list_app(sink, ai=False)
+    _send_list(e, "one", "two")
+    p = presenter(app)
+    st = p.get("/api/presenter/state").json()
+    assert st["question"]["word_cloud"] is False and "multi" not in st["question"]
+    assert st["session"]["hidden_answers"] == []
+    act(app, "hide_answer", answer="a2")
+    assert p.get("/api/presenter/state").json()["session"]["hidden_answers"] == ["a2"]
+
+
+def test_cloud_question_payload_has_no_list_keys(app, engine):
+    act(app, "next")
+    st = presenter(app).get("/api/presenter/state").json()
+    assert "word_cloud" not in st["question"] and "hidden_answers" not in st["session"]
+
+
+def test_presenter_questions_say_which_open_at_once(sink):
+    from conftest import make_engine
+    e = make_engine(LIST_FILE.replace("    multiple: true\n", "    multiple: true\n    time_limit: [0, 0]\n")
+                    + "  - id: t2\n    type: text\n    title: Timed\n    time_limit: [0, 20]\n", sink)
+    qs = presenter(create_app(e)).get("/api/presenter/state").json()["questions"]
+    assert [(x["opens_now"], x["speed_round"], x["quick_fire"]) for x in qs] == [(True, False, True), (False, True, True)]
+
+
+def test_presenter_list_strings():
+    from simple_ars import i18n
+
+    en, zh = i18n.ui_strings("en"), i18n.ui_strings("zh-TW")
+    assert en["checking_n"] == ["{n} being checked"] and zh["checking_n"] == ["{n} 則審核中"]
+    assert en["next_opens_now"] == ["Next: answering opens ▶"] and zh["next_opens_now"] == ["下一題：直接開放作答 ▶"]
+
+
+def test_state_counts_people_and_answers_on_multi_text(engine_multi_text):
+    e = engine_multi_text
+    app = create_app(e)
+    _start(e)
+    t = tok(e, "q2")
+    for who, n in (("a", 3), ("b", 1)):
+        c = phone(app)  # one phone each
+        c.get(f"/api/q/{t}/state")  # gets its device cookie
+        for i in range(n):
+            r = c.post(f"/api/q/{t}/vote", json={"session_id": e.session.id, "text": f"{who}{i}", "send_id": f"s{i}"})
+            assert r.status_code == 200
+    s = presenter(app).get("/api/presenter/state").json()["session"]
+    assert s["count"] == 4 and s["people"] == 2
+
+
+def test_state_has_no_people_count_on_one_answer_questions(engine):
+    app = create_app(engine)
+    _start(engine)
+    s = presenter(app).get("/api/presenter/state").json()["session"]
+    assert "people" not in s

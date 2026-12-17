@@ -188,10 +188,20 @@ Muse; never edit those files here.
       `C:`, **Move my sets there**. Every set and picture is in the new folder and opens, and the originals are
       gone from the stick (deleted, since the stick has no Recycle Bin). (Console after 2026-12-17.)
 
-- [ ] Start the console, open its page, press Ctrl-C, and start it again at once (30f319b): it should start
+- [x] Start the console, open its page, press Ctrl-C, and start it again at once (30f319b): it should start
       without "Port 8300 is already used by another program". On Windows the port check binds without
       `SO_REUSEADDR` (there it would let two programs share a port), as the server does; check that a port whose
       connections are closing does not block it.
+      (2026-12-18, Windows 11 VM, console 1.4.1 at 98f25f6: the console ran in its own console window, with 4
+      keep-alive connections and, the second time, Edge on its page; a real Ctrl-C was sent to that window. It
+      stopped in 0.35–0.59 s; port 8300 then held only closing connections (`TIME_WAIT`, `FIN_WAIT_2`,
+      `CLOSE_WAIT`), and a new console started at once and answered after 4.9 s, as long as a first start,
+      with no port message. Still refused, as they should be: another program listening on `127.0.0.1:8301`,
+      one on `0.0.0.0:8301`, and a socket only bound there (exit 2, "Port 8301 is already used…"). The same
+      check for a class on a fixed port (My own address, port 8400): stopping a class and starting another at
+      once passed the check while 8400 still had closing connections. Console tests on Windows: 575 passed,
+      26 skipped. Testing note: a program started from a shell that ignores Ctrl-C inherits that, and then
+      Ctrl-C does nothing; a teacher's own terminal is not like that.)
 
 ### Windows: test of --ai codex
 

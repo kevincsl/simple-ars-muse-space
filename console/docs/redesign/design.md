@@ -98,7 +98,7 @@ removed.
 
 - **App frame:** left sidebar 232 px (brand "simple-ars" + "Console"; nav Class, Question sets, Write with
   AI, Results; then Settings, About; language menu and version at the bottom). The Class item shows a green
-  dot and "Running" while a class runs. Content column max 1040 px, 40 px side padding (24 px at ≤ 1180).
+  dot and "Running" while a class runs. Content column max 1040 px, 40 px side padding (24 px at ≤ 1180). Three page widths, each with a rule (tokens): 1040 px for lists and Settings (`--content-max`), 880 px for a set's own pages, the editor and Change with AI (`--subpage-max`), 760 px for documents and forms: Class, Write with AI, About (`--doc-max`); narrower pages sit at the left, lined up with their page header.
 - **Page header:** title (`--fs-xl` 600), one short description line (`--fs-sm` `--text-3`), actions on the
   right. One per area; no repeated card title under it.
 - **Buttons:** `primary` (accent fill), `secondary` (white, `--border-strong`, `--shadow-sm`), `ghost`

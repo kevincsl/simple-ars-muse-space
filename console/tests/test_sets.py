@@ -293,6 +293,8 @@ def test_unusable_names_are_listed_with_a_note(store):
     assert set(sets) == {"midterm ", "CON"}
     assert all(s.problem for s in sets.values())
     assert store.get("midterm ")["title"] == "X" and store.get("CON")["title"] == "X"
+    if sys.platform == "win32":
+        return  # Windows drops a trailing space from a folder name, so no such folder can be made there
     _mk(store, "2026 秋 ")
     (store.sets_dir / "2026 秋 " / "q.yaml").write_text("title: Q\nquestions: []\n", encoding="utf-8")
     assert [f.name for f in store.listing("").folders] == ["2026 秋 "]

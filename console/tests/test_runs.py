@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from simple_ars.questions import load_questions
@@ -94,6 +95,9 @@ def test_running_run(tmp_path):
     finally:
         p.kill()
         p.wait()
+    deadline = time.monotonic() + 5  # Windows frees a killed process's file lock a moment after it ends
+    while list_runs(runs)[0]["status"] == "running" and time.monotonic() < deadline:
+        time.sleep(0.05)
     assert [r["status"] for r in list_runs(runs)] == ["did_not_stop"]
 
 

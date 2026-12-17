@@ -69,10 +69,11 @@ def test_state_shows_the_default_folder(data):
 
 
 def test_settings_keep_sets_dir_and_open_folder(tmp_path):
-    s = Settings(sets_dir="/x/y", open_folder="生物/2026 秋")
+    full = str(tmp_path / "x" / "y")  # a full path on every system ("/x/y" is not one on Windows)
+    s = Settings(sets_dir=full, open_folder="生物/2026 秋")
     s.save(tmp_path)
     got = Settings.load(tmp_path)
-    assert got.sets_dir == "/x/y" and got.open_folder == "生物/2026 秋"
+    assert got.sets_dir == full and got.open_folder == "生物/2026 秋"
     assert Settings.load(tmp_path / "none").sets_dir == ""
 
 

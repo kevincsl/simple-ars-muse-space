@@ -683,3 +683,73 @@ def test_report_reads_copy_when_original_is_gone(run_dir, tmp_path):
     (tmp_path / "talk.yaml").unlink()
     page = report.render_html(report.load_run(run_dir))
     assert "Pick one?" in page and "Say something?" in page
+
+
+# ---- run_summary (for launchers) ----
+
+SUMMARY_KEYS = {"run_dir", "started_at", "title", "question_file", "answered", "stopped", "running", "report",
+                "has_copy"}
+
+
+def _summary_run(tmp_path, name="s", copy=True, votes=True):
+    from test_finish import make_run
+    e, storage, d, qpath = make_run(tmp_path, name=name, copy=copy)
+    if votes:
+        e.action("next", None)
+        sid = e.session.id
+        e.action("start", sid)
+        e.vote(e.current, device_id="d1", session_id=sid, option=0)
+    return e, storage, d, qpath
+
+
+def test_run_summary_stopped_run_with_report(tmp_path):
+    from test_finish import stop
+    e, storage, d, qpath = _summary_run(tmp_path)
+    stop(e, storage)
+    (d / "ars_report_s.html").write_text("x", encoding="utf-8")
+    s = report.run_summary(d)
+    assert set(s) == SUMMARY_KEYS
+    assert s["title"] == "Test talk" and s["answered"] == 1 and s["stopped"] is True and s["running"] is False
+    assert s["report"] == str(d / "ars_report_s.html") and s["has_copy"] is True
+    assert s["started_at"] and s["question_file"] == str(qpath)
+    (d / "ars_report_s.pdf").write_text("x", encoding="utf-8")
+    assert report.run_summary(d)["report"].endswith(".pdf")
+
+
+def test_run_summary_did_not_stop_counts_from_state(tmp_path):
+    from test_finish import crash
+    e, storage, d, _ = _summary_run(tmp_path)
+    crash(storage)
+    s = report.run_summary(d)
+    assert s["stopped"] is False and s["answered"] == 1 and s["report"] is None
+
+
+def test_run_summary_running_run(tmp_path):
+    import subprocess
+    import sys
+    from test_finish import crash
+    e, storage, d, _ = _summary_run(tmp_path)
+    crash(storage)
+    code = ("import sys,time\nfrom simple_ars.storage import RunLock\nl=RunLock(sys.argv[1])\n"
+            "assert l.acquire()\nprint('ok',flush=True)\nsys.stdin.readline()")
+    p = subprocess.Popen([sys.executable, "-c", code, str(d)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                         text=True)
+    try:
+        assert p.stdout.readline().strip() == "ok"
+        assert report.run_summary(d)["running"] is True
+    finally:
+        p.communicate("\n")
+    assert report.run_summary(d)["running"] is False
+
+
+def test_run_summary_title_only_and_old_run(tmp_path):
+    from test_finish import stop
+    e, storage, d, _ = _summary_run(tmp_path, copy=False, votes=False)
+    stop(e, storage)
+    s = report.run_summary(d)
+    assert s["answered"] == 0 and s["has_copy"] is False and s["title"] == "Test talk"
+
+
+def test_run_summary_not_a_run(tmp_path):
+    with pytest.raises(ValueError):
+        report.run_summary(tmp_path)

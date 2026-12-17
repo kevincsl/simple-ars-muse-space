@@ -21,6 +21,8 @@ Muse; never edit those files here.
       once, no time limit; `[R, 0]` reads first), `word_cloud: false` (an answer list instead of a word cloud),
       `multiple: true` on text questions (several answers per person; the projector shows "12 answers ·
       8 people"). See `docs/decisions.md` Q57–Q62 and the question-file pages on the website.
+- [ ] Check whether the Muse build reads run folders or makes reports; run folders now have `questions/` and
+      `run.lock`, and the report tool finishes runs that did not stop.
 - [ ] `build-procedure.md` (around line 309) says the question creator has "four settings"; the
       `/make-ars-questions` skill now asks five (timing was added, and the AI check is also asked for
       anonymous files that have a text question).
@@ -58,9 +60,12 @@ Muse; never edit those files here.
       cloudflared cannot start: `WinError 193`, and timeouts), 2 in `tests/test_pictures.py`, 1 in
       `tests/test_theme.py::test_logo_checks`. Not looked into yet; probably test-only (shell scripts and
       POSIX paths), but check.
+- [ ] Core: two simple-ars on the same run folder (`--resume` the same run twice): the second says the run is
+      already open; and `simple-ars-report` on a running run says it is still going.
 
 ### Console follow-up (needs a core release first)
 
+- [ ] After the core release, raise the console's lowest core version to it.
 - [ ] The console's question editor still writes `select` and `name_check`; switch to `multiple` and
       `ai_moderation`, show the new keys (`word_cloud`, `multiple` on text, `[R, 0]`), fix its two failing
       tests (engine message table, select-all set check) and its browser check's select-all step, and raise

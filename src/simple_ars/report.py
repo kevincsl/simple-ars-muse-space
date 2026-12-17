@@ -28,7 +28,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from .finish import FinishError, did_not_stop, finish_run
+from .finish import FinishError, _events, did_not_stop, finish_run
 from .grouping import GroupingError, clean_label, parse_output
 from .mathtext import MathError, _split, formula, to_mathml
 from .storage import QUESTION_COPY, RunLocked, is_running
@@ -837,6 +837,47 @@ def print_pdf(browser: str, html_path: Path, pdf_path: Path, timeout: float = 12
             msg = proc.stderr.decode(errors="replace").strip().splitlines()
             raise RuntimeError(f"{Path(browser).name} did not write the PDF (exit {proc.returncode})"
                                + (f": {msg[-1]}" if msg else ""))
+
+
+def run_summary(run_dir: str | Path) -> dict:
+    """What a launcher shows about one run folder: cheap, no AI, no PDF. ValueError when it is not a run folder."""
+    d = Path(run_dir)
+    try:
+        state = json.loads((d / "state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise ValueError(f"{d} is not a simple-ars run folder (no readable state.json)") from e
+    if not isinstance(state, dict):
+        raise ValueError(f"{d} is not a simple-ars run folder (no readable state.json)")
+    started = next((e.get("at") for e in _events(d) if e.get("type") == "run_started"), None)
+    stopped = not did_not_stop(d)
+    if stopped:
+        answered = {r["question_id"] for r in _read_csv(d / "sessions.csv")
+                    if (r.get("total") or "0").isdigit() and int(r["total"]) > 0}
+    else:
+        rounds = list(state.get("kept") or [])
+        if state.get("session"):
+            rounds.append(state["session"])
+        answered = {r.get("question_id") for r in rounds if r.get("votes")}
+    title = ""
+    try:
+        title = load_questions(question_file_of(d, state))[0].title
+    except (QuestionFileError, OSError, UnicodeDecodeError):
+        try:
+            title = parse_questions(question_file_of(d, state).read_text(encoding="utf-8"))[0].title
+        except (QuestionFileError, OSError, UnicodeDecodeError):
+            title = ""
+    found = None
+    for pattern in ("ars_report_*.pdf", "ars_report_*.html"):
+        files = sorted(d.glob(pattern), key=lambda f: f.stat().st_mtime, reverse=True)
+        if files:
+            found = str(files[0])
+            break
+    return {
+        "run_dir": str(d), "started_at": started, "title": title or "",
+        "question_file": str(state.get("question_file") or ""),
+        "answered": len(answered), "stopped": stopped, "running": is_running(d),
+        "report": found, "has_copy": (d / QUESTION_COPY).is_file(),
+    }
 
 
 def report_name(run_dir: Path) -> str:

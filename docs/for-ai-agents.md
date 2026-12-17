@@ -195,9 +195,18 @@ simple-ars 1.6.0 is available (you have 1.5.1). To update (not during a talk): r
 - **No AI.** `--ai none` runs with no AI at all: no `claude`/`agy` check or login needed, raw word clouds, names shown as typed (no name check, no warning), no answer sorting. `--ai-model` is an error with it.
 - **Polling, not push.** Phones poll every 2 s and the presenter page every 1 s. A tunnel doesn't need WebSockets or server-sent events.
 
+## Run folders and the report tool
+
+- **Question copy.** Every run folder has `questions/questions.yaml`, a copy of the question file, with the pictures at the same relative paths. It is written when the run starts and replaced on every `--resume`; the `run_started` and `run_resumed` events have `question_copy` when it was written. Older run folders have none.
+- **`run.lock`.** A running simple-ars holds an operating-system lock on `<run folder>/run.lock`. The system drops it when the process ends, however it ends. A second simple-ars on the same run folder says the run is already open.
+- **`uv run simple-ars-report RUN_DIR`** exit codes: 0 report written; 2 error (no results, or a run that did not stop whose question file can't be read: nothing is written); 3 the run is still going (`This run is still going. Stop simple-ars first, then make the report.`).
+- **Finishing.** A run did not stop when `events.jsonl` has a `run_started` or `run_resumed` after its last `run_stopped` (power cut, killed process). The report tool then writes what Ctrl-C would have written, from `state.json`, with no AI call, server or tunnel, and prints `This run did not stop (the computer may have shut down). Finished it from state.json: N questions with answers.` before the report.
+- **`simple_ars.report.run_summary(run_dir) -> dict`** is cheap (no AI, no PDF) and raises `ValueError` when the folder has no `state.json`. Keys: `run_dir`, `started_at` (ISO time of `run_started`, or `None`), `title`, `question_file` (the path the run started from), `answered` (questions with at least one answer), `stopped` (`False`: finishing is needed), `running` (the lock is held), `report` (path of the newest `ars_report_*.pdf`, else `.html`, else `None`) and `has_copy`.
+
 ## Where this is defined
 
 - Server: `src/simple_ars/app.py` (`api_healthz`, `api_echo`).
+- Run folders: `src/simple_ars/storage.py` (copy, lock), `finish.py`, `report.py` (`run_summary`).
 - simple-ars's own checks: `src/simple_ars/tunnel.py` (`echo_test` for the Quick Tunnel, `self_test` for the others).
 - Tests: `tests/test_api.py` and `tests/test_tunnel.py`.
 - New version notice: `src/simple_ars/updatecheck.py`, tests in `tests/test_updatecheck.py`.

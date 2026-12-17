@@ -557,6 +557,8 @@ Each run has its own folder, `runs/<date-time>/`:
 | `events.jsonl` | Every action and vote, in order. |
 | `ai_calls.jsonl` | Every Claude call in full: prompt, output, time, cost, errors. |
 | `state.json` | Where the run was, saved after every change. |
+| `questions/` | A copy of the question file and its pictures, as they were when the run started (and each time it was resumed). The report uses this copy. |
+| `run.lock` | Present while simple-ars has the folder open. |
 | `ars_report_<date-time>.pdf` | The PDF report, if you made one (below). |
 
 **PDF report.** When you press Ctrl-C, simple-ars asks:
@@ -586,6 +588,8 @@ uv run simple-ars-report runs/20261204-140544 --no-ai     # results only, no AI 
 uv run simple-ars-report runs/20261204-140544 --ai antigravity
 uv run simple-ars-report runs/20261204-140544 --ai openai      # or anthropic; reads the same .env
 ```
+
+If a run did not stop (for example the computer shut down during the talk), `simple-ars-report` first finishes it from `state.json`, with no AI call, prints `This run did not stop (the computer may have shut down). Finished it from state.json: N questions with answers.` and then makes the report. While simple-ars is still running on that folder, the tool says `This run is still going. Stop simple-ars first, then make the report.`
 
 It writes `runs/20261204-140544/ars_report_20261204-140544.pdf` (`--out FILE` to put it elsewhere). The PDF is printed by Chrome, Edge, Chromium or Brave without opening a window. If none is installed, you get the same report as an HTML file: open it in a browser and print it to PDF. To choose the browser, set `SIMPLE_ARS_BROWSER` to its path. Linux usually comes with Firefox only, which can't print the PDF: install Chromium (`sudo apt install chromium-browser` or `sudo snap install chromium`). Google Chrome has no ARM64 Linux build, so use Chromium on ARM computers.
 

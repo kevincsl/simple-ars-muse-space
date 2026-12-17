@@ -391,7 +391,7 @@ def test_a_set_in_a_folder_round_trips(client, data):
 
     listing = client.get("/api/folder", params={"path": "生物"}).json()
     assert listing["path"] == "生物" and listing["sets"] == []
-    assert listing["folders"] == [{"name": "2026 秋", "path": "生物/2026 秋", "sets": 1}]
+    assert listing["folders"] == [{"name": "2026 秋", "path": "生物/2026 秋", "sets": 1, "locked": False}]
     listing = client.get("/api/folder", params={"path": "生物/2026 秋"}).json()
     [one] = listing["sets"]
     assert one["stem"] == stem and one["name"] == "T" and one["folder"] == "生物/2026 秋" and one["title"] == "T"
@@ -438,6 +438,29 @@ def test_rename_move_and_delete_through_api(client, data, monkeypatch):
     client.app.state.console.store.unlock(other)
     assert post(client, "/api/items/delete", {"items": ["folder:b"]}).json() == {"done": ["folder:b"], "refused": []}
     assert client.get("/api/state").json()["sets"] == []
+
+
+def test_folders_list_and_folder_lock(client, data):
+    assert client.get("/api/folders").json() == {"folders": [""]}
+    post(client, "/api/folders/create", {"name": "b"})
+    post(client, "/api/folders/create", {"parent": "b", "name": "c"})
+    post(client, "/api/folders/create", {"name": "a"})
+    assert client.get("/api/folders").json() == {"folders": ["", "a", "b", "b/c"]}
+    stem = post(client, "/api/sets/create", {"title": "T", "language": "en", "folder": "b/c"}).json()["stem"]
+    client.app.state.console.store.lock(stem)
+    rows = {f["path"]: f["locked"] for f in client.get("/api/folder").json()["folders"]}
+    assert rows == {"a": False, "b": True}
+
+
+def test_open_folder_is_saved(client, data):
+    post(client, "/api/folders/create", {"name": "生物"})
+    assert post(client, "/api/sets/open_folder", {"path": "生物"}).json() == {"ok": True}
+    assert client.get("/api/state").json()["settings"]["open_folder"] == "生物"
+    assert json.loads((data / "settings.json").read_text(encoding="utf-8"))["open_folder"] == "生物"
+    assert post(client, "/api/sets/open_folder", {"path": ""}).json() == {"ok": True}
+    assert client.get("/api/state").json()["settings"]["open_folder"] == ""
+    r = post(client, "/api/sets/open_folder", {"path": "x" * 5000})
+    assert r.status_code == 400
 
 
 def test_chosen_folder_missing_answers_sets_dir_missing(data, tmp_path):

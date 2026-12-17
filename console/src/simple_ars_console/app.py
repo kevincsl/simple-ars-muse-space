@@ -36,7 +36,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import MIN_CORE_VERSION, __version__, aidetect, aiq, cloudflared
@@ -195,6 +195,10 @@ class ItemsMoveBody(_Body):
 
 class ItemsDeleteBody(_Body):
     items: list[str]
+
+
+class OpenFolderBody(_Body):
+    path: str = Field(max_length=1000)
 
 
 class AcceptBody(_Body):
@@ -971,7 +975,25 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         out = asdict(listing)
         for one in out["sets"]:
             one["locked"] = con.store.locked(one["stem"])
+        for one in out["folders"]:
+            one["locked"] = con.store.folder_locked(one["path"])
         return out
+
+    @api.get("/api/folders")
+    def all_folders():
+        """Every folder path, "" (the question sets folder itself) first: the Move to… list."""
+        if not con.store.available():
+            return {"folders": [""]}
+        return {"folders": con.store.folders()}
+
+    @api.post("/api/sets/open_folder")
+    def save_open_folder(body: OpenFolderBody):
+        """The folder open in the Question sets tab, kept for the next visit."""
+        with con.lock:
+            if con.settings.open_folder != body.path:
+                con.settings.open_folder = body.path
+                con.settings.save(data)
+        return {"ok": True}
 
     @api.get("/api/sets/get")
     def get_set(stem: str):

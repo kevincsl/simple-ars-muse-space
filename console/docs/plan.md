@@ -181,7 +181,7 @@ Test: `tests/test_cli.py`
 
 **Interfaces:**
 - Produces: `data_dir(override: str | None = None, platform: str = sys.platform, env=os.environ, home=Path.home()) -> Path`
-  (creates it; subfolders `sets backups runs exports bin`); `class Settings` (dataclass: `ui_language: str | None`,
+  (creates it; subfolders `sets backups runs logs bin`); `class Settings` (dataclass: `ui_language: str | None`,
   `ai: str | None` (chosen AI or None = auto), `tunnel: "quick"|"public_url"|"none"`, `public_url: str`,
   `update_check: bool = True`) with `Settings.load(dir) -> Settings` and `save(dir)` (atomic write of
   `settings.json`); `read_env(dir) -> dict[str,str]` / `write_env(dir, values)` for `<data>/.env`
@@ -353,7 +353,7 @@ Test `console/tests/test_aiq.py`
   `GET /api/state` (sets, class status, AI status, proposal status, settings, update notice, recovery offer),
   `POST /api/sets/create|save|duplicate|delete|check|picture`, `POST /api/import`, `GET /api/export/{stem}`
   (download), `POST /api/class/start|stop|reconnect`,
-  `POST /api/report/make`, `POST /api/open` (`what: results|report|exports|data`; opens with `os.startfile` /
+  `POST /api/report/make`, `POST /api/open` (`what: results|report|logs|data`; opens with `os.startfile` /
   `open` / `xdg-open`; only paths inside the data folder), `POST /api/ai/check|propose|revise|accept|discard`,
   `POST /api/settings`, `POST /api/cloudflared/download`, `GET /core/tokens.css` (the `:root { … }` block of the
   core's `static/app.css`, read at start), static files at `/`. Errors: `{"error": code, "detail": text}` with a

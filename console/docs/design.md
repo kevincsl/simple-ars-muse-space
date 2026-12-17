@@ -288,7 +288,7 @@ page; no icons or emoji.
 `%APPDATA%\simple-ars-console` (Windows), `~/Library/Application Support/simple-ars-console` (macOS),
 `~/.local/share/simple-ars-console` (Linux); `--data-dir` overrides. Holds `sets/` (the default question sets
 folder; a folder chosen in Settings is used instead, and only the sets move there), `backups/`, `runs/`,
-`exports/`, `bin/` (downloaded `cloudflared`), `.env` (AI API settings, never logged), `settings.json`,
+`logs/`, `bin/` (downloaded `cloudflared`), `.env` (AI API settings, never logged), `settings.json`,
 `console.log` (presenter key and join code masked), and, since the Mac app (C12), `app/<version-commit>/` (the
 console's files for that version, copied from the Mac app) and `python/` (the uv environment the Mac start script
 sets with `UV_PROJECT_ENVIRONMENT`). Nothing in the unzipped program folder or the Mac app is written to
@@ -303,7 +303,7 @@ or the failure with the AI's error text and the last stderr lines, cut to 2000 c
 failures, and unexpected errors. The teacher's request text and the proposal's YAML are never logged, only their
 length. Past 2 MB the file becomes `console.log.1` (replacing an older one) and a new one starts; a lock keeps
 two threads from mixing lines. Settings > Other > Save logs for support (`POST /api/support/logs`) writes
-`exports/support-logs-<time>.zip` (`support.py`): `about.txt` (time, system, versions, AI choice and detection,
+`logs/support-logs-<time>.zip` (`support.py`): `about.txt` (time, system, versions, AI choice and detection,
 tunnel setting with only the address's host, data folder, port), both console logs, the newest 5
 `runs/console-*.log`, and for the newest 3 runs a cleaned `events.jsonl` (only event types without students'
 text, and without names, answers, device ids and addresses). Never in it: `.env`, sets, figures, backups,

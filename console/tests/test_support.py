@@ -185,7 +185,7 @@ def test_support_endpoint(data, monkeypatch):
     r = c.post("/api/support/logs", json={}, headers=H)
     assert r.status_code == 200
     path = Path(r.json()["path"])
-    assert path.parent == data / "exports" and path.name.startswith("support-logs-") and path.is_file()
+    assert path.parent == data / "logs" and path.name.startswith("support-logs-") and path.is_file()
     z = zipfile.ZipFile(path)
     about = z.read("about.txt").decode()
     for want in ("Console:", "simple-ars (core):", "Python:", "claude: ready", "antigravity: not ready",

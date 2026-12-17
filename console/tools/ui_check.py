@@ -1211,13 +1211,13 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     # -- support logs ----------------------------------------------------------------------------------------
     page.click("#support-logs")
     expect(page.locator("#support-path")).to_contain_text("support-logs-")
-    zips = list((data / "exports").glob("support-logs-*.zip"))
+    zips = list((data / "logs").glob("support-logs-*.zip"))
     assert len(zips) == 1, zips
     expect(page.locator("#support-path")).to_contain_text(str(zips[0]))
     with zipfile.ZipFile(zips[0]) as z:
         assert "about.txt" in z.namelist() and "console.log" in z.namelist(), z.namelist()
     expect(page.locator("#support-open")).to_be_visible()
-    steps.ok("settings: Save logs for support makes a zip in the exports folder and shows its path and Open folder")
+    steps.ok("settings: Save logs for support makes a zip in the logs folder and shows its path and Open folder")
 
     area("class")
     page.select_option("#class-set", stem)

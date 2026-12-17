@@ -29,7 +29,7 @@ def test_data_dir_linux():
 def test_data_dir_creates_subfolders(tmp_path):
     d = paths.data_dir(platform="linux", env={}, home=tmp_path)
     assert d == tmp_path / ".local/share/simple-ars-console"
-    for sub in ("sets", "backups", "runs", "exports", "bin"):
+    for sub in ("sets", "backups", "runs", "logs", "bin"):
         assert (d / sub).is_dir()
 
 

@@ -234,7 +234,7 @@ class RunReportBody(_Body):
 
 
 class OpenBody(_Body):
-    what: Literal["results", "report", "exports", "data"]
+    what: Literal["results", "report", "logs", "data"]
     path: str | None = None
 
 
@@ -1235,7 +1235,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
             if not body.path or not _inside(target, runs) or not is_kind:
                 raise ApiError(400, "outside_data", "only files in the console's results folder can be opened")
         else:
-            target = data / "exports" if body.what == "exports" else data
+            target = data / "logs" if body.what == "logs" else data
             target.mkdir(parents=True, exist_ok=True)
         try:
             open_path(target.resolve())

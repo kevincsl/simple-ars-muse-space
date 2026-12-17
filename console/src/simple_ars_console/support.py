@@ -75,7 +75,7 @@ def _read(path: Path) -> str:
 
 def make_zip(data: Path, about: str, secrets=()) -> Path:
     data = Path(data)
-    folder = data / "exports"
+    folder = data / "logs"
     folder.mkdir(parents=True, exist_ok=True)
     base = f"support-logs-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
     target, n = folder / f"{base}.zip", 2

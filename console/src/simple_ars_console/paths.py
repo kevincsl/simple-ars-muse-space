@@ -5,7 +5,7 @@ import sys
 from pathlib import Path, PurePath, PureWindowsPath
 
 APP = "simple-ars-console"
-SUBFOLDERS = ("sets", "backups", "runs", "exports", "bin")
+SUBFOLDERS = ("sets", "backups", "runs", "logs", "bin")
 
 
 def base_dir(platform: str = sys.platform, env=os.environ, home=None) -> PurePath:

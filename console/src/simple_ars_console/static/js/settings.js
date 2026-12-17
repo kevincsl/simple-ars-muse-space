@@ -436,7 +436,7 @@ function drawOther(box, st) {
     G.logs ? el("div", {class: "row", id: "support-result"},
       el("span", {id: "support-path"}, t("settings.support_saved", {path: G.logs})),
       el("button", {id: "support-open", onclick: async () => {
-        const r = await post("/api/open", {what: "exports"});
+        const r = await post("/api/open", {what: "logs"});
         if (!r.ok) slotSay("other-message", errorText(r.data), "error");
       }}, t("settings.support_open"))) : null,
     el("div", {id: "other-message"}));

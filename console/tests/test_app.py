@@ -173,11 +173,11 @@ def test_open_refuses_paths_outside_data(client, data, monkeypatch, tmp_path):
     assert opened == []
     assert post(client, "/api/open", {"what": "results", "path": str(run)}).status_code == 200
     assert post(client, "/api/open", {"what": "report", "path": str(run / "report.pdf")}).status_code == 200
-    assert post(client, "/api/open", {"what": "exports"}).status_code == 200
+    assert post(client, "/api/open", {"what": "logs"}).status_code == 200
     assert post(client, "/api/open", {"what": "data"}).status_code == 200
     assert post(client, "/api/open", {"what": "anything"}).status_code == 400
     assert [p.resolve() for p in opened] == [run.resolve(), (run / "report.pdf").resolve(),
-                                              (data / "exports").resolve(), data.resolve()]
+                                              (data / "logs").resolve(), data.resolve()]
 
 
 # ---- state and settings ------------------------------------------------------------------------------------

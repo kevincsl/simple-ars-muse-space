@@ -603,13 +603,13 @@ function drawChange(main, st, info) {
   const scroll = window.scrollY;
   clear(main);
   const title = setTitle(C.stem);
-  put(main,
+  put(main, el("div", {class: "subpage"},
     el("div", {class: "toolbar sticky editor-bar"},
       btn(t("editor.back"), {class: "ghost small", icon: "chevron-left", id: "change-back", onclick: closeChange}),
       el("span", {class: "editor-bar-sep", "aria-hidden": "true"}),
       el("h2", {}, t("change.title", {title}))),
     el("div", {id: "change-message"}),
-    put(el("section", {class: "panel", id: "change-card"}), changeBody(st, info)));
+    put(el("section", {class: "panel", id: "change-card"}), changeBody(st, info))));
   ui.say(C.msg?.text, C.msg?.kind);
   window.scrollTo(0, scroll);
 }

@@ -47,7 +47,9 @@
   /* sizes */
   --control-sm: 28px; --control-md: 32px; --control-lg: 40px;
   --sidebar-w: 232px;
-  --content-max: 1040px; --doc-max: 760px;  /* forms and documents: Class, About, Write with AI */
+  --content-max: 1040px;  /* lists and Settings */
+  --subpage-max: 880px;   /* a set's own pages: the editor, Change with AI */
+  --doc-max: 760px;       /* documents and forms: Class, Write with AI, About */
   --form-max: 560px;
 
   /* motion */

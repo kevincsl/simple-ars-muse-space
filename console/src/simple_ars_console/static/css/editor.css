@@ -1,7 +1,7 @@
 /* The set editor (docs/redesign/design.md §5 "Set editor"): a sticky toolbar over one column of about 880 px:
    check notice, Set, Look (opens and closes), Questions. Tokens only. */
 
-.editor { max-width: 880px; }
+.editor, .subpage { max-width: var(--subpage-max); }
 .editor-form { display: flex; flex-direction: column; gap: var(--sp-8); }
 .editor textarea { min-height: 0; }
 .editor #editor-message:empty, .editor #editor-check:empty { display: none; }

@@ -156,12 +156,12 @@ an accidental Previous/Next.
   `.zh-TW.yaml`) rather than a new file; Samson to confirm when reviewing.
 - `CHANGELOG.md` `## Unreleased`: a hand-written line saying `select:` is now `multiple: true`.
 - **Console follow-up (separate console change, after the core release):** the console's question editor
-  (`console/src/simple_ars_console/static/js/editor.js`) writes `name_check` and `select`, so sets it saves would
+  (its `editor.js`) writes `name_check` and `select`, so sets it saves would
   fail to load on the new core. The console must switch to `ai_moderation` / `multiple`, show the new keys
   (`word_cloud`, `multiple` on text, `[R, 0]`), and raise `MIN_CORE_VERSION`. Until that console release, a
   console user who updates the core gets errors on such sets; the core release notes must say so.
 - **Not touched, reported to Samson:** `docs/muse-space/` uses `select:` (and possibly `name_check:`) (specification, build procedure,
-  `reference/relay.py`); Muse must change its own files. `console/` mentions `select` (and possibly `name_check`) in its decisions and
+  `reference/relay.py`); Muse must change its own files. The console mentions `select` (and possibly `name_check`) in its decisions and
   `tools/ui_check.py`; that is a separate console change after the core release.
 
 ## Left to the builder

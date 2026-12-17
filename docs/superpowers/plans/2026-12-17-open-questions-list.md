@@ -17,7 +17,7 @@
 - UI and docs: English or Traditional Chinese (Taiwan) only; every new UI string in both (`i18n.py`).
 - Audience page stays < 50 KB, one CSS + one JS module; no work while `document.hidden`.
 - No icons/emoji on the presenter stage (the ✕ on chips already exists; reuse that pattern only).
-- Never edit anything under `docs/muse-space/`. Never edit `console/` in this plan.
+- Never edit anything under `docs/muse-space/`. Never edit the console in this plan.
 - Files without the new keys: `events.jsonl`, `answers.csv`, `sessions.csv` layouts unchanged; vote dicts in `state.json` unchanged (`_vote_dict`).
 - Retired keys are errors: `select:` → "select is no longer used: write `multiple: true`"; `name_check:` → "name_check is no longer used: write `ai_moderation: false` to turn off the AI checks" (exact wording may be polished, the replacement key must be named).
 - `time_limit` answer seconds: `0` (no limit) or 5–600; reading 0–60; single number stays 5–600.

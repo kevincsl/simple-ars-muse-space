@@ -44,7 +44,7 @@ from .aidetect import AiStatus
 from .bundle import ImportRefused, export_set, import_file
 from .classrun import BUSY, ClassRun, ClassRunError
 from .sets import SetLocked, SetStore, check_text, set_yaml
-from . import filedialog, runs, samples, support, trash
+from . import filedialog, layout, runs, samples, support, trash
 from .tunnelcfg import named_tunnel_info
 from .tunnelzip import TunnelZip, TunnelZipError, differing, install, read_zip
 from .settings import ENV_KEYS, LANGUAGES, TUNNELS, Settings, log, mask, read_env, write_env
@@ -328,6 +328,9 @@ class Guard:
         await self.app(scope, replay, guarded_send)
 
 
+LAYOUT_MARKER = "sets-layout"  # in the data folder: the sets were moved into the folder layout
+
+
 # ---- the console ------------------------------------------------------------------------------------------------
 
 class Console:
@@ -349,6 +352,7 @@ class Console:
                                 extra_path=lambda: [d for d in [cloudflared.cloudflared_dir(self.data)] if d])
         self.classrun = classrun
         self.store: SetStore = classrun.store
+        self.sets_notice: list[str] = self._move_old_sets()  # shown once by state()
         self.own_proposals = proposals is None
         self.proposals = aiq.Proposals(self.store, None) if proposals is None else proposals
         self.lock = threading.RLock()
@@ -552,6 +556,22 @@ class Console:
             raise ApiError(409, "no_class", "No class is running.")
         threading.Thread(target=self.classrun.stop, daemon=False).start()
 
+    def _move_old_sets(self) -> list[str]:
+        """Sets of earlier versions (`sets/<stem>/<stem>.yaml`) move once into the folder layout; the marker
+        file keeps a teacher's later folder `quiz/quiz.yaml` where it is."""
+        marker = self.data / LAYOUT_MARKER
+        default = self.data / "sets"
+        if marker.exists() or self.store.sets_dir.resolve() != default.resolve():
+            return []
+        problems = layout.migrate_old_layout(default, self.data / "backups")
+        for p in problems:
+            log(self.data, "sets: " + p)
+        try:
+            marker.write_text("2\n", encoding="utf-8")
+        except OSError:
+            pass  # tried again next start; only sets still in the old layout move then
+        return problems
+
     # -- state -------------------------------------------------------------------------------------------------
 
     def state(self) -> dict:
@@ -566,13 +586,14 @@ class Console:
             report = dict(self.report)
             recovery = self.recovery
             tunnel_check = dict(self.tunnel_check)
+            sets_notice, self.sets_notice = self.sets_notice, []
             welcome = {"ask_language": self.settings.ui_language is None,
                        "ask_samples": self.samples_dir is not None and self.settings.ask_samples
                        and not self.samples_dismissed and not sets}
         return {"welcome": welcome, "sets": sets, "class": self.classrun.status(), "ai": self._ai_block(), "proposal": proposal,
                 "settings": settings, "ai_env": ai_env, "update": self.update_notice(), "recovery": recovery,
                 "cloudflared": cf, "report": report, "versions": _versions(), "tunnel_check": tunnel_check,
-                "trash": trash.kind()}
+                "trash": trash.kind(), "sets_notice": sets_notice}
 
 
 # ---- the app ----------------------------------------------------------------------------------------------------

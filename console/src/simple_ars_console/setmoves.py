@@ -312,11 +312,26 @@ def _carry(src: Path, exact: bool, dest: Path, new: str, keep_source: bool, titl
             _prune(p.parent, src_dir)
 
 
+def carry(src: Path, dest: Path, new: str) -> None:
+    """Move the set file `src` (with its own `figures/<name>/` and what it uses) into the folder `dest` as
+    `<new><ending>`, as one unit. ValueError with the reason when refused; nothing is changed then."""
+    try:
+        _carry(src, False, dest, new, keep_source=False)
+    except _Refused as e:
+        raise ValueError(str(e)) from e
+
+
 def _move_backups(store: SetStore, old_id: str, new_id: str) -> None:
     """A moved or renamed item's backups go with it. Backups are never deleted: with both folders, files merge."""
-    src = store.root.joinpath("backups", *old_id.split("/"))
-    dst = store.root.joinpath("backups", *new_id.split("/"))
-    if old_id == new_id or not src.is_dir():
+    if old_id == new_id:
+        return
+    move_backup_folder(store.root.joinpath("backups", *old_id.split("/")),
+                       store.root.joinpath("backups", *new_id.split("/")))
+
+
+def move_backup_folder(src: Path, dst: Path) -> None:
+    """Move one backups folder to another place; with both folders the files merge (never deleted)."""
+    if not src.is_dir():
         return
     try:
         if not dst.exists() or _same_file(src, dst):

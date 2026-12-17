@@ -191,7 +191,7 @@ def test_state_shape(client):
     assert j["class"]["state"] == "idle"
     assert j["proposal"]["state"] == "idle"
     assert j["settings"] == {"ui_language": None, "ai": None, "tunnel": "quick", "public_url": "",
-                             "tunnel_config": "", "public_port": 8000, "update_check": True, "ask_samples": True,
+                             "tunnel_config": "", "public_port": 8000, "update_check": True,
                              "sets_dir": "", "open_folder": ""}
     assert j["ai_env"]["key_set"] is False
     assert j["update"] is None and j["recovery"] is None
@@ -991,18 +991,16 @@ def test_add_samples_without_folder(data):
     assert r.status_code == 409 and r.json()["error"] == "no_samples"
 
 
-def test_dismiss_never(data, folder):
-    c = samples_client(data, folder)
-    assert post(c, "/api/samples/dismiss", {}).json() == {"ok": True}
-    assert welcome(c)["ask_samples"] is False
-    assert json.loads((data / "settings.json").read_text())["ask_samples"] is False
-    assert welcome(samples_client(data, folder))["ask_samples"] is False
-
-
 def test_samples_routes_need_header(data, folder):
     c = samples_client(data, folder)
     assert c.post("/api/samples/add", json={"language": "en"}).status_code == 403
-    assert c.post("/api/samples/dismiss", json={}).status_code == 403
+
+
+def test_samples_offer_has_no_way_to_turn_it_off(data, folder):
+    (data / "settings.json").write_text('{"ui_language": "en", "ask_samples": false}', encoding="utf-8")
+    c = samples_client(data, folder)
+    assert welcome(c)["ask_samples"] is True  # an old "Don't ask again" no longer hides it
+    assert post(c, "/api/samples/dismiss", {}).status_code in (404, 405)
 
 
 def test_samples_offer_comes_back_when_every_set_is_deleted(data, folder):

@@ -46,22 +46,10 @@ function samplesStep(notify) {
            + (failed ? " " + t("welcome.not_added", {count: failed}) : ""), "ok");
   }
 
-  async function never() {
-    buttons().forEach((b) => { b.disabled = true; });
-    const r = await post("/api/samples/dismiss", {});
-    if (!r.ok) {
-      notify(errorText(r.data), "error");
-      buttons().forEach((b) => { b.disabled = false; });
-      return;
-    }
-    await S.refresh();
-  }
-
   put(box,
     el("h2", {}, t("welcome.title")),
     el("p", {}, t("welcome.samples")),
     el("div", {class: "welcome-buttons"},
-      el("button", {class: "primary", id: "welcome-add", onclick: add}, t("welcome.add")),
-      el("button", {id: "welcome-never", onclick: never}, t("welcome.never"))));
+      el("button", {class: "primary", id: "welcome-add", onclick: add}, t("welcome.add"))));
   return box;
 }

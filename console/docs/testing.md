@@ -47,7 +47,6 @@ Use a clean Windows user account or machine without uv.
 - [ ] Fresh data folder: the welcome card asks the language, then the samples question.
 - [ ] 中文, then Add the samples: only the Chinese samples are added, with their pictures.
 - [ ] Delete every set: the samples question shows again at once (no restart).
-- [ ] Don't ask again: it is never asked again.
 - [ ] A Question sets list with one set never asks.
 - [ ] AI detection without Claude Code installed: the page says no AI and the non-AI features work.
 - [ ] AI detection with Claude Code installed and signed in: detected; a proposal with a PDF attachment works.

@@ -7,7 +7,7 @@ with a picture, see a check error in both languages, export, import, write a new
 (fake) AI and accept it, preview a proposal with a select-all question and an info page, convert an attached quiz sheet PDF (the preview shows the cut-out pictures) and accept it, change a set with AI from Question sets (and from the editor) and accept it, choose the AI in Settings (API fields, No AI, an AI that is not ready), see the no-AI
 note, choose the tunnel in Settings (my Cloudflare named tunnel with a fake file dialog: good and bad config file;
 my own address with a port), start a class on the same Wi-Fi (no tunnel, no AI) and stop it,
-and take a screenshot of each area in both languages. It also checks the welcome card on a first start (language, then the sample question sets, shown while there are no sets: Add the samples, Don't ask again).
+and take a screenshot of each area in both languages. It also checks the welcome card on a first start (language, then the sample question sets, shown whenever there are no sets: Add the samples).
 Prints OK per step and the screenshot folder at the end.
 
     uv run --directory console --with playwright python tools/ui_check.py
@@ -278,8 +278,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
     assert saved["ui_language"] == "zh-TW", saved
     expect(page.locator("#welcome-add")).to_have_text("加入範例")
-    expect(page.locator("#welcome-never")).to_have_text("不要再問")
-    expect(page.locator("#welcome button")).to_have_count(2)
+    expect(page.locator("#welcome button")).to_have_count(1)
     steps.shot(page, "welcome-samples-zh-TW")
     steps.ok("中文 saved from the card; the card now offers the samples in Chinese")
     options = page.locator("#language option").all_text_contents()
@@ -1375,7 +1374,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     from simple_ars_console import app as app_module
     rdata = scratch / "data-results"
     (rdata / "runs").mkdir(parents=True)
-    (rdata / "settings.json").write_text(json.dumps({"ui_language": "en", "ask_samples": False, "ai": "none"}),
+    (rdata / "settings.json").write_text(json.dumps({"ui_language": "en", "ai": "none"}),
                                          encoding="utf-8")
     make_run(rdata / "runs", "20261217-140500", report=True)             # stopped, with a report
     lost_run = make_run(rdata / "runs", "20261217-101200", stop=False)  # the computer shut down in class
@@ -1451,7 +1450,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
         app_module.open_path = real_open
         stop4()
 
-    # -- the samples: Add the samples, and Don't ask again (each on a new data folder) ------------------------
+    # -- the samples: Add the samples (on a new data folder) ----------------------------------------------
     from simple_ars_console import samples as samples_mod
     wanted = []
     for path in sorted(samples_mod.default_dir().glob("sample*.yaml")):
@@ -1472,17 +1471,6 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     finally:
         stop2()
     steps.ok(f"Add the samples: {len(wanted)} English sets listed, the notice says how many")
-    base3, stop3 = start_console(scratch / "data-never")
-    try:
-        page.goto(base3 + "/")
-        page.click('#welcome button[data-lang="en"]')
-        page.click("#welcome-never")
-        expect(page.locator("#welcome .welcome")).to_have_count(0)
-        saved = json.loads((scratch / "data-never" / "settings.json").read_text(encoding="utf-8"))
-        assert saved["ask_samples"] is False, saved
-    finally:
-        stop3()
-    steps.ok("Don't ask again: the card is gone and ask_samples is false in settings.json")
 
 
 def main() -> int:

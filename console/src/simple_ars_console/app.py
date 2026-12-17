@@ -278,8 +278,6 @@ class SamplesAddBody(_Body):
     language: Literal["en", "zh-TW"]
 
 
-class SamplesDismissBody(_Body):
-    pass
 
 
 class AiEnvBody(_Body):
@@ -729,8 +727,7 @@ class Console:
             sets_dir = {"path": str(self.sets_dir()), "available": self.store.available(),
                         "default": not self.settings.sets_dir}
             welcome = {"ask_language": self.settings.ui_language is None,
-                       "ask_samples": self.samples_dir is not None and self.settings.ask_samples
-                       and not sets}
+                       "ask_samples": self.samples_dir is not None and not sets}
         return {"welcome": welcome, "sets": sets, "class": self.classrun.status(), "ai": self._ai_block(), "proposal": proposal,
                 "settings": settings, "ai_env": ai_env, "update": self.update_notice(), "recovery": recovery,
                 "cloudflared": cf, "report": report, "versions": _versions(), "tunnel_check": tunnel_check,
@@ -971,15 +968,6 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
             note += "; could not add: " + ", ".join(result.failed)
         log(data, note)
         return asdict(result)
-
-    @api.post("/api/samples/dismiss")
-    def dismiss_samples(body: SamplesDismissBody):
-        """Don't ask again: the offer of the samples, shown whenever Question sets is empty, stops for good."""
-        with con.lock:
-            con.settings.ask_samples = False
-            con.settings.save(data)
-            log(data, "settings: changed ask_samples=False")
-        return {"ok": True}
 
     @api.post("/api/settings/ai-env")
     def save_ai_env(body: AiEnvBody):

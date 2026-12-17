@@ -156,17 +156,6 @@ def test_real_samples_check_ok(lang, store):
     assert sorted(r.added) == sorted(p.name[: -len(".yaml")] for p in files(d, lang))
 
 
-def test_ask_samples_round_trip(tmp_path):
-    assert Settings().ask_samples is True
-    Settings(ask_samples=False).save(tmp_path)
-    assert Settings.load(tmp_path).ask_samples is False
-
-
-def test_ask_samples_non_bool_loads_true(tmp_path):
-    (tmp_path / "settings.json").write_text('{"ask_samples": "no"}', encoding="utf-8")
-    assert Settings.load(tmp_path).ask_samples is True
-
-
 def test_same_picture_twice_imports_without_warning(tmp_path):
     import warnings
     d = make_samples(tmp_path / "s")

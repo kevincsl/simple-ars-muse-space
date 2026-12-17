@@ -270,11 +270,11 @@ separate from a set's `language:`.
 
 Welcome card: while no interface language is saved, a card at the top of the page first asks the language
 (English / 中文); the choice is saved at once. It then asks "Add the sample question sets?" with **Add the
-samples** and **Don't ask again**. Add the samples copies every sample of the chosen language,
+samples**. Add the samples copies every sample of the chosen language,
 with its pictures, into Question sets; a sample whose title is already listed is skipped. The samples come from
 the `questions/` folder of the simple-ars installation the console runs on (no network). The question shows
-whenever Question sets is empty (also after every set was deleted, without a restart); **Don't ask again** saves
-`ask_samples: false` in `settings.json`. A teacher with at least one set is never asked.
+whenever Question sets is empty (also after every set was deleted, without a restart), and cannot be turned
+off. A teacher with at least one set is never asked.
 
 ### 6.6 Look
 

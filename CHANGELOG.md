@@ -6,17 +6,132 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
-- New AI choice `--ai codex` (experimental): group text answers with OpenAI's Codex CLI logged in with a ChatGPT account (a free one works). Tested on macOS with a free account; not yet confirmed with paid accounts, on Windows or on Linux. Setup is in the user manual §1.
+## 1.9.0 — 2026-12-17
+
+### New
+
+- New AI choice `--ai codex` (experimental): group text answers with OpenAI's Codex CLI logged in with a ChatGPT account (a free one works). Tested on macOS and Windows with a free account; not yet confirmed with paid accounts or on Linux. Setup is in the user manual §1.
+- Questions from the audience: `time_limit: [0, 0]` opens answering as soon as you reach the question, with no time limit. `word_cloud: false` lists the answers on the projector instead of a word cloud. `multiple: true` on a text question lets each person send several answers. The last item of `questions/sample.yaml` shows all three.
+- Text questions that take several answers each show both counts on the projector and in the report, for example "12 answers · 8 people".
+- Answer lists show an answer only after the AI check. You can hide single answers from the presenter page. Hiding single answers is not available on word-cloud questions, where you hide terms instead.
+- The presenter page takes keys and presentation clickers: → / Page Down for Next, ← / Page Up for Previous, Enter for Start Vote and Stop Vote.
 - Each run folder now keeps a copy of the question file and its pictures in `questions/`, and the report is made from that copy, so editing or moving the question file afterwards no longer changes the report.
-- `simple-ars-report` now finishes a run that did not stop (for example after the computer shut down) from `state.json`, then makes the report. No AI call is needed for that step.
+- `simple-ars-report` now finishes a run that did not stop (for example after the computer shut down) from `state.json`, then makes the report. No AI call is needed for that step. Votes are never lost and `state.json` is not rewritten, even if the question file changed after the talk.
 - A running simple-ars locks its run folder: a second simple-ars on the same run (`--resume` twice) is refused, and `simple-ars-report` on a running run says it is still going.
+- The console's Results tab, and folders in the Question sets tab under a folder you choose in Settings.
+- Scripts to create and delete a presenter's Cloudflare named tunnel and pack its files into a zip. The delete script also removes the tunnel's DNS record when a Cloudflare API token is set up.
+
+### Changed
+
 - **Two keys are renamed. A question file that still uses an old key no longer loads**, and the error says what to write instead:
   - `select: many` → `multiple: true`
   - `name_check: false` → `ai_moderation: false` (it now also stops the AI from hiding text answers)
-- Questions from the audience: `time_limit: [0, 0]` opens answering as soon as you reach the question, with no time limit; `word_cloud: false` lists the answers on the projector instead of a word cloud; `multiple: true` on a text question lets each person send several answers. The last item of `questions/sample.yaml` shows all three.
 - Going back to a question now shows its last round. Only Clear Vote starts a new one.
-- The presenter page takes keys and presentation clickers: → / Page Down for Next, ← / Page Up for Previous, Enter for Start Vote and Stop Vote.
-- simple-ars-console users: wait for the next console release before updating simple-ars. Question sets saved by console 1.2.0 or older may use `select` or `name_check` and would not load.
+- The AI sort of an answer list keeps running while people answer, keeps its numbers and brief, and leaves out answers you hid.
+- Enter and Space on the presenter page no longer click a focused button such as an armed Clear.
+- The `/make-ars-questions` skill now asks how the questions are timed and whether the AI checks answers.
+- Console Results tab: Delete moves a class to the Trash (Recycle Bin on Windows), so it can be put back.
+- **simple-ars-console users:** wait for the next console release before updating simple-ars. Question sets saved by console 1.2.0 or older may use `select` or `name_check` and would not load.
+
+### Fixed
+
+- A crash no longer loses the results of questions you have moved past. Each round is written when you leave it.
+- Answer lists no longer show unchecked answers in the first seconds after start, while the AI is still being tested.
+- Answers the AI check hid can no longer be tapped in the presenter's Hidden list, where a tap did nothing.
+- The PDF report no longer asks macOS for a keychain, so there is no "Keychain Not Found" message when the report runs in an AI agent's sandbox or a remote login.
+- The PDF report is now also written when the run folder is given as a relative path (Windows).
+- On Windows, the console's file dialog now opens in a few seconds.
+- A failed copy of the question file no longer destroys the run's earlier copy.
+- Test runs on Windows now pass.
+
+<details>
+<summary>All commits (83)</summary>
+
+- Design: questions that open by themselves, answer list without a word cloud, several answers per person, one AI moderation switch, and keeping a question's round (4c66baf)
+- Design: keyboard and clicker control for the presenter page (7f5a775)
+- Plan: open-ended questions, answer lists, several answers, ai_moderation, kept rounds, keyboard control (b901714)
+- Question files: `multiple: true` replaces `select: many` and also works on text questions; `ai_moderation` replaces `name_check`; `word_cloud: false`; `time_limit` answer 0 means no time limit (4a9a9b2)
+- Text questions with `multiple: true` take several answers from each person (d161f68)
+- Add scripts that create and delete a presenter's Cloudflare named tunnel and pack its files into a zip (26ca45c)
+- Phones can send another answer on `multiple: true` text questions (dbd7f41)
+- Going back to a question shows its last round again; only Clear Vote starts a new one (b7ed162)
+- Rounds are written to sessions.csv in round order at shutdown (bcb6ebf)
+- Answer lists show an answer only after the AI check; the presenter can hide single answers; `ai_moderation: false` turns every AI check off (b8d0834)
+- Answer lists keep unchecked answers off the projector's word data too (af5bc3e)
+- AI sorting of an answer list keeps running while people answer (5c2774d)
+- An answer list keeps its numbers and brief while the AI sorts it again (4592206)
+- Text questions with `word_cloud: false` list the answers on the presenter screen as they arrive (5ebf1d9)
+- Phone presenter check: going back to the last question now shows its stopped round (c564bfd)
+- The Next button onto a question that opens at once gets the same arrow as the other Next labels (8a634a0)
+- The presenter page takes keyboard and clicker keys: arrows or Page Up/Down for Previous/Next, Enter for Start/Stop (96ef64f)
+- Enter and Space on the presenter page no longer click a focused button such as an armed Clear (997f4ee)
+- Docs, samples and the question-file skill for open-ended questions, answer lists, `multiple`, `ai_moderation`, kept rounds and keyboard control (d79c1cb)
+- A crash no longer loses the results of questions the presenter has moved past: a round is written when it is left and taken out again when it comes back (5190905)
+- The round_recorded log line counts people, not answers, on questions that take several answers each (ea09078)
+- Hiding single answers is refused on word-cloud questions, where terms are hidden instead (b2b95a7)
+- The AI sort of an answer list leaves out answers the presenter hid (9e9327a)
+- Answers the AI check hid can no longer be tapped in the presenter's Hidden list, where a tap did nothing (48b6049)
+- CLAUDE.md: the open questions list is on main (5d15d0e)
+- Answer lists no longer show answers unchecked in the first seconds after start, while the AI is still being tested (5193c11)
+- The /make-ars-questions skill asks how the questions are timed and whether the AI checks answers, also for anonymous files with open questions (4a9955f)
+- Text questions that take several answers each show both counts on the projector and in the report, for example "12 answers · 8 people" (7997e0e)
+- Website: questions from the audience, questions that open at once with no time limit, several answers each, and keyboard and clicker control (3f36c02)
+- Design notes no longer name paths inside the console folder (1e6462a)
+- Tunnel create script: check the new address at Cloudflare's nameserver, so the local network does not remember it as missing for 30 minutes (06bda1f)
+- Tunnel delete script: put "yes" in quotes in its confirmation prompt, so it is clear what to type (a2e7976)
+- Tunnel delete script: also remove the tunnel's DNS record when a Cloudflare API token is set up, and explain the token in the README (1f8087b)
+- Console docs: importing a named tunnel's zip (cc546c9)
+- Add docs/todo.md: open work and messages for others, by version; Kevin now maintains the Muse space docs (31522f2)
+- docs/todo.md groups items by topic (Muse, Windows), not by person (7769ec5)
+- docs/todo.md: results of the Windows console test, and what is still open (084216e)
+- docs/todo.md: what the main builder on macOS should pick up after the Windows test (378295c)
+- Designs: a copy of the questions in every run, reports for runs that did not stop, and the console's Results tab (b18398a)
+- Plans: question copy, run lock and finishing runs (core); Results tab and renamed keys (console) (01e4986)
+- Core plan for finishing runs no longer names the console sub-project (ca28193)
+- Each run folder keeps a copy of its question file and pictures, and the report reads that copy (498ae1e)
+- A failed copy of the question file no longer destroys the run's earlier copy (42025b9)
+- A running simple-ars locks its run folder, so nothing else changes it meanwhile (2f24b6b)
+- simple-ars-report finishes a run that did not stop (for example after a shutdown) and then makes its report (7125981)
+- run_summary for launchers, and docs for run copies, the run lock and finishing runs (c35e987)
+- Finishing a run never loses votes or rewrites state.json, even when the question file changed after the talk (60bcb0c)
+- Design: OpenAI's Codex CLI as an AI choice (--ai codex) (c075d3e)
+- Plan: --ai codex in the core and the console (a88f824)
+- Codex CLI support, part 1: locked-down command line and output reading (166d076)
+- Codex CLI support, part 2: the runner (prompt on stdin, whole process tree stopped on Windows) (445c9e8)
+- Codex runner: no quotes on its command line, safer stop on Windows, clearer error messages (f394794)
+- New AI choice --ai codex (experimental): OpenAI's Codex CLI with a ChatGPT login, tools locked and tested at start (922c458)
+- Docs: --ai codex (experimental) in the README, manuals, website and decisions (1efeeea)
+- Docs: fix Codex links and its check command (f542608)
+- Console: ChatGPT through Codex as an AI choice (experimental) (cd2d795)
+- Plans: the console part of the Codex plan moves into the console's docs (df7ad5e)
+- Console pages: keep the Settings screenshot text matching the picture; retake it later (c923ef8)
+- Codex: stop the whole program on a timeout, clearer hints, Node.js only for npm (45b015b)
+- Console: Codex question writing at medium effort; starts with an older core (1c037f1)
+- Console docs: the Results tab and the new question options (93033dc)
+- Console Results: a busy report no longer sticks, a report made there clears the Class tab's offer, fuller screenshots and notes (a90b43e)
+- PDF report: the browser no longer asks macOS for a keychain, so no "Keychain Not Found" message when the report runs in an AI agent's sandbox or a remote login (57599c9)
+- Console Results tab: Delete moves a class to the Trash (Recycle Bin on Windows), so it can be put back; new screenshots (8580b03)
+- CLAUDE.md: question copy, run lock, finishing runs and the console's Results tab (7f8e504)
+- Console on Windows: the file dialog opens in a few seconds (system dialog through a small Python helper instead of PowerShell) (6aeda99)
+- docs/todo.md: the core test failures on Windows are for the Windows session to fix (2e69744)
+- docs/todo.md: console tests on macOS after the Windows changes pass (72f218c)
+- docs/todo.md: check on Windows that deleting a question set goes to the Recycle Bin (28f82d4)
+- Core tests pass on Windows: a Python fake cloudflared, and paths written so Windows reads them (12748bb)
+- docs/todo.md: core tests on Windows done (0f342bb)
+- docs/todo.md: the Windows file dialog without PowerShell, partly checked (51f77a1)
+- docs/todo.md: Results tab Delete and Restore checked on Windows (d6324bf)
+- docs/todo.md: run lock checked on Windows (70f5db9)
+- Ignore the .superpowers/ scratch folder (0bc731d)
+- docs/todo.md: --ai codex checked on Windows; report PDF fails on Windows with a relative run folder (edbba94)
+- Report: the PDF is written also when the run folder is given as a relative path (Windows) (d6e8e5d)
+- docs/todo.md: macOS tests pass after the Windows test changes; report PDF path fixed (45d987e)
+- Console web pages: folders in the Question sets tab and the question sets folder, with new screenshots (cb8ffd0)
+- To do: Windows tests for the console's question sets folder (1765139)
+- CLAUDE.md: the console keeps question sets in folders under a folder chosen in Settings (ae71c0d)
+- To do: more Windows tests for the question sets folder (Documents, Chinese folder names, long paths, a comma in the path) (4b49101)
+- docs/todo.md: tunnel import polish done; the old PowerShell dialog item replaced by the newer one (0adadbd)
+
+</details>
 
 ## 1.8.3 — 2026-12-16
 

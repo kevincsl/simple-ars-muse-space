@@ -29,8 +29,9 @@ Muse; never edit those files here.
 
 ### Windows: test of the console
 
-- [ ] In Settings → How the audience joins → My Cloudflare named tunnel, both **Choose file…** and
-      **Import tunnel file (.zip)…** open the file dialog in front of the browser (Edge and Chrome). If it
+- [x] (Replaced 2026-12-17 by the item "Console file dialog without PowerShell" below: the PowerShell dialog
+      this item describes is gone.) In Settings → How the audience joins → My Cloudflare named tunnel, both
+      **Choose file…** and **Import tunnel file (.zip)…** open the file dialog in front of the browser (Edge and Chrome). If it
       still opens behind, its taskbar button has the dialog's title. The first dialog may take 1–2 s longer.
       Partly checked 2026-12-17 (Windows 11 VM, Claude Code session): both dialogs, opened by a running
       console through its API, became the foreground window over the terminal and stayed there; Cancel
@@ -144,9 +145,9 @@ Muse; never edit those files here.
       select-all step are fixed (2026-12-17, branch results-tab). Still open: raise the lowest core
       version it needs after the core release (first item above).
 - [x] Retake the console screenshots (tools/site_screens.py in the console project) once its demo sets no longer write the retired `select` key: Settings now has the "ChatGPT (Codex, experimental)" choice; then put it in the Settings screenshot's alt text on the console quick-start pages (en, zh-tw). (2026-12-17, branch results-tab.)
-- [ ] Small polish left from the tunnel import review: the reason a zip is rejected is English only;
+- [x] Small polish left from the tunnel import review: the reason a zip is rejected is English only;
       the Replace question can outlive a change of join option; CHANGELOG "Fixed" line says "has" (should
-      be "have"). (The CHANGELOG "have" slip is fixed, 2026-12-17.)
+      be "have"). (The CHANGELOG "have" slip is fixed, 2026-12-17; the other two fixed 2026-12-17 in 2061017.)
 
 ### Main builder (macOS): left from the Windows test on 2026-12-17
 

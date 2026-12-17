@@ -70,8 +70,8 @@ Muse; never edit those files here.
       through it); theme and storage tests wrote Windows paths into YAML/JSON without escaping. The merge of
       results-tab/codex-ai added 7 more Windows failures, also fixed: 6 in `test_codex.py` (tests that pretend
       to be Linux need `os.killpg`/`signal.SIGKILL`, which Windows lacks) and 1 in `test_storage.py`; and
-      `console/tests/test_aidetect.py::test_codex_candidates_and_find`. On Windows: core 841 passed,
-      8 skipped; console 414 passed (+ the 2 fixed), 24 skipped. Not run on macOS yet. No core bug found. One
+      the console test `test_aidetect.py::test_codex_candidates_and_find`. On Windows: core 841 passed,
+      8 skipped; console 414 passed (+ the 2 fixed), 24 skipped. On macOS after the merge (ca24858): core 849 passed, console 442 passed. No core bug found. One
       behavior to decide: `pictures.py` names a picture in messages with the system's path form, so Windows
       shows `figures\x\bad.png` although the question file says `figures/x/bad.png`; the test now expects the
       system's form. If messages should show the path as written, that is a core change.
@@ -117,7 +117,7 @@ Muse; never edit those files here.
       grouped in 7.7 s, all 12 covered, and the sort after Stop took 5.2 s; a `CodexRunner` call with a 6 s
       limit stopped after 7 s and its `cmd.exe` → `node.exe` → `codex.exe` chain was gone 3 s later;
       `simple-ars-report --ai codex` wrote the AI summary in 6.4 s.)
-- [ ] **Core bug on Windows (found 2026-12-17, not fixed: for the main builder to decide):**
+- [x] **Core bug on Windows (found 2026-12-17; fixed 2026-12-17 in d6e8e5d: the browser gets the full PDF path; check on Windows):**
       `simple-ars-report runs/<run>` with a relative run folder (as the README shows) gives no PDF on
       Windows: Edge prints "Failed to write file runs\<run>\ars_report_<run>.pdf: The system cannot find the
       path specified." and the report falls back to HTML. With an absolute folder the PDF is written. In

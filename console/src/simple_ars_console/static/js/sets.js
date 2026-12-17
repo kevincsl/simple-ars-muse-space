@@ -451,7 +451,7 @@ function setRow(s, ai) {
       }) : null,
       el("div", {class: "row-meta"}, meta,
          // the file name only when it says something the title does not
-         !editing && s.name !== s.title ? [" · ", el("span", {class: "file-name", "data-key": "file-name",
+         !editing && looseKey(s.name) !== looseKey(s.title) ? [" · ", el("span", {class: "file-name", "data-key": "file-name",
                                                              title: t("sets.file_name")}, s.name)] : null),
       s.problem ? el("div", {class: "problem", "data-key": "problem"}, icon("alert", 14), s.problem) : null),
     actions,
@@ -650,4 +650,10 @@ function changeForm() {
     el("div", {class: "row"},
       el("button", {class: "primary big", type: "submit", id: "change-send", disabled: C.sending},
          icon("ai"), C.sending ? t("ai.sending") : t("ai.send"))));
+}
+
+// "Week 3 review: plants" and the file "Week 3 review plants" are the same name to a reader: compare letters and
+// digits only, so the row shows the file name only when it really says something else.
+function looseKey(text) {
+  return String(text || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 }

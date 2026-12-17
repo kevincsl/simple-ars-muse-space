@@ -129,16 +129,15 @@ function drawWelcome() {
   welcomeAlone();
 }
 
-// On Class, where the page opens, the welcome card is the page when Class has nothing else to show (no sets: no
-// start form); a message there (a lost class, a class to reconnect) keeps Class visible under the card.
-// Other areas always stay, so a set can still be made or imported by hand.
+// On Class, where the page opens, the welcome card is the page: with no sets Class has nothing to start, and its
+// "no sets" panel would only repeat the card. A class running, a class to reconnect or a message keeps Class
+// visible under the card. Other areas always stay, so a set can still be made or imported by hand.
 function welcomeAlone() {
   const main = document.getElementById("area");
   const box = document.getElementById("welcome");
   if (!main || !box) return;
-  const w = S.state && S.state.welcome;
-  const onlyHead = !main.querySelector(":scope > :not(.page-head)");
-  main.hidden = Boolean(box.firstChild) && S.tab === "class" && Boolean(w && (w.ask_language || onlyHead));
+  const busy = main.querySelector("#class-running, #class-results, #class-recovery:not([hidden]), #class-message > *");
+  main.hidden = Boolean(box.firstChild) && S.tab === "class" && !busy;
 }
 
 function drawNav() {

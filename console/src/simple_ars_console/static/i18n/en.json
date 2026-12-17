@@ -278,7 +278,7 @@
   "class.make_report": "Make the report",
   "class.skip_report": "No report needed",
   "class.report_working": "Making the report...",
-  "cf.title": "cloudflared",
+  "cf.title": "Get cloudflared",
   "cf.needed": "The audience joins over the internet with Cloudflare's cloudflared, which is not on this computer yet.",
   "cf.download": "Download cloudflared",
   "cf.progress": "Downloading: {done} of {total} MB",

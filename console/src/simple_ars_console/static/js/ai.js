@@ -15,11 +15,11 @@ const A = {
 
 export function build(main, st) {
   A.statusSig = A.proposalSig = "";
-  put(main,
+  put(main, el("div", {class: "ai-area"},
     aiHeader(),
     el("div", {id: "ai-message", class: "area-message"}),
     el("section", {class: "panel ai-panel", id: "ai-proposal"}),
-    el("p", {class: "hint ai-footnote"}, t("ai.class_note")));
+    el("p", {class: "hint ai-footnote"}, t("ai.class_note"))));
   update(main, st);
 }
 
@@ -27,8 +27,9 @@ export function build(main, st) {
 function aiHeader() {
   // The AI in use, and under it where it is chosen.
   const head = pageHeader(t("tab.ai"), t("page.ai"),
-    el("div", {class: "ai-status-box"}, el("div", {class: "ai-status-slot", id: "ai-status"}),
-       el("p", {class: "ai-status-hint"}, t("ai.settings_hint"))));
+    el("div", {class: "ai-status-box", title: t("ai.settings_hint")},
+       el("div", {class: "ai-status-slot", id: "ai-status"}),
+       el("p", {class: "sr-only"}, t("ai.settings_hint"))));
   head.querySelector(".page-title").append(el("p", {class: "page-desc", id: "ai-new-only"}, t("ai.new_only")));
   return head;
 }

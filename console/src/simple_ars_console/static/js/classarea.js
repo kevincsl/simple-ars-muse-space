@@ -352,7 +352,5 @@ function resultsPart(c) {
       res.run_dir ? btn(t("class.open_folder"), {icon: "folder", id: "open-results", title: res.run_dir,
                                                  onclick: () => openPath("results", res.run_dir)}) : null,
       res.zip ? btn(t("class.open_zip"), {icon: "download", id: "open-zip",
-                                          onclick: () => openPath("report", res.zip)}) : null) : null,
-    // the folder, small and last: the buttons above open it
-    res.run_dir ? el("p", {class: "path", title: res.run_dir}, el("bdi", {}, res.run_dir)) : null);
+                                          onclick: () => openPath("report", res.zip)}) : null) : null);
 }

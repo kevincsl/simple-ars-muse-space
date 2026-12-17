@@ -144,7 +144,8 @@ label.setting-line .hint { font-size: var(--fs-sm); line-height: var(--lh-sm); }
 .ai-footnote { margin-top: var(--sp-4); font-size: var(--fs-xs); line-height: var(--lh-xs); }
 .page-desc + .page-desc { margin-top: 2px; }
 
-.ai-form { display: flex; flex-direction: column; gap: var(--sp-5); max-width: var(--doc-max); }
+.ai-form { display: flex; flex-direction: column; gap: var(--sp-5); }
+.ai-area { max-width: var(--doc-max); }
 .ai-form textarea, .revise textarea { line-height: var(--lh-md); }
 .ai-form textarea { min-height: 136px; }
 .ai-form-foot { display: flex; align-items: center; gap: var(--sp-3); padding-top: var(--sp-1); }

@@ -177,7 +177,6 @@ button:disabled, button:disabled:hover, button[aria-disabled="true"] {
   opacity: 0.45; cursor: not-allowed; background: var(--surface); border-color: var(--border-strong);
   color: var(--text-1); box-shadow: none;
 }
-button.primary:disabled, button.primary:disabled:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 button.ghost:disabled, button.ghost:disabled:hover, button.link:disabled { background: none; border-color: transparent; }
 button.busy { position: relative; color: transparent !important; pointer-events: none; }
 button.busy .icon { opacity: 0; }
@@ -208,6 +207,7 @@ input:hover:not(:disabled):not(:focus), select:hover:not(:disabled):not(:focus),
 }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1px var(--accent); }
+input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: none; }
 input:disabled, select:disabled, textarea:disabled {
   background: var(--surface-2); color: var(--text-3); border-style: dashed; border-color: var(--border-strong); cursor: not-allowed;
 }

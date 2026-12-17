@@ -17,6 +17,8 @@ def test_reads_good_zip(tmp_path):
     ({"a.yml": YML}, "one .yml and one .json"),
     ({"a.yml": YML, f"{ID}.json": JSON, "__MACOSX/._a.yml": b"x"}, "one .yml and one .json"),
     ({"x/a.yml": YML, f"{ID}.json": JSON}, "one .yml and one .json"),
+    ({"C:evil.yml": YML, f"{ID}.json": JSON}, "one .yml and one .json"),
+    ({"con.yml": YML, f"{ID}.json": JSON}, "one .yml and one .json"),
     ({"a.yml": YML, "cred.json": JSON}, "one .yml and one .json"),
     ({"a.yml": YML.replace(ID.encode(), OTHER.encode()), f"{ID}.json": JSON}, "does not match"),
     ({"a.yml": YML, f"{ID}.json": b"not json"}, "json"),

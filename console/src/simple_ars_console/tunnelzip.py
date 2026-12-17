@@ -18,6 +18,8 @@ from .tunnelcfg import TunnelConfigError, named_tunnel_info
 
 MAX_ZIP_BYTES = 1_048_576
 _JSON_NAME = re.compile(r"^([0-9a-fA-F-]{36})\.json$")
+_YML_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.yml$", re.IGNORECASE)
+_RESERVED = re.compile(r"^(con|prn|aux|nul|com[1-9]|lpt[1-9])$", re.IGNORECASE)
 _SHAPE = "The zip must hold exactly one .yml and one .json file (named <tunnel id>.json), with no folders."
 
 
@@ -49,7 +51,9 @@ def read_zip(path: Path) -> TunnelZip:
             names = [i.filename for i in infos]
             if len(infos) != 2 or any(_bad_name(n) for n in names):
                 raise TunnelZipError(_SHAPE)
-            ymls = [n for n in names if n.endswith(".yml")]
+            ymls = [n for n in names if n.lower().endswith(".yml")]
+            if any(not _YML_NAME.match(n) or _RESERVED.match(n.split(".", 1)[0]) for n in ymls):
+                raise TunnelZipError(_SHAPE)
             jsons = [n for n in names if _JSON_NAME.match(n)]
             if len(ymls) != 1 or len(jsons) != 1:
                 raise TunnelZipError(_SHAPE)

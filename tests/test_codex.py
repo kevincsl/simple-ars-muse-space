@@ -23,8 +23,8 @@ def test_args_lock_every_call_and_read_the_prompt_from_stdin():
             "browser_use_external", "in_app_browser", "computer_use", "memories", "tool_suggest"} <= set(DISABLED_FEATURES)
     for name in DISABLED_FEATURES:
         assert a[a.index(name) - 1] == "--disable"
-    assert a[a.index('web_search="disabled"') - 1] == "-c"
-    assert a[a.index('model_reasoning_effort="low"') - 1] == "-c"
+    assert a[a.index("web_search=disabled") - 1] == "-c"
+    assert a[a.index("model_reasoning_effort=low") - 1] == "-c"
     assert a[a.index("--output-schema") + 1] == "/t/s.json"
     assert "-m" not in a
     assert "--dangerously-bypass-approvals-and-sandbox" not in a
@@ -138,6 +138,8 @@ def test_collect_events_turn_failed_with_plain_string_error():
     assert collect_events(jsonl({"type": "turn.failed", "error": "quota used up"}))["errors"] == ["quota used up"]
 
 
+skip_shebang = pytest.mark.skipif(sys.platform == "win32", reason="shebang fake CLI")
+
 FAKE = '''#!{py}
 import json, os, sys, time
 mode = os.environ.get("FAKE_MODE", "ok")
@@ -169,6 +171,7 @@ def fake(tmp_path, monkeypatch):
     return str(exe), rec
 
 
+@skip_shebang
 def test_runner_sends_the_prompt_on_stdin_only(fake):
     exe, rec = fake
     r = CodexRunner(exe=exe)
@@ -188,24 +191,26 @@ def test_runner_sends_the_prompt_on_stdin_only(fake):
     assert json.loads(r.last["stdout"])["result"] == '{"terms": []}'
 
 
+@skip_shebang
 def test_runner_effort_low_for_grouping_medium_for_sort(fake):
     exe, rec = fake
     r = CodexRunner(exe=exe)
     assert r.sort_model == "default model, medium effort"
     asyncio.run(r("x"))
     argv = json.loads(rec.read_text(encoding="utf-8"))["argv"]
-    assert 'model_reasoning_effort="low"' in argv and "-m" not in argv
+    assert 'model_reasoning_effort=low' in argv and "-m" not in argv
     asyncio.run(r("x", model=r.sort_model))
     argv = json.loads(rec.read_text(encoding="utf-8"))["argv"]
-    assert 'model_reasoning_effort="medium"' in argv and "-m" not in argv
+    assert 'model_reasoning_effort=medium' in argv and "-m" not in argv
     r = CodexRunner(exe=exe, model="gpt-x")
     assert r.sort_model == "gpt-x, medium effort"
     for kw, effort in (({}, "low"), ({"model": r.sort_model}, "medium")):
         asyncio.run(r("x", **kw))
         argv = json.loads(rec.read_text(encoding="utf-8"))["argv"]
-        assert argv[argv.index("-m") + 1] == "gpt-x" and f'model_reasoning_effort="{effort}"' in argv
+        assert argv[argv.index("-m") + 1] == "gpt-x" and f'model_reasoning_effort={effort}' in argv
 
 
+@skip_shebang
 def test_runner_nonzero_exit_raises_with_message(fake, monkeypatch):
     exe, _ = fake
     monkeypatch.setenv("FAKE_MODE", "fail")
@@ -237,7 +242,7 @@ def test_kill_on_windows_ends_the_whole_tree(monkeypatch):
             self.killed = True
 
     calls = []
-    monkeypatch.setattr(codex.subprocess, "run", lambda *a, **k: calls.append(a[0]))
+    monkeypatch.setattr(codex.subprocess, "run", lambda *a, **k: (calls.append(a[0]), type("D", (), {"returncode": 0})())[1])
     r = CodexRunner(exe="codex")
     r.proc = P()
     monkeypatch.setattr(codex.sys, "platform", "win32")
@@ -248,6 +253,7 @@ def test_kill_on_windows_ends_the_whole_tree(monkeypatch):
     assert r.proc.killed
 
 
+@skip_shebang
 def test_timeout_kills_and_reraises(fake, monkeypatch):
     exe, _ = fake
     monkeypatch.setenv("FAKE_MODE", "sleep")
@@ -255,3 +261,50 @@ def test_timeout_kills_and_reraises(fake, monkeypatch):
     with pytest.raises(asyncio.TimeoutError):
         asyncio.run(r("x", timeout=0.5))
     assert r.last["killed"] is True
+
+
+BOGUS = ("{\n  \"type\": \"error\",\n  \"error\": {\n    \"type\": \"invalid_request_error\",\n    \"message\": "
+         "\"[ReasoningEffortParam] Invalid value: 'bogus'. Supported values are: low.\"\n  },\n  \"status\": 400\n}")
+
+
+def test_json_error_message_shows_the_inner_text():
+    out = jsonl({"type": "error", "message": BOGUS})
+    got = collect_events(out)
+    assert got["errors"] == ["[ReasoningEffortParam] Invalid value: 'bogus'. Supported values are: low."]
+    assert codex_message(json.dumps(got).encode(), b"").startswith("[ReasoningEffortParam]")
+    assert collect_events(jsonl({"type": "error", "message": '{"message": "plain"}'}))["errors"] == ["plain"]
+    assert collect_events(jsonl({"type": "error", "message": "{not json"}))["errors"] == ["{not json"]
+
+
+class _P:
+    pid = 42
+    returncode = None
+
+    def __init__(self):
+        self.killed = False
+
+    def kill(self):
+        self.killed = True
+
+
+class _Done:
+    def __init__(self, code):
+        self.returncode = code
+
+
+def _win_kill(monkeypatch, run):
+    monkeypatch.setattr(codex.subprocess, "run", run)
+    monkeypatch.setattr(codex.sys, "platform", "win32")
+    r = CodexRunner(exe="codex")
+    r.proc = _P()
+    r.kill()
+    return r.proc.killed
+
+
+def test_kill_on_windows_falls_back_when_taskkill_fails(monkeypatch):
+    assert _win_kill(monkeypatch, lambda *a, **k: _Done(128)) is True
+
+    def boom(*a, **k):
+        raise FileNotFoundError("taskkill")
+    assert _win_kill(monkeypatch, boom) is True
+    assert _win_kill(monkeypatch, lambda *a, **k: _Done(0)) is False

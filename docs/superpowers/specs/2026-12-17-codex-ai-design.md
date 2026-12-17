@@ -55,7 +55,7 @@ New module `src/simple_ars/codex.py`, modeled on `antigravity.py`:
   --disable shell_tool --disable unified_exec --disable code_mode_host --disable multi_agent
   --disable apps --disable plugins --disable browser_use --disable browser_use_external
   --disable in_app_browser --disable computer_use --disable memories --disable tool_suggest
-  -c web_search="disabled" -c model_reasoning_effort="<effort>" [-m model] [--output-schema FILE] -`
+  -c web_search=disabled -c model_reasoning_effort=<effort> [-m model] [--output-schema FILE] -`
   (the prompt on stdin; nothing from the audience is on the command line).
 - `CodexRunner` (`name = "codex"`, `label = "codex exec"`): same interface as `AgyRunner`
   (`__call__`, `parse`, `check_output`, `message`, `usage`, `kill`, `last`, `model`,

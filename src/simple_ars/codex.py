@@ -39,7 +39,7 @@ def codex_args(exe: str, schema_path: str | None, model: str | None, effort: str
     args = [exe, "exec", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "-s", "read-only", "--json"]
     for name in DISABLED_FEATURES:
         args += ["--disable", name]
-    args += ["-c", 'web_search="disabled"', "-c", f'model_reasoning_effort="{effort}"']
+    args += ["-c", "web_search=disabled", "-c", f"model_reasoning_effort={effort}"]  # no quotes: cmd.exe on Windows
     if model:
         args += ["-m", model]
     if schema_path:
@@ -47,8 +47,23 @@ def codex_args(exe: str, schema_path: str | None, model: str | None, effort: str
     return args + ["-"]
 
 
+def _inner_message(text: str) -> str:
+    """An API failure comes as a JSON string; show its error.message, not the braces."""
+    if text.startswith("{"):
+        try:
+            data = json.loads(text)
+        except ValueError:
+            return text
+        err = data.get("error") if isinstance(data, dict) else None
+        inner = err.get("message") if isinstance(err, dict) else None
+        inner = inner or (data.get("message") if isinstance(data, dict) else None)
+        if isinstance(inner, str) and inner.strip():
+            return inner.strip()
+    return text
+
+
 def _add(into: list, message: Any) -> None:
-    text = str(message or "").strip()
+    text = _inner_message(str(message or "").strip())
     if text:
         into.append(text)
 
@@ -149,6 +164,7 @@ class CodexRunner:
         if not self.exe:
             self.last = {"command": ["codex", "exec", "…"]}
             raise GroupingError("codex CLI not found — install it: " + install_hint())
+        # a `model` other than sort_model only picks the grouping effort; -m always comes from self.model
         effort = SORT_EFFORT if model == self.sort_model else GROUP_EFFORT
         with tempfile.TemporaryDirectory(prefix="simple-ars-codex-", ignore_cleanup_errors=True) as tmp:
             schema_path = None
@@ -199,10 +215,10 @@ class CodexRunner:
             return
         if sys.platform == "win32":  # the CLI starts helper processes; stop the whole tree
             try:
-                subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+                if subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True).returncode == 0:
+                    return
             except OSError:
-                pass
-            return
+                pass  # fall back to killing just the process
         try:
             p.kill()
         except ProcessLookupError:

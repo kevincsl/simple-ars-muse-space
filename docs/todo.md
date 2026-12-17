@@ -60,6 +60,11 @@ Muse; never edit those files here.
       cloudflared cannot start: `WinError 193`, and timeouts), 2 in `tests/test_pictures.py`, 1 in
       `tests/test_theme.py::test_logo_checks`. Not looked into yet; probably test-only (shell scripts and
       POSIX paths), but check.
+      **For Windows to fix (2026-12-17):** `git pull`, run `uv run pytest` in the core, and fix the
+      failures there. Fix the tests (for example a fake cloudflared that Windows can start, paths built with
+      `pathlib`), not the core's behavior; if a failure is a real core bug on Windows, write it here instead
+      of changing the core. The tests must still pass on macOS. Commit; do not push. Mark this item done
+      with the commit.
 - [ ] Core: two simple-ars on the same run folder (`--resume` the same run twice): the second says the run is
       already open; and `simple-ars-report` on a running run says it is still going.
 - [ ] Console file dialog without PowerShell (`windialog.py`, 2026-12-17): in Settings → My Cloudflare named
@@ -110,8 +115,8 @@ Muse; never edit those files here.
       macOS; its speed must be checked on Windows. (2026-12-17, Samson chose no PowerShell: the console runs
       `windialog.py` in a child Python, the system dialog through ctypes; to be checked on Windows, see the
       Windows item.)
-- [ ] Look into the 11 core test failures on Windows (see the Windows items above). Most of the fixing
-      can be done on macOS; confirm with one run on Windows.
+- [x] Look into the 11 core test failures on Windows: moved to the Windows section ("Core tests on
+      Windows"), to be fixed on Windows where the failures can be seen (2026-12-17).
 
 ### Next design: past runs and making the report again
 

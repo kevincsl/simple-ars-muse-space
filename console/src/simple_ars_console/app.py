@@ -44,7 +44,7 @@ from .aidetect import AiStatus
 from .bundle import ImportRefused, export_set, import_file
 from .classrun import BUSY, ClassRun, ClassRunError
 from .sets import SetLocked, SetStore, check_text, set_yaml
-from . import filedialog, samples, support
+from . import filedialog, runs, samples, support
 from .tunnelcfg import named_tunnel_info
 from .tunnelzip import TunnelZip, TunnelZipError, differing, install, read_zip
 from .settings import ENV_KEYS, LANGUAGES, TUNNELS, Settings, log, mask, read_env, write_env
@@ -64,7 +64,7 @@ ERROR_CODES = (
     "needs_pdf", "too_many_pages",
     "proposal_error",
     "class_running", "set_has_errors", "no_public_url", "nothing_to_reconnect", "no_pending_report", "no_class",
-    "report_busy", "download_busy", "no_samples", "internal",
+    "report_busy", "no_run", "download_busy", "no_samples", "internal",
     "dialog_open", "no_file_dialog", "no_tunnel_config", "tunnel_config_bad", "port_busy", "bad_tunnel_zip", "cant_write_cloudflared", "nothing_to_replace",
 )
 
@@ -180,6 +180,10 @@ class PictureBody(_Body):
 class ImportBody(_Body):
     filename: str
     data: str
+
+
+class RunReportBody(_Body):
+    name: str
 
 
 class OpenBody(_Body):
@@ -355,6 +359,7 @@ class Console:
         self._detecting = False
         self.cf = {"state": "idle", "done": 0, "total": None, "error": None}
         self.report = {"state": "idle", "error": None}
+        self.run_report = {"busy": None, "last": None}  # the Results tab's report job: one at a time with the above
         self.recovery = self.classrun.recover()
         self.check_ai()
 
@@ -465,7 +470,7 @@ class Console:
 
     def make_report(self) -> None:
         with self.lock:
-            if self.report["state"] == "working":
+            if self.report["state"] == "working" or self.run_report["busy"]:
                 raise ApiError(409, "report_busy", "the report is already being made")
             if not self.recovery or self.recovery.get("kind") != "report_pending":
                 raise ApiError(409, "no_pending_report", "There is no report waiting to be made.")
@@ -482,6 +487,40 @@ class Console:
                 self.recovery = self.classrun.recover()
 
         threading.Thread(target=work, daemon=False).start()
+
+    def make_run_report(self, name: str) -> None:
+        """Make the report (and zip) of any class in the results folder, in the background, with the AI chosen
+        now. A class that did not stop is finished by the core's report tool first."""
+        run = runs.find_run(self.data / "runs", name)
+        if run is None:
+            raise ApiError(404, "no_run", "There is no such class in the results folder.")
+        if run["status"] == "running":
+            raise ApiError(409, "class_running", "This class is still running. Stop it first.")
+        with self.lock:
+            if self.report["state"] == "working" or self.run_report["busy"]:
+                raise ApiError(409, "report_busy", "the report is already being made")
+            if self.classrun.status()["state"] == "stopping":  # the class that is stopping makes its own report
+                raise ApiError(409, "report_busy", "the report is already being made")
+            self.run_report = {"busy": name, "last": self.run_report["last"]}
+            dirs = aidetect.extra_path(self.ai_status) if self.ai_status else []
+            wanted = self.settings.ai
+        ai = self.picked() or wanted  # still looking for an AI: the one chosen in Settings, if any
+
+        def work():
+            try:
+                res = self.classrun.make_run_report(Path(run["run_dir"]), ai, dirs)
+                last = {"name": name, "ok": bool(res["report"]), "error": res["report_error"]}
+            except Exception as e:
+                last = {"name": name, "ok": False, "error": str(e) or type(e).__name__}
+            with self.lock:
+                self.run_report = {"busy": None, "last": last}
+
+        threading.Thread(target=work, daemon=False).start()
+
+    def runs_state(self) -> dict:
+        with self.lock:
+            job = {"busy": self.run_report["busy"], "last": self.run_report["last"]}
+        return {"runs": runs.list_runs(self.data / "runs"), **job}
 
     def stop_class(self) -> None:
         if self.classrun.status()["state"] not in BUSY:
@@ -847,6 +886,15 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
     @api.post("/api/report/make")
     def report_make():
         con.make_report()
+        return {"ok": True}
+
+    @api.get("/api/runs")
+    def runs_list():
+        return con.runs_state()
+
+    @api.post("/api/runs/report")
+    def runs_report(body: RunReportBody):
+        con.make_run_report(body.name)
         return {"ok": True}
 
     @api.post("/api/report/discard")

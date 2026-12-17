@@ -267,6 +267,22 @@ def test_ai_none_uses_no_ai_report(env):
     assert cmd == [sys.executable, "-m", "simple_ars.report", st["results"]["run_dir"], "--no-ai"]
 
 
+def test_run_report_finishes_first_then_zips(env):
+    """A class that did not stop: the report step writes its CSV files, and the zip made after it holds them."""
+    from test_runs import make_run
+
+    data, store, stem, fake, make = env
+    run_dir = make_run(data / "runs", "20261203-090000", stop=False)
+    assert not (run_dir / "sessions.csv").exists()
+    res = make().make_run_report(run_dir, "openai", ["/extra/bin"])
+    assert Path(res["report"]).exists() and res["report_error"] is None
+    with zipfile.ZipFile(res["zip"]) as z:
+        assert "sessions.csv" in z.namelist()
+    cmd, kw = fake.report_calls()[0]
+    assert cmd == [sys.executable, "-m", "simple_ars.report", str(run_dir), "--ai", "openai"]
+    assert kw["env"]["PATH"].startswith("/extra/bin")
+
+
 def test_stop_while_checking_leaves_nothing_running(env, monkeypatch):
     data, store, stem, fake, make = env
     monkeypatch.setenv("FAKE_NO_POST", "1")

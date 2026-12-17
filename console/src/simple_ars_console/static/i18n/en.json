@@ -395,6 +395,7 @@
   "error.no_pending_report": "There is no report waiting to be made.",
   "error.no_class": "No class is running.",
   "error.report_busy": "The report is already being made.",
+  "error.no_run": "That class is not in the results folder any more.",
   "error.download_busy": "cloudflared is already being downloaded.",
   "error.no_samples": "The sample sets were not found in this copy of simple-ars.",
   "error.internal": "Something went wrong in the console.",

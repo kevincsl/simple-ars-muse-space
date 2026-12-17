@@ -1,6 +1,8 @@
 import base64
 import io
 import json
+import subprocess
+import sys
 import time
 import zipfile
 from pathlib import Path
@@ -512,7 +514,7 @@ def test_word_file_attachment_refused_with_its_code(data):
 def test_error_codes_listed():
     for code in ("forbidden", "too_large", "bad_request", "not_found", "set_not_found", "set_locked",
                  "import_refused", "no_ai", "busy", "attachments_need_claude", "class_running", "set_has_errors",
-                 "no_public_url", "nothing_to_reconnect", "no_pending_report", "outside_data", "needs_pdf",
+                 "no_public_url", "nothing_to_reconnect", "no_pending_report", "outside_data", "needs_pdf", "no_run",
                  "too_many_pages"):
         assert code in app_module.ERROR_CODES
 
@@ -556,6 +558,68 @@ def test_class_start_errors(client):
     assert r.status_code == 404 and r.json()["error"] == "set_not_found"
     assert post(client, "/api/class/reconnect").json()["error"] == "nothing_to_reconnect"
     assert post(client, "/api/report/make").json()["error"] == "no_pending_report"
+
+
+# ---- results ------------------------------------------------------------------------------------------------
+
+def test_runs_list_and_report_for_a_class_that_did_not_stop(data, tmp_path, monkeypatch):
+    from test_runs import HOLDER, make_run
+
+    runs = data / "runs"
+    make_run(runs, "20261201-090000", report=True)
+    lost = make_run(runs, "20261203-090000", stop=False)
+    held = make_run(runs, "20261204-090000", stop=False)
+    gate = tmp_path / "go"
+    monkeypatch.setenv("FAKE_REPORT_WAIT", str(gate))
+    fake = FakePopen()
+    cr = ClassRun(data, SetStore(data), popen=fake, **FAST)
+    c = TestClient(app_module.create_app(data, detect=no_ai, classrun=cr), base_url=BASE)
+    wait(lambda: c.get("/api/state").json()["ai"]["state"] == "done")
+    post(c, "/api/settings", {"ai": "none"})
+    holder = subprocess.Popen([sys.executable, "-c", HOLDER, str(held)], stdout=subprocess.PIPE, text=True)
+    try:
+        assert holder.stdout.readline().strip() == "held"
+        j = c.get("/api/runs").json()
+        assert j["busy"] is None and j["last"] is None
+        assert [(r["name"], r["status"]) for r in j["runs"]] == [
+            ("20261204-090000", "running"), ("20261203-090000", "did_not_stop"), ("20261201-090000", "report_ready")]
+
+        for name in ("20990101-000000", "../x", "20261203-090000/.."):
+            r = post(c, "/api/runs/report", {"name": name})
+            assert r.status_code == 404 and r.json()["error"] == "no_run"
+        r = post(c, "/api/runs/report", {"name": "20261204-090000"})
+        assert r.status_code == 409 and r.json()["error"] == "class_running"
+
+        assert post(c, "/api/runs/report", {"name": "20261203-090000"}).status_code == 200
+        assert c.get("/api/runs").json()["busy"] == "20261203-090000"
+        r = post(c, "/api/runs/report", {"name": "20261201-090000"})
+        assert r.status_code == 409 and r.json()["error"] == "report_busy"
+        assert post(c, "/api/report/make").json()["error"] == "report_busy"
+        gate.write_text("go")
+        j = wait(lambda: (x := c.get("/api/runs").json())["busy"] is None and x)
+        assert j["last"] == {"name": "20261203-090000", "ok": True, "error": None}
+        row = next(r for r in j["runs"] if r["name"] == "20261203-090000")
+        assert row["status"] == "report_ready" and Path(row["report"]).exists()
+        with zipfile.ZipFile(lost / "results_20261203-090000.zip") as z:
+            assert "sessions.csv" in z.namelist()
+        assert fake.report_calls()[0][0][-1] == "--no-ai"
+    finally:
+        holder.kill()
+        holder.wait()
+
+
+def test_run_report_failure_is_shown(data, monkeypatch):
+    from test_runs import make_run
+
+    make_run(data / "runs", "20261202-090000")
+    monkeypatch.setenv("FAKE_REPORT_FAIL", "1")
+    cr = ClassRun(data, SetStore(data), popen=FakePopen(), **FAST)
+    c = TestClient(app_module.create_app(data, detect=no_ai, classrun=cr), base_url=BASE)
+    assert post(c, "/api/runs/report", {"name": "20261202-090000"}).status_code == 200
+    j = wait(lambda: (x := c.get("/api/runs").json())["busy"] is None and x)
+    assert j["last"]["name"] == "20261202-090000" and j["last"]["ok"] is False
+    assert "no browser" in j["last"]["error"]
+    assert j["runs"][0]["status"] == "no_report"
 
 
 # ---- cloudflared -------------------------------------------------------------------------------------------

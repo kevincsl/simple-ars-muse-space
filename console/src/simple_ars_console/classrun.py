@@ -518,12 +518,9 @@ class ClassRun:
     # ---- results ------------------------------------------------------------------------------------
 
     def _report_and_zip(self, run_dir: Path, ai: str | None, env: dict[str, str]) -> dict:
+        """The core's report tool first (it also finishes a run that did not stop, writing its CSV files),
+        then the results zip of the CSV files."""
         results = {"run_dir": str(run_dir), "report": None, "zip": None, "report_error": None}
-        zpath = run_dir / f"results_{run_dir.name}.zip"
-        with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
-            for csv in sorted(run_dir.glob("*.csv")):
-                z.write(csv, csv.name)
-        results["zip"] = str(zpath)
         ai_args = ["--no-ai"] if ai == "none" else ["--ai", ai] if ai else []
         cmd = [sys.executable, "-m", "simple_ars.report", str(run_dir), *ai_args]
         try:
@@ -546,8 +543,18 @@ class ClassRun:
         else:
             code = f" (exit code {proc.returncode})" if proc is not None else ""
             results["report_error"] = mask(lines[-1] if lines else "no output") + code
+        zpath = run_dir / f"results_{run_dir.name}.zip"
+        with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
+            for csv in sorted(run_dir.glob("*.csv")):
+                z.write(csv, csv.name)
+        results["zip"] = str(zpath)
         log(self.data, f"class: report {'made' if results['report'] else 'failed: ' + results['report_error']}")
         return results
+
+    def make_run_report(self, run_dir: Path, ai: str | None, path_dirs: list[str] | None = None) -> dict:
+        """Make the report and the results zip of any run folder (a class from before, or one that did not
+        stop). Blocks until done; the caller makes sure only one report is made at a time."""
+        return self._report_and_zip(Path(run_dir), ai, self._make_env(list(path_dirs or [])))
 
     # ---- after a console restart ---------------------------------------------------------------------
 

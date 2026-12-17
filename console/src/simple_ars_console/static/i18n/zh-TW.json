@@ -395,6 +395,7 @@
   "error.no_pending_report": "沒有等待製作的報告。",
   "error.no_class": "目前沒有在上課。",
   "error.report_busy": "報告已經在製作中。",
+  "error.no_run": "結果資料夾裡已經沒有這堂課。",
   "error.download_busy": "cloudflared 已經在下載中。",
   "error.no_samples": "這份 simple-ars 裡找不到範例題組。",
   "error.internal": "主控台發生錯誤。",

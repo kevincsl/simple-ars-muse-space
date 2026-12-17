@@ -10,6 +10,9 @@ Engine: fake_engine.py <yaml> --port N --runs-dir DIR [other flags...]
   FAKE_GRANDCHILD=<file> (starts a long-sleeping child in its own process group, like cloudflared, and
   appends that child's pid to <file>).
 Report: fake_engine.py report <run_dir> [flags...]  -- writes ars_report_<run>.pdf and prints "Report: <path>".
+  A run with events.jsonl but no sessions.csv (one that did not stop) is finished first, as the core does:
+  sessions.csv gets a row and events.jsonl a run_stopped line. Env: FAKE_REPORT_WAIT=<file> (waits until
+  <file> exists before writing anything).
 """
 
 import json
@@ -29,6 +32,14 @@ def report(argv: list[str]) -> None:
     if os.environ.get("FAKE_REPORT_FAIL"):
         print("no browser", file=sys.stderr)
         sys.exit(2)
+    gate = os.environ.get("FAKE_REPORT_WAIT")
+    while gate and not Path(gate).exists():
+        time.sleep(0.05)
+    events = run_dir / "events.jsonl"
+    if events.is_file() and not (run_dir / "sessions.csv").exists():
+        (run_dir / "sessions.csv").write_text("\ufeffquestion_id,total\r\nq1,2\r\n", encoding="utf-8")
+        with open(events, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"type": "run_stopped", "at": "finished later"}) + "\n")
     out = run_dir / f"ars_report_{run_dir.name}.pdf"
     out.write_bytes(b"%PDF-fake")
     print(f"Report: {out}", flush=True)

@@ -182,7 +182,7 @@ def test_codex_found_outside_path():
 def test_codex_candidates_and_find():
     c = aidetect.codex_candidates()
     assert "/opt/homebrew/bin/codex" in c and "/usr/local/bin/codex" in c
-    assert any(p.endswith(".npm-global/bin/codex") for p in c)
+    assert any(p.replace("\\", "/").endswith(".npm-global/bin/codex") for p in c)
     assert aidetect.find_codex(which=lambda n: "/on/path/codex") == "/on/path/codex"
     assert aidetect.find_codex(which=lambda n: None, exists=lambda p: p == "/usr/local/bin/codex") == "/usr/local/bin/codex"
     assert aidetect.find_codex(which=lambda n: None, exists=lambda p: False) is None

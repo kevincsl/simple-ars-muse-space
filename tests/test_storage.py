@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 
@@ -65,7 +66,7 @@ def test_start_refuses_a_run_held_by_another_process(tmp_path, capsys):
                  encoding="utf-8")
     run = tmp_path / "runs" / "20260101-000000"
     run.mkdir(parents=True)
-    (run / "state.json").write_text('{"question_file": "%s"}' % q.resolve(), encoding="utf-8")
+    (run / "state.json").write_text(json.dumps({"question_file": str(q.resolve())}), encoding="utf-8")
     p = hold(run)
     try:
         with pytest.raises(SystemExit) as e:

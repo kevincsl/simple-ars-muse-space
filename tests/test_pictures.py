@@ -1,6 +1,7 @@
 import io
 import os
 import re
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -237,7 +238,8 @@ def test_store_messages_name_question_and_relative_path(tmp_path):
           _q(Picture(bad, "png", 10, 10, 30))]
     store, _ = PictureStore.load(qs, tmp_path)
     assert len(store.errors) == 1
-    assert store.errors[0].startswith("question 3, option 2: picture figures/x/bad.png: cannot open the picture: ")
+    shown = Path("figures", "x", "bad.png")  # the path as this system writes it
+    assert store.errors[0].startswith(f"question 3, option 2: picture {shown}: cannot open the picture: ")
 
 
 def test_store_warning_names_question_and_relative_path(tmp_path, monkeypatch):
@@ -314,6 +316,6 @@ def test_page_pictures_ignore_questions_and_report_errors(tmp_path):
     broken.write_bytes(b"not a picture")
     pages, _ = PagePictures.load([_q(), _q(gone, type="page"), _q(Picture(broken, "png", 1, 1, 13), type="page")],
                                  tmp_path)
-    assert pages.errors[0].startswith("question 2: picture figs/gone.png: cannot read it")
+    assert pages.errors[0].startswith(f"question 2: picture {Path('figs', 'gone.png')}: cannot read it")
     assert pages.errors[1] == "question 3: picture b.png: not a PNG or JPEG file"
     assert pages.summary() is None

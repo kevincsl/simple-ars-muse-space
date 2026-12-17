@@ -3,7 +3,7 @@ import contextlib
 import gc
 import json
 import socket
-import stat
+import sys
 
 import httpx
 import pytest
@@ -11,18 +11,34 @@ import pytest
 from simple_ars import tunnel
 from simple_ars.tunnel import QuickTunnel, TunnelSetupError
 
-# Start n (counted in a file): 429 for n <= fails; otherwise a new address per start, the registered line,
-# then `exec sleep` (so a terminate ends the process and its stderr) for `life` seconds.
-FAKE = """#!/bin/sh
-n=$(cat "{count}" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "{count}"
-if [ $n -le {fails} ]; then
-  echo "2026-12-02T07:19:47Z ERR quick tunnel provisioning failed with status 429" >&2; exit 1
-fi
-echo "INF |  https://reviewed-advance-lewis-$n.trycloudflare.com  |" >&2
-echo "2026-12-02T07:19:50Z INF Registered tunnel connection connIndex=0 location=tpe01 protocol=quic" >&2
-if [ $n -le {short} ]; then exec sleep 0.3; fi
-exec sleep 30
+# The fake cloudflared is a Python script, run with this Python (see `run_py_fakes`), so it starts on every
+# system. Start n (counted in a file): 429 for n <= fails; otherwise a new address per start, the registered
+# line, then a sleep (a terminate ends the process and its stderr): 0.3 s for n <= short, else 30 s.
+FAKE = """import sys, time
+from pathlib import Path
+count = Path({count!r})
+n = int(count.read_text() if count.exists() else 0) + 1
+count.write_text(str(n))
+if n <= {fails}:
+    print("2026-12-02T07:19:47Z ERR quick tunnel provisioning failed with status 429", file=sys.stderr)
+    sys.exit(1)
+print(f"INF |  https://reviewed-advance-lewis-{{n}}.trycloudflare.com  |", file=sys.stderr)
+print("2026-12-02T07:19:50Z INF Registered tunnel connection connIndex=0 location=tpe01 protocol=quic",
+      file=sys.stderr, flush=True)
+time.sleep(0.3 if n <= {short} else 30)
 """
+
+
+@pytest.fixture(autouse=True)
+def run_py_fakes(monkeypatch):
+    """Start a fake cloudflared (a .py file) with this Python: Windows can't run a script by its path."""
+    real_exec = asyncio.create_subprocess_exec
+
+    async def exec_py(program, *args, **kwargs):
+        if str(program).endswith(".py"):
+            return await real_exec(sys.executable, str(program), *args, **kwargs)
+        return await real_exec(program, *args, **kwargs)
+    monkeypatch.setattr(tunnel.asyncio, "create_subprocess_exec", exec_py)
 
 
 def url_n(n):
@@ -30,9 +46,8 @@ def url_n(n):
 
 
 def fake_cloudflared(tmp_path, fails, short=0):
-    exe = tmp_path / "cloudflared"
-    exe.write_text(FAKE.format(count=tmp_path / "count", fails=fails, short=short))
-    exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    exe = tmp_path / "cloudflared.py"
+    exe.write_text(FAKE.format(count=str(tmp_path / "count"), fails=fails, short=short), encoding="utf-8")
     return str(exe)
 
 
@@ -253,21 +268,25 @@ def test_preflight_ignores_config_yaml_for_named_tunnel(tmp_path, monkeypatch):
     assert tunnel.preflight(quick=False) == "/bin/cloudflared"
 
 
-NAMED_FAKE = """#!/bin/sh
-echo "$@" > "{args}"
-n=$(cat "{count}" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "{count}"
-if [ $n -le {fails} ]; then
-  echo "2026-12-03T07:12:58Z ERR Couldn't start tunnel error=\\"failed to dial\\"" >&2; exit 1
-fi
-echo "2026-12-03T07:12:58Z INF Registered tunnel connection connIndex=0 location=tpe03 protocol=quic" >&2
-sleep 30
+NAMED_FAKE = """import json, sys, time
+from pathlib import Path
+Path({args!r}).write_text(json.dumps(sys.argv[1:]))
+count = Path({count!r})
+n = int(count.read_text() if count.exists() else 0) + 1
+count.write_text(str(n))
+if n <= {fails}:
+    print('2026-12-03T07:12:58Z ERR Couldn\\'t start tunnel error="failed to dial"', file=sys.stderr)
+    sys.exit(1)
+print("2026-12-03T07:12:58Z INF Registered tunnel connection connIndex=0 location=tpe03 protocol=quic",
+      file=sys.stderr, flush=True)
+time.sleep(30)
 """
 
 
 def test_named_tunnel_runs_config_and_keeps_url(tmp_path, monkeypatch):
-    exe = tmp_path / "cloudflared"
-    exe.write_text(NAMED_FAKE.format(args=tmp_path / "args", count=tmp_path / "count", fails=1))
-    exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    exe = tmp_path / "cloudflared.py"
+    exe.write_text(NAMED_FAKE.format(args=str(tmp_path / "args"), count=str(tmp_path / "count"), fails=1),
+                   encoding="utf-8")
     monkeypatch.setattr(tunnel.asyncio, "sleep", _fast_sleep)
 
 
@@ -289,7 +308,7 @@ def test_named_tunnel_runs_config_and_keeps_url(tmp_path, monkeypatch):
     assert url == "https://vote.example.site"
     assert {u for _, u in statuses} == {"https://vote.example.site"}  # a restart never changes the address
     assert (tmp_path / "count").read_text().strip() == "2"            # retried after the first failure
-    assert (tmp_path / "args").read_text().split() == [
+    assert json.loads((tmp_path / "args").read_text()) == [
         "tunnel", "--no-autoupdate", "--config", str(tmp_path / "simple-ars.yml"), "run"]
 
 

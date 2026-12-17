@@ -55,7 +55,7 @@ Muse; never edit those files here.
       exported set was not the imported file; fixed. Tests that assumed macOS paths or exec bits now pass
       or are skipped on Windows. `test_check_select_all_and_info_pages` and the engine message table test
       still fail (console follow-up below).
-- [ ] Core tests on Windows: `uv run pytest` in the core has 11 failures on Windows (run through the
+- [x] Core tests on Windows: `uv run pytest` in the core has 11 failures on Windows (run through the
       console's `test_separation.py::test_core_works_without_console`): 8 in `tests/test_tunnel.py` (the fake
       cloudflared cannot start: `WinError 193`, and timeouts), 2 in `tests/test_pictures.py`, 1 in
       `tests/test_theme.py::test_logo_checks`. Not looked into yet; probably test-only (shell scripts and
@@ -65,22 +65,66 @@ Muse; never edit those files here.
       `pathlib`), not the core's behavior; if a failure is a real core bug on Windows, write it here instead
       of changing the core. The tests must still pass on macOS. Commit; do not push. Mark this item done
       with the commit.
-- [ ] Core: two simple-ars on the same run folder (`--resume` the same run twice): the second says the run is
+      **Done 2026-12-17 (12748bb core tests, bca2519 console test).** All test-only: `test_tunnel.py` now
+      uses a Python fake cloudflared started with `sys.executable` (an autouse fixture routes `.py` programs
+      through it); theme and storage tests wrote Windows paths into YAML/JSON without escaping. The merge of
+      results-tab/codex-ai added 7 more Windows failures, also fixed: 6 in `test_codex.py` (tests that pretend
+      to be Linux need `os.killpg`/`signal.SIGKILL`, which Windows lacks) and 1 in `test_storage.py`; and
+      `console/tests/test_aidetect.py::test_codex_candidates_and_find`. On Windows: core 841 passed,
+      8 skipped; console 414 passed (+ the 2 fixed), 24 skipped. Not run on macOS yet. No core bug found. One
+      behavior to decide: `pictures.py` names a picture in messages with the system's path form, so Windows
+      shows `figures\x\bad.png` although the question file says `figures/x/bad.png`; the test now expects the
+      system's form. If messages should show the path as written, that is a core change.
+- [x] Core: two simple-ars on the same run folder (`--resume` the same run twice): the second says the run is
       already open; and `simple-ars-report` on a running run says it is still going.
+      (2026-12-17, Windows 11, core at 2e69744, `--no-tunnel`: the second `--resume` printed "This run is
+      already open in another simple-ars." and exited 2; `simple-ars-report` printed "This run is still
+      going. Stop simple-ars first, then make the report." and exited 3; the first kept running. After the
+      first was killed with `taskkill /F`, the report no longer saw it as running and finished the run
+      from state.json, so the lock does not stay behind.)
 - [ ] Console file dialog without PowerShell (`windialog.py`, 2026-12-17): in Settings → My Cloudflare named
       tunnel, **Choose file…** and **Import tunnel file (.zip)…** should open in a few seconds (was about
       25 s), in front of Edge and Chrome, with a taskbar button that has the dialog's title. Check: the
       file filter (yml / zip, and All files); Cancel; a file in a folder with a Chinese name and spaces;
       hidden `.cloudflared` shown; text sharp on a scaled (125 %/150 %) screen; no black console window
       flashes. If it fails, the page shows the dialog's error message.
-- [ ] Console: **Delete** on a question set (Question sets tab) and on a class (Results tab) moves its folder to the Recycle Bin. Restore puts it back
-      and it shows again in its tab. Delete on a class is refused while that class is running.
+      Partly checked 2026-12-17 (Windows 11 VM at 100 % scale, console 1.3.3 at 2e69744, Chrome and Edge;
+      buttons pressed through the console's API with the browser in front, windows measured with Win32
+      calls): the dialog showed in 0.46–0.82 s (PowerShell: about 25 s), was the foreground window over
+      Chrome and over Edge for the whole 3 s watched, and its owner window has a taskbar button
+      (`WS_EX_APPWINDOW`) with the dialog's title. Filters: "Cloudflare config (*.yml;*.yaml)" / "Tunnel
+      file (*.zip)", then "All files (*.*)". Cancel → `{"chosen": false}`. A file in
+      `…\測試 資料夾 tunnel\.cloudflared\課堂 tunnel.yml` came back intact and passed the config check. A hidden
+      `.cloudflared` folder was listed although Explorer hides hidden files here (`Hidden = 2`). No new
+      console window appeared. The dialog is per-monitor DPI aware. Still for a person: text sharp at
+      125 %/150 % (this screen is 100 %), and a look at the screen to confirm what the measurements say.
+- [x] Console Results tab: **Delete** on a class moves its folder to the Recycle Bin (Restore puts it back in
+      the results folder and the class shows again); Delete is refused while that class is running.
+      (2026-12-17, Windows 11, console at 2e69744, through the console's API with a test class started with
+      join option "none": while it ran, Delete gave 409 "This class is still running. Stop it first." and
+      left the folder; after Stop, Delete moved it to the Recycle Bin with its original location; the
+      Recycle Bin's Restore put it back and `/api/runs` listed it again with its title.)
+- [ ] Console Question sets tab: **Delete** on a set moves its folder to the Recycle Bin; Restore puts it back
+      and it shows again in the tab (the class part of this item was checked, see below).
 
 ### Windows: test of --ai codex
 
-- [ ] Install Codex with npm (`codex.cmd`), run `codex login`, then start with `--ai codex`: check the
+- [x] Install Codex with npm (`codex.cmd`), run `codex login`, then start with `--ai codex`: check the
       startup safety test says `tools locked`, a grouping call works, a call that times out stops the whole
       process tree (no leftover `codex` process), and `simple-ars-report --ai codex` works.
+      (2026-12-17, Windows 11, codex-cli 0.178.0 from npm, core at 2e69744: startup printed "AI grouping
+      ready (codex exec answered, model account default, tools locked)"; a text question with 12 answers was
+      grouped in 7.7 s, all 12 covered, and the sort after Stop took 5.2 s; a `CodexRunner` call with a 6 s
+      limit stopped after 7 s and its `cmd.exe` → `node.exe` → `codex.exe` chain was gone 3 s later;
+      `simple-ars-report --ai codex` wrote the AI summary in 6.4 s.)
+- [ ] **Core bug on Windows (found 2026-12-17, not fixed: for the main builder to decide):**
+      `simple-ars-report runs/<run>` with a relative run folder (as the README shows) gives no PDF on
+      Windows: Edge prints "Failed to write file runs\<run>\ars_report_<run>.pdf: The system cannot find the
+      path specified." and the report falls back to HTML. With an absolute folder the PDF is written. In
+      `report.py` (around line 814) `--print-to-pdf={pdf_path}` gets a relative path, and Edge does not
+      resolve it against the current folder; `pdf_path.resolve()` would probably fix it. The PDF offered
+      after Ctrl-C probably has the same problem, since the default runs folder is `runs`; not checked. The
+      console passes absolute paths, so it is not affected.
 
 ### Codex: confirm with users
 

@@ -44,7 +44,7 @@ from .aidetect import AiStatus
 from .bundle import ImportRefused, export_set, import_file
 from .classrun import BUSY, ClassRun, ClassRunError
 from .sets import SetLocked, SetStore, check_text, set_yaml
-from . import filedialog, layout, runs, samples, support, trash
+from . import filedialog, layout, runs, samples, setsdir, support, trash
 from .tunnelcfg import named_tunnel_info
 from .tunnelzip import TunnelZip, TunnelZipError, differing, install, read_zip
 from .settings import ENV_KEYS, LANGUAGES, TUNNELS, Settings, log, mask, read_env, write_env
@@ -66,6 +66,7 @@ ERROR_CODES = (
     "class_running", "set_has_errors", "no_public_url", "nothing_to_reconnect", "no_pending_report", "no_class",
     "report_busy", "no_run", "trash_failed", "download_busy", "no_samples", "internal",
     "dialog_open", "no_file_dialog", "no_tunnel_config", "tunnel_config_bad", "port_busy", "bad_tunnel_zip", "cant_write_cloudflared", "nothing_to_replace",
+    "sets_dir_bad", "sets_dir_busy", "sets_dir_missing", "set_changed", "name_refused",
 )
 
 # The AI settings form's fields, and the .env keys they are kept under.
@@ -135,6 +136,10 @@ def open_path(path: Path) -> None:
     else:
         subprocess.Popen(["xdg-open", str(path)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL)
+
+
+def _show_folder(argv: list[str]) -> None:
+    subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def _inside(path: Path, folder: Path) -> bool:
@@ -216,6 +221,15 @@ class SettingsBody(_Body):
     public_url: str | None = None
     public_port: StrictInt | None = None
     update_check: StrictBool | None = None
+
+
+class SetsDirBody(_Body):
+    path: str
+    mode: Literal["move", "use"]
+
+
+class SetsDirModeBody(_Body):
+    mode: Literal["move", "use"]
 
 
 class SamplesAddBody(_Body):
@@ -352,11 +366,13 @@ class Console:
                                 extra_path=lambda: [d for d in [cloudflared.cloudflared_dir(self.data)] if d])
         self.classrun = classrun
         self.store: SetStore = classrun.store
+        self.settings = Settings.load(self.data)
+        self.store.sets_dir = self.sets_dir()
+        self.moving_sets = False  # the question sets folder is being changed
         self.sets_notice: list[str] = self._move_old_sets()  # shown once by state()
         self.own_proposals = proposals is None
         self.proposals = aiq.Proposals(self.store, None) if proposals is None else proposals
         self.lock = threading.RLock()
-        self.settings = Settings.load(self.data)
         self.tunnel_check = self.compute_tunnel_check()
         self.ai_state = "checking"
         self.ai_status: AiStatus | None = None
@@ -556,6 +572,45 @@ class Console:
             raise ApiError(409, "no_class", "No class is running.")
         threading.Thread(target=self.classrun.stop, daemon=False).start()
 
+    # -- the question sets folder ------------------------------------------------------------------------------
+
+    def sets_dir(self) -> Path:
+        """The question sets folder: the one chosen in Settings, else `<data>/sets`."""
+        return Path(self.settings.sets_dir) if self.settings.sets_dir else self.data / "sets"
+
+    def change_sets_dir(self, target: Path, mode: str) -> dict:
+        """Make `target` the question sets folder; with mode "move", move everything there first."""
+        with self.lock:
+            if self.classrun.status()["state"] in BUSY:
+                raise ApiError(409, "class_running", "The question sets folder can't change while a class runs.")
+            waiting = self.proposals.status()
+            if waiting.get("state") != "idle" and waiting.get("target"):
+                raise ApiError(409, "sets_dir_busy", "An AI proposal for a question set is waiting. Accept or "
+                                                     "discard it first.")
+            if self.moving_sets:
+                raise ApiError(409, "sets_dir_busy", "The question sets folder is already being changed.")
+            current = self.sets_dir()
+            refused = setsdir.problem(current, target)
+            if refused:
+                raise ApiError(400, "sets_dir_bad", refused)
+            self.moving_sets = True
+        try:
+            moved, left = setsdir.move_all(current, target) if mode == "move" and current.is_dir() else (0, [])
+            with self.lock:
+                default = self.data / "sets"
+                same_as_default = target.resolve() == default.resolve()
+                self.settings.sets_dir = "" if same_as_default else str(target)
+                self.settings.open_folder = ""
+                self.settings.save(self.data)
+                self.store.sets_dir = self.sets_dir()
+        finally:
+            with self.lock:
+                self.moving_sets = False
+        log(self.data, f"sets: question sets folder changed ({mode}): moved {moved}, left {len(left)}")
+        for line in left:
+            log(self.data, "sets: " + line)
+        return {"ok": True, "moved": moved, "left": left}
+
     def _move_old_sets(self) -> list[str]:
         """Sets of earlier versions (`sets/<stem>/<stem>.yaml`) move once into the folder layout; the marker
         file keeps a teacher's later folder `quiz/quiz.yaml` where it is."""
@@ -587,13 +642,15 @@ class Console:
             recovery = self.recovery
             tunnel_check = dict(self.tunnel_check)
             sets_notice, self.sets_notice = self.sets_notice, []
+            sets_dir = {"path": str(self.sets_dir()), "available": self.store.available(),
+                        "default": not self.settings.sets_dir}
             welcome = {"ask_language": self.settings.ui_language is None,
                        "ask_samples": self.samples_dir is not None and self.settings.ask_samples
                        and not self.samples_dismissed and not sets}
         return {"welcome": welcome, "sets": sets, "class": self.classrun.status(), "ai": self._ai_block(), "proposal": proposal,
                 "settings": settings, "ai_env": ai_env, "update": self.update_notice(), "recovery": recovery,
                 "cloudflared": cf, "report": report, "versions": _versions(), "tunnel_check": tunnel_check,
-                "trash": trash.kind(), "sets_notice": sets_notice}
+                "trash": trash.kind(), "sets_notice": sets_notice, "sets_dir": sets_dir}
 
 
 # ---- the app ----------------------------------------------------------------------------------------------------
@@ -616,7 +673,8 @@ _DEFAULT = object()
 
 def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None = None, proposals=None,
                update_notice: Callable[[], str | None] = lambda: None, port: int = 8300,
-               samples_dir: Path | None | object = _DEFAULT, choose_file=filedialog.choose_file) -> FastAPI:
+               samples_dir: Path | None | object = _DEFAULT, choose_file=filedialog.choose_file,
+               choose_folder=filedialog.choose_folder, open_runner=None) -> FastAPI:
     data = Path(data)
     if samples_dir is _DEFAULT:
         samples_dir = samples.default_dir()
@@ -775,6 +833,45 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
                 return {"imported": False}
             return _installed(pending[1], True)
 
+    @api.post("/api/sets_dir/choose")
+    def choose_sets_dir(body: _Body):
+        """The system folder dialog only; nothing changes until /api/sets_dir/set."""
+        with con.lock:
+            if con.dialog_open:
+                raise ApiError(409, "dialog_open", "A file dialog is already open.")
+            con.dialog_open = True
+            current = con.sets_dir()
+        try:
+            try:
+                path = choose_folder("Choose the question sets folder", current if current.is_dir() else None)
+            except filedialog.NoDialog as e:
+                raise ApiError(409, "no_file_dialog", str(e)) from None
+        finally:
+            with con.lock:
+                con.dialog_open = False
+        return {"chosen": True, "path": path} if path else {"chosen": False}
+
+    @api.post("/api/sets_dir/set")
+    def set_sets_dir(body: SetsDirBody):
+        return con.change_sets_dir(Path(body.path), body.mode)
+
+    @api.post("/api/sets_dir/default")
+    def default_sets_dir(body: SetsDirModeBody):
+        default = data / "sets"
+        default.mkdir(parents=True, exist_ok=True)  # only the console's own folder is ever made again
+        return con.change_sets_dir(default, body.mode)
+
+    @api.post("/api/sets_dir/open")
+    def open_sets_dir(body: _Body):
+        folder = con.sets_dir()
+        if not folder.is_dir():
+            raise ApiError(409, "sets_dir_missing", "The question sets folder is not there any more.")
+        try:
+            (open_runner or _show_folder)(setsdir.folder_command(folder.resolve()))
+        except OSError as e:
+            raise ApiError(500, "open_failed", str(e)) from None
+        return {"ok": True}
+
     @api.post("/api/samples/add")
     def add_samples(body: SamplesAddBody):
         if con.samples_dir is None:
@@ -837,6 +934,10 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.post("/api/sets/create")
     def create_set(body: CreateBody):
+        if not con.store.available():
+            if con.settings.sets_dir:  # a chosen folder is never made again: it may be a drive that is not there
+                raise ApiError(409, "sets_dir_missing", "The question sets folder is not there any more.")
+            con.store.sets_dir.mkdir(parents=True, exist_ok=True)
         return {"stem": con.store.create(body.title.strip() or "Untitled", body.language)}
 
     @api.post("/api/sets/save")
@@ -913,6 +1014,8 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.post("/api/class/start")
     def class_start(body: StemBody):
+        if con.moving_sets:
+            raise ApiError(409, "sets_dir_busy", "The question sets folder is being changed.")
         _need(con, body.stem)
         picked = con.picked()
         if picked is None:

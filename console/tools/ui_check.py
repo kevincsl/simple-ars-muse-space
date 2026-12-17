@@ -35,8 +35,13 @@ from simple_ars_console.aidetect import AiStatus
 from simple_ars_console import sources
 from simple_ars_console.aiq import Attachment, Proposals
 from simple_ars_console.app import create_app
+from simple_ars_console import app as app_module
 from simple_ars_console import trash as trash_mod
 from simple_ars_console.sets import SetStore
+
+# This check writes sets straight to disk (as a sync client would) and waits for the page: the list of sets
+# is read again after 1 s here instead of 10 s, so those waits stay short.
+app_module.SETS_CACHE_SECONDS = 1.0
 
 AI = {"available": ["claude"]}
 

@@ -33,7 +33,7 @@ simple-ars 可以在演講時進行即時投票和文字雲，適合大約 100 �
 |---|---|
 | [uv](https://docs.astral.sh/uv/) | 執行程式（會幫你安裝 Python） |
 | cloudflared | 讓手機能透過公開網址連到你的筆電 |
-| [Claude Code](https://claude.com/claude-code) | 把文字回答分組；投票不需要它。也可以改用 Google 的 Antigravity CLI、OpenAI 的 Codex CLI，或 AI API，例如架在自己伺服器上的模型（見下方） |
+| [Claude Code](https://claude.com/claude-code) | 把文字回答分組；投票不需要它。也可以改用 Google 的 Antigravity CLI、OpenAI 的 Codex CLI，或 AI API，例如架在自己伺服器上的模型（都在下方） |
 | git | 下載程式碼 |
 
 **macOS**（使用 [Homebrew](https://brew.sh/)）：
@@ -112,14 +112,13 @@ simple-ars 執行 `agy` 時一律鎖住它的工具，並在啟動時測試這�
 
 這兩種 CLI，simple-ars 都不會要你提供 API key；它只使用 CLI 已經有的登入。
 
-<a id="or-an-ai-api-openai-compatible-or-anthropic"></a>
 <a id="or-openai-codex-cli-instead-of-claude"></a>
 ### 或者：用 OpenAI Codex CLI 取代 Claude（實驗性）
 
 如果你有 ChatGPT 帳號（免費的也可以）但沒有 Claude，可以讓 OpenAI 的 Codex CLI（`codex`）來分組文字回答。預設仍是 Claude；要用 Codex 請加上 `--ai codex`。這是實驗性功能：目前只在 macOS、免費帳號上測試過，還沒在付費帳號、Windows 或 Linux 上確認過。
 
 1. 安裝（需要 Node.js）：`npm install -g @openai/codex`，在 macOS 也可以用 `brew install codex`。
-2. 執行 `codex login`，用你的 ChatGPT 帳號登入。
+2. 執行 `codex login`，用你的 ChatGPT 帳號登入。登入後，`codex login status` 會印出 `Logged in using ChatGPT`。
 3. 啟動 simple-ars 時加上 `--ai codex`：
 
    ```bash
@@ -130,8 +129,9 @@ Codex 使用你帳號的預設模型；要換成別的，加上 `--ai-model <名
 
 simple-ars 執行 `codex` 時一律關閉它的工具、唯讀、在空的暫存資料夾裡執行，提示內容從 stdin 送入，而且不留下任何紀錄（`--ephemeral`）。啟動時會測試 `codex` 是否無法讀取或寫入檔案。一切正常時終端機會顯示 `tools locked`；如果測試失敗，就不會使用 Codex，文字題只顯示一般的文字雲。
 
-simple-ars 從不要求 CLI 的 API 金鑰；它只使用 CLI 已經有的登入。
+simple-ars 從不要求 CLI 的 API key；它只使用 CLI 已經有的登入。
 
+<a id="or-an-ai-api-openai-compatible-or-anthropic"></a>
 ### 或者：用 AI API（OpenAI 相容或 Anthropic）
 
 如果執行 simple-ars 的電腦沒有登入 Claude Code 或 Antigravity（例如 VM），或你想用架在自己伺服器上的模型，可以改用 AI API 來分組文字回答：
@@ -615,7 +615,7 @@ Make a PDF report of this run with an AI summary? [y/N]
 
 報告使用題目檔的 `language`：`en` 是英文，`zh-TW` 是繁體中文，`bilingual` 是兩種都有（標題寫成「English / 中文」，句子是英文在上、中文在下）。AI 摘要也照同樣的設定，之後才產生的報告也一樣。
 
-摘要是針對所有回答再多一次 AI 呼叫，用 Sonnet（Antigravity 或 Codex：用它的排序模型；AI API：用它的排序模型）。通常要 10 到 30 秒，用 Antigravity 包括安全測試可能要一分鐘；慢的本機模型可能更久。如果失敗，報告就不含摘要。這次呼叫和其他呼叫一樣存在 `ai_calls.jsonl`。如果演講時 AI 分組無法使用，問題會變成 `Make a PDF report of this run?`，報告也不會有摘要。
+摘要是針對所有回答再多一次 AI 呼叫，用 Sonnet（Antigravity、Codex 和 AI API 用它們的排序模型）。通常要 10 到 30 秒，用 Antigravity 包括安全測試可能要一分鐘；慢的本機模型可能更久。如果失敗，報告就不含摘要。這次呼叫和其他呼叫一樣存在 `ai_calls.jsonl`。如果演講時 AI 分組無法使用，問題會變成 `Make a PDF report of this run?`，報告也不會有摘要。
 
 要之後再產生報告，或重新產生（例如登入 Claude 之後）：
 
@@ -659,9 +659,9 @@ uv run simple-ars-report runs/20261204-140544 --ai openai      # 或 anthropic�
 
 預留 10 分鐘：
 
-1. 確認 `claude -p "Reply with the word OK."` 會印出 `OK`（用 `--ai antigravity` 時是 `agy -p "Reply with the word OK."`，用 `--ai codex` 時是 `codex exec "Reply with the word OK."`；見第 1 節）。用 AI API 時，確認 `.env` 在你啟動程式的資料夾裡，而且本機模型的伺服器正在執行，這台電腦也連得到。
+1. 確認 `claude -p "Reply with the word OK."` 會印出 `OK`（用 `--ai antigravity` 時是 `agy -p "Reply with the word OK."`，用 `--ai codex` 時是 `codex exec --skip-git-repo-check "Reply with the word OK."`；見第 1 節）。用 AI API 時，確認 `.env` 在你啟動程式的資料夾裡，而且本機模型的伺服器正在執行，這台電腦也連得到。
 2. 在你要用的電腦和網路上啟動程式：會場的筆電，或你在家裡或辦公室執行時就用那台電腦（見第 3 節的「在另一台電腦上執行」）。
-3. 等狀態列出現「Public URL ready」，並確認終端機顯示 `AI grouping ready`（用 Antigravity 或 Codex 時是 `… tools locked`，要 15 到 20 秒；用 AI API 時會寫出模型和位址）。
+3. 等狀態列出現「Public URL ready」，並確認終端機顯示 `AI grouping ready`（用 Antigravity 時是 `… tools locked`，要 15 到 20 秒；用 Codex 時是 `… tools locked`，約 10 到 15 秒；用 AI API 時會寫出模型和位址）。
 4. 關掉你自己手機的 Wi-Fi，用行動網路掃標題頁的 QR code。
 5. 切到一題，按「開始投票」，用手機送出一票，確認有出現。
 6. 對一個文字題做同樣的事，確認文字雲有出現。
@@ -685,6 +685,7 @@ uv run simple-ars-report runs/20261204-140544 --ai openai      # 或 anthropic�
 | 講者畫面說 key 不見了或過期了 | 程式以新的執行重新啟動了。打開終端機裡新的 Presenter 網址，或再重新啟動一次並接續（在詢問時按 Enter，或用 `--resume runs/<資料夾>`）。 |
 | 「AI grouping unavailable. claude said: Not logged in」（或關於 `claude setup-token` 的訊息） | 這台筆電上的 Claude Code 沒有登入，或登入已經過期。在終端機執行 `claude` 並登入，確認 `claude -p "hi"` 會回答，然後重新啟動程式。每次失敗呼叫的詳細內容都在 `ai_calls.jsonl`。 |
 | 「AI grouping unavailable. agy -p said: … authentication required」 | 在終端機執行 `agy`，用 Google 登入，確認 `agy -p "hi"` 會回答，然後重新啟動。 |
+| 「AI grouping unavailable. codex said: …」（沒有安裝或沒有登入） | 用 `npm install -g @openai/codex` 安裝 Codex（需要 Node.js），執行 `codex login`，確認 `codex login status` 會印出 `Logged in using ChatGPT`，然後重新啟動。 |
 | 「… invalid model selection … run `agy models`」 | 你的帳號沒有預設的模型。執行 `agy models`，再用 `--ai-model <name>` 啟動。 |
 | 「can't reach http://…」或「can't reach the Anthropic API」（AI API） | `SIMPLE_ARS_AI_BASE_URL` 的位址錯了，或伺服器沒有在執行，或這台電腦連不到。OpenAI 相容的伺服器可以試試 `curl <address>/models`。 |
 | 「the server refused the API key」或「the API key was refused」（AI API） | 檢查 `.env` 裡的 `SIMPLE_ARS_AI_API_KEY`，或終端機裡的設定（它優先於 `.env`）。 |

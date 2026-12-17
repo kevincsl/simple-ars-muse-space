@@ -184,6 +184,10 @@ Muse; never edit those files here.
       moment after the process ends; a folder name ending in a space can't be made on Windows). Console
       568 passed, 26 skipped; core 842 passed, 8 skipped.
 
+- [ ] On a USB stick (no Recycle Bin), with sets and pictures on it: Settings → Question sets folder → a folder on
+      `C:`, **Move my sets there**. Every set and picture is in the new folder and opens, and the originals are
+      gone from the stick (deleted, since the stick has no Recycle Bin). (Console after 2026-12-17.)
+
 ### Windows: test of --ai codex
 
 - [x] Install Codex with npm (`codex.cmd`), run `codex login`, then start with `--ai codex`: check the
@@ -260,13 +264,15 @@ Muse; never edit those files here.
       renamed, saved again and moved down and back, with backups at 270 characters. Not changed: a set whose
       own path passes 260 still can't be made on Windows (it gets that message). Like the other name
       messages, it is in English on a Chinese page.
-- [ ] A deleted set's pictures go to the Recycle Bin one by one (each is its own item, 10 for
+- [x] A deleted set's pictures go to the Recycle Bin one by one (each is its own item, 10 for
       `sample-pictures`), so a teacher who restores only the `.yaml` gets a set without pictures. Maybe
       say in the page that its pictures are in the Recycle Bin too, or trash a set and its pictures as one
-      folder.
-- [ ] With c7f1214, **Move my sets there** from a drive without a Recycle Bin (a USB stick) can't put the
+      folder. (2026-12-17, Samson: keep the system's way; the page now says the pictures are in the trash too
+      and to put them back with the set.)
+- [x] With c7f1214, **Move my sets there** from a drive without a Recycle Bin (a USB stick) can't put the
       originals in the trash, so every set is left where it was (the copy is removed and the reason listed).
       Decide whether that is right or whether a checked copy may delete the original there.
+      (2026-12-17, Samson: a checked copy may delete the original there; done.)
 - [x] English `error.trash_failed` says "The class could not be moved to the trash" also when the Delete
       button of one set fails (`sets.js` `remove()` uses `/api/sets/delete`). (2026-12-17, aa5253d: "It could
       not be moved to the trash. Nothing was deleted.", as the Chinese already said.)

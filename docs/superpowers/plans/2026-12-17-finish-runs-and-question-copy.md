@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Core only: nothing in `src/`, `tests/`, `docs/` (outside `console/`), `site/`, `tools/` may import, mention or depend on `console/` (no `console/`, `simple-ars-console`, `simple_ars_console` strings).
+- Core only: follow CLAUDE.md's separation rule (core files never name or depend on the separate launcher sub-project).
 - Copy folder `<run>/questions/`, file `<run>/questions/questions.yaml` (bytes as read); pictures at the same relative path; pictures that are absolute or leave the question file's folder are skipped. Written on a new run and on every `--resume` (replacing the copy). A copy failure prints one `warning:` line and the run goes on.
 - `run_started` and `run_resumed` events gain `question_copy: "questions/questions.yaml"` when the copy was written. `state.json` format unchanged.
 - Lock file `<run>/run.lock`, held from the time the run folder is used until exit; OS lock (`fcntl.flock` / `msvcrt.locking`), never a pid check.
@@ -128,5 +128,5 @@
   - `decisions.md` next free Q (2026-12-17, Samson): copy in every run (with pictures, replaced on resume); the report tool finishes a run that did not stop; the OS lock.
   - Manuals (en, zh-TW), report section: a run that did not stop (for example after the computer shut down) is finished by the report tool before the report is made; each run folder has a `questions` folder with the questions used. Plain what/how.
   - `CHANGELOG.md` Unreleased: one plain line for each of the three changes.
-  - `docs/todo.md`, current section: under Muse, "Check whether the Muse build reads run folders or makes reports; run folders now have `questions/` and `run.lock`, and the report tool finishes runs that did not stop." Under Console follow-up: "After the core release, raise the console's lowest core version to it."
+  - `docs/todo.md`, current section: under Muse, "Check whether the Muse build reads run folders or makes reports; run folders now have `questions/` and `run.lock`, and the report tool finishes runs that did not stop." Under the launcher follow-up heading: raise its lowest core version after the core release.
 - [ ] **Step 6:** `uv run pytest -q` passes. **Commit** `run_summary for launchers, and docs for run copies, the run lock and finishing runs`.

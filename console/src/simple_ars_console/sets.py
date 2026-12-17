@@ -132,27 +132,36 @@ def check_text(text: str, base_dir: Path) -> CheckResult:
                        pictures=lines or None)
 
 
-_OLD_SELECT = re.compile(r"^(\s+)select:[ \t]*[\"']?many[\"']?([ \t]*(?:#.*)?)$", re.M)
-_OLD_SELECT_FLOW = re.compile(r"([{,][ \t]*)select:[ \t]*[\"']?many[\"']?(?=[ \t]*[,}])")
-_OLD_NAME_CHECK = re.compile(r"^name_check:", re.M)
-
-
 def migrate_text(text: str) -> str:
     """Sets written before the core renamed its keys: `select: many` is `multiple: true` and `name_check` is
-    `ai_moderation`. Only those lines change; comments, order and line endings stay. A `select` with any other
-    value stays, so the core reports it."""
+    `ai_moderation`. Only those keys and values change, found through the YAML parser (so text inside a block
+    scalar is never touched); comments, order and line endings stay. A `select` with any other value stays, so
+    the core reports it."""
     try:
-        data = yaml.safe_load(text)
+        root = yaml.compose(text)
     except yaml.YAMLError:
         return text
-    if not isinstance(data, dict):
+    if not isinstance(root, yaml.MappingNode):
         return text
-    if "name_check" in data and "ai_moderation" not in data:
-        text = _OLD_NAME_CHECK.sub("ai_moderation:", text)
-    questions = data.get("questions")
-    if isinstance(questions, list) and any(isinstance(q, dict) and q.get("select") == "many" for q in questions):
-        text = _OLD_SELECT.sub(lambda m: f"{m.group(1)}multiple: true{m.group(2)}", text)
-        text = _OLD_SELECT_FLOW.sub(lambda m: f"{m.group(1)}multiple: true", text)
+    edits: list[tuple[int, int, str]] = []  # (start, end, replacement) in characters of `text`
+
+    def scalar(node, value=None):
+        return isinstance(node, yaml.ScalarNode) and (value is None or node.value == value)
+
+    names = {k.value for k, _ in root.value if scalar(k)}
+    for k, v in root.value:
+        if scalar(k, "name_check") and "ai_moderation" not in names:
+            edits.append((k.start_mark.index, k.end_mark.index, "ai_moderation"))
+        if scalar(k, "questions") and isinstance(v, yaml.SequenceNode):
+            for q in v.value:
+                if not isinstance(q, yaml.MappingNode):
+                    continue
+                for qk, qv in q.value:
+                    if scalar(qk, "select") and scalar(qv, "many"):
+                        edits.append((qk.start_mark.index, qk.end_mark.index, "multiple"))
+                        edits.append((qv.start_mark.index, qv.end_mark.index, "true"))
+    for start, end, repl in sorted(edits, reverse=True):
+        text = text[:start] + repl + text[end:]
     return text
 
 

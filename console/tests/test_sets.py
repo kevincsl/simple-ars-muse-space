@@ -284,3 +284,22 @@ def test_select_other_than_many_stays_for_the_core(store):
     res = store.check(stem)
     assert not res.ok and "select" in res.errors[0]
     assert "select: one" in path.read_text()
+
+
+def test_migration_only_touches_real_keys():
+    from simple_ars_console.sets import migrate_text
+    text = ("title: |\n  select: many\n  name_check: false\nquestions:\n"
+            "  - id: q1\n    type: choice\n    title: |\n      select: many\n    options: [A, B]\n"
+            "    select: many\n")
+    out = migrate_text(text)
+    assert out.count("select: many") == 2 and "    multiple: true\n" in out and out.endswith("multiple: true\n")
+    assert "  name_check: false" in out  # the line in the block scalar
+
+
+def test_migration_crlf_without_comments_and_flow():
+    from simple_ars_console.sets import migrate_text
+    text = ("title: T\r\nname_check: true\r\nquestions:\r\n  - id: q1\r\n    type: choice\r\n"
+            "    select: many\r\n  - {id: q2, type: choice, title: Q, options: [A, B], select: 'many'}\r\n")
+    out = migrate_text(text)
+    assert out == (text.replace("name_check", "ai_moderation").replace("select: many", "multiple: true")
+                   .replace("select: 'many'", "multiple: true"))

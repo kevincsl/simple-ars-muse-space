@@ -404,7 +404,7 @@
   "error.download_busy": "cloudflared 已經在下載中。",
   "error.no_samples": "這份 simple-ars 裡找不到範例題組。",
   "error.sets_dir_bad": "這個資料夾不能當作題組資料夾。請選一個不在目前題組資料夾裡、也不包含它的資料夾。",
-  "error.sets_dir_busy": "現在無法更換題組資料夾。請先採用或捨棄 AI 的提案。",
+  "error.sets_dir_busy": "題組正在忙（正在更換資料夾，或有 AI 提案等待處理）。請稍後再試。",
   "error.sets_dir_missing": "找不到題組資料夾。請接上磁碟，或到「設定」重新選擇資料夾。",
   "error.set_changed": "開啟之後，這個題組在主控台以外被修改過。",
   "error.name_refused": "這個名稱不能用作檔案或資料夾名稱。",

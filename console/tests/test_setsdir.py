@@ -290,3 +290,137 @@ def test_problem_ignores_capitals_on_mac_and_windows(tmp_path):
         pytest.skip("this disk tells capitals apart")
     assert setsdir.problem(sets, upper, "darwin") == "This is already the question sets folder."
     assert setsdir.problem(sets, Path(str(sets / "Sub").upper()), "win32") is not None
+
+
+# ---- fix round 1: never replace what is in the new folder ---------------------------------------------------
+
+import unicodedata
+
+
+@pytest.mark.parametrize("same", [True, False])
+def test_nfd_name_in_target_is_a_clash(tmp_path, monkeypatch, same):
+    monkeypatch.setattr(setsdir, "same_volume", lambda a, b: same)
+    old, new = tmp_path / "old", tmp_path / "new"
+    nfc, nfd = unicodedata.normalize("NFC", "café"), unicodedata.normalize("NFD", "café")
+    (old / nfc).mkdir(parents=True)
+    (old / nfc / "a.yaml").write_text("mine", encoding="utf-8")
+    (new / nfd).mkdir(parents=True)
+    (new / nfd / "a.yaml").write_text("theirs", encoding="utf-8")
+    moved, left = setsdir.move_all(old, new)
+    assert moved == 0 and len(left) == 1  # merged folder, its a.yaml clashes
+    assert (old / nfc / "a.yaml").read_text(encoding="utf-8") == "mine"
+    assert (new / nfd / "a.yaml").read_text(encoding="utf-8") == "theirs"
+
+
+def _late_file(monkeypatch, new: Path, name: str, raw: bytes):
+    """A sync client adds `name` to the new folder right after the console listed it."""
+    real = setsdir._names
+
+    def names(folder):
+        got = real(folder)
+        if Path(folder) == new and not (new / name).exists():
+            (new / name).write_bytes(raw)
+        return got
+
+    monkeypatch.setattr(setsdir, "_names", names)
+
+
+@pytest.mark.parametrize("same", [True, False])
+@pytest.mark.parametrize("checked", [True, False])
+def test_item_appearing_after_listing_is_left(tmp_path, monkeypatch, fake_trash, same, checked):
+    monkeypatch.setattr(setsdir, "same_volume", lambda a, b: same)
+    if not checked:  # it appears even after the check: the exclusive move or copy still refuses it
+        monkeypatch.setattr(setsdir, "_exists", lambda p: False)
+    old, new = tmp_path / "old", tmp_path / "new"
+    old.mkdir()
+    new.mkdir()
+    (old / "week.yaml").write_bytes(b"mine")
+    (old / "figures" / "week").mkdir(parents=True)
+    (old / "figures" / "week" / "q1.png").write_bytes(PNG)
+    _late_file(monkeypatch, new, "week.yaml", b"theirs")
+    moved, left = setsdir.move_all(old, new)
+    assert moved == 1 and len(left) == 1 and "week.yaml" in left[0]
+    assert (new / "week.yaml").read_bytes() == b"theirs" and (old / "week.yaml").read_bytes() == b"mine"
+    assert "week.yaml" not in [p.name for p in fake_trash]
+
+
+def test_folder_appearing_after_listing_is_not_removed(tmp_path, monkeypatch, fake_trash):
+    monkeypatch.setattr(setsdir, "same_volume", lambda a, b: False)
+    monkeypatch.setattr(setsdir, "_exists", lambda p: False)
+    old, new = tmp_path / "old", tmp_path / "new"
+    (old / "生物").mkdir(parents=True)
+    (old / "生物" / "a.yaml").write_bytes(b"mine")
+    new.mkdir()
+    real = setsdir._names
+
+    def names(folder):
+        got = real(folder)
+        if Path(folder) == new and not (new / "生物").exists():
+            (new / "生物").mkdir()
+            (new / "生物" / "b.yaml").write_bytes(b"theirs")
+        return got
+
+    monkeypatch.setattr(setsdir, "_names", names)
+    moved, left = setsdir.move_all(old, new)
+    assert moved == 0 and len(left) == 1
+    assert (new / "生物" / "b.yaml").read_bytes() == b"theirs" and (old / "生物" / "a.yaml").is_file()
+    assert fake_trash == []
+
+
+def test_an_error_on_one_item_leaves_it_and_goes_on(data, tmp_path, monkeypatch, fake_trash):
+    monkeypatch.setattr(setsdir, "same_volume", lambda a, b: False)
+    real = setsdir.same_files
+
+    def check(a, b):
+        if a.name == "logos":
+            raise PermissionError("no access")
+        return real(a, b)
+
+    monkeypatch.setattr(setsdir, "same_files", check)
+    target = tmp_path / "usb"
+    target.mkdir()
+    two_sets(data / "sets")
+    c = make_client(data)
+    j = post(c, "/api/sets_dir/set", {"path": str(target), "mode": "move"}).json()
+    assert j["ok"] is True and j["moved"] == 3 and len(j["left"]) == 1 and "no access" in j["left"][0]
+    assert not (target / "logos").exists() and (data / "sets" / "logos" / "school.png").is_file()
+    assert c.get("/api/state").json()["sets_dir"]["path"] == str(target)  # the switch is saved
+
+
+def test_set_changes_refused_while_moving(data, tmp_path):
+    store = SetStore(data)
+    stem = store.create("Week 1", "en")
+    c = make_client(data)
+    c.app.state.console.moving_sets = True
+    for path, body in (("/api/sets/save", {"stem": stem, "data": store.get(stem)}),
+                       ("/api/sets/create", {"title": "B", "language": "en"}),
+                       ("/api/sets/duplicate", {"stem": stem}),
+                       ("/api/sets/delete", {"stem": stem}),
+                       ("/api/ai/accept", None),
+                       ("/api/class/start", {"stem": stem})):
+        r = post(c, path, body)
+        assert r.status_code == 409 and r.json()["error"] == "sets_dir_busy", path
+    c.app.state.console.moving_sets = False
+    assert post(c, "/api/sets/create", {"title": "B", "language": "en"}).status_code == 200
+
+
+def test_data_folder_refused_but_default_allowed(data, tmp_path):
+    other = tmp_path / "other"
+    other.mkdir()
+    c = make_client(data)
+    assert post(c, "/api/sets_dir/set", {"path": str(other), "mode": "use"}).status_code == 200
+    for inside in (data / "runs", data):
+        r = post(c, "/api/sets_dir/set", {"path": str(inside), "mode": "use"})
+        assert r.status_code == 400 and r.json()["error"] == "sets_dir_bad", inside
+    r = post(c, "/api/sets_dir/set", {"path": str(data / "sets"), "mode": "use"})
+    assert r.status_code == 400  # only through "Use the default"
+    assert post(c, "/api/sets_dir/default", {"mode": "use"}).status_code == 200
+
+
+def test_problem_normalizes_unicode(tmp_path):
+    nfc = tmp_path / unicodedata.normalize("NFC", "題組café")
+    nfc.mkdir()
+    nfd = Path(str(tmp_path / unicodedata.normalize("NFD", "題組café")))
+    if not nfd.is_dir():
+        pytest.skip("this disk keeps NFC and NFD names apart")
+    assert setsdir.problem(nfc, nfd, platform="linux") == "This is already the question sets folder."

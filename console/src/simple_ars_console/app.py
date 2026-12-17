@@ -342,6 +342,7 @@ class Guard:
         await self.app(scope, replay, guarded_send)
 
 
+SETS_BUSY = "The question sets are busy (a folder change, or an AI proposal waiting). Try again in a moment."
 LAYOUT_MARKER = "sets-layout"  # in the data folder: the sets were moved into the folder layout
 
 
@@ -578,19 +579,23 @@ class Console:
         """The question sets folder: the one chosen in Settings, else `<data>/sets`."""
         return Path(self.settings.sets_dir) if self.settings.sets_dir else self.data / "sets"
 
-    def change_sets_dir(self, target: Path, mode: str) -> dict:
-        """Make `target` the question sets folder; with mode "move", move everything there first."""
+    def refuse_while_moving(self) -> None:
+        """Every route that changes a set or the folder answers `sets_dir_busy` while the folder is changed."""
+        if self.moving_sets:
+            raise ApiError(409, "sets_dir_busy", SETS_BUSY)
+
+    def change_sets_dir(self, target: Path, mode: str, default: bool = False) -> dict:
+        """Make `target` the question sets folder; with mode "move", move everything there first. `default`:
+        target is `<data>/sets`, the one folder inside the data folder that may be chosen."""
         with self.lock:
             if self.classrun.status()["state"] in BUSY:
                 raise ApiError(409, "class_running", "The question sets folder can't change while a class runs.")
             waiting = self.proposals.status()
             if waiting.get("state") != "idle" and waiting.get("target"):
-                raise ApiError(409, "sets_dir_busy", "An AI proposal for a question set is waiting. Accept or "
-                                                     "discard it first.")
-            if self.moving_sets:
-                raise ApiError(409, "sets_dir_busy", "The question sets folder is already being changed.")
+                raise ApiError(409, "sets_dir_busy", SETS_BUSY)
+            self.refuse_while_moving()
             current = self.sets_dir()
-            refused = setsdir.problem(current, target)
+            refused = setsdir.problem(current, target, self.data, self.data / "sets" if default else None)
             if refused:
                 raise ApiError(400, "sets_dir_bad", refused)
             self.moving_sets = True
@@ -859,7 +864,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
     def default_sets_dir(body: SetsDirModeBody):
         default = data / "sets"
         default.mkdir(parents=True, exist_ok=True)  # only the console's own folder is ever made again
-        return con.change_sets_dir(default, body.mode)
+        return con.change_sets_dir(default, body.mode, default=True)
 
     @api.post("/api/sets_dir/open")
     def open_sets_dir(body: _Body):
@@ -874,6 +879,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.post("/api/samples/add")
     def add_samples(body: SamplesAddBody):
+        con.refuse_while_moving()
         if con.samples_dir is None:
             raise ApiError(409, "no_samples", "The sample sets were not found.")
         with con.samples_lock:
@@ -934,6 +940,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.post("/api/sets/create")
     def create_set(body: CreateBody):
+        con.refuse_while_moving()
         if not con.store.available():
             if con.settings.sets_dir:  # a chosen folder is never made again: it may be a drive that is not there
                 raise ApiError(409, "sets_dir_missing", "The question sets folder is not there any more.")
@@ -942,16 +949,19 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.post("/api/sets/save")
     def save_set(body: SaveBody):
+        con.refuse_while_moving()
         _need(con, body.stem)
         return {"stem": body.stem, "check": asdict(_set_call(con.store.save, body.stem, body.data))}
 
     @api.post("/api/sets/duplicate")
     def duplicate_set(body: StemBody):
+        con.refuse_while_moving()
         _need(con, body.stem)
         return {"stem": _set_call(con.store.duplicate, body.stem)}
 
     @api.post("/api/sets/delete")
     def delete_set(body: StemBody):
+        con.refuse_while_moving()
         _need(con, body.stem)
         try:
             _set_call(con.store.delete, body.stem)
@@ -970,6 +980,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.post("/api/sets/picture")
     def add_picture(body: PictureBody):
+        con.refuse_while_moving()
         raw = _b64(body.data, MAX_PICTURE_BYTES)
         _need(con, body.stem)
         try:
@@ -981,6 +992,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.post("/api/import")
     def import_set(body: ImportBody):
+        con.refuse_while_moving()
         raw = _b64(body.data, MAX_BODY)
         try:
             result = import_file(con.store, body.filename, raw)
@@ -1014,8 +1026,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.post("/api/class/start")
     def class_start(body: StemBody):
-        if con.moving_sets:
-            raise ApiError(409, "sets_dir_busy", "The question sets folder is being changed.")
+        con.refuse_while_moving()
         _need(con, body.stem)
         picked = con.picked()
         if picked is None:
@@ -1112,6 +1123,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.post("/api/ai/propose")
     def ai_propose(body: ProposeBody):
+        con.refuse_while_moving()
         attachments = _attachments(body.attachments)
         con.ready_proposals()
         if body.mode == "modify" and body.target:
@@ -1137,6 +1149,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.post("/api/ai/accept")
     def ai_accept():
+        con.refuse_while_moving()
         stem = _set_call(con.proposals.accept)
         log(data, f"ai: proposal accepted as {stem}")
         return {"stem": stem}

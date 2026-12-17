@@ -1,4 +1,4 @@
-// The console page: header (language menu, notices), the six areas, and polling GET /api/state.
+// The console page: sidebar (areas, language menu), notices, the six areas, and polling GET /api/state.
 // Every setting, the page language included, is saved through POST /api/settings; the page keeps nothing in
 // the browser.
 import {S, t, el, clear, put, api, post, errorText, select, rememberTitle} from "./js/core.js";
@@ -9,6 +9,7 @@ import * as results from "./js/results.js";
 import * as settings from "./js/settings.js";
 import * as about from "./js/about.js";
 import * as welcome from "./js/welcome.js";
+import {icon, btn, liveDot, notice as uiNotice, skeleton} from "./js/ui.js";
 
 const AREAS = {sets, ai, class: classArea, results, settings, about};
 const BUSY_CLASS = ["starting", "checking", "running", "stopping"];
@@ -48,44 +49,66 @@ async function chooseLanguage(lang) {
   else await refresh();
 }
 
-// ---- header ----------------------------------------------------------------------------------------------------
+// ---- frame: sidebar, notices, toast -----------------------------------------------------------------------------
 
-function header() {
+const NAV_MAIN = ["class", "sets", "ai", "results"];
+const NAV_MORE = ["settings", "about"];
+
+function navButton(name, st) {
+  const running = name === "class" && st && BUSY_CLASS.includes(st.class.state);
+  return el("button", {type: "button", class: `tab${S.tab === name ? " active" : ""}`, role: "tab", "data-area": name,
+                       "aria-selected": S.tab === name ? "true" : "false",
+                       "aria-current": S.tab === name ? "page" : null, onclick: () => show(name)},
+    icon(name, 16), el("span", {class: "tab-label"}, t("tab." + name)),
+    running ? el("span", {class: "live", "data-live": "class"}, liveDot(), el("span", {class: "sr-only"}, t("nav.running"))) : null);
+}
+
+function sidebar() {
   const st = S.state;
   const langMenu = select([["en", "English"], ["zh-TW", "中文"]], S.lang, chooseLanguage,
                           {id: "language", "aria-label": t("header.language")});
-  const tabs = el("nav", {class: "tabs", role: "tablist"}, Object.keys(AREAS).map((name) =>
-    el("button", {class: `tab${S.tab === name ? " active" : ""}`, role: "tab", "data-area": name,
-                  "aria-selected": S.tab === name ? "true" : "false", onclick: () => show(name)},
-       t("tab." + name))));
-  return el("header", {class: "top"},
-    el("div", {class: "top-row"},
-      el("h1", {}, t("app.title")),
-      el("label", {class: "lang"}, el("span", {}, t("header.language")), langMenu)),
-    el("div", {id: "notices"}, notices(st)),
-    tabs);
+  const v = st && st.versions;
+  return el("aside", {class: "sidebar"},
+    el("div", {class: "brand"},
+      el("span", {class: "brand-mark", "aria-hidden": "true"}, icon("class", 14)),
+      el("h1", {}, t("app.title"))),
+    el("nav", {class: "tabs", role: "tablist", "aria-label": t("app.title"), "aria-orientation": "vertical"},
+      NAV_MAIN.map((n) => navButton(n, st)), el("div", {class: "tab-sep", role: "presentation"}),
+      NAV_MORE.map((n) => navButton(n, st))),
+    el("div", {class: "sidebar-foot"},
+      el("label", {class: "lang"}, icon("globe", 16), el("span", {class: "sr-only"}, t("header.language")), langMenu),
+      v && v.version ? el("p", {class: "version"}, `console ${v.version} · core ${v.core_version}`) : null));
 }
 
 function notices(st) {
   const out = [];
   if (st && st.update) {
-    out.push(el("p", {class: "notice info"}, t("header.update", {version: st.update}), " ",
+    out.push(uiNotice("info", t("header.update", {version: st.update}), " ",
       el("a", {href: "https://github.com/samsonchen/simple-ars/releases", target: "_blank", rel: "noopener"},
          t("header.update_link"))));
   }
   if (st && st.versions && !st.versions.core_ok) {
-    out.push(el("p", {class: "notice error"},
+    out.push(uiNotice("error",
       t("header.core_old", {have: st.versions.core_version, need: st.versions.min_core_version})));
   }
   return out;
 }
 
+// The page message is a toast at the bottom: ok and info go away after a while, errors stay until closed.
+let toastTimer = null;
 function notice(text, kind) {
   const box = document.getElementById("page-message");
   if (!box) return;
   errorShown = kind === "error";
+  clearTimeout(toastTimer);
   clear(box);
-  if (text) put(box, el("p", {class: `message ${kind}`, role: "alert"}, text));
+  if (!text) return;
+  const k = kind || "info";
+  put(box, el("div", {class: `toast ${k}`},
+    el("span", {class: "toast-icon"}, icon(k === "ok" ? "check-circle" : k === "error" ? "alert" : "info", 16)),
+    el("p", {class: `message ${k}`, role: k === "error" ? "alert" : "status"}, text),
+    btn(t("btn.close"), {icon: "x", iconOnly: true, class: "toast-close", onclick: () => notice("", "")})));
+  if (k !== "error") toastTimer = setTimeout(() => notice("", ""), 8000);
 }
 
 // ---- areas -----------------------------------------------------------------------------------------------------
@@ -94,6 +117,7 @@ function show(name) {
   if (!AREAS[name]) return;
   S.tab = name;
   rebuild();
+  window.scrollTo(0, 0);
 }
 
 function drawWelcome() {
@@ -104,27 +128,41 @@ function drawWelcome() {
   put(box, welcome.card(S.state, chooseLanguage, notice));
 }
 
+function drawNav() {
+  const nav = document.querySelector(".sidebar");
+  if (nav) nav.replaceWith(sidebar());
+}
+
 function rebuild() {
   const root = document.getElementById("app");
   clear(root);
-  put(root, header(), el("section", {id: "welcome"}), el("div", {id: "page-message"}));
-  drawWelcome();
   const main = el("main", {id: "area", "data-area": S.tab});
-  put(root, main);
+  put(root, el("div", {class: "frame"},
+    sidebar(),
+    el("div", {class: "content"},
+      el("div", {class: "content-inner"},
+        el("div", {id: "notices"}, notices(S.state)),
+        el("section", {id: "welcome"}),
+        main))),
+    el("div", {id: "page-message", "aria-live": "polite"}));
+  drawWelcome();
   if (S.state) AREAS[S.tab].build(main, S.state);
-  else put(main, el("p", {class: "hint"}, t("msg.loading")));
+  else put(main, skeleton(4));
 }
 
+let navSig = "";
 function update() {
   const notes = document.getElementById("notices");
   if (notes) {
     clear(notes);
     put(notes, ...notices(S.state));
   }
+  const sig = JSON.stringify([S.state.class.state, S.state.versions]);
+  if (sig !== navSig) { navSig = sig; drawNav(); }
   if (JSON.stringify(S.state.welcome) !== welcomeSig) drawWelcome();
   const main = document.getElementById("area");
   if (!main) return;
-  if (!main.firstChild || main.firstChild.classList?.contains("hint")) {
+  if (!main.firstChild || main.firstChild.getAttribute?.("aria-busy") === "true") {
     clear(main);
     AREAS[S.tab].build(main, S.state);
   } else {
@@ -181,7 +219,7 @@ document.addEventListener("visibilitychange", () => {
 S.refresh = refresh;
 S.rebuild = rebuild;
 S.show = show;
-S.tab = "sets";
+S.tab = "class";
 
 async function start() {
   await loadText();

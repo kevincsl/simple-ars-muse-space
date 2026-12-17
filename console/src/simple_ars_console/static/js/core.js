@@ -218,11 +218,15 @@ export function aiName(name) {
 }
 
 // Inline "Are you sure? [Yes] [No]" in place of a dialog.
+// Escape answers No; Yes gets the focus.
 export function confirmInline(slot, question, onYes) {
   clear(slot);
-  slot.append(el("span", {class: "confirm"}, question, " ",
-    el("button", {class: "danger small", onclick: () => { clear(slot); onYes(); }}, t("btn.yes")), " ",
-    el("button", {class: "small", onclick: () => clear(slot)}, t("btn.no"))));
+  const yes = el("button", {type: "button", class: "danger small", onclick: () => { clear(slot); onYes(); }}, t("btn.yes"));
+  const box = el("span", {class: "confirm", role: "group"}, el("span", {class: "confirm-q"}, question), yes,
+    el("button", {type: "button", class: "small", onclick: () => clear(slot)}, t("btn.no")));
+  box.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); clear(slot); } });
+  slot.append(box);
+  yes.focus({preventScroll: true});
 }
 
 export function formatTime(seconds) {

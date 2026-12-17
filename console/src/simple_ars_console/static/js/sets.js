@@ -4,6 +4,7 @@
 import {S, t, el, clear, put, api, post, errorText, message, note, failed, noteText, fileToBase64, checkBox,
         confirmInline, formatDate, select, field, setTitle, rememberTitle, countText} from "./core.js";
 import * as editor from "./editor.js";
+import {btn, icon, menu, pageHeader, panel, badge, emptyState, skeleton, notice as noticeBox} from "./ui.js";
 import {usable, active, errorPart, attachPart, attachments, send, proposalPart} from "./proposal.js";
 import {setsDirPart, forgetSetsDirMessage} from "./settings.js";
 
@@ -22,6 +23,7 @@ const F = {
   ticked: new Set(), // "set:<id>" and "folder:<path>"
   moving: null,      // the Move to… list: folder paths, or null when closed
   edit: null,        // {kind: "new" | "folder" | "set", key, value}: a name being typed
+  form: null,        // the open form under the page header: "new" (a new set), "import" or null
   missing: false,    // the question sets folder is not there
 };
 
@@ -50,12 +52,16 @@ export function build(main, st) {
   }
   listSignature = "";
   put(main,
-    el("section", {class: "card"},
-      el("h2", {}, t("sets.title")),
-      el("div", {id: "sets-message"}),
-      el("div", {id: "sets-list"})),
-    el("section", {class: "card"}, el("h2", {}, t("sets.new_title")), newSetForm()),
-    el("section", {class: "card"}, el("h2", {}, t("sets.import_title")), importForm()));
+    pageHeader(t("sets.title"), t("page.sets"),
+      btn(t("sets.new_folder"), {icon: "folder", id: "folder-new", onclick: openNewFolder}),
+      btn(t("sets.import_title"), {icon: "upload", id: "sets-import-open", "aria-expanded": String(F.form === "import"),
+                                   onclick: () => openForm("import")}),
+      btn(t("sets.new_title"), {icon: "plus", class: "primary", id: "sets-new-open",
+                                "aria-expanded": String(F.form === "new"), onclick: () => openForm("new")})),
+    el("div", {id: "sets-forms"}),
+    el("div", {id: "sets-message"}),
+    el("div", {id: "sets-list"}));
+  drawForms();
   showMessage();
   draw();  // the folder as last read, at once; update() reads it again
   update(main, st);
@@ -103,17 +109,17 @@ function showMessage() {
     clear(slot);
     return;
   }
-  message(slot, lastMessage.text, lastMessage.kind);
-  if (lastMessage.extra) put(slot, el("p", {class: "message info"}, noteText(lastMessage.extra)));
-  if (lastMessage.lines && lastMessage.lines.length) {
-    put(slot, el("ul", {class: "message-lines"}, lastMessage.lines.map((line) => el("li", {}, line))));
-  }
-  if (lastMessage.check) put(slot, checkBox(lastMessage.check));
-  if (lastMessage.open) {
-    const stem = lastMessage.open;
-    put(slot, el("p", {}, el("button", {class: "primary small", id: "sets-open-editor",
-                                        onclick: () => { say(null); openEditor(stem); }}, t("ai.open_in_editor"))));
-  }
+  clear(slot);
+  const m = lastMessage;
+  const kind = m.kind === "error" ? "error" : m.kind === "ok" ? "ok" : "info";
+  put(slot, noticeBox(kind,
+    el("p", {class: `message-text ${kind}`, role: kind === "error" ? "alert" : "status"}, noteText(m.text)),
+    m.extra ? el("p", {}, noteText(m.extra)) : null,
+    m.lines && m.lines.length ? el("ul", {class: "message-lines"}, m.lines.map((line) => el("li", {}, line))) : null,
+    m.check ? checkBox(m.check) : null,
+    m.open ? el("p", {class: "notice-actions"}, btn(t("ai.open_in_editor"), {class: "primary small", id: "sets-open-editor",
+                                                    icon: "edit", onclick: () => { say(null); openEditor(m.open); }})) : null),
+    btn(t("btn.close"), {icon: "x", iconOnly: true, class: "ghost small notice-close", onclick: () => say(null)}));
 }
 
 // ---- the open folder -----------------------------------------------------------------------------------------
@@ -189,16 +195,20 @@ function draw() {
   }
   const L = F.listing;
   if (!L) {
-    put(box, el("p", {class: "hint"}, t("msg.loading")));
+    put(box, skeleton(4));
     return;
   }
   const ai = usable(S.state);
-  put(box, pathLine(L.path), newFolderForm(), tickBar(L), moveList());
+  put(box, L.path ? pathLine(L.path) : null, newFolderForm(), tickBar(L), moveList());
   if (!L.folders.length && !L.sets.length) {
-    put(box, el("p", {class: "hint", id: "sets-empty"}, L.path ? t("sets.folder_empty") : t("sets.empty")));
+    put(box, el("div", {class: "list", id: "sets-empty"},
+      emptyState(L.path ? "folder" : "sets", L.path ? t("sets.folder_empty_title") : t("sets.empty_title"),
+        L.path ? t("sets.folder_empty") : t("sets.empty"),
+        btn(t("sets.new_title"), {icon: "plus", class: "primary", onclick: () => openForm("new")}),
+        btn(t("sets.import_title"), {icon: "upload", onclick: () => openForm("import")}))));
     return;
   }
-  put(box, el("ul", {class: "item-list"}, L.folders.map(folderRow), L.sets.map((s) => setRow(s, ai))));
+  put(box, el("ul", {class: "item-list list"}, L.folders.map(folderRow), L.sets.map((s) => setRow(s, ai))));
 }
 
 function pathLine(path) {
@@ -209,16 +219,19 @@ function pathLine(path) {
     : el("button", {class: "crumb link", "data-path": to, onclick: () => go(to)}, label));
   crumbs.push(step(t("sets.all"), "", parts.length === 0));
   parts.forEach((name, i) => {
-    crumbs.push(el("span", {class: "crumb-sep", "aria-hidden": "true"}, " › "));
+    crumbs.push(el("span", {class: "crumb-sep", "aria-hidden": "true"}, icon("chevron-right", 14)));
     crumbs.push(step(name, parts.slice(0, i + 1).join("/"), i === parts.length - 1));
   });
   return el("div", {class: "path-row"},
-    el("nav", {class: "crumbs", id: "sets-path", "aria-label": t("sets.path_label")}, crumbs),
-    F.edit?.kind === "new" ? null : el("button", {class: "small", id: "folder-new", onclick: () => {
-      F.edit = {kind: "new", key: "", value: ""};
-      draw();
-      document.getElementById("folder-new-name")?.focus();
-    }}, t("sets.new_folder")));
+    el("nav", {class: "crumbs", id: "sets-path", "aria-label": t("sets.path_label")}, crumbs));
+}
+
+function openNewFolder() {
+  if (F.edit?.kind !== "new") {
+    F.edit = {kind: "new", key: "", value: ""};
+    draw();
+  }
+  document.getElementById("folder-new-name")?.focus();
 }
 
 // A name being typed: an input with Save and Cancel; onSave(name) does the work.
@@ -226,6 +239,8 @@ function nameForm(id, label, onSave) {
   const input = el("input", {type: "text", id, "data-key": "new-name", maxlength: "200", value: F.edit.value,
                              "aria-label": label});
   input.addEventListener("input", () => { F.edit.value = input.value; });
+  input.addEventListener("keydown", (e) => { if (e.key === "Escape") { F.edit = null; draw(); } });
+  setTimeout(() => { if (document.activeElement === document.body) input.focus(); });
   return el("form", {class: "name-form", onsubmit: async (e) => {
     e.preventDefault();
     const name = input.value.trim();
@@ -233,15 +248,15 @@ function nameForm(id, label, onSave) {
     await onSave(name);
   }},
     input,
-    el("button", {class: "primary small", type: "submit", "data-act": "name-save"}, t("btn.save")),
-    el("button", {class: "small", type: "button", "data-act": "name-cancel", onclick: () => { F.edit = null; draw(); }},
+    el("button", {class: "primary", type: "submit", "data-act": "name-save"}, t("btn.save")),
+    el("button", {class: "ghost", type: "button", "data-act": "name-cancel", onclick: () => { F.edit = null; draw(); }},
        t("btn.cancel")));
 }
 
 function newFolderForm() {
   if (F.edit?.kind !== "new") return null;
-  return el("div", {class: "new-folder", id: "folder-new-form"},
-    el("span", {class: "field-label"}, t("sets.new_folder_name")),
+  return el("div", {class: "new-folder inline-form", id: "folder-new-form"},
+    el("label", {class: "field-label", for: "folder-new-name"}, t("sets.new_folder_name")),
     nameForm("folder-new-name", t("sets.new_folder_name"), async (name) => {
       const r = await post("/api/folders/create", {parent: F.listing.path, name});
       if (!r.ok) return failedAction(r);
@@ -257,13 +272,12 @@ function tickBar(L) {
   const slot = el("span", {class: "confirm-slot"});
   const items = [...F.ticked];
   return el("div", {class: "tick-bar", id: "sets-bar"},
-    el("span", {id: "sets-bar-count"}, t(items.length === 1 ? "sets.ticked_one" : "sets.ticked", {n: items.length})),
-    el("button", {class: "small", id: "sets-move", onclick: openMove}, t("sets.move_to")),
-    el("button", {class: "small danger", id: "sets-delete", onclick: () => confirmInline(slot, deleteQuestion(items, L),
-                                                                                        () => removeItems(items))},
-       t("btn.delete")),
-    el("button", {class: "small", id: "sets-untick", onclick: () => { F.ticked.clear(); F.moving = null; draw(); }},
-       t("sets.untick")),
+    el("span", {id: "sets-bar-count", role: "status"}, t(items.length === 1 ? "sets.ticked_one" : "sets.ticked", {n: items.length})),
+    btn(t("sets.move_to"), {class: "small", icon: "move", id: "sets-move", onclick: openMove}),
+    btn(t("btn.delete"), {class: "small danger", icon: "trash", id: "sets-delete",
+                          onclick: () => confirmInline(slot, deleteQuestion(items, L), () => removeItems(items))}),
+    btn(t("sets.untick"), {class: "small", icon: "x", id: "sets-untick",
+                           onclick: () => { F.ticked.clear(); F.moving = null; draw(); }}),
     slot);
 }
 
@@ -304,13 +318,12 @@ function moveList() {
     el("p", {class: "field-label"}, t("sets.move_where")),
     choices.length ? el("ul", {}, choices.map((p) => {
       const depth = p ? p.split("/").length : 0;
-      const button = el("button", {class: "link", "data-dest": p, onclick: () => moveItems([...F.ticked], p)},
-                        p ? p.split("/").pop() : t("sets.all"));
-      const li = el("li", {}, button);
-      li.style.paddingLeft = `${depth * 1.25}em`;
-      return li;
+      const button = btn(p ? p.split("/").pop() : t("sets.all"), {class: "ghost", icon: p ? "folder" : "sets",
+                         "data-dest": p, onclick: () => moveItems([...F.ticked], p)});
+      button.style.paddingLeft = `calc(var(--sp-2) + ${depth} * var(--sp-5))`;
+      return el("li", {}, button);
     })) : el("p", {class: "hint"}, t("sets.move_nowhere")),
-    el("button", {class: "small", id: "sets-move-cancel", onclick: () => { F.moving = null; draw(); }}, t("btn.cancel")));
+    btn(t("btn.cancel"), {class: "small", id: "sets-move-cancel", onclick: () => { F.moving = null; draw(); }}));
 }
 
 // The name a refused item is shown with, and the reason in the page's language when it is a known one.
@@ -362,67 +375,105 @@ function tickBox(item, label, disabled) {
 function folderRow(f) {
   const slot = el("span", {class: "confirm-slot"});
   const editing = F.edit?.kind === "folder" && F.edit.key === f.path;
-  return el("li", {class: "item folder-row", "data-folder": f.path},
+  const ticked = F.ticked.has("folder:" + f.path);
+  return el("li", {class: `item list-row folder-row${ticked ? " selected" : ""}`, "data-folder": f.path},
     el("span", {class: "tick"}, tickBox("folder:" + f.path, f.name, f.locked)),
-    el("div", {class: "item-main"},
+    el("span", {class: "row-icon folder-icon"}, icon("folder", 20)),
+    el("div", {class: "item-main row-main"},
       editing ? nameForm("folder-rename-name", t("sets.rename"), async (name) => {
         const r = await post("/api/folders/rename", {path: f.path, name});
         if (!r.ok) return failedAction(r);
         F.edit = null;
         say(note("sets.renamed", {name}), "ok");
         await after();
-      }) : el("button", {class: "folder-name link", "data-act": "open", onclick: () => go(f.path)}, f.name),
-      el("div", {class: "hint"}, t("sets.folder_label"), " · ", t(f.sets === 1 ? "sets.n_sets_one" : "sets.n_sets", {n: f.sets}),
-         f.locked ? el("span", {class: "tag"}, t("sets.in_class")) : null)),
-    el("div", {class: "actions"},
-      editing ? null : el("button", {class: "small", "data-act": "rename", disabled: f.locked, onclick: () => {
-        F.edit = {kind: "folder", key: f.path, value: f.name};
-        draw();
-      }}, t("sets.rename")),
-      el("button", {class: "small danger", "data-act": "delete", disabled: f.locked,
-                    onclick: () => confirmInline(slot, folderDeleteQuestion(f), () => removeItems(["folder:" + f.path]))},
-         t("btn.delete")),
-      slot));
+      }) : el("button", {class: "folder-name row-title row-link", "data-act": "open", onclick: () => go(f.path)}, f.name),
+      el("div", {class: "row-meta"}, t("sets.folder_label"), " · ", t(f.sets === 1 ? "sets.n_sets_one" : "sets.n_sets", {n: f.sets}),
+         f.locked ? badge(t("sets.in_class"), "ok", {class: "tag"}) : null)),
+    el("div", {class: "actions row-actions"},
+      editing ? null : btn(t("sets.open_folder"), {class: "ghost small", icon: "chevron-right", iconOnly: true,
+                                                    tabindex: "-1", onclick: () => go(f.path)}),
+      editing ? null : menu(t("btn.more"), [
+        {label: t("sets.rename"), icon: "rename", act: "rename", disabled: f.locked, onclick: () => {
+          F.edit = {kind: "folder", key: f.path, value: f.name};
+          draw();
+        }},
+        "-",
+        {label: t("btn.delete"), icon: "trash", act: "delete", danger: true, disabled: f.locked,
+         onclick: () => confirmInline(slot, folderDeleteQuestion(f), () => removeItems(["folder:" + f.path]))},
+      ], {small: true})),
+    slot);
 }
 
 function setRow(s, ai) {
   const confirmSlot = el("span", {class: "confirm-slot"});
   const editing = F.edit?.kind === "set" && F.edit.key === s.stem;
   const lang = t("lang." + (LANGS.includes(s.language) ? s.language : "bilingual"));
-  const actions = el("div", {class: "actions"},
-    el("button", {class: "primary small", "data-act": "edit", onclick: () => openEditor(s.stem)}, t("btn.edit")),
-    ai && !s.locked ? el("button", {class: "small", "data-act": "change-ai", onclick: () => openChange(s.stem)},
-                         t("sets.change_ai")) : null,
-    el("button", {class: "small", "data-act": "class", onclick: () => startClassFor(s.stem)}, t("sets.use_in_class")),
-    el("a", {class: "button small", href: `/api/export?stem=${encodeURIComponent(s.stem)}`, download: "",
-             "data-act": "export"}, t("btn.export")),
-    el("button", {class: "small", "data-act": "duplicate", onclick: () => duplicate(s.stem)}, t("btn.duplicate")),
-    editing ? null : el("button", {class: "small", "data-act": "rename-file", disabled: s.locked, onclick: () => {
-      F.edit = {kind: "set", key: s.stem, value: s.name};
-      draw();
-    }}, t("sets.rename_file")),
-    el("button", {class: "small danger", "data-act": "delete", disabled: s.locked,
-                  onclick: () => confirmInline(confirmSlot, t("sets.delete_q", {title: s.title, bin: bin()}),
-                                               () => remove(s.stem))}, t("btn.delete")),
-    confirmSlot);
-  return el("li", {class: "item set-row", "data-stem": s.stem},
+  const actions = el("div", {class: "actions row-actions"},
+    btn(t("sets.use_in_class"), {class: "ghost small", icon: "play", "data-act": "class", onclick: () => startClassFor(s.stem)}),
+    btn(t("btn.edit"), {class: "small", icon: "edit", "data-act": "edit", onclick: () => openEditor(s.stem)}),
+    menu(t("btn.more"), [
+      ai && !s.locked ? {label: t("sets.change_ai"), icon: "ai", act: "change-ai", onclick: () => openChange(s.stem)} : null,
+      {label: t("btn.export"), icon: "download", act: "export", href: `/api/export?stem=${encodeURIComponent(s.stem)}`},
+      {label: t("btn.duplicate"), icon: "duplicate", act: "duplicate", onclick: () => duplicate(s.stem)},
+      editing ? null : {label: t("sets.rename_file"), icon: "rename", act: "rename-file", disabled: s.locked, onclick: () => {
+        F.edit = {kind: "set", key: s.stem, value: s.name};
+        draw();
+      }},
+      "-",
+      {label: t("btn.delete"), icon: "trash", act: "delete", danger: true, disabled: s.locked,
+       onclick: () => confirmInline(confirmSlot, t("sets.delete_q", {title: s.title, bin: bin()}), () => remove(s.stem))},
+    ], {small: true}));
+  const meta = [countText(s), lang, t(s.audience === "named" ? "audience.named" : "audience.anonymous"),
+                s.modified ? formatDate(s.modified) : null].filter(Boolean).join(" · ");
+  const ticked = F.ticked.has("set:" + s.stem);
+  return el("li", {class: `item list-row set-row${ticked ? " selected" : ""}`, "data-stem": s.stem},
     // a set in use in class has no check box
     el("span", {class: "tick"}, s.locked ? null : tickBox("set:" + s.stem, s.title, false)),
-    el("div", {class: "item-main"},
-      el("strong", {}, s.title),
-      s.locked ? el("span", {class: "tag"}, t("sets.in_class")) : null,
+    el("span", {class: "row-icon"}, icon("file", 20)),
+    el("div", {class: "item-main row-main"},
+      el("div", {class: "row-line"}, el("strong", {class: "row-title"}, s.title),
+        s.locked ? badge(t("sets.in_class"), "ok", {class: "tag"}) : null),
       editing ? nameForm("set-rename-name", t("sets.rename_file"), async (name) => {
         const r = await post("/api/sets/rename", {stem: s.stem, name});
         if (!r.ok) return failedAction(r);
         F.edit = null;
         say(note("sets.renamed", {name}), "ok");
         await after();
-      }) : el("div", {class: "hint mono", "data-key": "file-name"}, s.name),
-      el("div", {class: "hint"}, [countText(s), lang,
-                                  t(s.audience === "named" ? "audience.named" : "audience.anonymous"),
-                                  s.modified ? formatDate(s.modified) : null].filter(Boolean).join(" · ")),
-      s.problem ? el("div", {class: "problem", "data-key": "problem"}, s.problem) : null),
-    actions);
+      }) : null,
+      el("div", {class: "row-meta"}, meta,
+         // the file name only when it says something the title does not
+         !editing && s.name !== s.title ? [" · ", el("span", {class: "file-name", "data-key": "file-name",
+                                                             title: t("sets.file_name")}, s.name + ".yaml")] : null),
+      s.problem ? el("div", {class: "problem", "data-key": "problem"}, icon("alert", 14), s.problem) : null),
+    actions,
+    confirmSlot);
+}
+
+// The New set or Import form under the page header (one at a time).
+function openForm(which) {
+  F.form = F.form === which ? null : which;
+  drawForms();
+  const focus = F.form === "new" ? "new-set-title" : F.form === "import" ? "import-file" : null;
+  if (focus) document.getElementById(focus)?.focus();
+  else document.getElementById(which === "new" ? "sets-new-open" : "sets-import-open")?.focus();
+}
+
+function drawForms() {
+  const box = document.getElementById("sets-forms");
+  if (!box) return;
+  clear(box);
+  for (const [id, which] of [["sets-new-open", "new"], ["sets-import-open", "import"]]) {
+    document.getElementById(id)?.setAttribute("aria-expanded", String(F.form === which));
+  }
+  if (!F.form) return;
+  const close = btn(t("btn.close"), {icon: "x", iconOnly: true, class: "ghost small", onclick: () => openForm(F.form)});
+  const form = F.form === "new" ? newSetForm() : importForm();
+  const node = panel({class: "sets-form", id: F.form === "new" ? "sets-new-panel" : "sets-import-panel"},
+    el("div", {class: "panel-head"},
+      el("h3", {}, F.form === "new" ? t("sets.new_title") : t("sets.import_title")), close),
+    form);
+  node.addEventListener("keydown", (e) => { if (e.key === "Escape") openForm(F.form); });
+  put(box, node);
 }
 
 function newSetForm() {
@@ -430,16 +481,20 @@ function newSetForm() {
   let lang = S.lang === "zh-TW" ? "zh-TW" : "en";
   const langMenu = select(LANGS.map((l) => [l, t("lang." + l)]), lang, (v) => { lang = v; }, {id: "new-set-language"});
   const slot = el("div");
-  const form = el("form", {class: "row", onsubmit: async (e) => {
+  const create = el("button", {class: "primary", type: "submit", id: "new-set-create"}, t("sets.create"));
+  const form = el("form", {class: "new-set-row", onsubmit: async (e) => {
     e.preventDefault();
+    create.classList.add("busy");
     const r = await post("/api/sets/create", {title: title.value.trim(), language: lang, folder: S.folder || ""});
+    create.classList.remove("busy");
     if (!r.ok) return message(slot, errorText(r.data), "error");
+    F.form = null;
     await S.refresh();
     openEditor(r.data.stem);
   }},
-    field(t("sets.new_name"), title), field(t("set.language"), langMenu),
-    el("button", {class: "primary", type: "submit", id: "new-set-create"}, t("sets.create")));
-  return el("div", {}, form, el("p", {class: "hint"}, t("sets.new_hint")), slot);
+    field(t("sets.new_name"), title), field(t("set.language"), langMenu), create);
+  return el("div", {class: "stack"}, form, el("p", {class: "hint"}, t("sets.new_hint"),
+    S.folder ? [" ", t("sets.goes_into", {folder: S.folder.split("/").join(" › ")})] : null), slot);
 }
 
 function importForm() {
@@ -453,11 +508,13 @@ function importForm() {
     input.value = "";
     clear(slot);
     if (!r.ok) return failedAction(r);
+    F.form = null;
+    drawForms();
     await after();
     say(note("sets.imported", {title: setTitle(r.data.stem)}), "ok",
         {extra: r.data.had_comments ? note("sets.comments_note") : null, check: r.data.check});
   });
-  return el("div", {}, field(t("sets.import_label"), input), el("p", {class: "hint"}, t("sets.import_hint")), slot);
+  return el("div", {class: "stack"}, field(t("sets.import_label"), input, t("sets.import_hint")), slot);
 }
 
 async function duplicate(stem) {
@@ -534,11 +591,11 @@ function drawChange(main, st, info) {
   clear(main);
   const title = setTitle(C.stem);
   put(main,
-    el("div", {class: "toolbar"},
-      el("button", {id: "change-back", onclick: closeChange}, t("editor.back")),
-      el("h2", {class: "grow"}, t("change.title", {title}))),
+    el("div", {class: "subpage-head"},
+      btn(t("editor.back"), {class: "ghost small", icon: "chevron-left", id: "change-back", onclick: closeChange}),
+      el("h2", {}, t("change.title", {title}))),
     el("div", {id: "change-message"}),
-    put(el("section", {class: "card", id: "change-card"}), changeBody(st, info)));
+    put(el("section", {class: "panel", id: "change-card"}), changeBody(st, info)));
   ui.say(C.msg?.text, C.msg?.kind);
   window.scrollTo(0, scroll);
 }
@@ -577,6 +634,6 @@ function changeForm() {
     field(t("change.prompt"), prompt, t("change.prompt_hint")),
     attachPart(C.files, ui.redraw),
     el("div", {class: "row"},
-      el("button", {class: "primary", type: "submit", id: "change-send", disabled: C.sending},
-         C.sending ? t("ai.sending") : t("ai.send"))));
+      el("button", {class: `primary big${C.sending ? " busy-text" : ""}`, type: "submit", id: "change-send", disabled: C.sending},
+         icon("ai"), C.sending ? t("ai.sending") : t("ai.send"))));
 }

@@ -265,6 +265,24 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
         page.click(f'nav.tabs button[data-area="{name}"]')
         expect(page.locator("#area")).to_have_attribute("data-area", name)
 
+    def act(row, name: str) -> None:
+        """Click a row action; the ones that live in the row's ⋯ menu need the menu opened first."""
+        target = row.locator(f'[data-act="{name}"]')
+        if not target.is_visible():
+            row.locator('[data-act="more"]').click()
+        target.click()
+
+    def import_file(path) -> None:
+        if not page.locator("#import-file").count():
+            page.click("#sets-import-open")
+        page.set_input_files("#import-file", str(path))
+
+    def new_set(title: str) -> None:
+        if not page.locator("#new-set-title").is_visible():
+            page.click("#sets-new-open")
+        page.fill("#new-set-title", title)
+        page.click("#new-set-create")
+
     # -- welcome card ---------------------------------------------------------------------------------------
     page.goto(base + "/")
     expect(page.locator("#welcome .welcome")).to_be_visible()
@@ -306,8 +324,8 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     steps.ok("language menu: back to English")
 
     # -- create a set and add a choice question with a picture -------------------------------------------------
-    page.fill("#new-set-title", "Week 1 review")
-    page.click("#new-set-create")
+    area("sets")
+    new_set("Week 1 review")
     expect(page.locator("#editor-save")).to_be_visible()
     stem = "Week 1 review"  # a set the console makes is named after its title
     assert store.yaml_path(stem).is_file()
@@ -633,7 +651,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
 
     page.click("#editor-back")
     row = page.locator(f'.set-row[data-stem="{hand_stem}"]')
-    row.locator('[data-act="delete"]').click()
+    act(row, "delete")
     expect(row.locator(".confirm")).to_contain_text("to the Trash? You can put it back from there.")
     row.locator(".confirm button.danger").click()
     expect(page.locator(f'.set-row[data-stem="{hand_stem}"]')).to_have_count(0)
@@ -644,7 +662,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     # -- export and import -------------------------------------------------------------------------------
     row = page.locator(f'.set-row[data-stem="{stem}"]')
     with page.expect_download() as info:
-        row.locator('[data-act="export"]').click()
+        act(row, "export")
     exported = scratch / info.value.suggested_filename
     info.value.save_as(exported)
     assert exported.suffix == ".zip", exported
@@ -656,7 +674,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
 
     hand = scratch / "hand-made.yaml"
     hand.write_text(COMMENTED, encoding="utf-8")
-    page.set_input_files("#import-file", str(hand))
+    import_file(hand)
     expect(page.locator("#sets-message")).to_contain_text('Imported "Hand made"')
     expect(page.locator("#sets-message")).to_contain_text("not kept once you edit")
     lang("zh-TW")
@@ -665,7 +683,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     lang("en")
     expect(page.locator("#sets-message")).to_contain_text('Imported "Hand made"')
     steps.ok("the import notice follows the language menu")
-    page.set_input_files("#import-file", str(exported))
+    import_file(exported)
     expect(page.locator("#sets-message")).to_contain_text('Imported "Week 1 review"')
     expect(page.locator("#sets-list .set-row")).to_have_count(3)
     steps.ok("import a hand-written file (comments note shown) and the exported zip")
@@ -721,7 +739,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(row.locator('[data-act="change-ai"]')).to_have_text("Change with AI")
     expect(page.locator('[data-act="change-ai"]')).to_have_count(4)
     steps.ok("Question sets: each row has Change with AI right after Edit while an AI is ready")
-    row.locator('[data-act="change-ai"]').click()
+    act(row, "change-ai")
     expect(page.locator("#change-card")).to_be_visible()
     expect(page.locator("#area h2").first).to_have_text('Change "Plants review" with AI')
     expect(page.locator("#change-card [data-key=attachments]")).to_be_visible()
@@ -795,8 +813,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     folder_row.locator('[data-act="open"]').click()
     expect(page.locator("#sets-path")).to_contain_text("全部題組 › 生物")
     expect(page.locator("#sets-empty")).to_be_visible()
-    page.fill("#new-set-title", "細胞")
-    page.click("#new-set-create")
+    new_set("細胞")
     expect(page.locator("#editor-save")).to_be_visible()
     assert store.yaml_path("生物/細胞").is_file()
     page.click("#editor-back")
@@ -829,7 +846,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.locator('#sets-path button[data-path=""]').click()
     expect(page.locator("#sets-path")).to_have_text("全部題組")
     row = page.locator('.folder-row[data-folder="生物"]')
-    row.locator('[data-act="rename"]').click()
+    act(row, "rename")
     row.locator('[data-key="new-name"]').fill("生物科")
     row.locator('[data-act="name-save"]').click()
     expect(page.locator('.folder-row[data-folder="生物科"]')).to_be_visible()
@@ -839,7 +856,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     inside = store.create("In the folder", "en", "生物科")
     row = page.locator('.folder-row[data-folder="生物科"]')
     expect(row).to_contain_text("1 個題組", timeout=20000)
-    row.locator('[data-act="delete"]').click()
+    act(row, "delete")
     expect(row.locator(".confirm")).to_contain_text("要把「生物科」和裡面的 1 個題組移到")
     steps.shot_of(row, "sets-folder-delete-zh-TW")
     trashed.clear()
@@ -850,14 +867,14 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     steps.ok("delete a folder with one set in it: asks with the count, then the folder goes to the (fake) trash")
 
     row = page.locator('.set-row[data-stem="細胞"]')
-    row.locator('[data-act="rename-file"]').click()
+    act(row, "rename-file")
     row.locator('[data-key="new-name"]').fill("細胞 第一週")
     row.locator('[data-act="name-save"]').click()
     expect(page.locator('.set-row[data-stem="細胞 第一週"]')).to_be_visible()
     expect(page.locator('.set-row[data-stem="細胞 第一週"] [data-key="file-name"]')).to_have_text("細胞 第一週")
     assert store.yaml_path("細胞 第一週").is_file() and not (data / "sets" / "細胞.yaml").exists()
     row = page.locator('.set-row[data-stem="細胞 第一週"]')
-    row.locator('[data-act="rename-file"]').click()
+    act(row, "rename-file")
     row.locator('[data-key="new-name"]').fill("a/b")
     row.locator('[data-act="name-save"]').click()
     expect(page.locator("#sets-message")).to_contain_text("無法使用這個名稱。")
@@ -1464,6 +1481,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
         steps.shot(page, "welcome-samples-en")
         page.click("#welcome-add")
         expect(page.locator("#welcome .welcome")).to_have_count(0)
+        area("sets")
         expect(page.locator("#page-message")).to_contain_text(f"Added {len(wanted)} sample sets.")
         for title in wanted:
             expect(page.locator("#sets-list")).to_contain_text(title)

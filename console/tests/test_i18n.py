@@ -92,7 +92,10 @@ def test_server_sets_no_cookies(tmp_path):
 def test_page_loads_its_parts(tmp_path):
     c = TestClient(app_module.create_app(tmp_path, detect=_no_ai), base_url="http://127.0.0.1:8300")
     html = c.get("/").text
-    assert '<link rel="stylesheet" href="/core/tokens.css">' in html
+    for sheet in ("/css/tokens.css", "/css/components.css", "/console.css", "/css/class.css", "/css/editor.css",
+                  "/css/settings.css"):
+        assert f'<link rel="stylesheet" href="{sheet}">' in html
+        assert c.get(sheet).status_code == 200, sheet
     assert "console.css" in html and 'type="module"' in html and "console.js" in html
     assert "http://" not in html and "https://" not in html  # no CDNs
     for path in page_scripts():

@@ -55,7 +55,7 @@ Muse; never edit those files here.
       exported set was not the imported file; fixed. Tests that assumed macOS paths or exec bits now pass
       or are skipped on Windows. `test_check_select_all_and_info_pages` and the engine message table test
       still fail (console follow-up below).
-- [ ] Core tests on Windows: `uv run pytest` in the core has 11 failures on Windows (run through the
+- [x] Core tests on Windows: `uv run pytest` in the core has 11 failures on Windows (run through the
       console's `test_separation.py::test_core_works_without_console`): 8 in `tests/test_tunnel.py` (the fake
       cloudflared cannot start: `WinError 193`, and timeouts), 2 in `tests/test_pictures.py`, 1 in
       `tests/test_theme.py::test_logo_checks`. Not looked into yet; probably test-only (shell scripts and
@@ -65,6 +65,16 @@ Muse; never edit those files here.
       `pathlib`), not the core's behavior; if a failure is a real core bug on Windows, write it here instead
       of changing the core. The tests must still pass on macOS. Commit; do not push. Mark this item done
       with the commit.
+      **Done 2026-12-17 (12748bb core tests, bca2519 console test).** All test-only: `test_tunnel.py` now
+      uses a Python fake cloudflared started with `sys.executable` (an autouse fixture routes `.py` programs
+      through it); theme and storage tests wrote Windows paths into YAML/JSON without escaping. The merge of
+      results-tab/codex-ai added 7 more Windows failures, also fixed: 6 in `test_codex.py` (tests that pretend
+      to be Linux need `os.killpg`/`signal.SIGKILL`, which Windows lacks) and 1 in `test_storage.py`; and
+      `console/tests/test_aidetect.py::test_codex_candidates_and_find`. On Windows: core 841 passed,
+      8 skipped; console 414 passed (+ the 2 fixed), 24 skipped. Not run on macOS yet. No core bug found. One
+      behavior to decide: `pictures.py` names a picture in messages with the system's path form, so Windows
+      shows `figures\x\bad.png` although the question file says `figures/x/bad.png`; the test now expects the
+      system's form. If messages should show the path as written, that is a core change.
 - [ ] Core: two simple-ars on the same run folder (`--resume` the same run twice): the second says the run is
       already open; and `simple-ars-report` on a running run says it is still going.
 - [ ] Console file dialog without PowerShell (`windialog.py`, 2026-12-17): in Settings → My Cloudflare named

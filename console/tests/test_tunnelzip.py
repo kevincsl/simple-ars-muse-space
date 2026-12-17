@@ -96,3 +96,17 @@ def test_password_protected_or_unsupported_zip(tmp_path, monkeypatch):
     monkeypatch.setattr(zipfile.ZipFile, "read", nope)
     with pytest.raises(TunnelZipError, match="password-protected or packed"):
         read_zip(p)
+
+
+@pytest.mark.parametrize("files, reason", [
+    ({"a.yml": YML}, "shape"),
+    ({"a.yml": YML, f"{ID}.json": b"not json"}, "json_bad"),
+    ({"a.yml": YML.replace(ID.encode(), OTHER.encode()), f"{ID}.json": JSON}, "id_mismatch"),
+    ({"a.yml": b"tunnel: x\n", f"{ID}.json": JSON}, "config"),
+])
+def test_refusals_carry_a_reason_the_page_can_translate(tmp_path, files, reason):
+    with pytest.raises(TunnelZipError) as e:
+        read_zip(make_zip(tmp_path, files))
+    assert e.value.reason == reason
+    assert all(isinstance(v, str) for v in e.value.vars.values())
+    assert "s3cret" not in str(e.value.vars)

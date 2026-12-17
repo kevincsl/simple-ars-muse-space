@@ -1232,3 +1232,23 @@ def test_delete_set_never_deletes_for_good_when_the_trash_fails(client, monkeypa
     assert r.status_code == 500 and r.json()["error"] == "trash_failed" and "no trash here" in r.json()["detail"]
     assert any(s["stem"] == stem for s in client.get("/api/state").json()["sets"])
     assert client.get("/api/state").json()["trash"] in ("mac", "windows", "other")
+
+
+def test_refused_zip_answer_has_its_reason(tmp_path, data, monkeypatch):
+    bad = make_zip(tmp_path, {f"{HOST}.yml": YML}, "bad.zip")
+    c, dest = import_client(tmp_path, data, monkeypatch, bad)
+    r = post(c, IMPORT)
+    assert r.status_code == 400
+    j = r.json()
+    assert j["error"] == "bad_tunnel_zip" and j["reason"] == "shape" and j["vars"] == {}
+
+
+def test_leaving_named_tunnel_drops_the_waiting_replace(tmp_path, data, monkeypatch):
+    c, dest, newzip, new = _different(tmp_path, data, monkeypatch)
+    import shutil
+    shutil.copy(newzip, tmp_path / "tunnel.zip")
+    tok = post(c, IMPORT).json()["token"]
+    post(c, "/api/settings", {"tunnel": "quick"})
+    r = post(c, IMPORT + "/replace", {"token": tok, "replace": True})
+    assert r.status_code == 409 and r.json()["error"] == "nothing_to_replace"
+    assert (dest / f"{HOST}.yml").read_bytes() == YML

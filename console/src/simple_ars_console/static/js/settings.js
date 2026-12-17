@@ -110,6 +110,11 @@ function drawTunnel(box, st) {
       G.tunnel = draft;
       url.disabled = port.disabled = value !== "public_url";
       choose.disabled = importBtn.disabled = value !== "named";
+      // A Replace question belongs to the named tunnel; another choice drops it (the server forgets it on save).
+      if (value !== "named" && G.replace) {
+        G.replace = null;
+        document.getElementById("tunnel-import-replace")?.remove();
+      }
     });
     return el("label", {class: "radio"}, input, el("span", {}, el("strong", {}, label), el("span", {class: "hint"}, hint)));
   };

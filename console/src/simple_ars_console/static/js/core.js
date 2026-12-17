@@ -109,6 +109,9 @@ export const post = (path, body) => api("POST", path, body);
 export function errorText(data) {
   const code = (data && data.error) || "internal";
   const main = code === "offline" ? t("msg.offline") : t("error." + code);
+  // An answer with a reason the page knows is said in the page's language instead of the English detail.
+  const reasonKey = data && data.reason ? `error.${code}.${data.reason}` : "";
+  if (reasonKey && reasonKey in S.en) return main + (S.lang === "zh-TW" ? "" : " ") + t(reasonKey, data.vars || {});
   const detail = data && data.detail ? String(data.detail) : "";
   return detail && detail !== main ? `${main} (${detail})` : main;
 }

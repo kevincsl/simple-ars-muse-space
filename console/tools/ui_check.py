@@ -992,11 +992,27 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     assert (cf / "room7.example.site.yml").read_text() == yml + "# changed\n"
     DIALOG["zip"] = bad_zip
     page.click("#tunnel-config-import")
-    expect(page.locator("#tunnel-message")).to_contain_text("This zip is not a tunnel file.")
+    expect(page.locator("#tunnel-message")).to_contain_text(
+        "This zip is not a tunnel file. The zip must hold exactly one .yml and one .json file")
+    lang("zh-TW")
+    area("settings")
+    page.click("#tunnel-config-import")
+    expect(page.locator("#tunnel-message")).to_contain_text("這個 zip 不是 tunnel 檔案。zip 裡必須剛好有一個 .yml 檔")
+    lang("en")
+    area("settings")
+    # A waiting Replace question goes away when another way to join is chosen.
+    DIALOG["zip"] = good_zip
+    (cf / "room7.example.site.yml").write_text(yml + "# changed by hand\n")
+    page.click("#tunnel-config-import")
+    expect(page.locator("#tunnel-import-replace")).to_be_visible()
+    page.check('input[name="tunnel"][value="quick"]')
+    expect(page.locator("#tunnel-import-replace")).to_have_count(0)
+    page.check('input[name="tunnel"][value="named"]')
+    (cf / "room7.example.site.yml").write_text(yml + "# changed\n")
     DIALOG["zip"] = None  # Cancel keeps everything
     page.click("#tunnel-config-import")
     expect(page.locator("#tunnel-config-path")).to_have_text(str(cf / "room7.example.site.yml"))
-    steps.ok("settings: import a tunnel zip: good, changed (Cancel keeps, Replace writes), bad zip message, zh-TW question")
+    steps.ok("settings: import a tunnel zip: good, changed (Cancel keeps, Replace writes), bad zip message in both languages, zh-TW question, Replace question dropped when leaving the named tunnel")
     page.check('input[data-tunnel="public_url"]')
     page.fill("#public-url", "https://ars.example.org")
     page.fill("#public-port", "80")

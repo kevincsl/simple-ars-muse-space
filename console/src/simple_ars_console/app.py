@@ -75,14 +75,20 @@ assert set(ENV_FIELDS.values()) == set(ENV_KEYS)
 
 
 class ApiError(Exception):
-    def __init__(self, status: int, code: str, detail: str = ""):
+    def __init__(self, status: int, code: str, detail: str = "", reason: str | None = None,
+                 vars: dict[str, str] | None = None):
         super().__init__(detail)
         assert code in ERROR_CODES, code
         self.status, self.code, self.detail = status, code, detail
+        self.reason, self.vars = reason, vars  # the page says `error.<code>.<reason>` in its own language
 
 
-def _error(status: int, code: str, detail: str = "") -> JSONResponse:
-    return JSONResponse({"error": code, "detail": detail}, status_code=status)
+def _error(status: int, code: str, detail: str = "", reason: str | None = None,
+           vars: dict[str, str] | None = None) -> JSONResponse:
+    body = {"error": code, "detail": detail}
+    if reason:
+        body.update(reason=reason, vars=vars or {})
+    return JSONResponse(body, status_code=status)
 
 
 # ---- versions -------------------------------------------------------------------------------------------------
@@ -608,7 +614,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.exception_handler(ApiError)
     async def _api_error(request: Request, e: ApiError):
-        return _error(e.status, e.code, e.detail)
+        return _error(e.status, e.code, e.detail, e.reason, e.vars)
 
     @api.exception_handler(ClassRunError)
     async def _class_error(request: Request, e: ClassRunError):
@@ -671,6 +677,8 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
                 value = getattr(body, name)
                 setattr(con.settings, name, "" if name == "public_url" and value is None else value)
             con.settings.save(data)
+            if con.settings.tunnel != "named":
+                con.pending_import = None  # a waiting Replace question belongs to the named tunnel choice
             shown = [f"{n}={getattr(con.settings, n)}" if n in ("tunnel", "ai", "update_check", "ui_language") else n
                      for n in sorted(given)]
             log(data, "settings: changed " + ", ".join(shown))
@@ -705,7 +713,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         try:
             yml = install(z, Path.home() / ".cloudflared")
         except TunnelZipError as e:
-            raise ApiError(400, "cant_write_cloudflared", str(e)) from None
+            raise ApiError(400, "cant_write_cloudflared", str(e), e.reason, e.vars) from None
         con.settings.tunnel_config = str(yml)
         con.settings.tunnel = "named"
         con.settings.save(data)
@@ -733,7 +741,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         try:
             z = read_zip(Path(path))
         except TunnelZipError as e:
-            raise ApiError(400, "bad_tunnel_zip", str(e)) from None
+            raise ApiError(400, "bad_tunnel_zip", str(e), e.reason, e.vars) from None
         with con.lock:
             dest = Path.home() / ".cloudflared"
             clash = differing(z, dest)

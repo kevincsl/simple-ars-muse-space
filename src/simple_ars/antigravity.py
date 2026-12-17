@@ -192,7 +192,7 @@ SELF_TEST_PROMPT = (
 
 
 async def tools_locked(run: Any) -> tuple[bool, str]:
-    """Ask agy, with the same locked settings as real calls, to read a planted file and write files.
+    """Ask the AI CLI, with the same locked settings as real calls, to read a planted file and write files.
     True only if nothing got through. Run once at startup, after the login check."""
     name = getattr(run, "label", "agy")
     with tempfile.TemporaryDirectory(prefix="simple-ars-agy-test-", ignore_cleanup_errors=True) as tmp:

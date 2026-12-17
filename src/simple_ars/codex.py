@@ -9,11 +9,16 @@ one event per line; the answer is the last `agent_message` item.
 
 from __future__ import annotations
 
+import asyncio
 import json
+import shutil
+import subprocess
 import sys
+import tempfile
+from pathlib import Path
 from typing import Any
 
-from .grouping import GroupingError
+from .grouping import SCHEMA, TIMEOUT, GroupingError, reap
 
 GROUP_EFFORT = "low"
 SORT_EFFORT = "medium"
@@ -42,6 +47,12 @@ def codex_args(exe: str, schema_path: str | None, model: str | None, effort: str
     return args + ["-"]
 
 
+def _add(into: list, message: Any) -> None:
+    text = str(message or "").strip()
+    if text:
+        into.append(text)
+
+
 def collect_events(stdout: bytes) -> dict:
     """Read `codex exec --json` lines: last agent message, usage, thread id, errors and warnings."""
     got: dict = {"result": None, "usage": None, "thread_id": None, "errors": [], "warnings": []}
@@ -58,17 +69,17 @@ def collect_events(stdout: bytes) -> dict:
         elif kind == "turn.completed":
             got["usage"] = ev.get("usage")
         elif kind == "error":
-            got["errors"].append(str(ev.get("message") or ""))
+            _add(got["errors"], ev.get("message"))
         elif kind == "turn.failed":
             err = ev.get("error")
-            got["errors"].append(str(err.get("message") if isinstance(err, dict) else err or ""))
+            _add(got["errors"], err.get("message") if isinstance(err, dict) else err)
         elif kind == "item.completed" and isinstance(ev.get("item"), dict):
             item = ev["item"]
             if item.get("type") == "agent_message" and isinstance(item.get("text"), str):
                 got["result"] = item["text"]
             elif item.get("type") == "error":
                 key = "warnings" if item.get("severity") == "warning" else "errors"
-                got[key].append(str(item.get("message") or ""))
+                _add(got[key], item.get("message"))
     return got
 
 
@@ -117,3 +128,82 @@ def codex_message(out: bytes, err: bytes) -> str:
     if "model" in low and ("not found" in low or "not supported" in low or "unknown" in low):
         return line + " — pass another one with --ai-model"
     return line
+
+
+class CodexRunner:
+    """Runs one locked-down `codex exec` call at a time from a fresh temp dir (same interface as AgyRunner)."""
+
+    name = "codex"
+    label = "codex exec"
+    login_hint = "run `codex login` in a terminal (a ChatGPT account works, even a free one), then restart."
+
+    def __init__(self, exe: str | None = None, model: str | None = None):
+        self.exe = exe or shutil.which("codex")
+        self.model = model
+        self.sort_model = f"{model or 'default model'}, {SORT_EFFORT} effort"  # tells the sort call apart: more effort
+        self.proc: asyncio.subprocess.Process | None = None
+        self.last: dict = {}
+
+    async def __call__(self, prompt: str, schema: dict | None = SCHEMA, timeout: float = TIMEOUT,
+                       cwd: str | None = None, model: str | None = None) -> bytes:
+        if not self.exe:
+            self.last = {"command": ["codex", "exec", "…"]}
+            raise GroupingError("codex CLI not found — install it: " + install_hint())
+        effort = SORT_EFFORT if model == self.sort_model else GROUP_EFFORT
+        with tempfile.TemporaryDirectory(prefix="simple-ars-codex-", ignore_cleanup_errors=True) as tmp:
+            schema_path = None
+            if schema is not None:
+                schema_path = str(Path(tmp) / "schema.json")
+                Path(schema_path).write_text(json.dumps(schema), encoding="utf-8")
+            args = codex_args(self.exe, schema_path, self.model, effort)
+            self.last = {"command": list(args)}
+            self.proc = await asyncio.create_subprocess_exec(
+                *args, cwd=cwd or tmp,
+                stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            )
+            try:
+                out, err = await asyncio.wait_for(self.proc.communicate(prompt.encode("utf-8")), timeout)
+            except (asyncio.TimeoutError, asyncio.CancelledError):
+                self.kill()
+                self.last["killed"] = True
+                await reap(self.proc)
+                raise
+            finally:
+                proc, self.proc = self.proc, None
+        normalized = json.dumps(collect_events(out), ensure_ascii=False)
+        self.last.update(returncode=proc.returncode, stdout=normalized, stderr=err.decode(errors="replace"))
+        if proc.returncode != 0:
+            raise GroupingError(f"codex exited with {proc.returncode}: {codex_message(normalized.encode(), err)}")
+        return normalized.encode("utf-8")
+
+    def parse(self, stdout: bytes) -> Any:
+        return parse_codex_output(stdout)
+
+    def check_output(self, stdout: bytes) -> tuple[bool, str]:
+        """Startup check: did the 'Reply OK' call give an answer without errors?"""
+        data = json.loads(stdout.decode(errors="replace"))
+        errors = data.get("errors") or []
+        if isinstance(data.get("result"), str) and data["result"] and not errors:
+            return True, ""
+        return False, str(errors[0]) if errors else "no answer"
+
+    def message(self, out: bytes, err: bytes) -> str:
+        return codex_message(out, err)
+
+    def usage(self, cli_json: dict | None) -> dict:
+        return {"usage": (cli_json or {}).get("usage")}
+
+    def kill(self) -> None:
+        p = self.proc
+        if not p or p.returncode is not None:
+            return
+        if sys.platform == "win32":  # the CLI starts helper processes; stop the whole tree
+            try:
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+            except OSError:
+                pass
+            return
+        try:
+            p.kill()
+        except ProcessLookupError:
+            pass

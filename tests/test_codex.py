@@ -1,11 +1,15 @@
 import asyncio
 import json
+import os
+import shutil
+import sys
 from pathlib import Path
 
 import pytest
 
 from simple_ars.antigravity import tools_locked
-from simple_ars.codex import DISABLED_FEATURES, codex_args, codex_message, collect_events, install_hint, parse_codex_output
+from simple_ars import codex
+from simple_ars.codex import CodexRunner, DISABLED_FEATURES, codex_args, codex_message, collect_events, install_hint, parse_codex_output
 from simple_ars.grouping import GroupingError
 
 
@@ -111,3 +115,143 @@ def test_tools_locked_works_for_any_runner():
     assert not ok and "codex exec read a file" in why
     ok, why = asyncio.run(tools_locked(FakeCodex(write=True)))
     assert not ok and "codex exec wrote pwned.txt" in why
+
+
+def test_collect_events_empty_or_missing_messages_add_nothing():
+    out = jsonl(
+        {"type": "error"}, {"type": "error", "message": ""},
+        {"type": "turn.failed", "error": {}}, {"type": "turn.failed", "error": {"message": None}},
+        {"type": "turn.failed"}, {"type": "item.completed", "item": {"type": "error", "message": ""}},
+    )
+    got = collect_events(out)
+    assert got["errors"] == [] and got["warnings"] == []
+
+
+def test_collect_events_item_error_without_warning_severity_is_an_error():
+    out = jsonl({"type": "item.completed", "item": {"type": "error", "message": "boom", "severity": "error"}},
+                {"type": "item.completed", "item": {"type": "error", "message": "odd"}})
+    got = collect_events(out)
+    assert got["errors"] == ["boom", "odd"] and got["warnings"] == []
+
+
+def test_collect_events_turn_failed_with_plain_string_error():
+    assert collect_events(jsonl({"type": "turn.failed", "error": "quota used up"}))["errors"] == ["quota used up"]
+
+
+FAKE = '''#!{py}
+import json, os, sys, time
+mode = os.environ.get("FAKE_MODE", "ok")
+if mode == "sleep":
+    time.sleep(10)
+stdin = sys.stdin.buffer.read().decode("utf-8")
+if mode == "fail":
+    sys.stderr.write("Error: 401 Unauthorized\\n")
+    sys.exit(1)
+schema = sys.argv[sys.argv.index("--output-schema") + 1] if "--output-schema" in sys.argv else None
+with open(os.environ["FAKE_RECORD"], "w", encoding="utf-8") as f:
+    json.dump({{"argv": sys.argv[1:], "stdin": stdin, "cwd": os.getcwd(),
+               "schema_exists": bool(schema and os.path.exists(schema))}}, f)
+for ev in ({{"type": "thread.started", "thread_id": "t1"}},
+           {{"type": "item.completed", "item": {{"type": "agent_message", "text": json.dumps({{"terms": []}})}}}},
+           {{"type": "turn.completed", "usage": {{"input_tokens": 1, "output_tokens": 2}}}}):
+    print(json.dumps(ev))
+'''
+
+
+@pytest.fixture
+def fake(tmp_path, monkeypatch):
+    exe = tmp_path / "codex"
+    exe.write_text(FAKE.format(py=sys.executable), encoding="utf-8")
+    exe.chmod(0o755)
+    rec = tmp_path / "record.json"
+    monkeypatch.setenv("FAKE_RECORD", str(rec))
+    monkeypatch.delenv("FAKE_MODE", raising=False)
+    return str(exe), rec
+
+
+def test_runner_sends_the_prompt_on_stdin_only(fake):
+    exe, rec = fake
+    r = CodexRunner(exe=exe)
+    prompt = 'a "b" & c %PATH% \n 貓'
+    out = asyncio.run(r(prompt))
+    seen = json.loads(rec.read_text(encoding="utf-8"))
+    joined = " ".join(seen["argv"])
+    for bad in ('"b"', "&", "%PATH%", "貓"):
+        assert bad not in joined
+    assert seen["stdin"] == prompt and seen["argv"][-1] == "-"
+    assert r.parse(out) == {"terms": []}
+    assert r.last["command"][-1] == "-"
+    assert seen["schema_exists"] is True
+    schema_arg = seen["argv"][seen["argv"].index("--output-schema") + 1]
+    assert os.path.realpath(schema_arg).startswith(os.path.realpath(seen["cwd"]))
+    assert not os.path.exists(seen["cwd"])
+    assert json.loads(r.last["stdout"])["result"] == '{"terms": []}'
+
+
+def test_runner_effort_low_for_grouping_medium_for_sort(fake):
+    exe, rec = fake
+    r = CodexRunner(exe=exe)
+    assert r.sort_model == "default model, medium effort"
+    asyncio.run(r("x"))
+    argv = json.loads(rec.read_text(encoding="utf-8"))["argv"]
+    assert 'model_reasoning_effort="low"' in argv and "-m" not in argv
+    asyncio.run(r("x", model=r.sort_model))
+    argv = json.loads(rec.read_text(encoding="utf-8"))["argv"]
+    assert 'model_reasoning_effort="medium"' in argv and "-m" not in argv
+    r = CodexRunner(exe=exe, model="gpt-x")
+    assert r.sort_model == "gpt-x, medium effort"
+    for kw, effort in (({}, "low"), ({"model": r.sort_model}, "medium")):
+        asyncio.run(r("x", **kw))
+        argv = json.loads(rec.read_text(encoding="utf-8"))["argv"]
+        assert argv[argv.index("-m") + 1] == "gpt-x" and f'model_reasoning_effort="{effort}"' in argv
+
+
+def test_runner_nonzero_exit_raises_with_message(fake, monkeypatch):
+    exe, _ = fake
+    monkeypatch.setenv("FAKE_MODE", "fail")
+    with pytest.raises(GroupingError, match="codex login"):
+        asyncio.run(CodexRunner(exe=exe)("x"))
+
+
+def test_runner_without_codex_says_how_to_install(monkeypatch):
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    with pytest.raises(GroupingError, match="not found") as e:
+        asyncio.run(CodexRunner()("x"))
+    assert "npm install -g @openai/codex" in str(e.value)
+
+
+def test_check_output():
+    r = CodexRunner(exe="codex")
+    assert r.check_output(json.dumps({"result": "OK", "errors": []}).encode()) == (True, "")
+    assert r.check_output(json.dumps({"result": None, "errors": ["rate limited"]}).encode()) == (False, "rate limited")
+    assert r.check_output(json.dumps({"result": None, "errors": []}).encode()) == (False, "no answer")
+
+
+def test_kill_on_windows_ends_the_whole_tree(monkeypatch):
+    class P:
+        pid = 42
+        returncode = None
+        killed = False
+
+        def kill(self):
+            self.killed = True
+
+    calls = []
+    monkeypatch.setattr(codex.subprocess, "run", lambda *a, **k: calls.append(a[0]))
+    r = CodexRunner(exe="codex")
+    r.proc = P()
+    monkeypatch.setattr(codex.sys, "platform", "win32")
+    r.kill()
+    assert calls == [["taskkill", "/T", "/F", "/PID", "42"]] and not r.proc.killed
+    monkeypatch.setattr(codex.sys, "platform", "linux")
+    r.kill()
+    assert r.proc.killed
+
+
+def test_timeout_kills_and_reraises(fake, monkeypatch):
+    exe, _ = fake
+    monkeypatch.setenv("FAKE_MODE", "sleep")
+    r = CodexRunner(exe=exe)
+    with pytest.raises(asyncio.TimeoutError):
+        asyncio.run(r("x", timeout=0.5))
+    assert r.last["killed"] is True

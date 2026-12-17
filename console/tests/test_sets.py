@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from simple_ars_console import setpaths
 from simple_ars_console.sets import SetChanged, SetLocked, SetStore, has_comments
 
 REPO = Path(__file__).resolve().parents[2]
@@ -461,3 +462,15 @@ def test_old_backups_skip_folders(store):
         store.save(stem, store.get(stem))
     assert (folder / "00000000-odd.yaml").is_dir()
     assert len([p for p in folder.glob("*.yaml") if p.is_file()]) == 20
+
+
+def test_backup_of_a_set_deep_in_folders(store):
+    """A backup path is about 40 characters longer than the set's own path; on Windows it passes 260 first."""
+    parts = []
+    while len(str(store.sets_dir.joinpath(*parts, "f" * 9))) <= 220:
+        parts.append("f" * 9)
+    sid = store.create("Deep quiz long title", "en", _mk(store, "/".join(parts)))
+    assert len(str(store.yaml_path(sid))) < 250  # the set itself is fine everywhere
+    store.save(sid, store.get(sid))
+    backups = setpaths.long_form(store.root.joinpath("backups", *sid.split("/")))
+    assert len(str(backups)) > 230 and len(list(backups.glob("*.yaml"))) == 1

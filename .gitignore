@@ -190,3 +190,6 @@ questions/figures/*
 
 # Built by tools/pack_skill.py during the Pages deploy
 site/downloads/
+
+# brainstorming mockups and plan workspaces
+.superpowers/

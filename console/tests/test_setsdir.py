@@ -1,7 +1,7 @@
 """The question sets folder: choosing it, moving the sets there, and a chosen folder that went away."""
 import sys
 import time
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import pytest
 from fastapi.testclient import TestClient
@@ -69,10 +69,11 @@ def test_state_shows_the_default_folder(data):
 
 
 def test_settings_keep_sets_dir_and_open_folder(tmp_path):
-    s = Settings(sets_dir="/x/y", open_folder="生物/2026 秋")
+    full = str(tmp_path / "x" / "y")  # a full path on every system ("/x/y" is not one on Windows)
+    s = Settings(sets_dir=full, open_folder="生物/2026 秋")
     s.save(tmp_path)
     got = Settings.load(tmp_path)
-    assert got.sets_dir == "/x/y" and got.open_folder == "生物/2026 秋"
+    assert got.sets_dir == full and got.open_folder == "生物/2026 秋"
     assert Settings.load(tmp_path / "none").sets_dir == ""
 
 
@@ -275,7 +276,8 @@ def test_open_uses_the_system_file_manager(data):
 def test_folder_command():
     p = Path("/a/b c")
     assert setsdir.folder_command(p, "darwin") == ["open", str(p)]
-    assert setsdir.folder_command(p, "win32") == ["explorer", str(p)]
+    win = PureWindowsPath(r"C:\Users\me\Sets,2026")  # unquoted, Explorer would open Documents
+    assert setsdir.folder_command(win, "win32") == r'explorer "C:\Users\me\Sets,2026"'
     assert setsdir.folder_command(p, "linux") == ["xdg-open", str(p)]
 
 

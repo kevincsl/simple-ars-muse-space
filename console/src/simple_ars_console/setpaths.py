@@ -3,11 +3,35 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 from pathlib import Path
 
 RESERVED = frozenset({"figures", "logos"})
 _BAD_CHARS = '/\\:*?"<>|'
 _WINDOWS = {"con", "prn", "aux", "nul"} | {f"com{i}" for i in range(1, 10)} | {f"lpt{i}" for i in range(1, 10)}
+WINDOWS_MAX_PATH = 260
+TOO_LONG = "the path is too long for Windows (over 260 characters); use shorter folder names or fewer folders"
+
+
+def long_form(path: Path, platform: str = sys.platform) -> Path:
+    """On Windows the `\\\\?\\` form of a path, which is not held to 260 characters (long paths are off by default
+    and need an administrator to turn on). Elsewhere the path as given."""
+    if platform != "win32":
+        return path
+    s = os.path.abspath(path)
+    if s.startswith("\\\\?\\"):
+        return Path(s)
+    return Path("\\\\?\\UNC\\" + s[2:] if s.startswith("\\\\") else "\\\\?\\" + s)
+
+
+def os_problem(e: OSError, platform: str = sys.platform) -> str:
+    """An OS error as a reason for the page: on Windows a path past 260 characters says so instead of the
+    raw "[WinError 3] The system cannot find the path specified"."""
+    # 3: path not found, 206: name too long; a folder's limit is 248 (260 less room for an 8.3 file name)
+    if platform == "win32" and getattr(e, "winerror", None) in (3, 206) and any(
+            isinstance(f, str) and len(f) >= WINDOWS_MAX_PATH - 12 for f in (e.filename, e.filename2)):
+        return TOO_LONG
+    return str(e) or type(e).__name__
 
 
 def _has_control(s: str) -> bool:

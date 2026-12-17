@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from simple_ars_console import setpaths
 from simple_ars_console.sets import SetChanged, SetLocked, SetStore, has_comments
 
 REPO = Path(__file__).resolve().parents[2]
@@ -293,6 +294,8 @@ def test_unusable_names_are_listed_with_a_note(store):
     assert set(sets) == {"midterm ", "CON"}
     assert all(s.problem for s in sets.values())
     assert store.get("midterm ")["title"] == "X" and store.get("CON")["title"] == "X"
+    if sys.platform == "win32":
+        return  # Windows drops a trailing space from a folder name, so no such folder can be made there
     _mk(store, "2026 秋 ")
     (store.sets_dir / "2026 秋 " / "q.yaml").write_text("title: Q\nquestions: []\n", encoding="utf-8")
     assert [f.name for f in store.listing("").folders] == ["2026 秋 "]
@@ -483,3 +486,15 @@ def test_title_is_read_once_until_the_file_changes(store, monkeypatch):
     monkeypatch.setattr(Path, "read_bytes", lambda self: (reads.append(self.name), real(self))[1])
     assert store.title("a") == "A" and store.title("a") == "A"
     assert reads == ["a.yaml"]
+
+
+def test_backup_of_a_set_deep_in_folders(store):
+    """A backup path is about 40 characters longer than the set's own path; on Windows it passes 260 first."""
+    parts = []
+    while len(str(store.sets_dir.joinpath(*parts, "f" * 9))) <= 220:
+        parts.append("f" * 9)
+    sid = store.create("Deep quiz long title", "en", _mk(store, "/".join(parts)))
+    assert len(str(store.yaml_path(sid))) < 250  # the set itself is fine everywhere
+    store.save(sid, store.get(sid))
+    backups = setpaths.long_form(store.root.joinpath("backups", *sid.split("/")))
+    assert len(str(backups)) > 230 and len(list(backups.glob("*.yaml"))) == 1

@@ -39,3 +39,18 @@ def test_resolve_refuses_only_unsafe_parts(tmp_path):
     # names the console would not give a new item, but which are safe to read: listed with a note
     for ok in ("x./y", "x /y", "CON", "a/nul.txt", "2026 秋 /midterm "):
         assert sp.resolve(tmp_path, ok) == tmp_path.joinpath(*ok.split("/"))
+
+
+def test_os_problem_names_a_long_windows_path():
+    e = OSError(2, "The system cannot find the path specified", "C:\\" + "a" * 250)
+    e.winerror = 3  # as Windows sets it
+    assert sp.os_problem(e, "win32") == sp.TOO_LONG
+    assert sp.os_problem(e, "darwin") == str(e)
+    short = OSError(2, "The system cannot find the path specified", "C:\\a")
+    short.winerror = 3
+    assert sp.os_problem(short, "win32") == str(short)
+
+
+def test_long_form_only_on_windows():
+    assert sp.long_form(Path("a/b"), "darwin") == Path("a/b")
+    assert sp.long_form(Path("a/b"), "linux") == Path("a/b")

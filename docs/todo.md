@@ -105,17 +105,38 @@ Muse; never edit those files here.
       join option "none": while it ran, Delete gave 409 "This class is still running. Stop it first." and
       left the folder; after Stop, Delete moved it to the Recycle Bin with its original location; the
       Recycle Bin's Restore put it back and `/api/runs` listed it again with its title.)
-- [ ] Console Question sets tab: **Delete** on a set moves its folder to the Recycle Bin; Restore puts it back
+- [x] Console Question sets tab: **Delete** on a set moves its folder to the Recycle Bin; Restore puts it back
       and it shows again in the tab (the class part of this item was checked, see below).
+      (2026-12-17, Windows 11 VM, console 1.4.0 / core 1.9.0 at ec1f621 plus the fixes below, a console with its own data folder driven through its API): deleting a set moved its `.yaml` and each of its pictures to the
+      Recycle Bin with their original folder (`教學\生物 秋季`); restoring them all brought the set back in the
+      tab and it passed the check. A deleted folder is one Recycle Bin item and comes back whole. Note: a set's
+      pictures are separate Recycle Bin items (10 for `sample-pictures`), so restoring only the `.yaml` gives
+      a set without pictures (see Main builder below).
 - [ ] Console question sets folder (console with question set folders, 2026-12-17): in Settings → **Question sets folder**,
       press **Choose folder…**. The folder dialog (`windialog.py`, `SHBrowseForFolderW`) opens in front of
       Edge and Chrome within a few seconds, starts in the current question sets folder, and returns a folder
       with a Chinese name and spaces (for example `D:\教學 資料\題組`): the page shows that path exactly.
       Cancel changes nothing. Text sharp on a scaled (125 %/150 %) screen; no black console window flashes.
+      Partly checked 2026-12-17 (Windows 11 VM at 100 % scale; the button pressed through the console's API
+      with the browser in front, windows measured with Win32 calls): the "Browse For Folder" dialog was the
+      foreground window after 0.86 s over Edge and 0.93 s over Chrome and stayed there; its owner window has a
+      taskbar button titled "Choose the question sets folder"; no console window appeared. It opened at the
+      current folder `…\教學 資料\題組` and OK returned that path exactly; Cancel → `{"chosen": false}` and
+      nothing changed. Still for a person: text sharp at 125 %/150 %, and choosing a folder by clicking in the
+      tree.
 - [ ] Choose a question sets folder on another drive (a USB stick or `D:`), with a few sets (one with a
       picture) and a subfolder in the old folder. Press **Move my sets there**: everything appears in the new
       folder, the sets open and pass the check, and the originals are in the Recycle Bin (not deleted for
       good). **Open folder** opens the new folder in File Explorer.
+      Partly checked 2026-12-17: this VM has no second disk (D: and E: are CD drives). Moving to a folder on
+      the same drive (`…\Sets,2026`) moved 8 items, the old folder was left empty, and the sets passed the
+      check. **Found and fixed (c7f1214):** on a drive without a Recycle Bin (tried with a `subst` drive;
+      USB sticks, network drives and probably Google Drive's `G:` are the same) Delete removed the set for
+      good, silently: send2trash's Windows call deletes when it can't recycle. The console now asks Windows
+      first (`SHQueryRecycleBinW`) and refuses with "this drive has no Recycle Bin…, so nothing was
+      deleted" (in Chinese on a Chinese page, af64aaf); checked live on the `subst` drive for a set and a
+      folder.
+      Still for a person with a USB stick: the move itself, and that Delete there is refused.
 - [ ] The same with a folder inside OneDrive and inside Google Drive for desktop (streaming mode, `G:\My
       Drive\…`): **Move my sets there** copies the sets and puts the originals in the Recycle Bin. Then put a
       file there from another computer (or the web) and check it shows up in the Question sets tab after
@@ -123,19 +144,45 @@ Muse; never edit those files here.
 - [ ] With the question sets folder in a Google Drive streaming folder, delete a set and a folder in the
       Question sets tab. If Windows can't move them to the Recycle Bin there, the page shows the trash
       message and nothing is deleted (the files are still in the folder).
-- [ ] Choose a question sets folder, quit the console, then rename or remove that folder in File Explorer.
+      (2026-12-17: not checked, no Google Drive here. Since c7f1214 a drive without a Recycle Bin is refused
+      before anything is touched; check that `G:` is refused this way and that a OneDrive folder on `C:` still
+      goes to the Recycle Bin.)
+- [x] Choose a question sets folder, quit the console, then rename or remove that folder in File Explorer.
       Start the console: the Question sets tab says the folder is not there and offers **Choose folder…**;
       the folder dialog still opens (in a folder that exists) and choosing a folder works.
-- [ ] Choose **Documents** as the question sets folder. Its hidden `My Music`, `My Pictures` and `My Videos`
+      (2026-12-17, Windows 11 VM, console 1.4.0 / core 1.9.0 at ec1f621 plus the fixes below, a console with its own data folder driven through its API): after the folder was renamed the console started with
+      `available: false`; listing and New set said "The question sets folder is not there any more." and the
+      folder was not made again. The folder dialog opened (at `C:\Users\<me>` when the current folder is
+      missing) and choosing an existing folder made the tab work again.
+- [x] Choose **Documents** as the question sets folder. Its hidden `My Music`, `My Pictures` and `My Videos`
       junctions must not break the Question sets tab: the tab lists the sets and folders, and the junctions are
       not shown as folders.
-- [ ] In folders with Chinese names on an NTFS drive (for example `D:\教學\生物`), move, rename and delete a set
+      (2026-12-17, console at ec1f621: with Documents chosen (mode "use"), the tab listed only `PowerShell` and
+      `WindowsPowerShell`; the three junctions were not listed and `My Music` gives "no such folder";
+      nothing in Documents changed.)
+- [x] In folders with Chinese names on an NTFS drive (for example `D:\教學\生物`), move, rename and delete a set
       that has pictures: the pictures follow (or go to the Recycle Bin with the set), and the set still passes
       the check.
+      (2026-12-17, on `C:` (NTFS), console at ec1f621: made `教學\生物 2026`, moved `sample-pictures.zh-TW` and
+      `sample-math-ee.zh-TW` there (their `figures\…` followed), renamed the set to `看圖 回答` and the folder to
+      `生物 秋季`: the check passed after each step; delete and restore as in the Delete item above.)
 - [ ] A deep OneDrive path longer than 260 characters (folders inside folders): the sets there are listed,
       open, save, move and delete without errors.
-- [ ] **Open folder** on a question sets folder whose path has a comma (for example `C:\Users\me\Sets, 2026`)
+      Partly checked 2026-12-17 on `C:` (not OneDrive), `LongPathsEnabled` = 0 (the Windows default):
+      **problems, see Main builder below.** New folder past 260 characters → 400 with the raw
+      "[WinError 3] The system cannot find the path specified: '…'". A set whose own path was 252 characters
+      opened and passed the check, but **Save gave 500**: the backup copy goes to
+      `<data>\backups\<the set's folder path>\<set>\<time>.yaml`, which was past 260. Move and delete
+      worked. Fixed in 20f3805, see Main builder below.
+- [x] **Open folder** on a question sets folder whose path has a comma (for example `C:\Users\me\Sets, 2026`)
       opens that folder in File Explorer, not another one.
+      (2026-12-17, fixed in 93af4a2: `C:\…\Sets, 2026` (comma and space) already worked, because Python
+      quotes a path with a space; `C:\…\Sets,2026` (no space) opened **Documents**, since Explorer took the
+      unquoted comma as a separator. The console now always quotes the path for Explorer; checked live.)
+- [x] Console tests on Windows after the question set folders (2026-12-17, f548258): 3 test-only failures
+      fixed (a sets-folder setting of `/x/y` is not a full path on Windows; a killed run's lock is freed a
+      moment after the process ends; a folder name ending in a space can't be made on Windows). Console
+      568 passed, 26 skipped; core 842 passed, 8 skipped.
 
 ### Windows: test of --ai codex
 
@@ -193,6 +240,32 @@ Muse; never edit those files here.
       Windows item.)
 - [x] Look into the 11 core test failures on Windows: moved to the Windows section ("Core tests on
       Windows"), to be fixed on Windows where the failures can be seen (2026-12-17).
+
+### Main builder (macOS): left from the Windows test of the question sets folder (2026-12-17)
+
+- [ ] Run the console tests on macOS after f548258, 93af4a2, c7f1214, af64aaf and 20f3805 (`setsdir.folder_command`
+      now returns a command line string on Windows; `trash.move` checks `trash.has_recycle_bin` first, always
+      True off Windows; new keys `reason.no_recycle_bin` (also in `sets.js`) and
+      `error.trash_failed.no_recycle_bin`, sent as `reason` by `/api/sets/delete` and `/api/runs/delete`;
+      20f3805: `setpaths.long_form` (the path as given off Windows) for backups, `setpaths.os_problem` for OS
+      errors in `setmoves.py`).
+- [x] Long paths on Windows: Save gave 500 once a set's backup path (`<data>\\backups\\` + the set's folder path)
+      passed 260 characters, and a folder past 260 showed the raw "[WinError 3] …". Fixed on Windows
+      (20f3805, 2026-12-17): backups are written and moved with the `\\?\` form of their path (Windows only;
+      the backup layout is unchanged), and such errors say "the path is too long for Windows (over 260
+      characters); use shorter folder names or fewer folders". Checked live: a set at 247 characters saved,
+      renamed, saved again and moved down and back, with backups at 270 characters. Not changed: a set whose
+      own path passes 260 still can't be made on Windows (it gets that message). Like the other name
+      messages, it is in English on a Chinese page.
+- [ ] A deleted set's pictures go to the Recycle Bin one by one (each is its own item, 10 for
+      `sample-pictures`), so a teacher who restores only the `.yaml` gets a set without pictures. Maybe
+      say in the page that its pictures are in the Recycle Bin too, or trash a set and its pictures as one
+      folder.
+- [ ] With c7f1214, **Move my sets there** from a drive without a Recycle Bin (a USB stick) can't put the
+      originals in the trash, so every set is left where it was (the copy is removed and the reason listed).
+      Decide whether that is right or whether a checked copy may delete the original there.
+- [ ] English `error.trash_failed` says "The class could not be moved to the trash" also when the Delete
+      button of one set fails (`sets.js` `remove()` uses `/api/sets/delete`).
 
 ### Next design: past runs and making the report again
 

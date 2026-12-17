@@ -431,10 +431,12 @@ class SetStore:
 
     def _backup(self, path: Path, set_id: str) -> None:
         """Copy the file to backups/<id>/ (set_id as spelled on disk)."""
-        folder = self.root.joinpath("backups", *set_id.split("/"))
+        # long_form: a backup path repeats the set's whole folder path inside the data folder, so on Windows it
+        # passes 260 characters long before the set's own path does
+        folder = setpaths.long_form(self.root.joinpath("backups", *set_id.split("/")))
         folder.mkdir(parents=True, exist_ok=True)
         ts = time.strftime("%Y%m%d-%H%M%S") + f"-{time.time_ns() % 1_000_000_000:09d}"
-        shutil.copy2(path, folder / f"{ts}.yaml")
+        shutil.copy2(setpaths.long_form(path), folder / f"{ts}.yaml")
         for old in sorted(p for p in folder.glob("*.yaml") if p.is_file())[:-KEEP_BACKUPS]:
             old.unlink()
 

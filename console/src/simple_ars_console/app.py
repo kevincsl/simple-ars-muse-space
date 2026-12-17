@@ -84,6 +84,11 @@ class ApiError(Exception):
         self.status, self.code, self.detail, self.extra = status, code, detail, extra
 
 
+def _trash_reason(e: Exception) -> dict:
+    """A trash failure the page can say in its own language (Windows: a drive without a Recycle Bin)."""
+    return {"reason": "no_recycle_bin"} if trash.NO_RECYCLE_BIN in str(e) else {}
+
+
 def _error(status: int, code: str, detail: str = "", **extra) -> JSONResponse:
     return JSONResponse({"error": code, "detail": detail, **extra}, status_code=status)
 
@@ -140,7 +145,7 @@ def open_path(path: Path) -> None:
                          stderr=subprocess.DEVNULL)
 
 
-def _show_folder(argv: list[str]) -> None:
+def _show_folder(argv: list[str] | str) -> None:
     subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -600,7 +605,8 @@ class Console:
             try:
                 trash.move(Path(run["run_dir"]))
             except Exception as e:  # never fall back to deleting for good
-                raise ApiError(500, "trash_failed", f"The class could not be moved to the trash: {e}") from None
+                raise ApiError(500, "trash_failed", f"The class could not be moved to the trash: {e}",
+                               **_trash_reason(e)) from None
             self.classrun.forget_pending_for(Path(run["run_dir"]))
             if self.run_report["last"] and self.run_report["last"]["name"] == name:
                 self.run_report = {"busy": None, "last": None}
@@ -1089,7 +1095,8 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         except ApiError:
             raise
         except Exception as e:  # never fall back to deleting for good
-            raise ApiError(500, "trash_failed", f"The set could not be moved to the trash: {e}") from None
+            raise ApiError(500, "trash_failed", f"The set could not be moved to the trash: {e}",
+                           **_trash_reason(e)) from None
         return {"ok": True}
 
     @api.post("/api/sets/rename")

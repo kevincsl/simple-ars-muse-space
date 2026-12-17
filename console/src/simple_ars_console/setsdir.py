@@ -250,7 +250,10 @@ def move_all(current: Path, target: Path) -> tuple[int, list[str]]:
     return moved, left
 
 
-def folder_command(path: Path, platform: str = sys.platform) -> list[str]:
-    """The program that shows a folder in Finder, Explorer or the file manager."""
-    program = "open" if platform == "darwin" else "explorer" if platform == "win32" else "xdg-open"
-    return [program, str(path)]
+def folder_command(path: Path, platform: str = sys.platform) -> list[str] | str:
+    """The program that shows a folder in Finder, Explorer or the file manager. On Windows a command line with
+    the path always in quotes: Explorer takes an unquoted comma as a separator and opens Documents instead
+    (`C:\\Sets,2026`). A Windows path can't contain a quote."""
+    if platform == "win32":
+        return f'explorer "{path}"'
+    return ["open" if platform == "darwin" else "xdg-open", str(path)]

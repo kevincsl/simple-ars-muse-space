@@ -337,7 +337,7 @@ def _carry(src: Path, exact: bool, dest: Path, new: str, keep_source: bool, titl
                 pass
         if isinstance(e, _Refused):
             raise
-        raise _Refused(str(e) or type(e).__name__) from e
+        raise _Refused(setpaths.os_problem(e) if isinstance(e, OSError) else str(e) or type(e).__name__) from e
 
     for s in steps:  # the set is in its new place; leftovers here only cost space
         if s.remove:
@@ -368,6 +368,7 @@ def _move_backups(store: SetStore, old_id: str, new_id: str) -> None:
 
 def move_backup_folder(src: Path, dst: Path) -> None:
     """Move one backups folder to another place; with both folders the files merge (never deleted)."""
+    src, dst = setpaths.long_form(src), setpaths.long_form(dst)  # Windows: backup paths get long (see _backup)
     if not src.is_dir():
         return
     try:
@@ -428,7 +429,7 @@ def _move_folder(store: SetStore, ref: str, dest: Path, dest_canon: str) -> None
     try:
         os.rename(path, dest / name)
     except OSError as e:
-        raise _Refused(str(e)) from e
+        raise _Refused(setpaths.os_problem(e)) from e
     _move_backups(store, canon, setpaths.join(dest_canon, name))
 
 
@@ -470,7 +471,7 @@ def rename_set(store: SetStore, set_id: str, new_name: str) -> str:
             try:
                 os.rename(path, path.with_name(new_name + path.suffix))
             except OSError as e:
-                raise ValueError(str(e)) from e
+                raise ValueError(setpaths.os_problem(e)) from e
         new_id = setpaths.join(folder, new_name)
         _move_backups(store, canon, new_id)
         return new_id
@@ -517,7 +518,7 @@ def create_folder(store: SetStore, parent: str, name: str) -> str:
     try:
         (path / name).mkdir()
     except OSError as e:
-        raise ValueError(str(e)) from e
+        raise ValueError(setpaths.os_problem(e)) from e
     return setpaths.join(canon, name)
 
 
@@ -540,7 +541,7 @@ def rename_folder(store: SetStore, folder: str, new_name: str) -> str:
     try:
         os.rename(path, path.with_name(new_name))
     except OSError as e:
-        raise ValueError(str(e)) from e
+        raise ValueError(setpaths.os_problem(e)) from e
     new = setpaths.join(parent, new_name)
     _move_backups(store, canon, new)
     return new

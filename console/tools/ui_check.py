@@ -1061,10 +1061,11 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(page.locator('#settings-ai input[data-ai="antigravity"]')).to_be_checked()
     expect(page.locator("#settings-ai")).not_to_contain_text("(chosen automatically)")
     area("ai")
-    expect(page.locator("#ai-in-use")).to_have_text(not_ready)
+    expect(page.locator("#ai-in-use")).to_have_text("Gemini (Antigravity): not ready")  # header badge
     expect(page.locator("#no-ai")).to_contain_text(not_ready)
     lang("zh-TW")
-    expect(page.locator("#ai-in-use")).to_have_text("已選擇 Gemini（Antigravity），但這台電腦上還不能使用。在它可以使用之前，AI 出題會關閉。")
+    expect(page.locator("#ai-in-use")).to_have_text("Gemini（Antigravity）：還不能使用")
+    expect(page.locator("#no-ai")).to_contain_text("已選擇 Gemini（Antigravity），但這台電腦上還不能使用。在它可以使用之前，AI 出題會關閉。")
     expect(page.locator("#ai-status button")).to_have_count(0)
     lang("en")
     area("settings")

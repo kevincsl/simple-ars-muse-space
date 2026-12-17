@@ -556,6 +556,9 @@
   "sets.goes_into": "It goes into {folder}.",
   "editor.remove_picture": "Remove picture",
   "editor.option_n": "Option {n}",
+  "file.choose": "Choose file…",
+  "file.choose_many": "Choose files…",
+  "file.none": "No file chosen",
   "class.no_sets_title": "No question sets yet",
   "class.go_sets": "Go to Question sets",
   "class.change_join": "Change how the audience joins",
@@ -563,5 +566,7 @@
   "class.links_title": "Links",
   "results.empty_title": "No classes yet",
   "results.empty_text": "They appear here after you start a class.",
-  "about.to_settings": "Go to Settings"
+  "about.to_settings": "Go to Settings",
+  "settings.other_desc": "Update notices, the data folder and logs for support.",
+  "ai.badge_not_ready": "{name}: not ready"
 }

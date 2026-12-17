@@ -2,6 +2,7 @@
 // the update check, the data folder and support logs. Everything is saved by the console in its data folder.
 import {S, t, el, clear, put, post, errorText, message, field, aiName, note, failed, noteText} from "./core.js";
 import {hasUnsaved, closeEditor} from "./editor.js";
+import {btn, icon, pageHeader, section, badge, notice} from "./ui.js";
 
 const ENV_FIELDS = ["base_url", "model", "sort_model", "timeout", "reasoning_effort"];
 const G = {sig: "", aiSig: "", dirSig: "", checkSig: "", tunnel: null, replace: null, ai: null, logs: null, key: "", aiMsg: null, help: false};
@@ -9,13 +10,17 @@ const G = {sig: "", aiSig: "", dirSig: "", checkSig: "", tunnel: null, replace: 
 export function build(main, st) {
   G.sig = G.aiSig = G.dirSig = "";
   forgetSetsDirMessage();
+  // Each section's controls are drawn into its body slot; the titles are drawn here (again for a new language).
+  const slot = (id) => el("div", {class: "settings-slot", "data-slot": id});
+  const help = el("div", {class: "settings-help", id: "settings-help", hidden: !G.help});
   put(main,
-    el("section", {class: "card", id: "settings-sets-dir"}),
-    el("section", {class: "card", id: "settings-tunnel"}),
-    el("section", {class: "card", id: "settings-ai"}),
-    el("section", {class: "card", id: "settings-help", hidden: !G.help}),
-    el("section", {class: "card", id: "settings-other"}));
-  drawHelp(main.querySelector("#settings-help"));
+    pageHeader(t("tab.settings"), t("page.settings")),
+    el("div", {class: "sections settings"},
+      section({id: "settings-sets-dir"}, t("setsdir.title"), t("setsdir.hint"), slot("sets-dir")),
+      section({id: "settings-tunnel"}, t("settings.tunnel_title"), t("settings.tunnel_intro"), slot("tunnel")),
+      section({id: "settings-ai"}, t("settings.ai_title"), t("settings.ai_intro"), slot("ai"), help),
+      section({id: "settings-other"}, t("settings.other_title"), t("settings.other_desc"), slot("other"))));
+  drawHelp(help);
   update(main, st, true);
 }
 
@@ -24,13 +29,13 @@ export function update(main, st, all) {
   const dirSig = JSON.stringify([st.sets_dir, S.lang]);
   if (dirSig !== G.dirSig || all) {
     G.dirSig = dirSig;
-    drawSetsDir(main.querySelector("#settings-sets-dir"), st);
+    drawSetsDir(bodyOf("sets-dir"), st);
   }
   // The AI card is drawn again when what was found changes, keeping what the teacher typed (G.ai).
   const aiSig = JSON.stringify([st.ai, st.settings.ai, st.ai_env, S.lang]);
   if (aiSig !== G.aiSig || all) {
     G.aiSig = aiSig;
-    drawAi(main.querySelector("#settings-ai"), st);
+    drawAi(bodyOf("ai"), st);
   }
   const sig = JSON.stringify([st.settings, st.versions, st.tunnel_check, S.lang]);
   if (sig === G.sig && !all) return;
@@ -39,8 +44,13 @@ export function update(main, st, all) {
   const checkSig = JSON.stringify([st.settings.tunnel_config, st.tunnel_check]);
   const checkChanged = checkSig !== G.checkSig;
   G.checkSig = checkSig;
-  if (all || !G.tunnel || checkChanged) drawTunnel(main.querySelector("#settings-tunnel"), st);
-  drawOther(main.querySelector("#settings-other"), st);
+  if (all || !G.tunnel || checkChanged) drawTunnel(bodyOf("tunnel"), st);
+  drawOther(bodyOf("other"), st);
+}
+
+// The slot a section's controls are drawn in (null when Settings is not shown).
+function bodyOf(name) {
+  return document.querySelector(`#area [data-slot="${name}"]`);
 }
 
 function slotSay(id, text, kind) {
@@ -58,14 +68,19 @@ function drawSetsDir(box, st) {
   if (!box) return;
   clear(box);
   const sd = st.sets_dir || {path: "", available: true, default: true};
-  const redraw = () => drawSetsDir(document.getElementById("settings-sets-dir"), S.state);
+  const redraw = () => drawSetsDir(bodyOf("sets-dir"), S.state);
   put(box,
-    el("h2", {}, t("setsdir.title")),
-    el("p", {}, el("span", {class: "mono path", id: "sets-dir-path"}, sd.path),
-       sd.default ? el("span", {class: "hint"}, " ", t("setsdir.is_default")) : null),
-    sd.available ? null : el("p", {class: "message error", id: "sets-dir-gone"}, t("setsdir.missing")),
-    setsDirPart(st, redraw, true),
-    el("p", {class: "hint"}, t("setsdir.hint")));
+    el("div", {class: `path-box${sd.available ? "" : " gone"}`},
+      icon("folder"),
+      el("span", {class: "mono path", id: "sets-dir-path"}, sd.path),
+      sd.default ? el("span", {class: "hint path-note"}, t("setsdir.is_default")) : null),
+    sd.available ? null : withId(notice("error", t("setsdir.missing")), "sets-dir-gone"),
+    setsDirPart(st, redraw, true));
+}
+
+function withId(node, id) {
+  node.id = id;
+  return node;
 }
 
 // An earlier answer about the folder is not shown again when the area is drawn anew.
@@ -116,38 +131,39 @@ export function setsDirPart(st, redraw, full) {
     say(note(mode === "move" ? "setsdir.moved" : "setsdir.changed", {n: r.data.moved || 0}), left.length ? "info" : "ok", left);
   };
   const ask = DIR.ask;
-  const question = !ask ? null : el("div", {class: "field ask", id: "sets-dir-question"},
-    el("p", {}, ask.def ? t("setsdir.ask_default") : t("setsdir.ask"),
-       ask.def ? null : el("span", {class: "mono path"}, " ", ask.path)),
-    DIR.busy ? el("p", {class: "status-line busy", id: "sets-dir-busy"}, t("setsdir.busy")) : el("div", {class: "row"},
-      sd.available ? el("button", {class: "primary", id: "sets-dir-move", onclick: () => change("move")}, t("setsdir.move")) : null,
-      el("button", {id: "sets-dir-use", onclick: () => change("use")}, t("setsdir.use")),
-      el("button", {id: "sets-dir-cancel", onclick: () => { DIR.ask = null; redraw(); }}, t("btn.cancel"))),
+  const question = !ask ? null : el("div", {class: "ask-box", id: "sets-dir-question"},
+    el("p", {class: "strong"}, ask.def ? t("setsdir.ask_default") : t("setsdir.ask")),
+    ask.def ? null : el("p", {class: "mono path"}, ask.path),
+    DIR.busy ? el("p", {class: "status-line busy", id: "sets-dir-busy"}, t("setsdir.busy")) : el("div", {class: "actions"},
+      sd.available ? btn(t("setsdir.move"), {class: "primary", id: "sets-dir-move", onclick: () => change("move")}) : null,
+      btn(t("setsdir.use"), {id: "sets-dir-use", onclick: () => change("use")}),
+      btn(t("btn.cancel"), {class: "ghost", id: "sets-dir-cancel", onclick: () => { DIR.ask = null; redraw(); }})),
     el("p", {class: "hint"}, sd.available ? t("setsdir.ask_hint") : t("setsdir.ask_hint_missing")));
   const msg = DIR.msg;
-  const answer = !msg ? null : el("div", {id: "sets-dir-message"},
+  const answer = !msg ? null : el("div", {class: "dir-answer", id: "sets-dir-message"},
     el("p", {class: `message ${msg.kind}`, role: msg.kind === "error" ? "alert" : "status"}, noteText(msg.text)),
     msg.left.length ? el("div", {class: "in-file"}, el("p", {class: "hint"}, t("setsdir.left")),
                          el("ul", {}, msg.left.map((line) => el("li", {class: "mono"}, line)))) : null);
   return el("div", {class: "sets-dir-part"},
-    el("div", {class: "row"},
-      el("button", {id: "sets-dir-choose", disabled: DIR.busy, onclick: choose}, t("setsdir.choose")),
-      full ? el("button", {id: "sets-dir-open", disabled: !sd.available, onclick: async () => {
+    el("div", {class: "actions"},
+      btn(t("setsdir.choose"), {icon: "folder", id: "sets-dir-choose", disabled: DIR.busy, onclick: choose}),
+      full ? btn(t("setsdir.open"), {icon: "external", id: "sets-dir-open", class: "ghost", disabled: !sd.available, onclick: async () => {
         const r = await post("/api/sets_dir/open", {});
         if (!r.ok) say(failed(r.data), "error");
-      }}, t("setsdir.open")) : null,
-      full && !sd.default ? el("button", {id: "sets-dir-default", disabled: DIR.busy, onclick: () => {
+      }}) : null,
+      full && !sd.default ? btn(t("setsdir.use_default"), {icon: "refresh", id: "sets-dir-default", class: "ghost", disabled: DIR.busy, onclick: () => {
         if (blocked()) return;
         DIR.ask = {def: true};
         DIR.msg = null;
         redraw();
-      }}, t("setsdir.use_default")) : null),
+      }}) : null),
     question, answer);
 }
 
 // ---- tunnel ----------------------------------------------------------------------------------------------------
 
 function drawTunnel(box, st) {
+  if (!box) return;
   clear(box);
   const draft = G.tunnel || {tunnel: st.settings.tunnel, public_url: st.settings.public_url || "",
                              public_port: st.settings.public_port ?? 8000};
@@ -163,7 +179,7 @@ function drawTunnel(box, st) {
     draft.public_port = port.value;
     G.tunnel = draft;
   });
-  const choose = el("button", {type: "button", id: "tunnel-config-choose", disabled: draft.tunnel !== "named"}, t("settings.tunnel_config_choose"));
+  const choose = btn(t("settings.tunnel_config_choose"), {icon: "file", id: "tunnel-config-choose", disabled: draft.tunnel !== "named"});
   choose.addEventListener("click", async () => {
     choose.disabled = true;
     G.tunnel = draft;
@@ -187,28 +203,28 @@ function drawTunnel(box, st) {
       message = {text: t("settings.tunnel_imported", {file: r.data.path.split(/[\\/]/).pop()}), kind: "ok"};
     }
     await S.refresh();
-    drawTunnel(document.getElementById("settings-tunnel"), S.state);
+    drawTunnel(bodyOf("tunnel"), S.state);
     slotSay("tunnel-message", message ? message.text : "", message ? message.kind : "");
   };
-  const importBtn = el("button", {type: "button", id: "tunnel-config-import", disabled: draft.tunnel !== "named"}, t("settings.tunnel_import"));
+  const importBtn = btn(t("settings.tunnel_import"), {icon: "upload", id: "tunnel-config-import", disabled: draft.tunnel !== "named"});
   importBtn.addEventListener("click", async () => {
     importBtn.disabled = choose.disabled = true;
     G.tunnel = draft;
     G.replace = null;
     await doImport();
   });
-  const question = !G.replace ? null : el("div", {class: "field", id: "tunnel-import-replace"},
-    el("p", {}, t("settings.tunnel_import_replace", {files: G.replace.names.join(t("settings.and"))})),
-    el("div", {class: "row"},
-      el("button", {type: "button", id: "tunnel-import-replace-yes", onclick: async (e) => {
-        e.target.disabled = true;
+  const question = !G.replace ? null : el("div", {class: "ask-box warn", id: "tunnel-import-replace", role: "group"},
+    el("p", {class: "strong"}, t("settings.tunnel_import_replace", {files: G.replace.names.join(t("settings.and"))})),
+    el("div", {class: "actions"},
+      btn(t("settings.tunnel_import_replace_yes"), {class: "danger solid small", id: "tunnel-import-replace-yes", onclick: async (e) => {
+        e.currentTarget.disabled = true;
         await doImport(G.replace.token, true);
-      }}, t("settings.tunnel_import_replace_yes")),
-      el("button", {type: "button", id: "tunnel-import-replace-no", onclick: async (e) => {
-        e.target.disabled = true;
+      }}),
+      btn(t("settings.tunnel_import_replace_no"), {class: "small", id: "tunnel-import-replace-no", onclick: async (e) => {
+        e.currentTarget.disabled = true;
         await doImport(G.replace.token, false);
-      }}, t("settings.tunnel_import_replace_no"))));
-  const radio = (value, label, hint) => {
+      }})));
+  const radio = (value, label, hint, iconName, ...body) => {
     const input = el("input", {type: "radio", name: "tunnel", value, checked: draft.tunnel === value, "data-tunnel": value});
     input.addEventListener("change", () => {
       draft.tunnel = value;
@@ -221,7 +237,7 @@ function drawTunnel(box, st) {
         document.getElementById("tunnel-import-replace")?.remove();
       }
     });
-    return el("label", {class: "radio"}, input, el("span", {}, el("strong", {}, label), el("span", {class: "hint"}, hint)));
+    return choiceCard(input, label, hint, iconName, null, body);
   };
   const chosen = st.settings.tunnel_config || "";
   const check = st.tunnel_check || {};
@@ -229,10 +245,8 @@ function drawTunnel(box, st) {
     ? el("p", {class: "message ok", id: "tunnel-config-check"}, t("settings.tunnel_config_ok", {url: check.url, port: check.port}))
     : el("p", {class: "message error", id: "tunnel-config-check"}, t("settings.tunnel_config_error"), " ",
          el("span", {class: "mono"}, check.error || "")));
-  put(box, 
-    el("h2", {}, t("settings.tunnel_title")),
-    el("p", {class: "hint"}, t("settings.tunnel_intro")),
-    el("form", {class: "stack", novalidate: true, onsubmit: async (e) => {
+  put(box,
+    el("form", {class: "settings-form", novalidate: true, onsubmit: async (e) => {
       e.preventDefault();
       const body = {tunnel: draft.tunnel, public_url: draft.public_url.trim()};
       if (draft.tunnel === "public_url") body.public_port = parseInt(draft.public_port, 10);
@@ -242,21 +256,37 @@ function drawTunnel(box, st) {
       await S.refresh();
       slotSay("tunnel-message", t("settings.saved"), "ok");
     }},
-      radio("quick", t("settings.tunnel_quick"), t("settings.tunnel_quick_hint")),
-      radio("named", t("settings.tunnel_named"), t("settings.tunnel_named_hint")),
-      el("div", {class: "field"},
-        el("span", {class: "field-label"}, t("settings.tunnel_config")),
-        el("div", {class: "row"},
-          el("span", {class: "mono", id: "tunnel-config-path"}, chosen || t("settings.tunnel_config_none")), choose, importBtn),
-        el("p", {class: "hint"}, t("settings.tunnel_import_hint")),
-        question,
-        checkLine),
-      radio("public_url", t("settings.tunnel_public"), t("settings.tunnel_public_hint")),
-      field(t("settings.public_url"), url),
-      field(t("settings.public_port"), port),
-      radio("none", t("settings.tunnel_none"), t("settings.tunnel_none_hint")),
-      el("div", {class: "row"}, el("button", {class: "primary", type: "submit", id: "tunnel-save"}, t("btn.save")))),
-    el("div", {id: "tunnel-message"}));
+      el("div", {class: "choices", role: "radiogroup", "aria-label": t("settings.tunnel_title")},
+        radio("quick", t("settings.tunnel_quick"), t("settings.tunnel_quick_hint"), "cloud"),
+        radio("named", t("settings.tunnel_named"), t("settings.tunnel_named_hint"), "link",
+          el("div", {class: "field"},
+            el("span", {class: "field-label"}, t("settings.tunnel_config")),
+            el("div", {class: `path-box small${chosen ? "" : " none"}`},
+              icon("file"), el("span", {class: chosen ? "mono path" : "path-none", id: "tunnel-config-path"},
+                               chosen || t("settings.tunnel_config_none"))),
+            el("div", {class: "actions"}, choose, importBtn),
+            el("span", {class: "hint"}, t("settings.tunnel_import_hint"))),
+          question,
+          checkLine),
+        radio("public_url", t("settings.tunnel_public"), t("settings.tunnel_public_hint"), "globe",
+          el("div", {class: "address-row"},
+            field(t("settings.public_url"), url),
+            field(t("settings.public_port"), port))),
+        radio("none", t("settings.tunnel_none"), t("settings.tunnel_none_hint"), "wifi")),
+      el("div", {id: "tunnel-message", class: "settings-message"}),
+      el("div", {class: "section-foot"}, btn(t("btn.save"), {class: "primary", type: "submit", id: "tunnel-save"}))));
+}
+
+// One option of a radio group as a card: the radio, an icon, its name and line, an optional status on the right,
+// and the option's own controls directly under it (inside the card, indented to the text).
+function choiceCard(input, label, hint, iconName, status, body) {
+  const parts = (body || []).filter(Boolean);
+  return el("div", {class: "choice"},
+    el("label", {class: "radio"}, input,
+      iconName ? el("span", {class: "choice-icon", "aria-hidden": "true"}, icon(iconName)) : null,
+      el("span", {class: "choice-text"}, el("strong", {}, label), hint ? el("span", {class: "hint"}, hint) : null),
+      status),
+    parts.length ? el("div", {class: "choice-body"}, parts) : null);
 }
 
 // ---- AI ----------------------------------------------------------------------------------------------------
@@ -289,6 +319,7 @@ export function notReady(st) {
 }
 
 function drawAi(box, st) {
+  if (!box) return;
   clear(box);
   const draft = G.ai || fromState(st);
   const auto = !G.ai && (st.settings.ai ?? null) === null;
@@ -298,36 +329,42 @@ function drawAi(box, st) {
     G.ai = draft;
     drawAi(box, st);
   };
-  const radio = (value, label, hint) => {
+  const radio = (value, label, hint, ...body) => {
     const input = el("input", {type: "radio", name: "ai", value, checked: draft.choice === value, "data-ai": value});
     input.addEventListener("change", () => change({choice: value}));
     const status = value === "none" ? null : statusText(st, value);
-    return el("label", {class: "radio"}, input, el("span", {},
-      el("strong", {}, label, auto && draft.choice === value ? el("span", {class: "auto"}, S.lang === "zh-TW" ? "" : " ", t("settings.ai_auto")) : null),
-      status ? el("span", {class: `ai-status ${status.kind}`, "data-ai-status": value}, status.text) : null,
-      hint ? el("span", {class: "hint"}, hint) : null));
+    // A short status is a badge on the right; a reason why it is not ready is a line under the name.
+    const statusNode = !status ? null : status.kind === "bad"
+      ? el("span", {class: "ai-status bad", "data-ai-status": value}, status.text)
+      : badge(status.text, status.kind === "ok" ? "success" : "", {class: "ai-status", "data-ai-status": value});
+    const name = [label, auto && draft.choice === value ? el("span", {class: "auto"}, S.lang === "zh-TW" ? "" : " ", t("settings.ai_auto")) : null];
+    const card = choiceCard(input, name, hint, null, status && status.kind !== "bad" ? statusNode : null, body);
+    if (status && status.kind === "bad") card.querySelector(".choice-text").append(statusNode);
+    return card;
   };
   const missingNote = notReady(st);
+  const checking = st.ai.state !== "done";
   put(box,
-    el("h2", {}, t("settings.ai_title")),
-    el("p", {class: "hint"}, t("settings.ai_intro")),
-    missingNote ? el("p", {class: "message error", id: "settings-ai-not-ready"}, t("ai.not_ready", {name: aiName(missingNote)})) : null,
-    el("form", {class: "stack", onsubmit: (e) => { e.preventDefault(); saveAi(draft); }},
-      radio("claude", t("settings.ai_claude")),
-      radio("antigravity", t("settings.ai_antigravity")),
-      radio("codex", t("settings.ai_codex")),
-      radio("api", t("settings.ai_api")),
-      draft.choice === "api" ? apiPart(draft, st, change) : null,
-      radio("none", t("settings.ai_none"), t("settings.ai_none_hint")),
-      el("div", {class: "row"},
-        el("button", {class: "primary", type: "submit", id: "ai-save", disabled: !draft.choice}, t("btn.save")),
-        el("button", {type: "button", id: "settings-ai-check", disabled: st.ai.state !== "done", onclick: async () => {
+    missingNote ? withId(notice("error", t("ai.not_ready", {name: aiName(missingNote)})), "settings-ai-not-ready") : null,
+    el("form", {class: "settings-form", onsubmit: (e) => { e.preventDefault(); saveAi(draft); }},
+      el("div", {class: "choices", role: "radiogroup", "aria-label": t("settings.ai_title")},
+        radio("claude", t("settings.ai_claude")),
+        radio("antigravity", t("settings.ai_antigravity")),
+        radio("codex", t("settings.ai_codex")),
+        radio("api", t("settings.ai_api"), null, draft.choice === "api" ? apiPart(draft, st, change) : null),
+        radio("none", t("settings.ai_none"), t("settings.ai_none_hint"))),
+      el("div", {id: "ai-settings-message", class: "settings-message"}),
+      el("div", {class: "section-foot split"},
+        btn(t("ai.check_again"), {icon: "refresh", id: "settings-ai-check", class: `ghost${checking ? " spinning" : ""}`,
+                                  disabled: checking, onclick: async () => {
           const r = await post("/api/ai/check");
           if (!r.ok) aiSay(errorText(r.data), "error");
           await S.refresh();
-        }}, t("ai.check_again")),
-        el("button", {type: "button", id: "settings-ai-help", onclick: toggleHelp}, t("ai.how_to_add")))),
-    el("div", {id: "ai-settings-message"}));
+        }}),
+        btn(t("ai.how_to_add"), {icon: "info", id: "settings-ai-help", class: "ghost", "aria-expanded": String(G.help),
+                                 "aria-controls": "settings-help", onclick: toggleHelp}),
+        el("span", {class: "grow"}),
+        btn(t("btn.save"), {class: "primary", type: "submit", id: "ai-save", disabled: !draft.choice}))));
   aiSay(G.aiMsg?.text, G.aiMsg?.kind);
 }
 
@@ -355,29 +392,32 @@ function apiPart(draft, st, change) {
   const service = (value, label) => {
     const node = el("input", {type: "radio", name: "ai-service", value, checked: draft.service === value, "data-service": value});
     node.addEventListener("change", () => change({service: value}));
-    return el("label", {class: "radio inline"}, node, el("span", {}, label));
+    return el("label", {class: "segment"}, node, el("span", {}, label));
   };
   const openai = draft.service === "openai";
   return el("div", {class: "api-part", id: "ai-api"},
-    el("div", {class: "row", role: "radiogroup", "aria-label": t("settings.ai_service")},
-      el("span", {class: "field-label"}, t("settings.ai_service")),
-      service("anthropic", t("settings.ai_service_anthropic")),
-      service("openai", t("settings.ai_service_openai"))),
-    el("div", {class: "grid2"},
-      openai ? field(t("settings.base_url"), input("base_url", {placeholder: "https://api.openai.com/v1"}), t("settings.base_url_hint")) : null,
+    el("div", {class: "field"},
+      el("span", {class: "field-label", id: "ai-service-label"}, t("settings.ai_service")),
+      el("div", {class: "segments", role: "radiogroup", "aria-labelledby": "ai-service-label"},
+        service("anthropic", t("settings.ai_service_anthropic")),
+        service("openai", t("settings.ai_service_openai")))),
+    openai ? field(t("settings.base_url"), input("base_url", {placeholder: "https://api.openai.com/v1"}), t("settings.base_url_hint")) : null,
+    el("div", {class: "field-with-action"},
       field(t("settings.api_key"), key, st.ai_env.key_set ? t("settings.key_saved_hint") : t("settings.api_key_hint")),
+      st.ai_env.key_set ? btn(t("settings.remove_key"), {icon: "trash", class: "ghost danger small", id: "env-remove-key", onclick: async () => {
+        const r = await post("/api/settings/ai-env", {api_key: ""});
+        if (!r.ok) return aiSay(errorText(r.data), "error");
+        G.key = "";
+        await post("/api/ai/check");
+        await S.refresh();
+        aiSay(t("settings.key_removed"), "ok");
+      }}) : null),
+    el("div", {class: "field-pair"},
       field(t("settings.model"), input("model"), openai ? t("settings.model_hint") : t("settings.sort_model_hint")),
-      field(t("settings.sort_model"), input("sort_model"), t("settings.sort_model_hint")),
+      field(t("settings.sort_model"), input("sort_model"), t("settings.sort_model_hint"))),
+    el("div", {class: "field-pair"},
       field(t("settings.timeout"), input("timeout", {inputmode: "numeric", placeholder: "60"}), t("settings.timeout_hint")),
-      openai ? field(t("settings.reasoning"), input("reasoning_effort", {placeholder: "low"}), t("settings.reasoning_hint")) : null),
-    st.ai_env.key_set ? el("div", {class: "row"}, el("button", {type: "button", id: "env-remove-key", onclick: async () => {
-      const r = await post("/api/settings/ai-env", {api_key: ""});
-      if (!r.ok) return aiSay(errorText(r.data), "error");
-      G.key = "";
-      await post("/api/ai/check");
-      await S.refresh();
-      aiSay(t("settings.key_removed"), "ok");
-    }}, t("settings.remove_key"))) : null);
+      openai ? field(t("settings.reasoning"), input("reasoning_effort", {placeholder: "low"}), t("settings.reasoning_hint")) : el("span")));
 }
 
 async function saveAi(draft) {
@@ -408,6 +448,7 @@ async function saveAi(draft) {
 // ---- other -----------------------------------------------------------------------------------------------------
 
 function drawOther(box, st) {
+  if (!box) return;
   clear(box);
   const update = el("input", {type: "checkbox", id: "update-check", checked: st.settings.update_check});
   update.addEventListener("change", async () => {
@@ -415,31 +456,31 @@ function drawOther(box, st) {
     if (!r.ok) slotSay("other-message", errorText(r.data), "error");
     await S.refresh();
   });
-  put(box, 
-    el("h2", {}, t("settings.other_title")),
-    el("label", {class: "toggle"}, update, el("span", {}, t("settings.update_check")),
-       el("span", {class: "hint"}, t("settings.update_check_hint"))),
-    el("div", {class: "row"},
-      el("button", {id: "open-data", onclick: async () => {
-        const r = await post("/api/open", {what: "data"});
-        if (!r.ok) slotSay("other-message", errorText(r.data), "error");
-      }}, t("settings.open_data"))),
-    el("p", {class: "hint"}, t("settings.data_hint")),
-    el("div", {class: "row"},
-      el("button", {id: "support-logs", onclick: async () => {
-        const r = await post("/api/support/logs");
-        if (!r.ok) return slotSay("other-message", errorText(r.data), "error");
-        G.logs = r.data.path;
-        drawOther(box, st);
-      }}, t("settings.support_logs"))),
-    el("p", {class: "hint"}, t("settings.support_logs_hint")),
-    G.logs ? el("div", {class: "row", id: "support-result"},
-      el("span", {id: "support-path"}, t("settings.support_saved", {path: G.logs})),
-      el("button", {id: "support-open", onclick: async () => {
-        const r = await post("/api/open", {what: "logs"});
-        if (!r.ok) slotSay("other-message", errorText(r.data), "error");
-      }}, t("settings.support_open"))) : null,
-    el("div", {id: "other-message"}));
+  const openFolder = async (what) => {
+    const r = await post("/api/open", {what});
+    if (!r.ok) slotSay("other-message", errorText(r.data), "error");
+  };
+  // A line of text on the left and its button on the right.
+  const line = (text, button) => el("div", {class: "setting-line"}, el("p", {class: "hint grow"}, text), button);
+  put(box,
+    el("label", {class: "check-line setting-line"}, update,
+       el("span", {class: "grow"}, el("span", {class: "strong"}, t("settings.update_check")),
+          el("span", {class: "hint"}, t("settings.update_check_hint")))),
+    line(t("settings.data_hint"), btn(t("settings.open_data"), {icon: "folder", id: "open-data", onclick: () => openFolder("data")})),
+    line(t("settings.support_logs_hint"), btn(t("settings.support_logs"), {icon: "download", id: "support-logs", onclick: async (e) => {
+      const button = e.currentTarget;
+      button.classList.add("busy");
+      const r = await post("/api/support/logs");
+      button.classList.remove("busy");
+      if (!r.ok) return slotSay("other-message", errorText(r.data), "error");
+      G.logs = r.data.path;
+      drawOther(box, st);
+    }})),
+    G.logs ? el("div", {class: "message ok support-result", id: "support-result", role: "status"},
+      icon("check"),
+      el("span", {class: "grow mono", id: "support-path"}, t("settings.support_saved", {path: G.logs})),
+      btn(t("settings.support_open"), {icon: "external", class: "small", id: "support-open", onclick: () => openFolder("logs")})) : null,
+    el("div", {id: "other-message", class: "settings-message"}));
 }
 
 // ---- how to add an AI --------------------------------------------------------------------------------------
@@ -447,28 +488,24 @@ function drawOther(box, st) {
 function toggleHelp() {
   G.help = !G.help;
   const box = document.getElementById("settings-help");
+  document.getElementById("settings-ai-help")?.setAttribute("aria-expanded", String(G.help));
   if (!box) return;
   box.hidden = !G.help;
-  if (G.help) box.scrollIntoView({block: "start"});
+  if (G.help) box.scrollIntoView({block: "nearest", behavior: "smooth"});
 }
 
 function drawHelp(box) {
   clear(box);
-  const link = (href, text) => el("a", {href, target: "_blank", rel: "noopener"}, text);
+  const link = (href, text) => el("a", {href, target: "_blank", rel: "noopener"}, text, icon("external", 14));
+  const step = (title, text, a) => el("li", {}, el("h4", {}, title), el("p", {}, text), a ? el("p", {}, a) : null);
   put(box,
-    el("h2", {}, t("help.title")),
-    el("p", {}, t("help.intro")),
-    el("h3", {}, t("help.claude_title")),
-    el("p", {}, t("help.claude_text")),
-    el("p", {}, link("https://claude.com/product/claude-code", t("help.claude_link"))),
-    el("h3", {}, t("help.agy_title")),
-    el("p", {}, t("help.agy_text")),
-    el("p", {}, link("https://antigravity.google", t("help.agy_link"))),
-    el("h3", {}, t("help.codex_title")),
-    el("p", {}, t("help.codex_text")),
-    el("p", {}, link("https://github.com/openai/codex", t("help.codex_link"))),
-    el("h3", {}, t("help.api_title")),
-    el("p", {}, t("help.api_text")),
+    el("h3", {}, t("help.title")),
+    el("p", {class: "hint"}, t("help.intro")),
+    el("ol", {class: "help-steps"},
+      step(t("help.claude_title"), t("help.claude_text"), link("https://claude.com/product/claude-code", t("help.claude_link"))),
+      step(t("help.agy_title"), t("help.agy_text"), link("https://antigravity.google", t("help.agy_link"))),
+      step(t("help.codex_title"), t("help.codex_text"), link("https://github.com/openai/codex", t("help.codex_link"))),
+      step(t("help.api_title"), t("help.api_text"))),
     el("p", {class: "hint"}, t("help.after")),
     el("p", {class: "hint"}, t("ai.skill_line")));
 }

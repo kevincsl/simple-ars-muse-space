@@ -59,7 +59,6 @@ pre.mono {
   display: grid; place-items: center; flex: none;
 }
 .brand h1 { font-size: var(--fs-md); line-height: var(--lh-md); font-weight: var(--fw-title); }
-.brand h1 .brand-sub { color: var(--text-3); font-weight: var(--fw-label); }
 
 .tabs { display: flex; flex-direction: column; gap: 2px; }
 .tabs .tab-sep { height: 1px; background: var(--border); margin: var(--sp-2) var(--sp-2); }
@@ -185,7 +184,7 @@ button.busy::after {
 }
 button.primary.busy::after { border-color: var(--on-accent) transparent var(--on-accent) var(--on-accent); }
 
-.button-row, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 
 /* ---- form controls ---------------------------------------------------------------------------------------- */
 
@@ -253,7 +252,6 @@ input[type="file"]:focus-visible::file-selector-button { box-shadow: var(--focus
 .field-label { font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: var(--fw-label); color: var(--text-1); }
 .field > .hint { font-size: var(--fs-xs); line-height: var(--lh-xs); }
 .form { display: flex; flex-direction: column; gap: var(--sp-4); max-width: var(--form-max); }
-.form.wide { max-width: none; }
 
 .check-line, label.toggle {
   display: flex; align-items: flex-start; gap: var(--sp-2); cursor: pointer; line-height: var(--lh-md);
@@ -317,7 +315,6 @@ label.radio .hint { font-size: var(--fs-sm); }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .list-row .row-actions { display: flex; align-items: center; gap: var(--sp-1); flex: none; }
-.list-foot { padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--border); }
 
 /* ---- menu (⋯) ------------------------------------------------------------------------------------------------ */
 

@@ -639,6 +639,6 @@ function changeForm() {
     field(t("change.prompt"), prompt, t("change.prompt_hint")),
     attachPart(C.files, ui.redraw),
     el("div", {class: "row"},
-      el("button", {class: `primary big${C.sending ? " busy-text" : ""}`, type: "submit", id: "change-send", disabled: C.sending},
+      el("button", {class: "primary big", type: "submit", id: "change-send", disabled: C.sending},
          icon("ai"), C.sending ? t("ai.sending") : t("ai.send"))));
 }

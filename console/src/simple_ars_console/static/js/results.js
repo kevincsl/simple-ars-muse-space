@@ -133,10 +133,10 @@ function actions(run, slot) {
   if (working || run.status === "running") return out;
   const make = () => makeReport(run);
   if (run.status === "report_ready") {
-    out.push(btn(t("class.open_report"), {class: "primary small", icon: "report", "data-act": "report",
+    out.push(btn(t("class.open_report"), {class: "small", icon: "report", "data-act": "report",
       onclick: () => openPath("report", run.report, run.name)}));
   } else if (run.status !== "no_answers") {
-    out.push(btn(t("results.make"), {class: "primary small", icon: "report", "data-act": "make",
+    out.push(btn(t("results.make"), {class: "small", icon: "report", "data-act": "make",
       disabled: Boolean(R.busy), onclick: make}));
   }
   out.push(menu(t("btn.more"), [

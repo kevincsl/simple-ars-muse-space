@@ -164,7 +164,10 @@ sets must be chosen in Settings instead of being fixed in the console's hidden d
 - `name.yaml` and `name.yml` in one folder would have the same id: the first by sorted name works; the other
   is listed with a "same name as another set" note and can only be renamed or deleted (*builder's call*).
 - New set, Import, Write with AI, and the welcome card's samples put the new set in the open folder (samples:
-  the top folder; the "already added" check looks at the top folder only). The file name is the title (Samson, 2026-12-17): only the characters the name rules above
+  the top folder; the "already added" check looks at the top folder only). Import keeps the imported file's own name (`-2`, `-3` when taken); the samples are
+  imported, so they keep the core's English file names (`sample-quiz.yaml` with the title 「消防安全小測驗」),
+  which also keeps their shared `figures/sample-…/` folders matching. For a set the console makes (New set,
+  Write with AI, Duplicate) the file name is the title (Samson, 2026-12-17): only the characters the name rules above
   refuse are removed (a full-width `：` stays), spaces at the ends are trimmed, it is shortened to 60
   characters, an empty result becomes `set`, and `-2`, `-3` is added when the name is taken in that folder.
   For example 「第三週複習：植物」 becomes `第三週複習：植物.yaml`. It can be renamed later. Duplicate puts the copy in the same folder as the original.

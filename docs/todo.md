@@ -73,8 +73,8 @@ Muse; never edit those files here.
       file filter (yml / zip, and All files); Cancel; a file in a folder with a Chinese name and spaces;
       hidden `.cloudflared` shown; text sharp on a scaled (125 %/150 %) screen; no black console window
       flashes. If it fails, the page shows the dialog's error message.
-- [ ] Console Results tab: **Delete** on a class moves its folder to the Recycle Bin (Restore puts it back in
-      the results folder and the class shows again); Delete is refused while that class is running.
+- [ ] Console: **Delete** on a question set (Question sets tab) and on a class (Results tab) moves its folder to the Recycle Bin. Restore puts it back
+      and it shows again in its tab. Delete on a class is refused while that class is running.
 
 ### Windows: test of --ai codex
 

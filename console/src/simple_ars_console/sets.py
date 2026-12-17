@@ -421,43 +421,22 @@ class SetStore:
         return self.check(canon)
 
     def duplicate(self, set_id: str) -> str:
-        """A copy in the same folder, named after the new title, with its own `figures/<name>/`."""
-        path, canon, _ = self._locate(set_id)
-        folder = setpaths.split_id(canon)[0]
-        name = path.name[: -len(path.suffix)]
-        data = self.get(canon)
-        title = f"{data.get('title', name)} copy"
-        parent = path.parent
-        new = setpaths.unique(setpaths.title_name(title), self._taken(parent))
-        figures = parent / "figures" / name
-        if figures.is_dir():
-            shutil.copytree(figures, parent / "figures" / new)
-        data["title"] = title
-        self._rewrite_figure_paths(data, name, new)
-        self._write(parent / f"{new}.yaml", data)
-        return setpaths.join(folder, new)
-
-    @staticmethod
-    def _rewrite_figure_paths(node, old: str, new: str):
-        if isinstance(node, dict):
-            for k, v in node.items():
-                node[k] = SetStore._rewrite_figure_paths(v, old, new)
-        elif isinstance(node, list):
-            for i, v in enumerate(node):
-                node[i] = SetStore._rewrite_figure_paths(v, old, new)
-        elif isinstance(node, str) and node.startswith(f"figures/{old}/"):
-            return f"figures/{new}/" + node[len(f"figures/{old}/"):]
-        return node
+        """A copy in the same folder, titled "<title> copy" and named after that title, with its own pictures."""
+        from . import setmoves
+        return setmoves.duplicate(self, set_id)
 
     def delete(self, set_id: str) -> None:
-        """Move the set's file, then its own `figures/<name>/` folder, to the system's trash. The second of two
-        same-named files (an exact .yml/.yaml id) goes alone: the pictures belong to the first."""
-        path, canon, exact = self._locate(set_id)
-        self._refuse_if_locked(canon)
-        figures = path.parent / "figures" / path.name[: -len(path.suffix)]
-        trash.move(path)
-        if not exact and figures.is_dir():
-            trash.move(figures)
+        """Move the set's file to the system's trash, with each picture and logo no other set in its folder uses.
+        Raises SetLocked in class, KeyError when missing, ValueError with the reason when refused otherwise."""
+        from . import setmoves
+        out = setmoves.delete(self, ["set:" + set_id])
+        if out.refused:
+            reason = out.refused[0][1]
+            if reason == setmoves.IN_CLASS:
+                raise SetLocked(set_id)
+            if reason == setmoves.NOT_FOUND:
+                raise KeyError(set_id)
+            raise ValueError(reason)
 
     def discard(self, set_id: str) -> None:
         """Remove a set the console has just made and never shown (a failed AI accept). Not the teacher's delete."""

@@ -277,6 +277,12 @@ Muse; never edit those files here.
       button of one set fails (`sets.js` `remove()` uses `/api/sets/delete`). (2026-12-17, aa5253d: "It could
       not be moved to the trash. Nothing was deleted.", as the Chinese already said.)
 
+- [ ] The console browser check sometimes fails at "a set a class is using has no Change with AI"
+      (`tools/ui_check.py`: after `store.unlock(plants)`, the row's Change with AI button does not come back
+      within 20 s). Seen 2026-12-17 four times in about a dozen runs on macOS, twice in a row once; then 4 passes
+      with debug output added, so not caught. Also once at step 6. Find the cause (the page's reload after a
+      lock change, or the state cache) before trusting a failure there.
+
 ### Next design: past runs and making the report again
 
 - [x] Built on branch results-tab (2026-12-17). Agreed scope (2026-12-17): a list of past runs in the console, open each one's results, and make its

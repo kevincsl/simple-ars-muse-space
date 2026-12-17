@@ -23,7 +23,7 @@ import uvicorn
 from .app import create_app, remote_link_lines, remote_presenter_url, title_join_url
 from .antigravity import DEFAULT_MODEL as AGY_DEFAULT_MODEL, SORT_MODEL as AGY_SORT_MODEL
 from .antigravity import AgyRunner, tools_locked
-from .codex import CodexRunner
+from .codex import CodexRunner, install_hint
 from .apirunners import ENV_MODEL, ApiSettings, load_env_file, make_api_runner
 from .grouping import ClaudeRunner, Grouper, check_available, console
 from .pictures import PagePictures, PictureStore
@@ -470,7 +470,8 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
         engine.sink.event("ai_check", ok=ok, detail=why)
         engine.bump()
         if not ok:
-            unavailable(why, runner.login_hint)
+            unavailable(why, install_hint() if isinstance(runner, CodexRunner) and "not found" in why
+                        else runner.login_hint)
         else:
             mode = "" if getattr(runner, "isolated", True) else " (using your Claude settings files for login)"
             model = (f", model {runner.model}, tools locked" if isinstance(runner, AgyRunner)

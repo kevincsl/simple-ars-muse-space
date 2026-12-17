@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -142,7 +144,7 @@ def codex_message(out: bytes, err: bytes) -> str:
     if "401" in low or "unauthorized" in low or "not logged in" in low:
         return line + " — run `codex login` in a terminal"
     if "model" in low and ("not found" in low or "not supported" in low or "unknown" in low):
-        return line + " — pass another one with --ai-model"
+        return line + " — check the model name, or leave out --ai-model to use your account's default"
     return line
 
 
@@ -174,8 +176,10 @@ class CodexRunner:
                 Path(schema_path).write_text(json.dumps(strict_schema(schema)), encoding="utf-8")  # Codex sends it in strict mode
             args = codex_args(self.exe, schema_path, self.model, effort)
             self.last = {"command": list(args)}
+            # own process group on POSIX: npm's `codex` is a Node wrapper around the real program, and a kill must reach both
+            group = {} if sys.platform == "win32" else {"start_new_session": True}
             self.proc = await asyncio.create_subprocess_exec(
-                *args, cwd=cwd or tmp,
+                *args, cwd=cwd or tmp, **group,
                 stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
             )
             try:
@@ -219,6 +223,12 @@ class CodexRunner:
                 if subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True).returncode == 0:
                     return
             except OSError:
+                pass  # fall back to killing just the process
+        else:
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+                return
+            except (ProcessLookupError, PermissionError, OSError):
                 pass  # fall back to killing just the process
         try:
             p.kill()

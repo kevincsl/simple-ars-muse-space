@@ -70,6 +70,7 @@ Muse; never edit those files here.
 - [ ] Confirm `--ai codex` with a paid ChatGPT account and on Linux (tested only on macOS with a free
       account, Codex CLI 0.178.0). Check the startup safety test, the default model, and that grouping,
       sorting and name checks work. Then remove "experimental" from the README, manual and website.
+- [ ] Try the console's AI question writing with Codex (not tested live).
 
 ### Console follow-up (needs a core release first)
 

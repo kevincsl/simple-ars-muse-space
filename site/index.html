@@ -218,7 +218,7 @@ irm https://antigravity.google/cli/install.ps1 | iex
 agy       # choose Google OAuth, log in, then quit</code></pre>
         <p class="note">Antigravity can't switch its tools off by itself, so simple-ars always runs it with every tool blocked and tests that lock at startup. If the test fails, it isn't used.</p>
         <div class="os">Option C: OpenAI Codex CLI <span>uses your ChatGPT account, experimental</span></div>
-<pre><code>npm install -g @openai/codex    # needs Node.js; on macOS also: brew install codex
+<pre><code>npm install -g @openai/codex    # npm needs Node.js; on macOS also: brew install codex
 codex login</code></pre>
         <p class="note">simple-ars runs Codex with its tools switched off and tests that at startup. If the test fails, it isn't used. Tested on macOS with a free account; not yet confirmed with paid accounts, on Windows or on Linux.</p>
         <p class="note">No CLI login on this computer, or want to use a model on your own server? Use an OpenAI-compatible API (OpenAI, Gemini, OpenRouter, Ollama, vLLM…) with <code>--ai openai</code>, or the Anthropic API with <code>--ai anthropic</code>. Set it up with environment variables: <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.md#or-an-ai-api-openai-compatible-or-anthropic">user manual</a>.</p>

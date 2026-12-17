@@ -218,7 +218,7 @@ irm https://antigravity.google/cli/install.ps1 | iex
 agy       # 選 Google OAuth，登入後離開</code></pre>
         <p class="note">Antigravity 本身無法關閉工具，所以 simple-ars 一律封鎖它所有的工具，並在啟動時測試封鎖是否有效；測試沒通過就不會使用它。</p>
         <div class="os">選項 C：OpenAI Codex CLI <span>使用你的 ChatGPT 帳號，實驗性</span></div>
-<pre><code>npm install -g @openai/codex    # 需要 Node.js；macOS 也可以用 brew install codex
+<pre><code>npm install -g @openai/codex    # npm 需要 Node.js；macOS 也可以用 brew install codex
 codex login</code></pre>
         <p class="note">simple-ars 執行 Codex 時會關閉它的工具，並在啟動時測試；測試沒通過就不會使用它。目前只在 macOS、免費帳號上測試過，還沒在付費帳號、Windows 或 Linux 上確認過。</p>
         <p class="note">這台電腦沒有 CLI 登入，或想用架在自己伺服器上的模型？可以用 OpenAI 相容的 API（OpenAI、Gemini、OpenRouter、Ollama、vLLM 等），啟動時加 <code>--ai openai</code>；或用 Anthropic API，加 <code>--ai anthropic</code>。用環境變數設定，說明見<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.zh-TW.md#or-an-ai-api-openai-compatible-or-anthropic">使用手冊</a>。</p>

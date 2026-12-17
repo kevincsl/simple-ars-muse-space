@@ -78,6 +78,7 @@ def test_codex_message_hints():
     assert "--ai-model" in codex_message(b"", b"The model gpt-x was not found")
     assert "--ai-model" in codex_message(b"", b"model is not supported")
     assert "--ai-model" in codex_message(b"", b"unknown model")
+    assert "leave out --ai-model" in codex_message(b"", b"unknown model")
     assert codex_message(b"", b"") == "no output"
     normalized = json.dumps({"result": None, "errors": ["stream failed", "later"]}).encode()
     assert codex_message(normalized, b"something else").startswith("stream failed")
@@ -249,6 +250,7 @@ def test_kill_on_windows_ends_the_whole_tree(monkeypatch):
     r.kill()
     assert calls == [["taskkill", "/T", "/F", "/PID", "42"]] and not r.proc.killed
     monkeypatch.setattr(codex.sys, "platform", "linux")
+    monkeypatch.setattr(codex.os, "killpg", lambda *a: (_ for _ in ()).throw(ProcessLookupError()))
     r.kill()
     assert r.proc.killed
 
@@ -328,3 +330,56 @@ def test_schema_file_is_the_strict_form(fake, monkeypatch):
     assert top["additionalProperties"] is False and top["required"] == ["terms", "themes", "hidden"]
     term = top["properties"]["terms"]["items"]
     assert term["additionalProperties"] is False and "maxItems" not in term["properties"]["labels"]
+
+
+@pytest.mark.parametrize("plat", ["linux", "darwin"])
+def test_kill_on_posix_ends_the_process_group(monkeypatch, plat):
+    calls = []
+    monkeypatch.setattr(codex.os, "killpg", lambda pid, sig: calls.append((pid, sig)), raising=False)
+    monkeypatch.setattr(codex.sys, "platform", plat)
+    r = CodexRunner(exe="codex")
+    r.proc = _P()
+    r.kill()
+    assert calls == [(42, codex.signal.SIGKILL)] and not r.proc.killed
+
+
+@pytest.mark.parametrize("exc", [ProcessLookupError, PermissionError, OSError])
+def test_kill_on_posix_falls_back_to_the_process(monkeypatch, exc):
+    def boom(pid, sig):
+        raise exc()
+    monkeypatch.setattr(codex.os, "killpg", boom, raising=False)
+    monkeypatch.setattr(codex.sys, "platform", "linux")
+    r = CodexRunner(exe="codex")
+    r.proc = _P()
+    r.kill()
+    assert r.proc.killed
+
+
+CHILD = '''#!{py}
+import os, subprocess, sys, time
+c = subprocess.Popen(["sleep", "30"])
+open(os.environ["FAKE_CHILD"], "w").write(str(c.pid))
+time.sleep(30)
+'''
+
+
+@skip_shebang
+def test_timeout_kill_also_ends_the_child_program(tmp_path, monkeypatch):
+    exe = tmp_path / "codex"
+    exe.write_text(CHILD.format(py=sys.executable), encoding="utf-8")
+    exe.chmod(0o755)
+    pidfile = tmp_path / "child.pid"
+    monkeypatch.setenv("FAKE_CHILD", str(pidfile))
+    r = CodexRunner(exe=str(exe))
+    with pytest.raises(asyncio.TimeoutError):
+        asyncio.run(r("x", timeout=1.5))
+    pid = int(pidfile.read_text())
+    import time
+    for _ in range(50):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.1)
+    os.kill(pid, 9)
+    pytest.fail("child program still running after the kill")

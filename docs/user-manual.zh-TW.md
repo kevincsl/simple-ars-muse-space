@@ -117,7 +117,7 @@ simple-ars 執行 `agy` 時一律鎖住它的工具，並在啟動時測試這�
 
 如果你有 ChatGPT 帳號（免費的也可以）但沒有 Claude，可以讓 OpenAI 的 Codex CLI（`codex`）來分組文字回答。預設仍是 Claude；要用 Codex 請加上 `--ai codex`。這是實驗性功能：目前只在 macOS、免費帳號上測試過，還沒在付費帳號、Windows 或 Linux 上確認過。
 
-1. 安裝（需要 Node.js）：`npm install -g @openai/codex`，在 macOS 也可以用 `brew install codex`。
+1. 安裝：`npm install -g @openai/codex`（這需要 Node.js），在 macOS 也可以用 `brew install codex`。
 2. 執行 `codex login`，用你的 ChatGPT 帳號登入。登入後，`codex login status` 會印出 `Logged in using ChatGPT`。
 3. 啟動 simple-ars 時加上 `--ai codex`：
 
@@ -685,7 +685,7 @@ uv run simple-ars-report runs/20261204-140544 --ai openai      # 或 anthropic�
 | 講者畫面說 key 不見了或過期了 | 程式以新的執行重新啟動了。打開終端機裡新的 Presenter 網址，或再重新啟動一次並接續（在詢問時按 Enter，或用 `--resume runs/<資料夾>`）。 |
 | 「AI grouping unavailable. claude said: Not logged in」（或關於 `claude setup-token` 的訊息） | 這台筆電上的 Claude Code 沒有登入，或登入已經過期。在終端機執行 `claude` 並登入，確認 `claude -p "hi"` 會回答，然後重新啟動程式。每次失敗呼叫的詳細內容都在 `ai_calls.jsonl`。 |
 | 「AI grouping unavailable. agy -p said: … authentication required」 | 在終端機執行 `agy`，用 Google 登入，確認 `agy -p "hi"` 會回答，然後重新啟動。 |
-| 「AI grouping unavailable. codex said: …」（沒有安裝或沒有登入） | 用 `npm install -g @openai/codex` 安裝 Codex（需要 Node.js），執行 `codex login`，確認 `codex login status` 會印出 `Logged in using ChatGPT`，然後重新啟動。 |
+| 「AI grouping unavailable. codex exec said: …」（沒有安裝或沒有登入） | 用 `npm install -g @openai/codex` 安裝 Codex（這需要 Node.js；在 macOS 也可以用 `brew install codex`），執行 `codex login`，確認 `codex login status` 會印出 `Logged in using ChatGPT`，然後重新啟動。 |
 | 「… invalid model selection … run `agy models`」 | 你的帳號沒有預設的模型。執行 `agy models`，再用 `--ai-model <name>` 啟動。 |
 | 「can't reach http://…」或「can't reach the Anthropic API」（AI API） | `SIMPLE_ARS_AI_BASE_URL` 的位址錯了，或伺服器沒有在執行，或這台電腦連不到。OpenAI 相容的伺服器可以試試 `curl <address>/models`。 |
 | 「the server refused the API key」或「the API key was refused」（AI API） | 檢查 `.env` 裡的 `SIMPLE_ARS_AI_API_KEY`，或終端機裡的設定（它優先於 `.env`）。 |

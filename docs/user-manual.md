@@ -114,7 +114,7 @@ simple-ars never asks for an API key for either CLI; it only uses the login the 
 
 If you have a ChatGPT account (a free one works) and no Claude, text answers can be grouped by OpenAI's Codex CLI (`codex`). Claude stays the default; choose Codex with `--ai codex`. This is experimental: it has been tested on macOS with a free account, and not yet with paid accounts, on Windows or on Linux.
 
-1. Install it (it needs Node.js): `npm install -g @openai/codex`, or on macOS `brew install codex`.
+1. Install it: `npm install -g @openai/codex` (this needs Node.js), or on macOS `brew install codex`.
 2. Run `codex login` and log in with your ChatGPT account. `codex login status` prints `Logged in using ChatGPT` when you are logged in.
 3. Start simple-ars with `--ai codex`:
 
@@ -661,7 +661,7 @@ More on tunnels and venue networks: [tunnel-setup.md](tunnel-setup.md).
 | Presenter page says the key is missing or out of date | The app was restarted as a new run. Open the new Presenter address from the terminal, or restart again and resume (Enter at the question, or `--resume runs/<folder>`). |
 | "AI grouping unavailable. claude said: Not logged in" (or a message about `claude setup-token`) | Claude Code on this laptop is not logged in, or its login expired. Run `claude` in a terminal and log in, check that `claude -p "hi"` answers, then restart the app. Details of any failed call are in `ai_calls.jsonl`. |
 | "AI grouping unavailable. agy -p said: … authentication required" | Run `agy` in a terminal, log in with Google, check `agy -p "hi"` answers, then restart. |
-| "AI grouping unavailable. codex said: …" (not installed or not logged in) | Install Codex with `npm install -g @openai/codex` (needs Node.js), run `codex login`, check that `codex login status` prints `Logged in using ChatGPT`, then restart. |
+| "AI grouping unavailable. codex exec said: …" (not installed or not logged in) | Install Codex with `npm install -g @openai/codex` (this needs Node.js) or on macOS `brew install codex`, run `codex login`, check that `codex login status` prints `Logged in using ChatGPT`, then restart. |
 | "… invalid model selection … run `agy models`" | Your account doesn't have the default model. Run `agy models` and start with `--ai-model <name>`. |
 | "can't reach http://…" or "can't reach the Anthropic API" (AI API) | The address in `SIMPLE_ARS_AI_BASE_URL` is wrong, or the server isn't running or isn't reachable from this computer. Try `curl <address>/models` for an OpenAI-compatible server. |
 | "the server refused the API key" or "the API key was refused" (AI API) | Check `SIMPLE_ARS_AI_API_KEY` in `.env`, or in your terminal, which wins over `.env`. |

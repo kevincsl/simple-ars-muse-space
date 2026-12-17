@@ -1179,7 +1179,7 @@ def test_delete_run_moves_it_to_the_trash(data, tmp_path, monkeypatch):
     from test_runs import HOLDER, make_run
 
     trashed = []
-    monkeypatch.setattr(app_module.runs, "send2trash", lambda p: (trashed.append(p), shutil.rmtree(p)))
+    monkeypatch.setattr(app_module.trash, "send2trash", lambda p: (trashed.append(p), shutil.rmtree(p)))
     runs = data / "runs"
     old = make_run(runs, "20261201-090000", report=True)
     held = make_run(runs, "20261204-090000", stop=False)
@@ -1213,10 +1213,22 @@ def test_delete_run_never_deletes_for_good_when_the_trash_fails(data, monkeypatc
     def no_trash(p):
         raise OSError("no trash here")
 
-    monkeypatch.setattr(app_module.runs, "send2trash", no_trash)
+    monkeypatch.setattr(app_module.trash, "send2trash", no_trash)
     run = make_run(data / "runs", "20261202-090000")
     c = TestClient(app_module.create_app(data, detect=no_ai, classrun=ClassRun(data, SetStore(data), popen=FakePopen(), **FAST)),
                    base_url=BASE)
     r = post(c, "/api/runs/delete", {"name": "20261202-090000"})
     assert r.status_code == 500 and r.json()["error"] == "trash_failed" and "no trash here" in r.json()["detail"]
     assert run.is_dir()
+
+
+def test_delete_set_never_deletes_for_good_when_the_trash_fails(client, monkeypatch):
+    def no_trash(p):
+        raise OSError("no trash here")
+
+    stem = post(client, "/api/sets/create", {"title": "Keep me", "language": "en"}).json()["stem"]
+    monkeypatch.setattr(app_module.trash, "send2trash", no_trash)
+    r = post(client, "/api/sets/delete", {"stem": stem})
+    assert r.status_code == 500 and r.json()["error"] == "trash_failed" and "no trash here" in r.json()["detail"]
+    assert any(s["stem"] == stem for s in client.get("/api/state").json()["sets"])
+    assert client.get("/api/state").json()["trash"] in ("mac", "windows", "other")

@@ -3,10 +3,7 @@
 from __future__ import annotations
 
 import re
-import sys
 from pathlib import Path
-
-from send2trash import send2trash
 
 RUN_NAME = re.compile(r"\d{8}-\d{6}")  # the engine names each run folder %Y%m%d-%H%M%S
 
@@ -57,12 +54,3 @@ def list_runs(runs_dir: Path) -> list[dict]:
     names = sorted((p.name for p in runs_dir.iterdir() if p.is_dir() and RUN_NAME.fullmatch(p.name)), reverse=True)
     return [run for run in (find_run(runs_dir, n) for n in names) if run is not None]
 
-
-def trash_kind(platform: str = sys.platform) -> str:
-    """What the system calls its trash, for the page's wording."""
-    return "windows" if platform == "win32" else "mac" if platform == "darwin" else "other"
-
-
-def trash_run(folder: Path) -> None:
-    """Move a run folder to the system's trash (never deleted for good, so it can be put back from there)."""
-    send2trash(str(folder))

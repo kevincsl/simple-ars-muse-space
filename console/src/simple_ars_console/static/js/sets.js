@@ -101,7 +101,7 @@ function drawList(box, list, ai) {
       el("button", {class: "small", "data-act": "save-export", onclick: () => saveExport(s.stem)}, t("sets.save_export")),
       el("button", {class: "small", "data-act": "duplicate", onclick: () => duplicate(s.stem)}, t("btn.duplicate")),
       el("button", {class: "small danger", "data-act": "delete", disabled: s.locked,
-                    onclick: () => confirmInline(confirmSlot, t("sets.delete_q", {title: s.title}),
+                    onclick: () => confirmInline(confirmSlot, t("sets.delete_q", {title: s.title, bin: bin()}),
                                                  () => remove(s.stem))}, t("btn.delete")),
       confirmSlot);
     return el("tr", {"data-stem": s.stem},
@@ -174,11 +174,16 @@ async function duplicate(stem) {
   say(note("sets.duplicated"), "ok");
 }
 
+// What the system calls its trash: Trash, Recycle Bin.
+function bin() {
+  return t("bin." + (S.state?.trash || "other"));
+}
+
 async function remove(stem) {
   const r = await post("/api/sets/delete", {stem});
   if (!r.ok) return say(failed(r.data), "error");
   await S.refresh();
-  say(note("sets.deleted"), "ok");
+  say(note("sets.deleted", {bin: bin()}), "ok");
 }
 
 function startClassFor(stem) {

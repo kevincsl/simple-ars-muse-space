@@ -96,7 +96,7 @@ async function makeReport(run) {
 }
 
 function bin() {
-  return t("results.bin_" + R.trash);
+  return t("bin." + R.trash);
 }
 
 async function deleteRun(run) {

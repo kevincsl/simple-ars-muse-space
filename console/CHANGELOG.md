@@ -10,6 +10,7 @@
 - Question editor: **Show answers as a list** and **Several answers per person** for free text questions, **Opens at once, no time limit**, and an answer time of 0 in quick-fire questions.
 
 ### Changed
+- Deleting a question set moves it to the Trash (Recycle Bin on Windows), so you can put it back from there. Before, it went into the console's own backups folder.
 - Question editor: select-all questions are saved as `multiple: true` and the **AI check (names and answers)** box as `ai_moderation`. Older sets with `select` or `name_check` are not converted: the check names the new key to write. This needs the next simple-ars core release.
 
 ### Fixed

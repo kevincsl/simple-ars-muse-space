@@ -44,7 +44,7 @@ from .aidetect import AiStatus
 from .bundle import ImportRefused, export_set, import_file
 from .classrun import BUSY, ClassRun, ClassRunError
 from .sets import SetLocked, SetStore, check_text, set_yaml
-from . import filedialog, runs, samples, support
+from . import filedialog, runs, samples, support, trash
 from .tunnelcfg import named_tunnel_info
 from .tunnelzip import TunnelZip, TunnelZipError, differing, install, read_zip
 from .settings import ENV_KEYS, LANGUAGES, TUNNELS, Settings, log, mask, read_env, write_env
@@ -534,7 +534,7 @@ class Console:
                     or self.classrun.status()["state"] == "stopping":
                 raise ApiError(409, "report_busy", "the report is already being made")
             try:
-                runs.trash_run(Path(run["run_dir"]))
+                trash.move(Path(run["run_dir"]))
             except Exception as e:  # never fall back to deleting for good
                 raise ApiError(500, "trash_failed", f"The class could not be moved to the trash: {e}") from None
             self.classrun.forget_pending_for(Path(run["run_dir"]))
@@ -545,7 +545,7 @@ class Console:
     def runs_state(self) -> dict:
         with self.lock:
             job = {"busy": self.run_report["busy"], "last": self.run_report["last"]}
-        return {"runs": runs.list_runs(self.data / "runs"), "trash": runs.trash_kind(), **job}
+        return {"runs": runs.list_runs(self.data / "runs"), "trash": trash.kind(), **job}
 
     def stop_class(self) -> None:
         if self.classrun.status()["state"] not in BUSY:
@@ -571,7 +571,8 @@ class Console:
                        and not self.samples_dismissed and not sets}
         return {"welcome": welcome, "sets": sets, "class": self.classrun.status(), "ai": self._ai_block(), "proposal": proposal,
                 "settings": settings, "ai_env": ai_env, "update": self.update_notice(), "recovery": recovery,
-                "cloudflared": cf, "report": report, "versions": _versions(), "tunnel_check": tunnel_check}
+                "cloudflared": cf, "report": report, "versions": _versions(), "tunnel_check": tunnel_check,
+                "trash": trash.kind()}
 
 
 # ---- the app ----------------------------------------------------------------------------------------------------
@@ -830,7 +831,12 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
     @api.post("/api/sets/delete")
     def delete_set(body: StemBody):
         _need(con, body.stem)
-        _set_call(con.store.delete, body.stem)
+        try:
+            _set_call(con.store.delete, body.stem)
+        except ApiError:
+            raise
+        except Exception as e:  # never fall back to deleting for good
+            raise ApiError(500, "trash_failed", f"The set could not be moved to the trash: {e}") from None
         return {"ok": True}
 
     @api.post("/api/sets/check")

@@ -95,12 +95,13 @@ def test_locked_set_refuses_changes(store):
     store.save(stem, store.get(stem))
 
 
-def test_delete_keeps_a_copy(store):
+def test_delete_moves_the_set_to_the_trash(store, fake_trash):
     stem = store.create("T", "en")
+    folder = store.yaml_path(stem).parent
     store.delete(stem)
-    assert store.list() == []
-    kept = list((store.root / "backups" / stem).glob("deleted-*/" + f"{stem}.yaml"))
-    assert len(kept) == 1
+    assert store.list() == [] and not folder.exists()
+    assert fake_trash == [folder]
+    assert not (store.root / "backups" / stem).exists()  # no second copy kept by the console
 
 
 def test_duplicate(store):

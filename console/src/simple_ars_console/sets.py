@@ -12,6 +12,8 @@ import yaml
 from simple_ars.pictures import PagePictures, PictureStore, sniff
 from simple_ars.questions import QuestionFileError, parse_questions
 
+from . import trash
+
 KEEP_BACKUPS = 20
 _STEM = re.compile(r"[a-z0-9][a-z0-9-]*")  # a set's folder name, and its YAML file's name without .yaml
 
@@ -258,10 +260,9 @@ class SetStore:
         return node
 
     def delete(self, stem: str) -> None:
+        """Move the set's folder to the system's trash, so it can be put back from there."""
         self._refuse_if_locked(stem)
-        target = self.root / "backups" / stem / f"deleted-{time.strftime('%Y%m%d-%H%M%S')}"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(self._dir(stem)), str(target))
+        trash.move(self._dir(stem))
 
     def add_picture(self, stem: str, name: str, raw: bytes) -> str:
         self._refuse_if_locked(stem)

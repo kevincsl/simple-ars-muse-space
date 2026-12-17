@@ -35,6 +35,7 @@ from simple_ars_console.aidetect import AiStatus
 from simple_ars_console import sources
 from simple_ars_console.aiq import Attachment, Proposals
 from simple_ars_console.app import create_app
+from simple_ars_console import trash as trash_mod
 from simple_ars_console.sets import SetStore
 
 AI = {"available": ["claude"]}
@@ -188,6 +189,9 @@ def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
+
+
+trashed: list[Path] = []  # what the console moved to the (fake) trash
 
 
 class Steps:
@@ -613,8 +617,12 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.click("#editor-back")
     row = page.locator(f'tr[data-stem="{hand_stem}"]')
     row.locator('[data-act="delete"]').click()
+    expect(row.locator(".confirm")).to_contain_text("to the Trash? You can put it back from there.")
     row.locator(".confirm button.danger").click()
     expect(page.locator(f'tr[data-stem="{hand_stem}"]')).to_have_count(0)
+    expect(page.locator("#sets-message")).to_contain_text("The set was moved to the Trash.")
+    assert [p.name for p in trashed] == [hand_stem], trashed
+    steps.ok("Delete a set: asks first, then moves it to the system trash")
 
     # -- export and import -------------------------------------------------------------------------------
     row = page.locator(f'tr[data-stem="{stem}"]')
@@ -1104,9 +1112,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     opened: list[Path] = []
     real_open = app_module.open_path
     app_module.open_path = lambda p: opened.append(Path(p))
-    trashed: list[Path] = []  # never the real trash: the folder goes to the scratch folder instead
-    real_trash = app_module.runs.send2trash
-    app_module.runs.send2trash = lambda p: (trashed.append(Path(p)), shutil.move(p, scratch / ("trash-" + Path(p).name)))
+    trashed.clear()
     base4, stop4 = start_console(rdata)
     try:
         page.goto(base4 + "/")
@@ -1169,7 +1175,6 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
         steps.ok("Delete asks first; No keeps the class, Yes moves it to the system trash and the row goes")
     finally:
         app_module.open_path = real_open
-        app_module.runs.send2trash = real_trash
         stop4()
 
     # -- the samples: Add the samples, and Don't ask again (each on a new data folder) ------------------------
@@ -1209,6 +1214,8 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
 
 def main() -> int:
     scratch = Path(tempfile.mkdtemp(prefix="console-ui-check-"))
+    # never the real Trash or Recycle Bin: a deleted folder goes to the scratch folder instead
+    trash_mod.send2trash = lambda p: (trashed.append(Path(p)), shutil.move(p, scratch / f"trash-{len(trashed)}-{Path(p).name}"))
     if sys.platform == "darwin":  # Playwright looks for its browsers under HOME
         os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(Path.home() / "Library/Caches/ms-playwright"))
     os.environ["HOME"] = os.environ["USERPROFILE"] = str(scratch / "home")  # the tunnel import writes ~/.cloudflared

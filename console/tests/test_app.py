@@ -328,8 +328,8 @@ def test_set_crud_through_api(client, data):
     copy = post(client, "/api/sets/duplicate", {"stem": stem}).json()["stem"]
     assert copy == "Week 1 copy"
     assert client.get("/api/state").json()["sets"] == [
-        {"stem": stem, "name": stem, "folder": "", "locked": False},
-        {"stem": copy, "name": copy, "folder": "", "locked": False}]
+        {"stem": stem, "title": "Week 1", "name": stem, "folder": "", "locked": False},
+        {"stem": copy, "title": "Week 1 copy", "name": copy, "folder": "", "locked": False}]
     assert post(client, "/api/sets/delete", {"stem": copy}).status_code == 200
     assert [s["stem"] for s in client.get("/api/state").json()["sets"]] == [stem]
 
@@ -1473,3 +1473,11 @@ def test_folder_rows_count_every_set_inside(client, data, tmp_path):
     os.symlink(outside, data / "sets" / "a" / "away", target_is_directory=True)
     [row] = client.get("/api/folder").json()["folders"]
     assert row["name"] == "a" and row["sets"] == 1 and row["sets_total"] == 3
+
+
+def test_state_lists_each_set_with_its_title(client, data):
+    (data / "sets" / "bio").mkdir(parents=True)
+    (data / "sets" / "bio" / "week1.yaml").write_text("title: Photosynthesis quiz\nquestions: []\n", encoding="utf-8")
+    client.app.state.console.forget_sets()
+    entry = next(s for s in client.get("/api/state").json()["sets"] if s["stem"] == "bio/week1")
+    assert entry["title"] == "Photosynthesis quiz" and entry["name"] == "week1" and entry["folder"] == "bio"

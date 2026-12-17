@@ -411,7 +411,7 @@ class Console:
         self.settings = Settings.load(self.data)
         self.store.sets_dir = self.sets_dir()
         self.moving_sets = False  # the question sets folder is being changed
-        self._sets_cache: tuple[float, list[str]] | None = None  # (when read, every set id) for state()
+        self._sets_cache: tuple[float, list[tuple[str, str]]] | None = None  # (when read, every (set id, title)) for state()
         self._sets_generation = 0  # forget_sets() counts up: a walk that started before is not kept
         self.sets_notice: list[str] = self._move_old_sets()  # shown once by state()
         self.own_proposals = proposals is None
@@ -692,8 +692,8 @@ class Console:
             self._sets_generation += 1
             self._sets_cache = None
 
-    def set_ids(self) -> list[str]:
-        """Every set id for state(), read from the folder tree at most every SETS_CACHE_SECONDS (a synced folder
+    def set_ids(self) -> list[tuple[str, str]]:
+        """Every set id with its title for state(), read from the folder tree at most every SETS_CACHE_SECONDS (a synced folder
         can be slow to list), and not at all while a class runs once it was read."""
         now = time.monotonic()
         with self.lock:
@@ -701,15 +701,15 @@ class Console:
         if cached is not None and (now - cached[0] < SETS_CACHE_SECONDS
                                    or self.classrun.status()["state"] in BUSY):
             return cached[1]
-        ids = self.store.all_sets()  # no file is read
+        ids = [(sid, self.store.title(sid)) for sid in self.store.all_sets()]  # a file is read only when changed
         with self.lock:
             if generation == self._sets_generation:
                 self._sets_cache = (now, ids)
         return ids
 
     def state(self) -> dict:
-        sets = [{"stem": sid, "name": setpaths.split_id(sid)[1], "folder": setpaths.split_id(sid)[0],
-                 "locked": self.store.locked(sid)} for sid in self.set_ids()]
+        sets = [{"stem": sid, "title": title, "name": setpaths.split_id(sid)[1], "folder": setpaths.split_id(sid)[0],
+                 "locked": self.store.locked(sid)} for sid, title in self.set_ids()]
         proposal = {k: _plain(v) for k, v in self.proposals.status().items()}
         env = read_env(self.data)
         ai_env = {field: env.get(key, "") for field, key in ENV_FIELDS.items() if field != "api_key"}

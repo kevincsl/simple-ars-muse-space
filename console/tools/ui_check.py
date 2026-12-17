@@ -1224,6 +1224,10 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
 
     area("class")
     page.select_option("#class-set", stem)
+    folder = stem.rpartition("/")[0]
+    want = " / ".join([*(folder.split("/") if folder else []), "Circuits sheet"])
+    expect(page.locator("#class-set option:checked")).to_have_text(want)  # the title, not the file name
+    steps.ok("class: the set menu shows set titles (with their folders), not file names")
     page.click("#class-start")
     expect(page.locator("#class-running")).to_be_visible(timeout=90000)
     presenter = page.locator("#link-presenter input").input_value()

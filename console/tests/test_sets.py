@@ -459,3 +459,27 @@ def test_old_backups_skip_folders(store):
         store.save(stem, store.get(stem))
     assert (folder / "00000000-odd.yaml").is_dir()
     assert len([p for p in folder.glob("*.yaml") if p.is_file()]) == 20
+
+
+def test_title_comes_from_the_file_and_follows_changes(store):
+    d = store.sets_dir / "生物"
+    d.mkdir()
+    f = d / "w1.yaml"
+    f.write_text("# notes\ntitle: \"細胞 # 1\"  # a comment\nquestions: []\n", encoding="utf-8")
+    assert store.title("生物/w1") == "細胞 # 1"
+    f.write_text("title: Cells, part 2\nquestions: []\n", encoding="utf-8")
+    os.utime(f, ns=(1, 1))
+    assert store.title("生物/w1") == "Cells, part 2"
+    f.write_text("questions:\n  - title: not the set title\n", encoding="utf-8")
+    os.utime(f, ns=(2, 2))
+    assert store.title("生物/w1") == "w1"  # no title: the file name, as the Question sets tab shows
+    assert store.title("生物/gone") == "gone"
+
+
+def test_title_is_read_once_until_the_file_changes(store, monkeypatch):
+    (store.sets_dir / "a.yaml").write_text("title: A\nquestions: []\n", encoding="utf-8")
+    reads = []
+    real = Path.read_bytes
+    monkeypatch.setattr(Path, "read_bytes", lambda self: (reads.append(self.name), real(self))[1])
+    assert store.title("a") == "A" and store.title("a") == "A"
+    assert reads == ["a.yaml"]

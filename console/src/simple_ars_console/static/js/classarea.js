@@ -18,7 +18,7 @@ export function build(main, st) {
 
 export function update(main, st) {
   const sig = JSON.stringify([st.class, st.recovery, st.report, st.cloudflared, st.settings.tunnel,
-                              st.settings.public_url, st.settings.tunnel_config, st.tunnel_check, st.sets.map((s) => s.stem), st.ai.state,
+                              st.settings.public_url, st.settings.tunnel_config, st.tunnel_check, st.sets.map((s) => [s.stem, s.title]), st.ai.state,
                               st.ai.picked, S.lang, S.classSet]);
   if (sig !== C.sig) {
     C.sig = sig;
@@ -174,11 +174,17 @@ function gateText(gate) {
 }
 
 function startPart(st) {
-  // folder path and file name ("a / b / name"), sorted by that path; the files are not read for this menu
-  const sets = [...st.sets].sort((x, y) => (x.stem < y.stem ? -1 : x.stem > y.stem ? 1 : 0));
+  // folder path and set title ("a / b / title"), sorted by folder, then title; two sets with the same label
+  // also show their file names
+  const label = (s) => [...(s.folder ? s.folder.split("/") : []), s.title || s.name].join(" / ");
+  const sets = [...st.sets].sort((x, y) => (x.folder || "").localeCompare(y.folder || "")
+                                        || label(x).localeCompare(label(y)) || x.stem.localeCompare(y.stem));
   if (!sets.length) return el("p", {class: "hint"}, t("class.no_sets"));
   if (!sets.some((s) => s.stem === S.classSet)) S.classSet = sets[0].stem;
-  const menu = select(sets.map((s) => [s.stem, s.stem.split("/").join(" / ")]), S.classSet, (v) => { S.classSet = v; }, {id: "class-set"});
+  const seen = {};
+  for (const s of sets) seen[label(s)] = (seen[label(s)] || 0) + 1;
+  const menu = select(sets.map((s) => [s.stem, seen[label(s)] > 1 ? `${label(s)} (${s.name})` : label(s)]),
+                      S.classSet, (v) => { S.classSet = v; }, {id: "class-set"});
   const checking = st.ai.state === "checking";
   const blocked = ["quick", "named"].includes(st.settings.tunnel) && !st.cloudflared.found;
   return el("div", {class: "stack", id: "class-start-form"},

@@ -1,7 +1,7 @@
 // The console page: header (language menu, notices), the six areas, and polling GET /api/state.
 // Every setting, the page language included, is saved through POST /api/settings; the page keeps nothing in
 // the browser.
-import {S, t, el, clear, put, api, post, errorText, select} from "./js/core.js";
+import {S, t, el, clear, put, api, post, errorText, select, rememberTitle} from "./js/core.js";
 import * as sets from "./js/sets.js";
 import * as ai from "./js/ai.js";
 import * as classArea from "./js/classarea.js";
@@ -148,6 +148,7 @@ async function refresh() {
     if (r.ok) {
       const first = S.state === null;
       S.state = r.data;
+      for (const s of r.data.sets) rememberTitle(s.stem, s.title);
       if (S.folder === null) S.folder = r.data.settings.open_folder || "";
       if (r.data.sets_notice && r.data.sets_notice.length) S.setsNotice = r.data.sets_notice;
       if (first) {

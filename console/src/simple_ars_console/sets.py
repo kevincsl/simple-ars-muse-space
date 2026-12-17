@@ -15,6 +15,8 @@ from simple_ars.questions import QuestionFileError, parse_questions
 
 from . import setpaths, trash
 
+_TITLE_LINE = re.compile(rb"^title:[ \t]*(.*?)[ \t]*\r?$", re.M)  # a top-level `title:` line
+
 KEEP_BACKUPS = 20
 SET_ENDINGS = (".yaml", ".yml")  # in this order: name.yaml wins over name.yml; matched without case
 SAME_NAME = "same name as another set"
@@ -171,6 +173,7 @@ class SetStore:
         self.root = Path(root)
         self.sets_dir = Path(sets_dir) if sets_dir is not None else self.root / "sets"
         self._locked: set[str] = set()
+        self._titles: dict[str, tuple[tuple[int, int], str]] = {}  # set id -> ((mtime_ns, size), title)
 
     def available(self) -> bool:
         return self.sets_dir.is_dir()
@@ -294,6 +297,32 @@ class SetStore:
 
         walk("")
         return sorted(out)
+
+    def title(self, set_id: str) -> str:
+        """The set's title for menus, else its file name. The file is read again only after it changed, and only
+        its top-level `title:` line is looked at (no full parse)."""
+        name = setpaths.split_id(set_id)[1]
+        try:
+            path = self.yaml_path(set_id)
+            st = path.stat()
+            key = (st.st_mtime_ns, st.st_size)
+            hit = self._titles.get(set_id)
+            if hit is not None and hit[0] == key:
+                return hit[1]
+            raw = path.read_bytes()
+        except (OSError, ValueError, LookupError):  # gone, unreadable, or no longer a set
+            return name
+        title = name
+        m = _TITLE_LINE.search(raw)
+        if m:
+            try:
+                value = yaml.safe_load(m.group(1).decode("utf-8"))
+            except (yaml.YAMLError, UnicodeDecodeError):
+                value = None
+            if isinstance(value, (str, int, float)) and str(value).strip():
+                title = str(value).strip()
+        self._titles[set_id] = (key, title)
+        return title
 
     @classmethod
     def count_sets(cls, folder: Path) -> int:

@@ -63,7 +63,7 @@ Tests, changelog and releases: `docs/testing-and-releasing.md`. Releases: `uv ru
 
 ## simple-ars-console (sub-project in console/)
 
-A separate, independent project for teachers who don't use a terminal. Its design, plan and decisions are in `console/docs/`. Rules (design §3):
+A separate, independent project for teachers who don't use a terminal. Its design, plan and decisions are in `console/docs/`. Its question sets are `.yaml` files (the core's `questions/` layout) in folders under a question sets folder chosen in Settings (default `sets/` in its data folder; console decision C16). Rules (design §3):
 
 - The console depends on the core, never the other way round. Nothing in `src/simple_ars/`, `tests/`, `docs/` (outside `console/`), `site/`, `tools/` or the root `pyproject.toml` may import, mention or depend on `console/`. Exceptions: the core release script leaving out commits that only touch `console/`, the core `CHANGELOG.md` (history), and the console's own web pages `site/console.html`, `site/console-quick-start.html` and their `site/zh-tw/` versions (screenshots `site/img/*/console-*.png` from `console/tools/site_screens.py`); the list is in `console/tests/test_separation.py`. The core's `pyproject.toml` and `uv.lock` never change because of the console.
 - Deleting `console/` leaves the core building, installing (`pip install -e .`, `uv sync`), passing `pytest`, and releasing exactly as before.

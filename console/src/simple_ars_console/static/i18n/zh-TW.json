@@ -516,6 +516,7 @@
   "reason.folder_taken": "那裡已經有同名的資料夾",
   "reason.already_there": "已經在那個資料夾裡",
   "reason.inside_itself": "資料夾不能移到自己裡面",
+  "reason.no_recycle_bin": "這個磁碟沒有資源回收筒（USB 隨身碟、網路磁碟或虛擬磁碟），所以沒有刪除；確定要刪除的話，請在檔案總管裡刪除",
   "editor.changed_on_disk": "這個檔案在你開啟之後被改過（例如雲端同步）。",
   "editor.reload": "重新載入",
   "editor.save_anyway": "仍然儲存",

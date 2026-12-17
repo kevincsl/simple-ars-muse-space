@@ -33,6 +33,8 @@ const REASONS = {
   "a folder with that name is already there": "reason.folder_taken",
   "is already in that folder": "reason.already_there",
   "can't go inside itself": "reason.inside_itself",
+  // trash.NO_RECYCLE_BIN (Windows: a USB stick, network or virtual drive)
+  "this drive has no Recycle Bin (a USB stick, a network or virtual drive), so nothing was deleted; delete it in File Explorer if you are sure": "reason.no_recycle_bin",
 };
 
 export function build(main, st) {

@@ -516,6 +516,7 @@
   "reason.folder_taken": "a folder with that name is already there",
   "reason.already_there": "it is already in that folder",
   "reason.inside_itself": "a folder can't go inside itself",
+  "reason.no_recycle_bin": "this drive has no Recycle Bin (a USB stick, a network or virtual drive), so nothing was deleted; delete it in File Explorer if you are sure",
   "editor.changed_on_disk": "This file was changed after you opened it (for example by cloud sync).",
   "editor.reload": "Reload",
   "editor.save_anyway": "Save anyway",

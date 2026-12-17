@@ -1380,6 +1380,20 @@ def test_delete_set_never_deletes_for_good_when_the_trash_fails(client, monkeypa
     assert client.get("/api/state").json()["trash"] in ("mac", "windows", "other")
 
 
+def test_a_drive_without_a_recycle_bin_deletes_nothing(client, monkeypatch, fake_trash):
+    """On Windows, send2trash deletes for good on a drive with no Recycle Bin (USB stick, network, subst)."""
+    assert app_module.trash.has_recycle_bin(client.app.state.console.sets_dir())  # the test folder has one
+    stem = post(client, "/api/sets/create", {"title": "Keep me", "language": "en"}).json()["stem"]
+    monkeypatch.setattr(app_module.trash, "has_recycle_bin", lambda p: False)
+    r = post(client, "/api/sets/delete", {"stem": stem})
+    assert r.status_code == 500 and r.json()["error"] == "trash_failed" and "no Recycle Bin" in r.json()["detail"]
+    r = post(client, "/api/items/delete", {"items": [f"set:{stem}"]})
+    assert r.json()["done"] == [] and "no Recycle Bin" in r.json()["refused"][0]["reason"]
+    assert fake_trash == [] and any(s["stem"] == stem for s in client.get("/api/state").json()["sets"])
+    sets_js = (Path(app_module.__file__).parent / "static" / "js" / "sets.js").read_text(encoding="utf-8")
+    assert f'"{app_module.trash.NO_RECYCLE_BIN}": "reason.no_recycle_bin"' in sets_js  # shown in the page's language
+
+
 def test_refused_zip_answer_has_its_reason(tmp_path, data, monkeypatch):
     bad = make_zip(tmp_path, {f"{HOST}.yml": YML}, "bad.zip")
     c, dest = import_client(tmp_path, data, monkeypatch, bad)

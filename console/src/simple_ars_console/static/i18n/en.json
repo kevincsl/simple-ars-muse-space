@@ -382,6 +382,7 @@
   "error.no_tunnel_config": "Settings: \"My Cloudflare named tunnel\" is chosen but no config file is chosen.",
   "error.tunnel_config_bad": "The named tunnel's config file can't be used.",
   "error.bad_tunnel_zip": "This zip is not a tunnel file.",
+  "error.cant_write_cloudflared": "The console can't write to the .cloudflared folder.",
   "error.nothing_to_replace": "There is nothing to replace any more. Import the file again.",
   "error.port_busy": "The port is in use by another program, or by a class from before.",
   "error.nothing_to_reconnect": "No class from before is still running.",

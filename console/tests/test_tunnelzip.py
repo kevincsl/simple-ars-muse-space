@@ -20,6 +20,8 @@ def test_reads_good_zip(tmp_path):
     ({"C:evil.yml": YML, f"{ID}.json": JSON}, "one .yml and one .json"),
     ({"con.yml": YML, f"{ID}.json": JSON}, "one .yml and one .json"),
     ({"a.yml": YML, "cred.json": JSON}, "one .yml and one .json"),
+    ({"a.yml": YML, f"{ID}.json\n": JSON}, "one .yml and one .json"),
+    ({"a.yml\n": YML, f"{ID}.json": JSON}, "one .yml and one .json"),
     ({"a.yml": YML.replace(ID.encode(), OTHER.encode()), f"{ID}.json": JSON}, "does not match"),
     ({"a.yml": YML, f"{ID}.json": b"not json"}, "json"),
     ({"a.yml": b"tunnel: x\n", f"{ID}.json": JSON}, "ingress"),
@@ -78,3 +80,19 @@ def test_install_into_a_file_fails_cleanly(tmp_path):
     f.write_text("x")
     with pytest.raises(TunnelZipError, match="Can't write to"):
         install(read_zip(good_zip(tmp_path)), f)
+
+
+def test_password_protected_or_unsupported_zip(tmp_path, monkeypatch):
+    p = good_zip(tmp_path)
+    import zipfile
+    def boom(self, *a, **k):
+        raise RuntimeError("File is encrypted, password required for extraction")
+    monkeypatch.setattr(zipfile.ZipFile, "read", boom)
+    with pytest.raises(TunnelZipError, match="password-protected or packed"):
+        read_zip(p)
+    monkeypatch.undo()
+    def nope(self, *a, **k):
+        raise NotImplementedError("That compression method is not supported")
+    monkeypatch.setattr(zipfile.ZipFile, "read", nope)
+    with pytest.raises(TunnelZipError, match="password-protected or packed"):
+        read_zip(p)

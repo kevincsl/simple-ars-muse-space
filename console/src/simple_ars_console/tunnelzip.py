@@ -9,6 +9,7 @@ import os
 import re
 import tempfile
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -17,8 +18,8 @@ import yaml
 from .tunnelcfg import TunnelConfigError, named_tunnel_info
 
 MAX_ZIP_BYTES = 1_048_576
-_JSON_NAME = re.compile(r"^([0-9a-fA-F-]{36})\.json$")
-_YML_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.yml$", re.IGNORECASE)
+_JSON_NAME = re.compile(r"([0-9a-fA-F-]{36})\.json")
+_YML_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\.yml", re.IGNORECASE)
 _RESERVED = re.compile(r"^(con|prn|aux|nul|com[1-9]|lpt[1-9])$", re.IGNORECASE)
 _SHAPE = "The zip must hold exactly one .yml and one .json file (named <tunnel id>.json), with no folders."
 
@@ -52,20 +53,22 @@ def read_zip(path: Path) -> TunnelZip:
             if len(infos) != 2 or any(_bad_name(n) for n in names):
                 raise TunnelZipError(_SHAPE)
             ymls = [n for n in names if n.lower().endswith(".yml")]
-            if any(not _YML_NAME.match(n) or _RESERVED.match(n.split(".", 1)[0]) for n in ymls):
+            if any(not _YML_NAME.fullmatch(n) or _RESERVED.match(n.split(".", 1)[0]) for n in ymls):
                 raise TunnelZipError(_SHAPE)
-            jsons = [n for n in names if _JSON_NAME.match(n)]
+            jsons = [n for n in names if _JSON_NAME.fullmatch(n)]
             if len(ymls) != 1 or len(jsons) != 1:
                 raise TunnelZipError(_SHAPE)
             if any(i.file_size > MAX_ZIP_BYTES for i in infos):
                 raise TunnelZipError("This zip is too big (over 1 MB) to be a tunnel file.")
             yml, cred = zf.read(ymls[0]), zf.read(jsons[0])
+    except (RuntimeError, NotImplementedError, zlib.error) as e:
+        raise TunnelZipError("This zip is password-protected or packed in a way the console can't read.") from e
     except zipfile.BadZipFile as e:
         raise TunnelZipError("This file is not a zip.") from e
     except OSError as e:
         raise TunnelZipError(f"Can't read the zip: {e.strerror or e}") from e
     yml_name, json_name = ymls[0], jsons[0]
-    uuid = _JSON_NAME.match(json_name).group(1).lower()
+    uuid = _JSON_NAME.fullmatch(json_name).group(1).lower()
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td) / "config.yml"

@@ -65,7 +65,7 @@ ERROR_CODES = (
     "proposal_error",
     "class_running", "set_has_errors", "no_public_url", "nothing_to_reconnect", "no_pending_report", "no_class",
     "report_busy", "download_busy", "no_samples", "internal",
-    "dialog_open", "no_file_dialog", "no_tunnel_config", "tunnel_config_bad", "port_busy", "bad_tunnel_zip", "nothing_to_replace",
+    "dialog_open", "no_file_dialog", "no_tunnel_config", "tunnel_config_bad", "port_busy", "bad_tunnel_zip", "cant_write_cloudflared", "nothing_to_replace",
 )
 
 # The AI settings form's fields, and the .env keys they are kept under.
@@ -640,7 +640,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         try:
             yml = install(z, Path.home() / ".cloudflared")
         except TunnelZipError as e:
-            raise ApiError(400, "bad_tunnel_zip", str(e)) from None
+            raise ApiError(400, "cant_write_cloudflared", str(e)) from None
         con.settings.tunnel_config = str(yml)
         con.settings.tunnel = "named"
         con.settings.save(data)
@@ -682,7 +682,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
     def import_tunnel_zip_replace(body: ReplaceImportBody):
         with con.lock:
             pending = con.pending_import
-            if pending is None or not hmac.compare_digest(pending[0], body.token):
+            if pending is None or not hmac.compare_digest(pending[0].encode(), body.token.encode()):
                 raise ApiError(409, "nothing_to_replace", "There is no tunnel file waiting to be replaced.")
             con.pending_import = None
             if not body.replace:

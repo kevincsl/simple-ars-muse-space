@@ -1025,6 +1025,12 @@ def test_new_import_clears_pending_token(tmp_path, data, monkeypatch):
     assert (dest / f"{HOST}.yml").read_bytes() == YML
 
 
+def test_replace_with_non_ascii_token(tmp_path, data, monkeypatch):
+    c, dest, newzip, new = _different(tmp_path, data, monkeypatch)
+    r = post(c, IMPORT + "/replace", {"token": "\u00e9", "replace": True})
+    assert r.status_code == 409 and r.json()["error"] == "nothing_to_replace"
+
+
 def test_import_bad_zip(tmp_path, data, monkeypatch):
     bad = make_zip(tmp_path, {"a.txt": b"x"}, "bad.zip")
     c, dest = import_client(tmp_path, data, monkeypatch, bad)
@@ -1047,7 +1053,7 @@ def test_import_when_cloudflared_is_a_file(tmp_path, data, monkeypatch):
     dest.write_text("x")
     before = c.get("/api/state").json()["settings"]
     r = post(c, IMPORT)
-    assert r.status_code == 400 and r.json()["error"] == "bad_tunnel_zip"
+    assert r.status_code == 400 and r.json()["error"] == "cant_write_cloudflared"
     assert "Can't write to" in r.json()["detail"]
     assert c.get("/api/state").json()["settings"] == before
 

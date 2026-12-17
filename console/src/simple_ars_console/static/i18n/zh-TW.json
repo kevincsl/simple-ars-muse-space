@@ -382,6 +382,7 @@
   "error.no_tunnel_config": "設定：選了「我的 Cloudflare 具名 tunnel」，但還沒選設定檔。",
   "error.tunnel_config_bad": "具名 tunnel 的設定檔無法使用。",
   "error.bad_tunnel_zip": "這個 zip 不是 tunnel 檔案。",
+  "error.cant_write_cloudflared": "主控台無法寫入 .cloudflared 資料夾。",
   "error.nothing_to_replace": "已經沒有要取代的檔案，請重新匯入。",
   "error.port_busy": "這個連接埠正被其他程式或之前的課堂使用。",
   "error.nothing_to_reconnect": "上次的課已經沒有在進行。",

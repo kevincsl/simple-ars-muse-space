@@ -1,9 +1,15 @@
+import base64
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from simple_ars_console.filedialog import NoDialog, choose_file, default_start, default_zip_start
+
+
+def ps_script(argv):
+    assert argv[:4] == ["powershell", "-NoProfile", "-STA", "-EncodedCommand"]
+    return base64.b64decode(argv[4]).decode("utf-16-le")
 
 
 class Runner:
@@ -63,9 +69,9 @@ def test_windows_command():
     got = choose_file("Pick", Path("C:/Users/me"), platform="win32", run=run, which=both)
     assert got == "C:\\Users\\me\\config.yml"
     argv, kw = run.calls[0]
-    assert argv[:4] == ["powershell", "-NoProfile", "-STA", "-Command"]
+    script = ps_script(argv)
     for part in ("OpenFileDialog", "TopMost", "*.yml;*.yaml", "UTF8"):
-        assert part in argv[4]
+        assert part in script
     assert "creationflags" in kw
 
 
@@ -125,7 +131,7 @@ def test_windows_bom_stripped():
 def test_powershell_typographic_quotes_doubled():
     run = Runner(stdout="")
     choose_file("It\u2019s \u2018x\u2019 it's", Path("C:/"), platform="win32", run=run, which=both)
-    assert "'It\u2019\u2019s \u2018\u2018x\u2019\u2019 it''s'" in run.calls[0][0][4]
+    assert "'It\u2019\u2019s \u2018\u2018x\u2019\u2019 it''s'" in ps_script(run.calls[0][0])
 
 
 class SeqRunner:
@@ -163,22 +169,26 @@ def test_mac_automation_refused_then_failure_is_no_dialog():
 def test_powershell_single_low_quotes_doubled():
     run = Runner(stdout="")
     choose_file("a\u201ab\u201bc", Path("C:/"), platform="win32", run=run, which=both)
-    assert "'a\u201a\u201ab\u201b\u201bc'" in run.calls[0][0][4]
+    assert "'a\u201a\u201ab\u201b\u201bc'" in ps_script(run.calls[0][0])
 
 
 def test_windows_dialog_is_shown_in_front():
     run = Runner(stdout="C:\\x.yml\r\n")
     choose_file("Pick", Path("C:/Users/me"), platform="win32", run=run, which=both)
-    s = run.calls[0][0][4]
+    s = ps_script(run.calls[0][0])
     assert "$o.ShowInTaskbar = $true" in s and "ShowInTaskbar = $false" not in s
     assert "$o.Show()" in s and "$o.Activate()" in s and "SetForegroundWindow" in s
     assert s.index("$o.Activate()") < s.index("ShowDialog($o)")
+    assert "$o.Text = 'Pick'" in s
+    assert s.index("try {") < s.index("$o.Show()")
+    assert s.index("} catch") < s.index("ShowDialog($o)")
 
 
 def test_zip_filters():
     run = Runner(stdout="C:\\t.zip\r\n")
     choose_file("Pick", Path("C:/x"), "zip", platform="win32", run=run, which=both)
-    assert "*.zip" in run.calls[0][0][4] and "*.yml" not in run.calls[0][0][4]
+    z = ps_script(run.calls[0][0])
+    assert "*.zip" in z and "*.yml" not in z
     run = Runner(stdout="/home/me/t.zip\n")
     choose_file("Pick", Path("/home/me"), "zip", platform="linux", run=run, which=lambda n: n == "zenity")
     assert any("*.zip" in a for a in run.calls[0][0])

@@ -1,6 +1,7 @@
 """Open the operating system's own file dialog on this computer and return the chosen path."""
 from __future__ import annotations
 
+import base64
 import shutil
 import subprocess
 import sys
@@ -36,6 +37,7 @@ _FILTERS = {
 # Windows only lets the foreground process bring windows forward; borrow the browser's input queue for a moment.
 _PS_FRONT = (
     "try { "
+    "$o.Show(); $o.Activate(); "
     "Add-Type -Namespace ArsFront -Name Win -MemberDefinition '"
     '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); '
     '[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr p); '
@@ -82,14 +84,17 @@ def choose_file(title: str, start_dir: Path | None, kind: str = "config", *, pla
             "Add-Type -AssemblyName System.Windows.Forms; "
             "$o = New-Object System.Windows.Forms.Form; $o.TopMost = $true; $o.ShowInTaskbar = $true; "
             "$o.FormBorderStyle = 'None'; $o.Opacity = 0; $o.Size = New-Object System.Drawing.Size(1, 1); "
-            "$o.StartPosition = 'CenterScreen'; $o.Show(); $o.Activate(); "
+            "$o.StartPosition = 'CenterScreen'; "
+            f"$o.Text = {_ps_quote(title)}; "
             + _PS_FRONT +
             "$d = New-Object System.Windows.Forms.OpenFileDialog; "
             f"$d.Title = {_ps_quote(title)}; $d.InitialDirectory = {_ps_quote(start)}; "
             f"$d.Filter = {_ps_quote(win_filter)}; "
             "if ($d.ShowDialog($o) -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.FileName }; "
             "$o.Dispose()")
-        argv = ["powershell", "-NoProfile", "-STA", "-Command", script]
+        # -EncodedCommand (base64 of UTF-16LE) avoids every command-line quoting problem.
+        encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
+        argv = ["powershell", "-NoProfile", "-STA", "-EncodedCommand", encoded]
         kw["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     elif which("zenity"):
         argv = ["zenity", "--file-selection", f"--title={title}", f"--filename={start.rstrip('/')}/",

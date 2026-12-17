@@ -1,7 +1,7 @@
 // The Results area: every class in the results folder, newest first, with its folder, its report, and a button
 // that makes the report (also for a class that did not stop). The list comes from GET /api/runs; while a
 // report is being made it is read again every second, and only while this area is on screen.
-import {S, t, el, clear, put, api, post, errorText, failed, message, confirmInline} from "./core.js";
+import {S, t, el, clear, put, api, post, errorText, failed, message, confirmInline, formatDate} from "./core.js";
 import {btn, icon, menu, pageHeader, badge, emptyState, skeleton, keepFocus} from "./ui.js";
 
 const POLL_MS = 1000;
@@ -61,8 +61,7 @@ function when(run) {
     d = m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : null;
   }
   if (!d || Number.isNaN(d.getTime())) return run.name;
-  return d.toLocaleString(S.lang === "zh-TW" ? "zh-TW" : "en-US",
-                          {year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"});
+  return formatDate(d.getTime() / 1000);
 }
 
 function sameFileName(path) {

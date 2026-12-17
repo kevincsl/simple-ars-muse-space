@@ -654,16 +654,3 @@ def test_port_free_after_a_connection_closed():
     cli.close()
     srv.close()
     assert classrun.port_free(port) is True
-
-
-def test_start_with_old_key_set_hands_the_core_a_migrated_file(env):
-    data, store, stem, fake, make = env
-    store.yaml_path(stem).write_text(
-        "title: T\nname_check: false\naudience: named\nquestions:\n"
-        "  - {id: q1, type: choice, title: Q, options: [A, B, C], select: many}\n", encoding="utf-8")
-    cr = make()
-    cr.start(stem, [], Settings())
-    wait_state(cr, "running")
-    text = store.yaml_path(stem).read_text()
-    assert "ai_moderation: false" in text and "multiple: true" in text and "name_check" not in text
-    assert fake.engine_calls()[0][0][3] == str(store.yaml_path(stem))

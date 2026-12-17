@@ -21,8 +21,7 @@ The same console release must also follow the core's renamed question-file keys 
 2. For each class: open its folder, open its report, and make the report (again), including a class that
    did not stop.
 3. The one-time "lost" message at start points to the Results tab instead of forgetting the class.
-4. The question editor writes `multiple` and `ai_moderation`, reads both old and new keys from older sets,
-   and offers the new options; the console needs the new core version.
+4. The question editor writes `multiple` and `ai_moderation` and offers the new options; the console needs the new core version.
 
 ## Non-goals
 
@@ -70,8 +69,8 @@ Your classes, newest first. Each class has its own folder with the answers (CSV 
 - Select-all: the editor writes `multiple: true` (not `select: many`). The name check box becomes **AI check
   (names and answers)** / 「AI 檢查（名字和回答）」 and writes `ai_moderation` (not `name_check`). It shows for
   named sets and for anonymous sets that have a text question (the same rule as the `/make-ars-questions`
-  skill); off means no AI name check and no AI check of text answers. Sets with the old keys still open: the editor reads `select: many`
-  as `multiple: true` and `name_check` as `ai_moderation` and writes the new keys when saved.
+  skill); off means no AI name check and no AI check of text answers. Sets with the old keys are not converted (Samson, 2026-12-17): the
+  check shows the core's error, which names the new key, and the file is changed by hand.
 - New options in the editor: on text questions, **Show as a list** (`word_cloud: false`) and **Several
   answers per person** (`multiple: true`); time limit **Opens at once, no time limit** (`[0, 0]`) and a
   reading time with no answer limit (`[R, 0]`). Labels follow the core's manual wording.
@@ -91,7 +90,8 @@ Results tab (`tools/site_screens.py`).
 - API: the list from a runs folder with stopped, did-not-stop, running (lock held), no-answer and
   pre-change runs; make report on a did-not-stop run finishes it and makes the PDF (fake AI); one report at
   a time; errors shown.
-- Editor: old keys read, new keys written; new options round-trip.
+- Editor: new keys written; a set with old keys is left unchanged and its check names the new key; new
+  options round-trip.
 - Browser check: the Results tab rows, Make report, Open report, the lost message's Go to Results.
 
 ## Left to the builder

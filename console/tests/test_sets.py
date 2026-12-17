@@ -241,68 +241,21 @@ def test_check_reports_an_unreadable_page_picture(store):
     assert not res.ok and res.errors, res
 
 
-def test_old_keys_saved_as_new(store):
+OLD_KEYS = (
+    "title: T\naudience: named\nname_check: false\nquestions:\n"
+    "  - {id: q1, type: choice, title: Q, options: [A, B, C], select: many}\n")
+
+
+def test_old_keys_are_not_converted(store):
+    """A set with the retired keys is left as it is; the check shows the core's error naming the new key."""
     stem = store.create("Old", "en")
     path = store.yaml_path(stem)
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    data["name_check"] = False
-    data["audience"] = "named"
-    data["questions"] = [{"id": "q1", "type": "choice", "title": "Pick", "options": ["A", "B", "C"],
-                          "select": "many", "answer": [1, 2]}]
-    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
-    res = store.save(stem, store.get(stem))
-    assert res.ok, res.errors
-    saved = yaml.safe_load(path.read_text(encoding="utf-8"))
-    assert saved["ai_moderation"] is False and "name_check" not in saved
-    assert saved["questions"][0]["multiple"] is True and "select" not in saved["questions"][0]
-
-
-OLD_KEYS = (
-    "# my notes\r\ntitle: T\r\naudience: named\r\nname_check: false  # keep\r\nquestions:\r\n"
-    "  - id: q1\r\n    type: choice\r\n    title: Q\r\n    options: [A, B, C]\r\n"
-    "    select: many  # all that apply\r\n    answer: [1, 2]\r\n")
-NEW_KEYS = OLD_KEYS.replace("name_check", "ai_moderation").replace("select: many", "multiple: true")
-
-
-def test_check_and_get_migrate_unsaved_old_file(store):
-    stem = store.create("Old2", "en")
-    path = store.yaml_path(stem)
-    path.write_bytes(OLD_KEYS.encode())
+    path.write_text(OLD_KEYS, encoding="utf-8")
     res = store.check(stem)
-    assert res.ok, res.errors
-    assert path.read_bytes().decode() == NEW_KEYS  # only the two keys changed; comments and CRLF kept
-    path.write_bytes(OLD_KEYS.encode())
-    assert store.get(stem)["questions"][0]["multiple"] is True
-    assert path.read_bytes().decode() == NEW_KEYS
-
-
-def test_select_other_than_many_stays_for_the_core(store):
-    stem = store.create("Odd", "en")
-    path = store.yaml_path(stem)
-    path.write_text("title: T\nquestions:\n  - {id: q1, type: choice, title: Q, options: [A, B], select: one}\n",
-                    encoding="utf-8")
-    res = store.check(stem)
-    assert not res.ok and "select" in res.errors[0]
-    assert "select: one" in path.read_text()
-
-
-def test_migration_only_touches_real_keys():
-    from simple_ars_console.sets import migrate_text
-    text = ("title: |\n  select: many\n  name_check: false\nquestions:\n"
-            "  - id: q1\n    type: choice\n    title: |\n      select: many\n    options: [A, B]\n"
-            "    select: many\n")
-    out = migrate_text(text)
-    assert out.count("select: many") == 2 and "    multiple: true\n" in out and out.endswith("multiple: true\n")
-    assert "  name_check: false" in out  # the line in the block scalar
-
-
-def test_migration_crlf_without_comments_and_flow():
-    from simple_ars_console.sets import migrate_text
-    text = ("title: T\r\nname_check: true\r\nquestions:\r\n  - id: q1\r\n    type: choice\r\n"
-            "    select: many\r\n  - {id: q2, type: choice, title: Q, options: [A, B], select: 'many'}\r\n")
-    out = migrate_text(text)
-    assert out == (text.replace("name_check", "ai_moderation").replace("select: many", "multiple: true")
-                   .replace("select: 'many'", "multiple: true"))
+    assert not res.ok
+    assert any("ai_moderation" in e for e in res.errors) or any("multiple: true" in e for e in res.errors), res.errors
+    store.get(stem)
+    assert path.read_text(encoding="utf-8") == OLD_KEYS
 
 
 def test_new_text_options_round_trip(store):

@@ -73,15 +73,10 @@ input.num { width: 96px; }
   position: sticky; top: var(--sp-3); z-index: 10;
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1);
   margin-bottom: var(--sp-3); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
-  background: var(--text-1); color: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-md);
+  background: var(--accent-soft); border: 1px solid var(--accent); border-radius: var(--r-lg); box-shadow: var(--shadow-md);
   animation: pop var(--dur) var(--ease);
 }
-#sets-bar-count { font-weight: var(--fw-label); margin-right: auto; }
-.tick-bar > button { background: transparent; border-color: transparent; box-shadow: none; color: var(--surface); }
-.tick-bar > button .icon { color: inherit; }
-.tick-bar > button:hover { background: rgba(255, 255, 255, 0.12); border-color: transparent; color: var(--surface); }
-.tick-bar > button.danger { color: #ffb4a6; }
-.tick-bar > button.danger:hover { background: rgba(255, 120, 100, 0.18); color: #ffd2c9; }
+#sets-bar-count { font-weight: var(--fw-label); color: var(--accent-hover); margin-right: auto; }
 .tick-bar .confirm-slot { flex-basis: 100%; display: flex; justify-content: flex-end; }
 .tick-bar .confirm-slot:empty { display: none; }
 

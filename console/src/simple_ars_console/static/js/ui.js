@@ -1,6 +1,6 @@
 // Building blocks of the console page (docs/redesign/design.md §4). Areas build their views from these and
 // from the classes in css/components.css. User text always goes in as text, never as HTML.
-import {el} from "./core.js";
+import {el, t} from "./core.js";
 import {icon} from "./icons.js";
 
 export {icon};
@@ -133,4 +133,22 @@ export function menu(label, items, attrs = {}) {
     pop.querySelector("button:not(:disabled), a")?.focus();
   });
   return wrap;
+}
+
+// A file input with our own button and the chosen names, in the page's language (the browser's own "Choose
+// File / No file chosen" follows the system language). The input keeps its id and attributes and stays in the
+// page (visually hidden), so labels, change handlers and tests work on it as before.
+export function filePicker(input, label, opts = {}) {
+  input.classList.add("sr-only");
+  input.tabIndex = -1;
+  const names = el("span", {class: "file-names", "aria-live": "polite"}, opts.empty ?? t("file.none"));
+  const button = btn(label, {icon: opts.icon || "upload", class: opts.class || "",
+                             onclick: () => input.click(), "aria-describedby": null});
+  const show = () => {
+    const list = [...(input.files || [])].map((f) => f.name);
+    names.textContent = list.length ? list.join(", ") : (opts.empty ?? t("file.none"));
+    names.classList.toggle("chosen", list.length > 0);
+  };
+  input.addEventListener("change", show);
+  return el("span", {class: "file-picker"}, button, names, input);
 }

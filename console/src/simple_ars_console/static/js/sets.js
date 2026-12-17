@@ -4,7 +4,7 @@
 import {S, t, el, clear, put, api, post, errorText, message, note, failed, noteText, fileToBase64, checkBox,
         confirmInline, formatDate, select, field, setTitle, rememberTitle, countText} from "./core.js";
 import * as editor from "./editor.js";
-import {btn, icon, menu, pageHeader, panel, badge, emptyState, skeleton, notice as noticeBox} from "./ui.js";
+import {btn, icon, menu, filePicker, pageHeader, panel, badge, emptyState, skeleton, notice as noticeBox} from "./ui.js";
 import {usable, active, errorPart, attachPart, attachments, send, proposalPart} from "./proposal.js";
 import {setsDirPart, forgetSetsDirMessage} from "./settings.js";
 
@@ -454,8 +454,9 @@ function setRow(s, ai) {
 function openForm(which) {
   F.form = F.form === which ? null : which;
   drawForms();
-  const focus = F.form === "new" ? "new-set-title" : F.form === "import" ? "import-file" : null;
+  const focus = F.form === "new" ? "new-set-title" : null;
   if (focus) document.getElementById(focus)?.focus();
+  else if (F.form === "import") document.querySelector("#sets-import-panel .file-picker button")?.focus();
   else document.getElementById(which === "new" ? "sets-new-open" : "sets-import-open")?.focus();
 }
 
@@ -515,7 +516,10 @@ function importForm() {
     say(note("sets.imported", {title: setTitle(r.data.stem)}), "ok",
         {extra: r.data.had_comments ? note("sets.comments_note") : null, check: r.data.check});
   });
-  return el("div", {class: "stack"}, field(t("sets.import_label"), input, t("sets.import_hint")), slot);
+  return el("div", {class: "stack"},
+    el("div", {class: "field"}, el("span", {class: "field-label"}, t("sets.import_label")),
+      filePicker(input, t("file.choose"), {class: "primary"}), el("span", {class: "hint"}, t("sets.import_hint"))),
+    slot);
 }
 
 async function duplicate(stem) {

@@ -57,7 +57,7 @@ cred="$CF_DIR/$id.json"
 echo "This deletes tunnel $host (id $id) on Cloudflare and these files:"
 for f in "$cred" "$yml" "$zipf"; do [ -e "$f" ] && echo "  $f"; done
 echo "Anyone using this tunnel can no longer start it."
-read -r -p "Type yes to continue: " answer
+read -r -p "Type \"yes\" to delete, anything else cancels: " answer
 [ "$answer" = "yes" ] || { echo "Nothing deleted."; exit 1; }
 
 list=$(cloudflared tunnel list --id "$id" --output json 2>&1) \

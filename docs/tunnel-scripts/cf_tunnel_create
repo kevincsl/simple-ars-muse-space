@@ -62,7 +62,11 @@ if command -v dig >/dev/null; then
   if ! printf '%s\n' "$ns" | grep -qi '\.ns\.cloudflare\.com\.\?$'; then
     die "$domain is not on Cloudflare (its nameservers are: $(echo $ns)). Is it spelled right?"
   fi
-  if [ -n "$(dig +short "$host" 2>/dev/null || true)" ]; then
+  # Ask Cloudflare's nameserver itself, not the local DNS: a local "no such name" answer for the
+  # new address would be cached (up to 30 min on Cloudflare zones), and every computer and phone
+  # behind that router could not open the address until it expires.
+  cf_ns=$(printf '%s\n' "$ns" | grep -i '\.ns\.cloudflare\.com\.\?$' | head -n 1)
+  if [ -n "$(dig +short "$host" A @"${cf_ns%.}" 2>/dev/null || true)" ]; then
     die "$host already has a DNS record. Pick another name, or remove that record in the Cloudflare dashboard."
   fi
 else

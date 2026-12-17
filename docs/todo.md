@@ -107,9 +107,22 @@ Muse; never edit those files here.
 
 ### Windows: test of --ai codex
 
-- [ ] Install Codex with npm (`codex.cmd`), run `codex login`, then start with `--ai codex`: check the
+- [x] Install Codex with npm (`codex.cmd`), run `codex login`, then start with `--ai codex`: check the
       startup safety test says `tools locked`, a grouping call works, a call that times out stops the whole
       process tree (no leftover `codex` process), and `simple-ars-report --ai codex` works.
+      (2026-12-17, Windows 11, codex-cli 0.178.0 from npm, core at 2e69744: startup printed "AI grouping
+      ready (codex exec answered, model account default, tools locked)"; a text question with 12 answers was
+      grouped in 7.7 s, all 12 covered, and the sort after Stop took 5.2 s; a `CodexRunner` call with a 6 s
+      limit stopped after 7 s and its `cmd.exe` → `node.exe` → `codex.exe` chain was gone 3 s later;
+      `simple-ars-report --ai codex` wrote the AI summary in 6.4 s.)
+- [ ] **Core bug on Windows (found 2026-12-17, not fixed: for the main builder to decide):**
+      `simple-ars-report runs/<run>` with a relative run folder (as the README shows) gives no PDF on
+      Windows: Edge prints "Failed to write file runs\<run>\ars_report_<run>.pdf: The system cannot find the
+      path specified." and the report falls back to HTML. With an absolute folder the PDF is written. In
+      `report.py` (around line 814) `--print-to-pdf={pdf_path}` gets a relative path, and Edge does not
+      resolve it against the current folder; `pdf_path.resolve()` would probably fix it. The PDF offered
+      after Ctrl-C probably has the same problem, since the default runs folder is `runs`; not checked. The
+      console passes absolute paths, so it is not affected.
 
 ### Codex: confirm with users
 

@@ -629,6 +629,15 @@ class ClassRun:
                             "results": results}
         return results
 
+    def forget_pending_for(self, run_dir: Path) -> bool:
+        """A report was made for run_dir some other way: if it is the class waiting for its report, stop offering it."""
+        saved = self._load_class()
+        if saved and saved.get("report_pending") and saved.get("run_dir") \
+                and Path(saved["run_dir"]).resolve() == Path(run_dir).resolve():
+            self._forget_class()
+            return True
+        return False
+
     def discard_pending(self) -> None:
         """The teacher doesn't want the report: forget it (the results stay in the run folder)."""
         saved = self._load_class()

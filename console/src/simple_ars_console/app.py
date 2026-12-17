@@ -501,21 +501,24 @@ class Console:
                 raise ApiError(409, "report_busy", "the report is already being made")
             if self.classrun.status()["state"] == "stopping":  # the class that is stopping makes its own report
                 raise ApiError(409, "report_busy", "the report is already being made")
-            self.run_report = {"busy": name, "last": self.run_report["last"]}
             dirs = aidetect.extra_path(self.ai_status) if self.ai_status else []
             checking = self.ai_state != "done" or self.ai_status is None
             # as after Stop: the AI picked now ("none" when nothing works); while still looking, the one chosen in
             # Settings (None, automatic: no flag, the core's own default)
             ai = self.settings.ai if checking else aidetect.pick(self.ai_status, self.settings.ai)
+            self.run_report = {"busy": name, "last": self.run_report["last"]}  # last: nothing above can fail now
 
         def work():
             try:
                 res = self.classrun.make_run_report(Path(run["run_dir"]), ai, dirs)
                 last = {"name": name, "ok": bool(res["report"]), "error": res["report_error"]}
+                if res["report"]:  # the Class tab must not offer this same report again
+                    self.classrun.forget_pending_for(Path(run["run_dir"]))
             except Exception as e:
                 last = {"name": name, "ok": False, "error": str(e) or type(e).__name__}
             with self.lock:
                 self.run_report = {"busy": None, "last": last}
+                self.recovery = self.classrun.recover()
 
         threading.Thread(target=work, daemon=False).start()
 

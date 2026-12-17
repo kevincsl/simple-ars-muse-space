@@ -66,6 +66,9 @@ Muse; never edit those files here.
 ### Console follow-up (needs a core release first)
 
 - [ ] After the core release, raise the console's lowest core version to it.
+- [ ] Release the console only after the core release that has the copy/finishing/renamed keys, together with
+      raising `MIN_CORE_VERSION`: the console rewrites older sets to `multiple`/`ai_moderation`, which core
+      1.8.x rejects, and its Results tab needs the core's `run_summary`.
 - [x] The console's question editor switched to `multiple` and `ai_moderation`, shows the new keys
       (`word_cloud`, `multiple` on text, `[R, 0]`), and its two failing tests and the browser check's
       select-all step are fixed (2026-12-17, branch results-tab). Still open: raise the lowest core

@@ -625,6 +625,42 @@ def test_run_report_failure_is_shown(data, monkeypatch):
     assert fake.report_calls()[0][0][-1] == "--no-ai"  # automatic, and no AI found: as after Stop
 
 
+def test_run_report_busy_does_not_stick_when_picking_the_ai_fails(data, monkeypatch):
+    from test_runs import make_run
+
+    make_run(data / "runs", "20261202-090000")
+    c = TestClient(app_module.create_app(data, detect=no_ai, classrun=ClassRun(data, SetStore(data), popen=FakePopen(), **FAST)),
+                   base_url=BASE)
+    wait(lambda: c.get("/api/state").json()["ai"]["state"] == "done")
+
+    def boom(*a, **k):
+        raise RuntimeError("pick failed")
+
+    monkeypatch.setattr(app_module.aidetect, "pick", boom)
+    with pytest.raises(RuntimeError):
+        post(c, "/api/runs/report", {"name": "20261202-090000"})
+    assert c.get("/api/runs").json()["busy"] is None
+
+
+def test_run_report_for_the_pending_class_clears_the_class_tab_offer(data):
+    from test_runs import make_run
+
+    run = make_run(data / "runs", "20261202-090000")
+    (data / "class.json").write_text(json.dumps({
+        "pid": None, "port": 1, "set": "week-1", "run_dir": str(run), "presenter_url": None,
+        "started_at": "x", "report_pending": True}), encoding="utf-8")
+    fake = FakePopen()
+    c = TestClient(app_module.create_app(data, detect=no_ai, classrun=ClassRun(data, SetStore(data), popen=fake, **FAST)),
+                   base_url=BASE)
+    wait(lambda: c.get("/api/state").json()["ai"]["state"] == "done")
+    assert c.get("/api/state").json()["recovery"]["kind"] == "report_pending"
+    assert post(c, "/api/runs/report", {"name": "20261202-090000"}).status_code == 200
+    wait(lambda: c.get("/api/runs").json()["busy"] is None)
+    assert c.get("/api/runs").json()["last"]["ok"] is True
+    assert c.get("/api/state").json()["recovery"] is None
+    assert not (data / "class.json").exists()
+
+
 # ---- cloudflared -------------------------------------------------------------------------------------------
 
 def test_cloudflared_download_in_background(client, monkeypatch, data):

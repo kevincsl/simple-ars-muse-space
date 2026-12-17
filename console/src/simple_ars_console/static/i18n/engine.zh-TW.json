@@ -77,7 +77,15 @@
  ],
  [
   ": time_limit must be one number",
-  "時間限制：作答秒數 5 到 600；搶答的閱讀秒數 0 到 60。"
+  "時間限制：作答秒數 5 到 600；搶答的閱讀秒數 0 到 60，作答秒數可寫 0 表示不限時間（[0, 0] 立刻開放投票）。"
+ ],
+ [
+  ": time_limit: 0 is not allowed",
+  "時間限制不能只寫 0；不限時間請不要寫 time_limit，要立刻開放投票且不限時間請寫 [0, 0]。"
+ ],
+ [
+  ": word_cloud must be true or false",
+  "word_cloud 只能是 true 或 false。"
  ],
  [
   ": time_limit must be a whole number",

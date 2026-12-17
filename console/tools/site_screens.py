@@ -289,6 +289,42 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+def seed_runs(data: Path, lang: str) -> None:
+    """Two older classes in the results folder, written by the core's real engine: one with its report, one that
+    did not stop (as after a power cut)."""
+    from simple_ars.questions import load_questions
+    from simple_ars.state import Engine
+    from simple_ars.storage import RunStorage
+
+    title = list(stems_titles(lang))[0]
+    runs = data / "runs"
+    for name, stop in (("20261210-093000", True), ("20261203-140000", False)):
+        qpath = runs.parent / f"{name}.yaml"
+        qpath.write_text(f"title: {json.dumps(title, ensure_ascii=False)}\nlanguage: {'zh-TW' if lang == 'zh-TW' else 'en'}\nquestions:\n"
+                         f"  - id: q1\n    type: choice\n    title: {json.dumps(title, ensure_ascii=False)}\n    options: [A, B, C]\n",
+                         encoding="utf-8")
+        qfile, _ = load_questions(qpath)
+        storage = RunStorage(runs / name)
+        e = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=storage, question_file=str(qpath))
+        e.public_url = "http://test.local"
+        e.start()
+        e.action("next", None)
+        sid = e.session.id
+        e.action("start", sid)
+        e.vote(e.current, device_id="d1", session_id=sid, option=0)
+        e.vote(e.current, device_id="d2", session_id=sid, option=2)
+        e.action("stop", sid)
+        if stop:
+            e.shutdown()
+        storage.close()
+        if stop:
+            (runs / name / f"ars_report_{name}.html").write_text("<p>report</p>", encoding="utf-8")
+
+
+def stems_titles(lang: str):
+    return [d["title"] for d in TEXT[lang]["sets"]]
+
+
 def seed(store: SetStore, lang: str) -> dict[str, str]:
     """Make the sets; returns title -> stem."""
     stems = {}
@@ -394,6 +430,7 @@ def run_lang(lang: str, p) -> None:
     base = f"http://127.0.0.1:{port}"
     store = SetStore(data)
     stems = seed(store, lang)
+    seed_runs(data, lang)
     AI["available"] = ["claude"]
     app = create_app(data, detect=fake_detect, proposals=Proposals(store, fake_ai(lang)), port=port)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
@@ -525,7 +562,7 @@ def run_lang(lang: str, p) -> None:
         area("results")
         expect(page.locator("#area .run-row").first).to_be_visible(timeout=30000)
         page.wait_for_timeout(300)
-        shot_page("results", height=420)
+        shot_page("results", height=520)
         if problems:
             raise AssertionError("errors in the page: " + "; ".join(problems))
     finally:

@@ -59,6 +59,7 @@ macOS：
 
 - [Claude Code](https://claude.com/product/claude-code)（建議）。出題時也能讀圖片和 PDF。
 - 透過 Google 的 [Antigravity](https://antigravity.google) 使用 Gemini。
+- 透過 OpenAI 的 [Codex](https://github.com/openai/codex) 使用 ChatGPT（實驗性）。ChatGPT 帳號就可以，免費的也行。需要 [Node.js](https://nodejs.org)。
 - Anthropic 或相容 OpenAI 的服務的 API 金鑰。
 
 安裝並登入：Windows 從「開始」選單打開 **PowerShell**；macOS 打開**終端機**（在「應用程式」→「工具程式」裡）。貼上你要的 AI 那幾行，按 Enter，照畫面的說明做。主控台會使用這個登入，不會要你輸入密碼。
@@ -87,7 +88,17 @@ curl -fsSL https://antigravity.google/cli/install.sh | bash
 agy       # 選 Google OAuth，登入後離開
 ```
 
-接著打開「設定」→「AI」，選擇要用的 AI（使用 API 金鑰時也要填好欄位），再按「儲存」。還沒選擇之前，主控台會先用可以使用的 Claude Code，再來是 Gemini，然後是 API 金鑰。安裝好後按「重新檢查」。
+ChatGPT（Codex，實驗性）：
+
+```
+npm install -g @openai/codex
+# macOS 用 Homebrew 的話改用：brew install codex
+
+#（Windows：先關掉 PowerShell，再開一個新的）
+codex login    # 用 ChatGPT 帳號登入
+```
+
+接著打開「設定」→「AI」，選擇要用的 AI（使用 API 金鑰時也要填好欄位），再按「儲存」。還沒選擇之前，主控台會先用可以使用的 Claude Code，再來是 Gemini，然後是 ChatGPT（Codex），最後是 API 金鑰。安裝好後按「重新檢查」。
 
 想把手上現有的考卷變成題組：打開「AI 出題」，把考卷以 PDF 或照片附加上去（PNG、JPEG、HEIC 等圖片，最多 4 個檔案），再寫「把這份考卷轉成題組。」AI 會打出每一題和選項，並把題目需要的圖（電路圖、圖表、照片）一張張剪下來。按「接受」之前，請在預覽裡看過每一張圖；有哪張剪得不好，就在預覽下方的欄位說明（例如「第 2 題的圖把電池剪掉了」），不用再附加一次考卷。Word 和 PowerPoint 檔請先另存成 PDF。這個功能需要 Claude Code。
 
@@ -135,7 +146,7 @@ Remove-Item "$HOME\.local\bin\uv.exe", "$HOME\.local\bin\uvx.exe", "$HOME\.local
 
 請保留 `.local/bin` 資料夾和它在 PATH 裡的設定：其他程式（例如 Claude Code）可能會用到。
 
-Claude Code、Antigravity，以及用 Homebrew 或 winget 安裝的 `cloudflared` 是另外的程式；不再需要的話，請照它們自己的說明移除。
+Claude Code、Antigravity、Codex，以及用 Homebrew 或 winget 安裝的 `cloudflared` 是另外的程式；不再需要的話，請照它們自己的說明移除。
 
 ## 如果出了問題
 

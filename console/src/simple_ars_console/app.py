@@ -207,7 +207,7 @@ class ReviseBody(_Body):
 
 class SettingsBody(_Body):
     ui_language: Literal["en", "zh-TW"] | None = None
-    ai: Literal["claude", "antigravity", "openai", "anthropic", "none"] | None = None  # None: choose by itself
+    ai: Literal["claude", "antigravity", "codex", "openai", "anthropic", "none"] | None = None  # None: choose by itself
     tunnel: Literal["quick", "named", "public_url", "none"] | None = None
     public_url: str | None = None
     public_port: StrictInt | None = None
@@ -233,7 +233,7 @@ class AiEnvBody(_Body):
 
 # The literals above must stay the same as the settings module's lists and the detection order.
 assert set(LANGUAGES) == {"en", "zh-TW"} and set(TUNNELS) == {"quick", "named", "public_url", "none"}
-assert set(aidetect.ORDER) == {"claude", "antigravity", "openai", "anthropic"}
+assert set(aidetect.ORDER) == {"claude", "antigravity", "codex", "openai", "anthropic"}
 assert set(QUESTION_LANGUAGES) == {"en", "zh-TW", "bilingual"}
 
 

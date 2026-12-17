@@ -233,6 +233,7 @@ def test_unavailable_choice_is_not_replaced(data):
     c = TestClient(app_module.create_app(data, detect=claude, classrun=cr), base_url=BASE)
     try:
         wait(lambda: c.get("/api/state").json()["ai"]["state"] == "done")
+        assert post(c, "/api/settings", {"ai": "codex", "tunnel": "none"}).status_code == 200
         assert post(c, "/api/settings", {"ai": "antigravity", "tunnel": "none"}).status_code == 200
         ai = c.get("/api/state").json()["ai"]
         assert ai["picked"] == "none" and ai["wanted"] == "antigravity" and ai["chosen"] == "claude"

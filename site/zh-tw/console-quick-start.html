@@ -108,6 +108,7 @@ cloudflared 已下載完成。</code></pre></li>
         <ul>
           <li>「Claude Code（建議）」：安裝 <a href="https://claude.com/product/claude-code">Claude Code</a> 並登入一次（指令在下面）。出題時也能讀圖片和 PDF。</li>
           <li>「Gemini（Antigravity）」：安裝 Google 的 <a href="https://antigravity.google">Antigravity</a>，用你的 Google 帳號登入一次（指令在下面）。</li>
+          <li>「ChatGPT（Codex，實驗性）」：安裝 OpenAI 的 <a href="https://github.com/openai/codex">Codex</a>（需要 Node.js），用 ChatGPT 帳號登入一次，免費帳號也可以（指令在下面）。</li>
           <li>「API 金鑰」：Anthropic 或相容 OpenAI 的服務的 API 金鑰；把欄位填好。金鑰只存在這台電腦上。</li>
           <li>「不使用 AI」：可以自己製作和編輯題組、匯入題目檔、帶領上課。文字雲會照聽眾輸入的樣子顯示答案，聽眾名字也照輸入的樣子顯示。</li>
         </ul>
@@ -128,9 +129,15 @@ curl -fsSL https://antigravity.google/cli/install.sh | bash
 
 #（Windows：先關掉 PowerShell，再開一個新的）
 agy       # 選 Google OAuth，登入後離開</code></pre>
+        <div class="os">ChatGPT（Codex，實驗性）</div>
+<pre><code>npm install -g @openai/codex
+# macOS 用 Homebrew 的話改用：brew install codex
+
+#（Windows：先關掉 PowerShell，再開一個新的）
+codex login    # 用 ChatGPT 帳號登入</code></pre>
         <p>接著在「設定」→「AI」按「重新檢查」。</p>
         <figure><img class="shot narrow" src="../img/zh-TW/console-settings-ai.png" width="1052" height="381" loading="lazy"
-             alt="設定的 AI：Claude Code（建議）可以使用；其他選項是 Gemini（Antigravity）、API 金鑰和不使用 AI。"></figure></li>
+             alt="設定的 AI：Claude Code（建議）可以使用；其他選項是 Gemini（Antigravity）、ChatGPT（Codex，實驗性）、API 金鑰和不使用 AI。"></figure></li>
       <li><b>選擇聽眾如何加入。</b>打開「設定」→「聽眾如何加入」，選一個，再按「儲存」：
         <ul>
           <li>「Quick Tunnel（網路）」是預設值：任何網路都可以用，每堂課的網址都不同。它需要 Cloudflare 的 <code>cloudflared</code>，主控台第一次啟動時會自己下載。如果下載失敗（例如網路擋住了 GitHub）：
@@ -230,7 +237,7 @@ Remove-Item -Recurse -Force (&amp; $uv python dir), (&amp; $uv tool dir)
 Remove-Item "$HOME\.local\bin\uv.exe", "$HOME\.local\bin\uvx.exe", "$HOME\.local\bin\uvw.exe"</code></pre></li>
     </ol>
     <p>請保留 <code>.local/bin</code> 資料夾和它在 PATH 裡的設定：其他程式（例如 Claude Code）可能會用到。</p>
-    <p class="note">Claude Code、Antigravity，以及用 Homebrew 或 winget 安裝的 <code>cloudflared</code> 是另外的程式；不再需要的話，請照它們自己的說明移除。</p>
+    <p class="note">Claude Code、Antigravity、Codex，以及用 Homebrew 或 winget 安裝的 <code>cloudflared</code> 是另外的程式；不再需要的話，請照它們自己的說明移除。</p>
   </section>
 
   <section id="help">

@@ -59,6 +59,7 @@ With an AI, the console can write question sets for you, group word cloud answer
 
 - [Claude Code](https://claude.com/product/claude-code) (recommended). It can also read pictures and PDFs when writing questions.
 - Gemini through [Antigravity](https://antigravity.google) from Google.
+- ChatGPT through [Codex](https://github.com/openai/codex) from OpenAI (experimental). A ChatGPT account works, even a free one. It needs [Node.js](https://nodejs.org).
 - An API key from Anthropic or an OpenAI-compatible service.
 
 To install and sign in: on Windows, open **PowerShell** from the Start menu; on macOS, open **Terminal** (in Applications → Utilities). Paste the lines for the AI you want, press Enter, and follow what it says. The console uses that sign-in; it never asks for a password.
@@ -87,7 +88,17 @@ curl -fsSL https://antigravity.google/cli/install.sh | bash
 agy       # choose Google OAuth, sign in, then quit
 ```
 
-Then open **Settings** → **AI**, choose the AI (for an API key, also fill in its fields), and press **Save**. Until you choose, the console uses Claude Code if it works, then Gemini, then the API key. Press **Check again** after installing.
+ChatGPT (Codex, experimental):
+
+```
+npm install -g @openai/codex
+# macOS with Homebrew instead: brew install codex
+
+# Windows: close PowerShell and open a new one first
+codex login    # sign in with your ChatGPT account
+```
+
+Then open **Settings** → **AI**, choose the AI (for an API key, also fill in its fields), and press **Save**. Until you choose, the console uses Claude Code if it works, then Gemini, then ChatGPT (Codex), then the API key. Press **Check again** after installing.
 
 To turn a quiz sheet you already have into a question set, open **Write with AI**, attach the sheet as a PDF or a photo (PNG, JPEG, HEIC and other pictures; up to 4 files), and write "Convert this quiz sheet into a question set." The AI types each question and its options, and cuts out each figure a question needs (a diagram, a chart, a photo). Check every picture in the preview before you press **Accept**; if one is cut badly, say so in the box below the preview (for example "the picture for question 2 cuts off the battery"), without attaching the sheet again. Word and PowerPoint files: save them as PDF first. This needs Claude Code.
 
@@ -135,7 +146,7 @@ Remove-Item "$HOME\.local\bin\uv.exe", "$HOME\.local\bin\uvx.exe", "$HOME\.local
 
 Leave the `.local/bin` folder and its place in your PATH: other programs, such as Claude Code, may use it.
 
-Claude Code, Antigravity and `cloudflared` from Homebrew or winget are separate programs; remove them as their own instructions say, if you no longer need them.
+Claude Code, Antigravity, Codex and `cloudflared` from Homebrew or winget are separate programs; remove them as their own instructions say, if you no longer need them.
 
 ## If something goes wrong
 

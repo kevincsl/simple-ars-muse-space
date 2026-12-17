@@ -108,6 +108,7 @@ cloudflared is ready.</code></pre></li>
         <ul>
           <li><b>Claude Code (recommended)</b>: install <a href="https://claude.com/product/claude-code">Claude Code</a> and sign in once (commands below). It can also read pictures and PDFs.</li>
           <li><b>Gemini (Antigravity)</b>: install Google's <a href="https://antigravity.google">Antigravity</a> and sign in once with your Google account (commands below).</li>
+          <li><b>ChatGPT (Codex, experimental)</b>: install OpenAI's <a href="https://github.com/openai/codex">Codex</a> (needs Node.js) and sign in once with a ChatGPT account; a free one works (commands below).</li>
           <li><b>API key</b>: an API key from Anthropic or an OpenAI-compatible service; fill in its fields. The key is kept only on this computer.</li>
           <li><b>No AI</b>: you make and edit sets yourself, import question files and run classes. Word clouds show the answers as typed, and audience names are shown as typed.</li>
         </ul>
@@ -128,9 +129,15 @@ curl -fsSL https://antigravity.google/cli/install.sh | bash
 
 # Windows: close PowerShell and open a new one first
 agy       # choose Google OAuth, sign in, then quit</code></pre>
+        <div class="os">ChatGPT (Codex, experimental)</div>
+<pre><code>npm install -g @openai/codex
+# macOS with Homebrew instead: brew install codex
+
+# Windows: close PowerShell and open a new one first
+codex login    # sign in with your ChatGPT account</code></pre>
         <p>Then press <b>Check again</b> in <b>Settings</b> → <b>AI</b>.</p>
         <figure><img class="shot narrow" src="img/en/console-settings-ai.png" width="1052" height="381" loading="lazy"
-             alt="Settings, AI: Claude Code (recommended) is ready; Gemini (Antigravity), API key and No AI are the other choices."></figure></li>
+             alt="Settings, AI: Claude Code (recommended) is ready; Gemini (Antigravity), ChatGPT (Codex, experimental), API key and No AI are the other choices."></figure></li>
       <li><b>Choose how the audience joins.</b> Open <b>Settings</b> → <b>How the audience joins</b>, choose one and press <b>Save</b>:
         <ul>
           <li><b>Quick Tunnel (internet)</b>, the default: works on any network, with a new address for every class. It needs Cloudflare's <code>cloudflared</code>, which the console downloads by itself at the first start. If that download fails (for example, a network that blocks GitHub):
@@ -230,7 +237,7 @@ Remove-Item -Recurse -Force (&amp; $uv python dir), (&amp; $uv tool dir)
 Remove-Item "$HOME\.local\bin\uv.exe", "$HOME\.local\bin\uvx.exe", "$HOME\.local\bin\uvw.exe"</code></pre></li>
     </ol>
     <p>Leave the <code>.local/bin</code> folder and its place in your PATH: other programs, such as Claude Code, may use it.</p>
-    <p class="note">Claude Code, Antigravity and <code>cloudflared</code> from Homebrew or winget are separate programs; remove them as their own instructions say, if you no longer need them.</p>
+    <p class="note">Claude Code, Antigravity, Codex and <code>cloudflared</code> from Homebrew or winget are separate programs; remove them as their own instructions say, if you no longer need them.</p>
   </section>
 
   <section id="help">

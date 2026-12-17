@@ -336,6 +336,9 @@ def test_make_call_ai_picks_by_chosen():
     c = aiq.make_call_ai(AiStatus(chosen="claude"), find_claude=lambda: "/x/claude")
     assert c.supports_attachments is True
     assert aiq.make_call_ai(AiStatus(chosen="claude"), find_claude=lambda: None) is None
+    x = aiq.make_call_ai(AiStatus(chosen="codex"), find_codex=lambda: "/x/codex")
+    assert callable(x) and x.supports_attachments is False
+    assert aiq.make_call_ai(AiStatus(chosen="codex"), find_codex=lambda: None) is None
     a = aiq.make_call_ai(AiStatus(chosen="anthropic"), env={"SIMPLE_ARS_AI_API_KEY": "k"})
     assert a.supports_attachments is False
 

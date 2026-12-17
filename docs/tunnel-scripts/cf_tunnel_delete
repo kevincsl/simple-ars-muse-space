@@ -4,6 +4,7 @@
 set -euo pipefail
 
 CF_DIR="$HOME/.cloudflared"
+TOKEN_FILE="$CF_DIR/cf-api-token"
 
 usage() {
   cat <<EOF
@@ -18,14 +19,65 @@ Runs only when ~/.cloudflared/<name>.<domain>.yml exists. Asks before deleting.
 
   --force   delete the tunnel even while a laptop is connected to it
 
-The DNS record for <name>.<domain> stays: cloudflared can't remove it. Remove it
-in the Cloudflare dashboard (DNS > Records), or keep it and route it to a new tunnel.
+DNS record: with a Cloudflare API token (see README.md), the DNS record
+<name>.<domain> is removed too, but only if it points to this tunnel. The token
+is read from ~/.cloudflared/cf-api-token, or from CLOUDFLARE_API_TOKEN. Without
+a token the record stays and the script tells you to remove it in the dashboard.
 
 Example: $(basename "$0") room7 example.site
 EOF
 }
 
 die() { printf 'Error: %b\n' "$*" >&2; exit 1; }
+
+# --- optional DNS record removal through the Cloudflare API ---------------------
+api_token() {  # print the API token, or nothing when there is none
+  if [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
+    printf '%s' "$CLOUDFLARE_API_TOKEN"
+  elif [ -f "$TOKEN_FILE" ]; then
+    tr -d '[:space:]' < "$TOKEN_FILE"
+  fi
+}
+
+cf_api() {  # cf_api METHOD PATH: print the JSON answer. The token goes in through a pipe, never on
+            # the command line, so other programs on this computer can't see it.
+  curl -sS -m 20 -X "$1" -H @<(printf 'Authorization: Bearer %s\n' "$token") \
+    "https://api.cloudflare.com/client/v4$2"
+}
+
+api_error() {  # first error message in a Cloudflare API answer
+  printf '%s' "$1" | grep -oE '"message": *"[^"]*"' | head -n 1 | sed 's/.*: *"//; s/"$//' || true
+}
+
+remove_dns_record() {  # remove <host>'s CNAME if it points to tunnel $id; print what happened
+  local zone zid recs n rid res
+  zone=$(cf_api GET "/zones?name=$domain") || { echo "could not reach the Cloudflare API."; return 1; }
+  printf '%s' "$zone" | grep -q '"success": *true' \
+    || { echo "the Cloudflare API refused the token: $(api_error "$zone")"; return 1; }
+  zid=$(printf '%s' "$zone" | grep -oE '"id": *"[0-9a-f]{32}"' | head -n 1 | grep -oE '[0-9a-f]{32}' || true)
+  [ -n "$zid" ] || { echo "the token has no access to $domain."; return 1; }
+
+  recs=$(cf_api GET "/zones/$zid/dns_records?name=$host") || { echo "could not reach the Cloudflare API."; return 1; }
+  printf '%s' "$recs" | grep -q '"success": *true' \
+    || { echo "could not read the DNS records: $(api_error "$recs")"; return 1; }
+  n=$(printf '%s' "$recs" | grep -oF "\"$host\"" | wc -l | tr -d ' ' || true)
+  if [ "$n" = "0" ]; then
+    echo "there is no DNS record $host (already removed)."
+    return 0
+  fi
+  if [ "$n" != "1" ] \
+     || ! printf '%s' "$recs" | grep -qE '"type": *"CNAME"' \
+     || ! printf '%s' "$recs" | grep -qE "\"content\": *\"$id\\.cfargotunnel\\.com\""; then
+    echo "the DNS record $host does not point to this tunnel ($id.cfargotunnel.com), so it was left alone."
+    return 1
+  fi
+  rid=$(printf '%s' "$recs" | grep -oE '"id": *"[0-9a-f]{32}"' | head -n 1 | grep -oE '[0-9a-f]{32}' || true)
+  [ -n "$rid" ] || { echo "could not read the DNS record's id."; return 1; }
+  res=$(cf_api DELETE "/zones/$zid/dns_records/$rid") || { echo "could not reach the Cloudflare API."; return 1; }
+  printf '%s' "$res" | grep -q '"success": *true' \
+    || { echo "Cloudflare did not delete the DNS record: $(api_error "$res")"; return 1; }
+  echo "removed the DNS record $host."
+}
 
 force=""
 args=()
@@ -53,9 +105,15 @@ id=$(sed -n 's/^tunnel:[[:space:]]*\([0-9a-f-]\{36\}\)[[:space:]]*$/\1/p' "$yml"
 grep -qE "hostname:[[:space:]]*$host[[:space:]]*$" "$yml" \
   || die "$yml is not for $host (no 'hostname: $host' line). Nothing deleted."
 cred="$CF_DIR/$id.json"
+token=$(api_token)
 
 echo "This deletes tunnel $host (id $id) on Cloudflare and these files:"
 for f in "$cred" "$yml" "$zipf"; do [ -e "$f" ] && echo "  $f"; done
+if [ -n "$token" ]; then
+  echo "and the DNS record $host, if it points to this tunnel (an API token was found)."
+else
+  echo "The DNS record $host stays: no API token was found (see README.md)."
+fi
 echo "Anyone using this tunnel can no longer start it."
 read -r -p "Type \"yes\" to delete, anything else cancels: " answer
 [ "$answer" = "yes" ] || { echo "Nothing deleted."; exit 1; }
@@ -74,4 +132,13 @@ fi
 
 rm -f "$cred" "$yml" "$zipf"
 echo "Removed the files."
-echo "The DNS record $host is still there: remove it in the Cloudflare dashboard (DNS > Records) if it is no longer needed."
+
+manual="Remove it in the Cloudflare dashboard ($domain > DNS > Records) if it is no longer needed."
+if [ -z "$token" ]; then
+  echo "The DNS record $host is still there. $manual"
+elif msg=$(remove_dns_record); then
+  echo "DNS: $msg"
+else
+  echo "DNS: $msg"
+  echo "The DNS record $host may still be there. $manual"
+fi

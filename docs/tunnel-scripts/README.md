@@ -5,7 +5,7 @@ Two scripts for the owner of a domain on Cloudflare who gives presenters their o
 | Script | What it does |
 |---|---|
 | `cf_tunnel_create <name> <domain>` | Creates the tunnel `<name>.<domain>`, points `https://<name>.<domain>` to it, and makes a zip for the presenter. |
-| `cf_tunnel_delete <name> <domain> [--force]` | Deletes that tunnel on Cloudflare and its files in `~/.cloudflared`. |
+| `cf_tunnel_delete <name> <domain> [--force]` | Deletes that tunnel on Cloudflare and its files in `~/.cloudflared`, and its DNS record if you give it an API token. |
 
 Run either script without arguments to see its help.
 
@@ -13,6 +13,7 @@ Run either script without arguments to see its help.
 
 - Install `cloudflared` and log in once with `cloudflared tunnel login`, choosing the domain you will use. This writes `~/.cloudflared/cert.pem`.
 - The scripts need `zip`. `dig` is used to check the domain; without it that check is skipped.
+- Optional: a Cloudflare API token, so that `cf_tunnel_delete` also removes the DNS record. See [The API token](#the-api-token-optional).
 
 ## cf_tunnel_create
 
@@ -62,8 +63,29 @@ docs/tunnel-scripts/cf_tunnel_delete room7 example.site
 2. Shows what it will delete and asks you to type `yes`.
 3. Deletes the tunnel on Cloudflare. While a laptop is connected to it this fails; stop that laptop, or add `--force`. If the tunnel is already gone on Cloudflare, only the files are removed.
 4. Deletes `<tunnel-id>.json`, `room7.example.site.yml` and `room7.example.site.zip`.
+5. With an API token: removes the DNS record `room7.example.site`, but only if it is a CNAME to this tunnel (`<tunnel-id>.cfargotunnel.com`). Any other record with that name is left alone. Without a token, the record stays and the script says so.
 
-The DNS record `room7.example.site` is not deleted, because cloudflared can't remove DNS records. While it is there, `cf_tunnel_create room7 example.site` refuses to run. Remove it in the Cloudflare dashboard (your domain → DNS → Records), or keep it and point it to another tunnel with `cloudflared tunnel route dns --overwrite-dns <tunnel> room7.example.site`.
+A DNS record left behind points to a tunnel that no longer exists, and while it is there `cf_tunnel_create room7 example.site` refuses to run. Remove it in the Cloudflare dashboard (your domain → DNS → Records), or keep it and point it to another tunnel with `cloudflared tunnel route dns --overwrite-dns <tunnel> room7.example.site`.
+
+## The API token (optional)
+
+`cloudflared tunnel route dns` adds a DNS record, but cloudflared has no command to remove one. `cf_tunnel_delete` removes it through Cloudflare's API when it finds a token.
+
+1. In the Cloudflare dashboard, open **My Profile → API Tokens → Create Token**.
+2. Use the **Edit zone DNS** template. Under **Zone Resources**, choose **Include → Specific zone → your domain**.
+3. Create the token and copy it. Cloudflare shows it only once.
+4. Save it on the computer that runs the scripts, readable only by you:
+
+   ```bash
+   printf '%s\n' 'PASTE-THE-TOKEN-HERE' > ~/.cloudflared/cf-api-token
+   chmod 600 ~/.cloudflared/cf-api-token
+   ```
+
+   Or set it for one run instead: `CLOUDFLARE_API_TOKEN=... docs/tunnel-scripts/cf_tunnel_delete room7 example.site`. The variable wins over the file.
+
+Keep the token out of the repo and out of the zips you give presenters: with it, anyone can change your domain's DNS records. The script sends it only to `api.cloudflare.com`, and never prints it. To stop using it, delete the file, and delete the token under **My Profile → API Tokens**.
+
+When the token is missing, wrong or has no access to the domain, the tunnel and files are still deleted, and the script says the record may still be there.
 
 ## Notes
 

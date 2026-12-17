@@ -75,8 +75,13 @@ Muse; never edit those files here.
       behavior to decide: `pictures.py` names a picture in messages with the system's path form, so Windows
       shows `figures\x\bad.png` although the question file says `figures/x/bad.png`; the test now expects the
       system's form. If messages should show the path as written, that is a core change.
-- [ ] Core: two simple-ars on the same run folder (`--resume` the same run twice): the second says the run is
+- [x] Core: two simple-ars on the same run folder (`--resume` the same run twice): the second says the run is
       already open; and `simple-ars-report` on a running run says it is still going.
+      (2026-12-17, Windows 11, core at 2e69744, `--no-tunnel`: the second `--resume` printed "This run is
+      already open in another simple-ars." and exited 2; `simple-ars-report` printed "This run is still
+      going. Stop simple-ars first, then make the report." and exited 3; the first kept running. After the
+      first was killed with `taskkill /F`, the report no longer saw it as running and finished the run
+      from state.json, so the lock does not stay behind.)
 - [ ] Console file dialog without PowerShell (`windialog.py`, 2026-12-17): in Settings → My Cloudflare named
       tunnel, **Choose file…** and **Import tunnel file (.zip)…** should open in a few seconds (was about
       25 s), in front of Edge and Chrome, with a taskbar button that has the dialog's title. Check: the

@@ -265,6 +265,16 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
         page.click(f'nav.tabs button[data-area="{name}"]')
         expect(page.locator("#area")).to_have_attribute("data-area", name)
 
+    def saved_language(want: str) -> None:
+        """The page shows the new language at once and saves it a moment later: wait for the save."""
+        got = None
+        for _ in range(50):
+            got = json.loads((data / "settings.json").read_text(encoding="utf-8")).get("ui_language")
+            if got == want:
+                return
+            page.wait_for_timeout(100)
+        raise AssertionError(f"settings.json ui_language is {got!r}, not {want!r}")
+
     def act(row, name: str) -> None:
         """Click a row action; the ones that live in the row's ⋯ menu need the menu opened first."""
         target = row.locator(f'[data-act="{name}"]')
@@ -298,8 +308,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     steps.ok("welcome card asks the language, English is the primary button (browser language en-US)")
     page.click('#welcome button[data-lang="zh-TW"]')
     expect(page.locator("h1")).to_have_text("simple-ars 主控台")
-    saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
-    assert saved["ui_language"] == "zh-TW", saved
+    saved_language("zh-TW")
     expect(page.locator("#welcome-add")).to_have_text("加入範例")
     expect(page.locator("#welcome button")).to_have_count(1)
     steps.shot(page, "welcome-samples-zh-TW")
@@ -318,14 +327,13 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     lang("en")
     lang("zh-TW")
     expect(page.locator("h1")).to_have_text("simple-ars 主控台")
-    saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
-    assert saved["ui_language"] == "zh-TW", saved
+    saved_language("zh-TW")
     page.reload()
     expect(page.locator("html")).to_have_attribute("lang", "zh-TW")
     expect(page.locator("h1")).to_have_text("simple-ars 主控台")
     steps.ok("language menu: 中文 saved in settings.json and kept after a reload")
     lang("en")
-    assert json.loads((data / "settings.json").read_text(encoding="utf-8"))["ui_language"] == "en"
+    saved_language("en")
     steps.ok("language menu: back to English")
 
     # -- create a set and add a choice question with a picture -------------------------------------------------

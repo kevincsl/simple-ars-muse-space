@@ -1,4 +1,5 @@
 import os
+import os
 import signal
 import socket
 import subprocess
@@ -9,6 +10,8 @@ import urllib.request
 import pytest
 
 from simple_ars_console import __main__ as cli
+
+cli_port_free = cli.port_free
 
 
 def free_port() -> int:
@@ -98,3 +101,20 @@ def test_terminal_lines_follow_the_system_language(monkeypatch, capsys):
     cli.say(cli.ALREADY_RUNNING, url="http://127.0.0.1:8300/")
     out = capsys.readouterr().out.splitlines()
     assert out == [cli.KEEP_OPEN[1], cli.KEEP_OPEN[0], "simple-ars-console 已在執行：http://127.0.0.1:8300/"]
+
+
+def test_port_free_right_after_a_console_closed():
+    """After Ctrl-C the browser's connections wait out TIME_WAIT (30 s on macOS); the port can be used at once."""
+    import socket
+    srv = socket.socket()
+    if os.name != "nt":
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind(("127.0.0.1", 0))
+    srv.listen()
+    port = srv.getsockname()[1]
+    cli = socket.create_connection(("127.0.0.1", port))
+    conn, _ = srv.accept()
+    conn.close()  # the server closes first, as at shutdown
+    cli.close()
+    srv.close()
+    assert cli_port_free(port) is True

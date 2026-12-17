@@ -6,7 +6,6 @@ import json
 import locale
 import os
 import signal
-import socket
 import subprocess
 import sys
 import threading
@@ -15,7 +14,7 @@ import webbrowser
 
 import uvicorn
 
-from . import __version__, updates
+from . import __version__, classrun, updates
 from .app import create_app
 from .paths import data_dir
 from .settings import Settings, log
@@ -62,12 +61,9 @@ def running_console(port: int) -> bool:
 
 
 def port_free(port: int) -> bool:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        try:
-            s.bind((HOST, port))
-        except OSError:
-            return False
-    return True
+    """As the server will bind: a port whose last connections are only closing (TIME_WAIT, 30 s on macOS after
+    Ctrl-C) is free."""
+    return classrun.port_free(port)
 
 
 def open_browser(url: str) -> None:

@@ -134,20 +134,26 @@ def _rewrite(text: str, mapping: dict[str, str]) -> str:
 
 
 def _set_title(text: str, title: str) -> str:
-    """Change the top-level title in the text; re-write the whole file only when that cannot be done."""
+    """Change the top-level title in the text. When the changed text would not read back as the same set with
+    the new title (a folded title, a `---` line, ...), the whole file is written anew instead."""
+    try:
+        before = yaml.safe_load(text)
+    except yaml.YAMLError as e:
+        raise _Refused("the file is not valid YAML") from e
+    if before is None:
+        before = {}
+    if not isinstance(before, dict):
+        raise _Refused("the file is not a question file")
+    wanted = {**before, "title": title}
     line = "title: " + json.dumps(title, ensure_ascii=False)
     m = re.search(r"(?m)^title:[ \t]*(.*)$", text)
     candidate = text[: m.start()] + line + text[m.end():] if m else line + "\n" + text
     try:
-        before = yaml.safe_load(text)
-        after = yaml.safe_load(candidate)
+        if yaml.safe_load(candidate) == wanted:
+            return candidate
     except yaml.YAMLError:
-        return candidate
-    if not isinstance(before, dict):
-        return candidate
-    if after == {**before, "title": title}:
-        return candidate
-    return set_yaml({**before, "title": title})
+        pass
+    return set_yaml(wanted)
 
 
 # --- one set as one unit -------------------------------------------------------------------------------------
@@ -223,23 +229,29 @@ def _carry(src: Path, exact: bool, dest: Path, new: str, keep_source: bool, titl
     same_place = _same_file(src_dir, dest)
     own_prefix = f"figures/{old}/"
     rels = _used(data, src_dir) + ([] if exact else _own_files(src_dir, old))
-    rels = [r for i, r in enumerate(rels) if r not in rels[:i] and (src_dir / r).is_file()]
+    spellings: dict[str, list[str]] = {}  # one file, every way the text writes it (`./figures/x.png`, ...)
+    for r in rels:
+        if (src_dir / r).is_file():
+            spellings.setdefault(_key(r), []).append(r)
     others = set() if keep_source else _used_by_others(src_dir, src.name)
 
     steps: list[_Step] = []
     mapping: dict[str, str] = {}
     planned: set[str] = set()
-    for rel in rels:
-        own = rel.startswith(own_prefix)
-        want = f"figures/{new}/{rel[len(own_prefix):]}" if own and new != old else rel
-        if same_place and want == rel:
+    for key, raws in spellings.items():
+        rel = raws[0]
+        norm = posixpath.normpath(rel)
+        own = norm.startswith(own_prefix)
+        want = f"figures/{new}/{norm[len(own_prefix):]}" if own and new != old else norm
+        if same_place and want == norm:
             continue  # stays where it is
         dst, write, very_same = _target(dest, src_dir / rel, want, planned)
         planned.add(dst.casefold())
-        remove = not keep_source and _key(rel) not in others and not very_same
+        remove = not keep_source and key not in others and not very_same
         steps.append(_Step(rel, dst, write, remove))
-        if dst != rel:
-            mapping[rel] = dst
+        if dst != norm:
+            for raw in raws:
+                mapping[raw] = dst
 
     new_text = _rewrite(text, mapping)
     if mapping:
@@ -269,8 +281,8 @@ def _carry(src: Path, exact: bool, dest: Path, new: str, keep_source: bool, titl
         if os.path.lexists(dest_file):
             raise _Refused(SET_TAKEN)
         tmp = dest / f".{dest_file.name}.tmp"
+        written.append(tmp)  # first, so a failed write leaves no temp file
         tmp.write_text(new_text, encoding="utf-8", newline="")
-        written.append(tmp)
         os.replace(tmp, dest_file)
         written[-1] = dest_file
         if not keep_source:

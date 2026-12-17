@@ -193,3 +193,60 @@ def test_failed_trash_deletes_nothing(store, monkeypatch):
     monkeypatch.setattr(trash, "send2trash", lambda p: (_ for _ in ()).throw(OSError("no trash")))
     out = setmoves.delete(store, ["set:" + sid])
     assert out.refused and store.yaml_path(sid).is_file()
+
+
+def test_duplicate_of_a_folded_title(store):
+    text = ("title: >\n  A long title that the editor's YAML writer\n  folded over two lines\nquestions:\n"
+            "  - id: q1\n    type: choice\n    title: Q\n    options: [A, B]\n")
+    (store.sets_dir / "long.yaml").write_text(text, encoding="utf-8")
+    old_title = store.get("long")["title"]
+    copy = setmoves.duplicate(store, "long")
+    assert store.get(copy)["title"] == f"{old_title} copy" and store.check(copy).ok
+
+
+def test_duplicate_of_a_file_with_a_document_marker(store):
+    text = "# c\n---\nquestions:\n  - id: q1\n    type: choice\n    title: Q\n    options: [A, B]\n"
+    (store.sets_dir / "m.yaml").write_text(text, encoding="utf-8")
+    copy = setmoves.duplicate(store, "m")
+    assert store.get(copy)["title"] == "m copy" and store.check(copy).ok
+
+
+def test_one_picture_written_two_ways(store):
+    sid = _set_with_picture(store, "", "A", "./figures/A/p.png")
+    path = store.yaml_path(sid)
+    path.write_text(path.read_text(encoding="utf-8")
+                    + "  - id: q2\n    type: choice\n    title: Q2\n    image: figures/A/p.png\n    options: [A, B]\n",
+                    encoding="utf-8")
+    assert store.check(sid).ok
+    out = setmoves.move(store, ["set:A"], _mk(store, "x"))
+    assert out.done == ["set:A"], out.refused
+    assert store.check("x/A").ok and not (store.sets_dir / "figures").exists()
+    new = setmoves.rename_set(store, "x/A", "B")
+    text = store.yaml_path(new).read_text(encoding="utf-8")
+    assert text.count("figures/B/p.png") == 2 and store.check(new).ok
+
+
+def test_failed_write_leaves_no_temp_file(store, monkeypatch):
+    sid = store.create("T", "en"); _mk(store, "x")
+    real = Path.write_text
+
+    def write_text(self, *a, **k):
+        if self.name.endswith(".tmp"):
+            self.write_bytes(b"half")
+            raise OSError("disk full")
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(Path, "write_text", write_text)
+    out = setmoves.move(store, ["set:" + sid], "x")
+    assert "disk full" in out.refused[0][1]
+    assert list((store.sets_dir / "x").iterdir()) == [] and store.yaml_path(sid).is_file()
+
+
+@pytest.mark.parametrize("bad", ["figures", "logos", "CON", "a:b", "x.", ""])
+def test_renames_follow_the_name_rules(store, bad):
+    sid = store.create("T", "en"); _mk(store, "f")
+    with pytest.raises(ValueError):
+        setmoves.rename_set(store, sid, bad)
+    with pytest.raises(ValueError):
+        setmoves.rename_folder(store, "f", bad)
+    assert store.all_sets() == ["T"] and store.folders() == ["", "f"]

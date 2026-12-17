@@ -77,6 +77,7 @@ Muse; never edit those files here.
       `ai_moderation`, show the new keys (`word_cloud`, `multiple` on text, `[R, 0]`), fix its two failing
       tests (engine message table, select-all set check) and its browser check's select-all step, and raise
       the lowest core version it needs after the core release.
+- [ ] Retake the console screenshots (tools/site_screens.py in the console project) once its demo sets no longer write the retired `select` key: Settings now has the "ChatGPT (Codex, experimental)" choice; then put it in the Settings screenshot's alt text on the console quick-start pages (en, zh-tw).
 - [ ] Small polish left from the tunnel import review: the reason a zip is rejected is English only;
       the Replace question can outlive a change of join option; CHANGELOG "Fixed" line says "has" (should
       be "have").

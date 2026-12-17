@@ -136,7 +136,7 @@ agy       # 選 Google OAuth，登入後離開</code></pre>
 #（Windows：先關掉 PowerShell，再開一個新的）
 codex login    # 用 ChatGPT 帳號登入</code></pre>
         <p>接著在「設定」→「AI」按「重新檢查」。</p>
-        <figure><img class="shot narrow" src="../img/zh-TW/console-settings-ai.png" width="1052" height="381" loading="lazy"
+        <figure><img class="shot narrow" src="../img/zh-TW/console-settings-ai.png" width="1052" height="435" loading="lazy"
              alt="設定的 AI：Claude Code（建議）可以使用；其他選項是 Gemini（Antigravity）、ChatGPT（Codex，實驗性）、API 金鑰和不使用 AI。"></figure></li>
       <li><b>選擇聽眾如何加入。</b>打開「設定」→「聽眾如何加入」，選一個，再按「儲存」：
         <ul>
@@ -154,7 +154,7 @@ codex login    # 用 ChatGPT 帳號登入</code></pre>
           <li>「我自己的網址」：你自己執行的 tunnel 的固定網址。填入網址和「這台電腦的連接埠」（預設 8000）。上課時讓你的 tunnel 保持執行，並指向 <code>http://127.0.0.1</code> 和這個連接埠。</li>
           <li>「只限相同 Wi-Fi」：聽眾的手機要連上和這台電腦相同的 Wi-Fi，不需要網路。</li>
         </ul>
-        <figure><img class="shot narrow" src="../img/zh-TW/console-settings-join.png" width="1052" height="608" loading="lazy"
+        <figure><img class="shot narrow" src="../img/zh-TW/console-settings-join.png" width="1052" height="643" loading="lazy"
              alt="設定的聽眾如何加入：已選 Quick Tunnel（網路）；其他選項是我的 Cloudflare 具名 tunnel、我自己的網址和只限相同 Wi-Fi。"></figure></li>
     </ol>
   </section>
@@ -184,6 +184,11 @@ codex login    # 用 ChatGPT 帳號登入</code></pre>
              alt="AI 出題：使用中的 AI 是 Claude Code，需求寫著把這份考卷轉成題組，並附加了一個 PDF。"></figure></li>
       <li><b>用 AI 修改題組。</b>在「題組」按該題組旁的「用 AI 修改」，寫下要怎麼修改，再接受提案。修改前的版本會留在備份資料夾裡。</li>
     </ol>
+    <h3>資料夾</h3>
+    <p>「題組」上方那一行顯示目前開啟的資料夾（「全部題組」是最上層）。按資料夾就會打開它，按那一行的某一段就回到那一層。「新資料夾」會在目前的資料夾裡建立資料夾，「新增題組」、「匯入題組」和「AI 出題」的新題組也會放在這裡。資料夾那一列有「重新命名」和「刪除」，題組那一列有「重新命名檔案」。勾選題組和資料夾後，按「移到…」或「刪除」；刪除的項目會移到垃圾桶（Windows 是資源回收筒）。題組移動時，它的圖片會一起移動。</p>
+    <figure><img class="shot" src="../img/zh-TW/console-sets.png" width="1280" height="760" loading="lazy"
+         alt="「題組」分頁的「全部題組」：資料夾「地球科學」和「生物」，接著是三個題組和它們的按鈕。"></figure>
+    <p>每個題組是題組資料夾裡的一個 <code>.yaml</code> 檔，這些資料夾也是那裡真正的資料夾：你自己放進去的題目檔也會出現在清單裡。想把題組放在 Dropbox、Google 雲端硬碟或 iCloud：打開「設定」→「題組資料夾」，按「選擇資料夾…」選好資料夾，再按「把我的題組移過去」或「直接使用這個資料夾」。「開啟資料夾」會在電腦上打開這個資料夾。</p>
   </section>
 
   <section id="run">
@@ -227,7 +232,7 @@ codex login    # 用 ChatGPT 帳號登入</code></pre>
     <h2>移除</h2>
     <p>要把主控台放到電腦上的東西全部移除：</p>
     <ol class="steps">
-      <li>想保留題組或結果的話，請先複製出來：打開「設定」→「其他」→「開啟主控台資料夾」，把 <code>sets</code> 和 <code>runs</code> 兩個資料夾複製到別的地方。</li>
+      <li>想保留題組或結果的話，請先複製出來：打開「設定」→「其他」→「開啟主控台資料夾」，把 <code>sets</code> 和 <code>runs</code> 兩個資料夾複製到別的地方。如果你在「設定」選了別的題組資料夾，題組就在那個資料夾裡。</li>
       <li>結束主控台（關閉它的視窗）。</li>
       <li>刪掉你解壓縮出來的 <code>simple-ars-console</code> 資料夾，以及下載的 zip 檔。</li>
       <li>刪掉資料資料夾（你的題組、結果和設定）：Windows 是 <code>%APPDATA%\simple-ars-console</code>，macOS 是 <code>~/Library/Application Support/simple-ars-console</code>。</li>

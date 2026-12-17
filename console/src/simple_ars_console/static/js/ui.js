@@ -152,3 +152,39 @@ export function filePicker(input, label, opts = {}) {
   input.addEventListener("change", show);
   return el("span", {class: "file-picker"}, button, names, input);
 }
+
+// Draw a list again without losing the keyboard's place: the focused control (found again by its row's
+// data-stem / data-folder / data-run and its own id or data-act) gets the focus back, and an open ⋯ menu opens
+// again on the same item. Lists are drawn again when the page polls, which can happen while a menu is open.
+const ROW_KEYS = ["data-stem", "data-folder", "data-run"];
+
+function spotOf(node, box) {
+  if (!node || node === document.body || !box.contains(node)) return null;
+  const row = node.closest(ROW_KEYS.map((k) => `[${k}]`).join(","));
+  const rowSel = row && box.contains(row)
+    ? ROW_KEYS.filter((k) => row.hasAttribute(k)).map((k) => `[${k}="${CSS.escape(row.getAttribute(k))}"]`)[0] : "";
+  const own = node.id ? `#${CSS.escape(node.id)}`
+    : node.getAttribute("data-act") ? `[data-act="${CSS.escape(node.getAttribute("data-act"))}"]` : null;
+  return own ? (rowSel ? `${rowSel} ${own}` : own) : null;
+}
+
+export function keepFocus(box, redraw) {
+  if (!box) return redraw();
+  const active = document.activeElement;
+  const spot = spotOf(active, box);
+  let menuSpot = null, item = -1;
+  if (openMenu && box.contains(openMenu.wrap)) {
+    menuSpot = spotOf(openMenu.trigger, box);
+    item = [...openMenu.pop.querySelectorAll("button:not(:disabled), a")].indexOf(active);
+    closeMenu(false);
+  }
+  redraw();
+  const again = menuSpot && box.querySelector(menuSpot);
+  if (again) {
+    again.click();
+    if (item >= 0) openMenu?.pop.querySelectorAll("button:not(:disabled), a")[item]?.focus();
+    return;
+  }
+  if (spot && !box.contains(document.activeElement)) box.querySelector(spot)?.focus({preventScroll: true});
+}
+

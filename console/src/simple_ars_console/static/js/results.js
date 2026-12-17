@@ -2,7 +2,7 @@
 // that makes the report (also for a class that did not stop). The list comes from GET /api/runs; while a
 // report is being made it is read again every second, and only while this area is on screen.
 import {S, t, el, clear, put, api, post, errorText, failed, message, confirmInline} from "./core.js";
-import {btn, icon, menu, pageHeader, badge, emptyState, skeleton} from "./ui.js";
+import {btn, icon, menu, pageHeader, badge, emptyState, skeleton, keepFocus} from "./ui.js";
 
 const POLL_MS = 1000;
 const R = {runs: [], busy: null, last: null, loaded: false, sig: "", errors: {}, timer: null, seq: 0,
@@ -178,6 +178,10 @@ function draw() {
   if (sig === R.sig) return;
   R.sig = sig;
   message(document.getElementById("results-message"), R.note || R.info, R.note ? "error" : "info");
+  keepFocus(box, () => drawList(box));
+}
+
+function drawList(box) {
   clear(box);
   if (!R.loaded) {
     if (!R.note) put(box, skeleton(3));

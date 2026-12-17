@@ -4,7 +4,7 @@
 import {S, t, el, clear, put, api, post, errorText, message, note, failed, noteText, fileToBase64, checkBox,
         confirmInline, formatDate, select, field, setTitle, rememberTitle, countText} from "./core.js";
 import * as editor from "./editor.js";
-import {btn, icon, menu, filePicker, pageHeader, panel, badge, emptyState, skeleton, notice as noticeBox} from "./ui.js";
+import {btn, icon, menu, filePicker, keepFocus, pageHeader, panel, badge, emptyState, skeleton, notice as noticeBox} from "./ui.js";
 import {usable, active, errorPart, attachPart, attachments, send, proposalPart} from "./proposal.js";
 import {setsDirPart, forgetSetsDirMessage} from "./settings.js";
 
@@ -184,6 +184,10 @@ async function failedAction(r) {
 function draw() {
   const box = document.getElementById("sets-list");
   if (!box) return;
+  keepFocus(box, () => drawList(box));
+}
+
+function drawList(box) {
   clear(box);
   if (F.missing) {
     const sd = S.state?.sets_dir || {path: ""};

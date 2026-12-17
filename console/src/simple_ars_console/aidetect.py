@@ -13,7 +13,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from simple_ars.antigravity import AgyRunner, tools_locked
-from simple_ars.codex import CodexRunner
 from simple_ars.apirunners import ENV_API_KEY, ENV_BASE_URL, ENV_MODEL, make_api_runner
 from simple_ars.grouping import ClaudeRunner, check_available
 
@@ -54,6 +53,7 @@ async def _check_antigravity(env: Mapping[str, str], exe: str | None) -> tuple[b
 
 
 async def _check_codex(env: Mapping[str, str], exe: str | None) -> tuple[bool, str]:
+    from simple_ars.codex import CodexRunner  # the newest core part: older cores lack it, and the console must still start
     runner = CodexRunner(exe=exe)
     ok, why = await check_available(runner)
     if ok:

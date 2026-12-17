@@ -478,3 +478,34 @@ def test_too_many_pages_refused_with_its_code(store):
         frames[0].save(long, format="PDF", save_all=True, append_images=frames[1:])
         p.start("create", "x", None, [Attachment("long.pdf", "application/pdf", long.getvalue())])
     assert e.value.code == "too_many_pages" and "long.pdf" in str(e.value)
+
+
+def test_runner_call_passes_the_model_only_when_given():
+    seen = []
+
+    class Runner:
+        def parse(self, out):
+            return json.loads(out)
+
+        async def __call__(self, prompt, schema=None, timeout=0, **kw):
+            seen.append(kw)
+            return json.dumps({"proposal_yaml": GOOD, "message": ""}).encode()
+    aiq.make_runner_call(Runner())("p", [])
+    aiq.make_runner_call(Runner(), model="m, medium effort")("p", [])
+    assert seen == [{}, {"model": "m, medium effort"}]
+
+
+def test_codex_question_writing_uses_the_medium_effort_model(monkeypatch):
+    from simple_ars_console.aidetect import AiStatus
+    got = {}
+    monkeypatch.setattr(aiq, "make_runner_call", lambda runner, **kw: got.update(runner=runner, **kw) or (lambda p, a: {}))
+    aiq.make_call_ai(AiStatus(chosen="codex"), find_codex=lambda: "/x/codex")
+    assert got["model"] == got["runner"].sort_model and "medium" in got["model"]
+
+
+def test_console_modules_load_without_the_core_codex_module():
+    import subprocess
+    import sys
+    code = "import sys; sys.modules['simple_ars.codex'] = None; import simple_ars_console.aidetect, simple_ars_console.aiq"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr

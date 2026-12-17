@@ -59,7 +59,7 @@ macOS：
 
 - [Claude Code](https://claude.com/product/claude-code)（建議）。出題時也能讀圖片和 PDF。
 - 透過 Google 的 [Antigravity](https://antigravity.google) 使用 Gemini。
-- 透過 OpenAI 的 [Codex](https://github.com/openai/codex) 使用 ChatGPT（實驗性）。ChatGPT 帳號就可以，免費的也行。需要 [Node.js](https://nodejs.org)。
+- 透過 OpenAI 的 [Codex](https://github.com/openai/codex) 使用 ChatGPT（實驗性）。ChatGPT 帳號就可以，免費的也行。用 npm 安裝需要 [Node.js](https://nodejs.org)；在 macOS 用 `brew install codex` 則不需要。
 - Anthropic 或相容 OpenAI 的服務的 API 金鑰。
 
 安裝並登入：Windows 從「開始」選單打開 **PowerShell**；macOS 打開**終端機**（在「應用程式」→「工具程式」裡）。貼上你要的 AI 那幾行，按 Enter，照畫面的說明做。主控台會使用這個登入，不會要你輸入密碼。

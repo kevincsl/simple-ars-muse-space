@@ -1,1 +1,134 @@
-/* class area styles (docs/redesign/design.md §5); tokens only. */
+/* Class, Results, About and the welcome card (docs/redesign/design.md §5). Only tokens from tokens.css. */
+
+/* ---- class ----------------------------------------------------------------------------------------------------- */
+
+.class-area { max-width: 760px; display: flex; flex-direction: column; gap: var(--sp-4); }
+.class-area > .page-head { margin-bottom: var(--sp-2); }
+.class-area > .panel + .panel, #class-main > .panel + .panel { margin-top: 0; }
+#class-message:empty { display: none; }
+#class-main { display: flex; flex-direction: column; gap: var(--sp-4); }
+#class-main > .notice .detail, .class-area .notice .detail { margin-top: var(--sp-1); color: var(--text-2); word-break: break-word; }
+.class-stack { display: flex; flex-direction: column; gap: var(--sp-4); }
+.class-area .panel-head { margin-bottom: var(--sp-5); }
+
+/* the start form: set menu, two quiet lines, the big Start class at the bottom right */
+.class-start #class-set { height: var(--control-lg); font-size: var(--fs-md); }
+.class-lines { display: flex; flex-direction: column; gap: var(--sp-2); }
+.class-line { display: flex; align-items: flex-start; gap: var(--sp-2); color: var(--text-2); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.class-line-icon { display: flex; color: var(--text-3); padding-top: 1px; }
+.class-line-text { min-width: 0; overflow-wrap: anywhere; }
+.class-line button.link { height: var(--lh-sm); font-size: var(--fs-sm); flex: none; margin-left: var(--sp-1); }
+.class-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4);
+  margin: var(--sp-6) calc(-1 * var(--sp-6)) calc(-1 * var(--sp-6)); padding: var(--sp-4) var(--sp-6);
+  border-top: 1px solid var(--border); background: var(--bg); border-radius: 0 0 var(--r-lg) var(--r-lg);
+}
+.class-foot #class-start { min-width: 168px; }
+.class-blocked { display: flex; align-items: flex-start; gap: var(--sp-2); color: var(--warning); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.class-blocked .icon { margin-top: 1px; }
+
+/* starting / checking: the two steps */
+.steps { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-1); }
+.steps span { height: 4px; border-radius: var(--r-sm); background: var(--surface-3); }
+.steps span.done { background: var(--accent); }
+.steps span.now { background: var(--accent); animation: live 1.8s var(--ease) infinite; }
+
+/* the running class: status strip, the two ways to present, the links */
+.class-running { display: flex; flex-direction: column; gap: var(--sp-5); }
+.class-status { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-5) var(--sp-6); }
+.class-status-main { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.live-line {
+  display: inline-flex; align-items: center; gap: var(--sp-2);
+  color: var(--success); font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: var(--fw-label);
+}
+.class-status-title { font-size: var(--fs-lg); line-height: var(--lh-lg); font-weight: var(--fw-title); overflow-wrap: anywhere; }
+.class-facts { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-5); margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.class-facts > div { display: flex; gap: var(--sp-2); }
+.class-facts dt { color: var(--text-3); }
+.class-facts dd { margin: 0; color: var(--text-1); font-weight: var(--fw-label); font-variant-numeric: tabular-nums; }
+.stop-wrap { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); flex: none; }
+.class-go { display: flex; flex-direction: column; gap: var(--sp-2); }
+.class-go .hint { max-width: 600px; }
+
+.link-rows { display: flex; flex-direction: column; }
+.class-links .link-row {
+  display: grid; grid-template-columns: 176px minmax(0, 1fr) auto auto; gap: var(--sp-2) var(--sp-3); align-items: center;
+  padding: var(--sp-3) 0; border-top: 1px solid var(--border);
+}
+.class-links .link-row:first-child { border-top: 0; padding-top: 0; }
+.class-links .link-row:last-child { padding-bottom: 0; }
+.link-label { font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: var(--fw-label); color: var(--text-1); }
+.class-links .link-row input { font-family: var(--font-mono); font-size: var(--fs-sm); }
+.copy-note { font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--success); font-weight: var(--fw-label); white-space: nowrap; }
+.copy-note:empty { display: none; }
+button.copied .icon { color: var(--success); }
+.links-wait { padding: var(--sp-1) 0; }
+@media (max-width: 1100px) {
+  .class-links .link-row { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .class-links .link-label { grid-column: 1 / -1; }
+}
+
+/* after a class: its results */
+.class-results { display: flex; flex-direction: column; gap: var(--sp-4); }
+.class-results-head { display: flex; align-items: flex-start; gap: var(--sp-3); }
+.class-results-icon { display: flex; color: var(--success); padding-top: 2px; }
+.class-results-head .path { margin-top: var(--sp-1); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+
+/* recovery and cloudflared */
+.class-area .actions { gap: var(--sp-2); }
+.cf-manual { display: flex; flex-direction: column; gap: var(--sp-2); }
+.meter { height: 4px; border-radius: var(--r-sm); background: var(--surface-3); overflow: hidden; }
+.meter span { display: block; height: 100%; background: var(--accent); transition: width var(--dur) var(--ease); }
+
+.class-empty .empty { padding: var(--sp-10) var(--sp-6); }
+
+/* ---- results ------------------------------------------------------------------------------------------------- */
+
+#results-message:not(:empty) { margin-bottom: var(--sp-4); }
+.run-list { list-style: none; margin: 0; padding: 0; }
+.run-row .row-line { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.run-row .row-title { min-width: 0; }
+.run-row .row-meta { font-variant-numeric: tabular-nums; }
+.run-row .row-note { font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-2); white-space: normal; }
+.run-row .row-note.error { display: flex; align-items: flex-start; gap: var(--sp-1); color: var(--danger); }
+.run-row .row-note.error .icon { margin-top: 1px; }
+.run-row .row-note.mono { font-family: var(--font-mono); color: var(--text-3); word-break: break-word; }
+/* the status is a badge (the class status-line stays for the check and for the spinner) */
+.badge.status-line { font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: var(--fw-label); color: var(--text-2); flex: none; }
+.badge.status-line.ok { color: var(--success); }
+.badge.status-line.warn { color: var(--warning); }
+.badge.status-line.accent { color: var(--accent-hover); }
+.badge.status-line.busy::before { width: 10px; height: 10px; margin-right: 2px; vertical-align: 0; }
+
+/* ---- about --------------------------------------------------------------------------------------------------- */
+
+.about-area { max-width: 760px; }
+.about { display: flex; flex-direction: column; gap: var(--sp-6); }
+.about-text { color: var(--text-2); max-width: 640px; }
+.about-facts { margin: 0; border-top: 1px solid var(--border); }
+.about-fact {
+  display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--sp-4);
+  padding: var(--sp-3) 0; border-bottom: 1px solid var(--border);
+}
+.about-fact dt { color: var(--text-3); font-size: var(--fs-sm); line-height: var(--lh-md); }
+.about-fact dd { margin: 0; color: var(--text-1); min-width: 0; overflow-wrap: anywhere; }
+.about-fact dd.num { font-variant-numeric: tabular-nums; }
+.about-fact a { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.about-hint { color: var(--text-3); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.about-hint button.link { height: auto; font-size: var(--fs-sm); line-height: var(--lh-sm); }
+
+/* ---- the welcome card ----------------------------------------------------------------------------------------- */
+
+#welcome .welcome {
+  display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center;
+  max-width: 760px; margin: 0; padding: var(--sp-10) var(--sp-8) var(--sp-8);
+}
+.welcome-mark {
+  width: 40px; height: 40px; border-radius: var(--r-lg); background: var(--accent-soft); color: var(--accent);
+  display: grid; place-items: center; margin-bottom: var(--sp-1);
+}
+#welcome .welcome h2 { font-size: var(--fs-xl); line-height: var(--lh-xl); }
+#welcome .welcome > p { color: var(--text-2); max-width: 420px; }
+#welcome .welcome-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); margin-top: var(--sp-3); }
+#welcome .welcome-buttons button { height: var(--control-lg); min-width: 140px; padding: 0 var(--sp-5); }
+#welcome .welcome #welcome-adding { margin-top: 0; }

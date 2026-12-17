@@ -2,6 +2,7 @@
 // that makes the report (also for a class that did not stop). The list comes from GET /api/runs; while a
 // report is being made it is read again every second, and only while this area is on screen.
 import {S, t, el, clear, put, api, post, errorText, failed, message, confirmInline} from "./core.js";
+import {btn, icon, menu, pageHeader, badge, emptyState, skeleton} from "./ui.js";
 
 const POLL_MS = 1000;
 const R = {runs: [], busy: null, last: null, loaded: false, sig: "", errors: {}, timer: null, seq: 0,
@@ -13,9 +14,8 @@ export function build(main, st) {
   R.sig = "";
   R.info = null;
   R.classState = st.class.state;
-  put(main, el("section", {class: "card", id: "results"},
-    el("h2", {}, t("results.title")),
-    el("p", {class: "hint"}, t("results.intro")),
+  put(main, el("div", {class: "results-area", id: "results"},
+    pageHeader(t("results.title"), t("results.intro")),
     el("div", {id: "results-message"}),
     el("div", {id: "results-list"})));
   draw();
@@ -113,30 +113,40 @@ async function deleteRun(run) {
   load();
 }
 
-function statusLine(run) {
+const STATUS_KIND = {report_ready: "ok", did_not_stop: "warn", running: "accent", working: "", no_report: "",
+                     no_answers: ""};
+
+function statusBadge(run) {
   const working = R.busy === run.name;
   const key = working ? "working" : run.status;
-  const cls = working ? "busy" : run.status === "report_ready" ? "ok" : run.status === "did_not_stop" ? "warn" : "";
-  return el("span", {class: `status-line ${cls}`.trim(), "data-status": key}, t("results.status_" + key));
+  return badge(t("results.status_" + key), STATUS_KIND[key] ?? "",
+               {class: `status-line${working ? " busy" : ""}`, "data-status": key});
 }
 
-function buttons(run) {
+// The row's actions: Open folder (quiet, always there), the one main action (Open report, or Make report), and
+// the ⋯ menu with Make report again and Delete. A running class, or one whose report is being made, has only
+// Open folder.
+function actions(run, slot) {
   const working = R.busy === run.name;
-  const folder = el("button", {class: "small", "data-act": "folder",
-    onclick: () => openPath("results", run.run_dir, run.name)}, t("settings.support_open"));
-  if (working || run.status === "running") return [folder];
-  const slot = el("span", {class: "confirm-slot"});
-  const del = el("button", {class: "small", "data-act": "delete", disabled: Boolean(R.busy),
-    onclick: () => confirmInline(slot, t("results.delete_q", {bin: bin()}), () => deleteRun(run))}, t("btn.delete"));
-  if (run.status === "no_answers") return [folder, del, slot];
-  const make = (key, primary) => el("button", {class: `small${primary ? " primary" : ""}`, "data-act": "make",
-    disabled: Boolean(R.busy), onclick: () => makeReport(run)}, t(key));
+  const out = [btn(t("settings.support_open"), {class: "ghost small", icon: "folder", "data-act": "folder",
+    onclick: () => openPath("results", run.run_dir, run.name)})];
+  if (working || run.status === "running") return out;
+  const make = () => makeReport(run);
   if (run.status === "report_ready") {
-    return [el("button", {class: "small primary", "data-act": "report",
-      onclick: () => openPath("report", run.report, run.name)}, t("class.open_report")),
-      folder, make("results.make_again", false), del, slot];
+    out.push(btn(t("class.open_report"), {class: "primary small", icon: "report", "data-act": "report",
+      onclick: () => openPath("report", run.report, run.name)}));
+  } else if (run.status !== "no_answers") {
+    out.push(btn(t("results.make"), {class: "primary small", icon: "report", "data-act": "make",
+      disabled: Boolean(R.busy), onclick: make}));
   }
-  return [folder, make("results.make", true), del, slot];
+  out.push(menu(t("btn.more"), [
+    run.status === "report_ready" ? {label: t("results.make_again"), icon: "refresh", act: "make",
+                                     disabled: Boolean(R.busy), onclick: make} : null,
+    run.status === "report_ready" ? "-" : null,
+    {label: t("btn.delete"), icon: "trash", act: "delete", danger: true, disabled: Boolean(R.busy),
+     onclick: () => confirmInline(slot, t("results.delete_q", {bin: bin()}), () => deleteRun(run))},
+  ], {small: true}));
+  return out;
 }
 
 function row(run) {
@@ -144,17 +154,21 @@ function row(run) {
   const last = R.last && R.last.name === run.name && !R.last.ok && !working ? R.last.error : null;
   const problem = R.errors[run.name] || (last ? t("results.failed") : null);
   const title = run.title || sameFileName(run.question_file) || run.name;
-  return el("li", {class: "run-row", "data-run": run.name},
-    el("div", {class: "run-head"},
-      el("span", {class: "run-when"}, when(run)),
-      el("span", {class: "run-title"}, title),
-      run.answered ? el("span", {class: "run-count"}, t(run.answered === 1 ? "results.answered_one"
-        : "results.answered", {n: run.answered})) : null,
-      statusLine(run)),
-    !working && run.status === "did_not_stop" ? el("p", {class: "hint"}, t("results.hint_did_not_stop")) : null,
-    el("div", {class: "row"}, ...buttons(run)),
-    problem ? el("p", {class: "message error", role: "alert"}, problem) : null,
-    problem && last ? el("p", {class: "hint mono"}, last) : null);
+  const slot = el("span", {class: "confirm-slot"});
+  const meta = [when(run), run.answered ? t(run.answered === 1 ? "results.answered_one" : "results.answered",
+                                            {n: run.answered}) : null].filter(Boolean).join(" · ");
+  return el("li", {class: "list-row run-row", "data-run": run.name},
+    el("span", {class: "row-icon"}, icon("report", 20)),
+    el("div", {class: "row-main"},
+      el("div", {class: "row-line"}, el("span", {class: "row-title run-title"}, title), statusBadge(run)),
+      el("div", {class: "row-meta run-when"}, meta),
+      !working && run.status === "did_not_stop"
+        ? el("div", {class: "row-note"}, t("results.hint_did_not_stop")) : null,
+      problem ? el("div", {class: "row-note error", role: "alert"}, icon("alert", 14),
+                   el("span", {}, problem)) : null,
+      problem && last ? el("div", {class: "row-note mono"}, last) : null),
+    el("div", {class: "actions row-actions"}, actions(run, slot)),
+    slot);
 }
 
 function draw() {
@@ -165,10 +179,16 @@ function draw() {
   R.sig = sig;
   message(document.getElementById("results-message"), R.note || R.info, R.note ? "error" : "info");
   clear(box);
-  if (!R.loaded) return;
-  if (!R.runs.length) {
-    put(box, el("p", {class: "hint", id: "results-empty"}, t("results.empty")));
+  if (!R.loaded) {
+    if (!R.note) put(box, skeleton(3));
     return;
   }
-  put(box, el("ul", {class: "run-list"}, R.runs.map(row)));
+  if (!R.runs.length) {
+    const empty = emptyState("results", t("results.empty_title"), t("results.empty_text"),
+      btn(t("class.start_title"), {icon: "play", onclick: () => S.show("class")}));
+    empty.id = "results-empty";
+    put(box, el("div", {class: "list"}, empty));
+    return;
+  }
+  put(box, el("ul", {class: "list run-list"}, R.runs.map(row)));
 }

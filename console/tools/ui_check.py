@@ -272,6 +272,11 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
             row.locator('[data-act="more"]').click()
         target.click()
 
+    def run_actions(row, shown: list[str], in_menu: list[str]) -> None:
+        """A Results row's visible action buttons and the items of its ⋯ menu."""
+        expect(row.locator(".row-actions > button")).to_have_text(shown)
+        expect(row.locator(".row-actions .menu [data-act]")).to_have_text(in_menu)
+
     def import_file(path) -> None:
         if not page.locator("#import-file").count():
             page.click("#sets-import-open")
@@ -1265,8 +1270,8 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(popup.locator(".qr svg")).to_be_visible()
     popup.close()
     steps.ok("Run the class from my phone opens the engine's QR page for the presenter page")
-    page.locator("#link-audience button").click()
-    expect(page.locator("#link-audience button")).to_have_text("Copied")
+    page.locator("#link-audience button").click()  # the copy icon button
+    expect(page.locator("#link-audience .copy-note")).to_have_text("Copied")
     steps.ok("Copy copies the audience link")
     steps.shot(page, "class-running-en")
     lang("zh-TW")
@@ -1416,12 +1421,14 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
         expect(rows).to_have_count(3)
         statuses = [rows.nth(i).locator(".status-line").inner_text() for i in range(3)]
         assert statuses == ["Report ready", "Did not stop", "No answers"], statuses
-        expect(page.locator("#results .hint").first).to_contain_text("Your classes, newest first.")
+        expect(page.locator("#results .page-desc")).to_contain_text("Your classes, newest first.")
         expect(rows.nth(0)).to_contain_text("1 question answered")
         expect(rows.nth(1)).to_contain_text("The computer may have shut down during class.")
-        expect(rows.nth(0).locator("button")).to_have_text(["Open report", "Open folder", "Make report again", "Delete"])
-        expect(rows.nth(1).locator("button")).to_have_text(["Open folder", "Make report", "Delete"])
-        expect(rows.nth(2).locator("button")).to_have_text(["Open folder", "Delete"])
+        # each row: Open folder (quiet) and the main action on the row, the rest in its ⋯ menu
+        report_row = (["Open folder", "Open report"], ["Make report again", "Delete"])
+        run_actions(rows.nth(0), *report_row)
+        run_actions(rows.nth(1), ["Open folder", "Make report"], ["Delete"])
+        run_actions(rows.nth(2), ["Open folder"], ["Delete"])
         steps.shot(page, "results-en")
         lang("zh-TW")
         expect(page.locator("nav.tabs button[data-area=results]")).to_have_text("結果")
@@ -1444,19 +1451,19 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
         steps.ok("Open folder and Open report open the class's folder and its report")
         rows.nth(1).get_by_role("button", name="Make report").click()
         expect(rows.nth(1).locator(".status-line")).to_have_text("Report ready", timeout=90000)
-        expect(rows.nth(1).locator("button")).to_have_text(["Open report", "Open folder", "Make report again", "Delete"])
+        run_actions(rows.nth(1), *report_row)
         assert list(lost_run.glob("ars_report_*")), list(lost_run.iterdir())
         assert (lost_run / "sessions.csv").is_file()
         steps.shot(page, "results-made-en")
         steps.ok("Make report on the class that did not stop finishes it: Report ready, Open report")
 
         empty_run = rdata / "runs" / "20261216-093000"
-        rows.nth(2).get_by_role("button", name="Delete").click()
+        act(rows.nth(2), "delete")
         expect(rows.nth(2).locator(".confirm")).to_contain_text("Move this class to the")
         rows.nth(2).get_by_role("button", name="No").click()
         expect(rows.nth(2).locator(".confirm")).to_have_count(0)
         assert empty_run.is_dir()
-        rows.nth(2).get_by_role("button", name="Delete").click()
+        act(rows.nth(2), "delete")
         steps.shot(page, "results-delete-en")
         rows.nth(2).get_by_role("button", name="Yes").click()
         expect(rows).to_have_count(2)

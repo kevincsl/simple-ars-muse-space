@@ -1,17 +1,16 @@
 # To do
 
-Open work and messages for other people, grouped by version. Each section starts at a released version
+Open work, grouped by version and then by topic. Each section starts at a released version
 (core `X.Y.Z`, console `X.Y.Z`) and lists what is open since then, so a new session can see where to start.
 When an item is done, mark it `[x]` with the date and the commit; when a section is all done, it can be
 removed after the next release.
 
-Who:
-- **Kevin** maintains `docs/muse-space/`. Anything there is written here for Kevin; never edit those files.
-- **Samson** runs tests on Windows and runs the releases.
+Items are grouped by topic (Muse, Windows, console, next design). Changes needed in `docs/muse-space/` go under
+Muse; never edit those files here.
 
 ## Since core 1.8.3 and console 1.3.3 (main at b67dae6, 2026-12-17, not released)
 
-### For Kevin: Muse space docs (`docs/muse-space/`)
+### Muse: Muse space docs (`docs/muse-space/`)
 
 - [ ] Question-file keys were renamed in the core and the old names are now errors:
       `select: many` → `multiple: true`, and `name_check:` → `ai_moderation:` (one switch for the AI name check
@@ -26,7 +25,7 @@ Who:
       `/make-ars-questions` skill now asks five (timing was added, and the AI check is also asked for
       anonymous files that have a text question).
 
-### For Samson: Windows test of the console
+### Windows: test of the console
 
 - [ ] In Settings → How the audience joins → My Cloudflare named tunnel, both **Choose file…** and
       **Import tunnel file (.zip)…** open the file dialog in front of the browser (Edge and Chrome). If it

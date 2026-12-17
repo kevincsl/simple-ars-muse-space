@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+import shutil
 import subprocess
 import sys
 import time
@@ -1172,3 +1173,50 @@ def test_import_no_dialog_and_busy(tmp_path, data, monkeypatch):
     assert r.status_code == 409 and r.json()["error"] == "no_file_dialog"
     c.app.state.console.dialog_open = True
     assert post(c, IMPORT).json()["error"] == "dialog_open"
+
+
+def test_delete_run_moves_it_to_the_trash(data, tmp_path, monkeypatch):
+    from test_runs import HOLDER, make_run
+
+    trashed = []
+    monkeypatch.setattr(app_module.runs, "send2trash", lambda p: (trashed.append(p), shutil.rmtree(p)))
+    runs = data / "runs"
+    old = make_run(runs, "20261201-090000", report=True)
+    held = make_run(runs, "20261204-090000", stop=False)
+    (data / "class.json").write_text(json.dumps({
+        "pid": None, "port": 1, "set": "week-1", "run_dir": str(old), "presenter_url": None,
+        "started_at": "x", "report_pending": True}), encoding="utf-8")
+    c = TestClient(app_module.create_app(data, detect=no_ai, classrun=ClassRun(data, SetStore(data), popen=FakePopen(), **FAST)),
+                   base_url=BASE)
+    holder = subprocess.Popen([sys.executable, "-c", HOLDER, str(held)], stdout=subprocess.PIPE, text=True)
+    try:
+        assert holder.stdout.readline().strip() == "held"
+        assert c.get("/api/runs").json()["trash"] in ("mac", "windows", "other")
+        for name in ("20990101-000000", "../x"):
+            r = post(c, "/api/runs/delete", {"name": name})
+            assert r.status_code == 404 and r.json()["error"] == "no_run"
+        r = post(c, "/api/runs/delete", {"name": "20261204-090000"})
+        assert r.status_code == 409 and r.json()["error"] == "class_running" and held.is_dir()
+        assert c.get("/api/state").json()["recovery"]["kind"] == "report_pending"
+        assert post(c, "/api/runs/delete", {"name": "20261201-090000"}).status_code == 200
+        assert trashed == [str(old)] and not old.exists()
+        assert [r["name"] for r in c.get("/api/runs").json()["runs"]] == ["20261204-090000"]
+        assert (c.get("/api/state").json()["recovery"] or {}).get("kind") != "report_pending"
+    finally:
+        holder.kill()
+        holder.wait()
+
+
+def test_delete_run_never_deletes_for_good_when_the_trash_fails(data, monkeypatch):
+    from test_runs import make_run
+
+    def no_trash(p):
+        raise OSError("no trash here")
+
+    monkeypatch.setattr(app_module.runs, "send2trash", no_trash)
+    run = make_run(data / "runs", "20261202-090000")
+    c = TestClient(app_module.create_app(data, detect=no_ai, classrun=ClassRun(data, SetStore(data), popen=FakePopen(), **FAST)),
+                   base_url=BASE)
+    r = post(c, "/api/runs/delete", {"name": "20261202-090000"})
+    assert r.status_code == 500 and r.json()["error"] == "trash_failed" and "no trash here" in r.json()["detail"]
+    assert run.is_dir()

@@ -62,6 +62,8 @@ Muse; never edit those files here.
       POSIX paths), but check.
 - [ ] Core: two simple-ars on the same run folder (`--resume` the same run twice): the second says the run is
       already open; and `simple-ars-report` on a running run says it is still going.
+- [ ] Console Results tab: **Delete** on a class moves its folder to the Recycle Bin (Restore puts it back in
+      the results folder and the class shows again); Delete is refused while that class is running.
 
 ### Windows: test of --ai codex
 
@@ -86,7 +88,7 @@ Muse; never edit those files here.
       (`word_cloud`, `multiple` on text, `[R, 0]`), and its two failing tests and the browser check's
       select-all step are fixed (2026-12-17, branch results-tab). Still open: raise the lowest core
       version it needs after the core release (first item above).
-- [ ] Retake the console screenshots (tools/site_screens.py in the console project) once its demo sets no longer write the retired `select` key: Settings now has the "ChatGPT (Codex, experimental)" choice; then put it in the Settings screenshot's alt text on the console quick-start pages (en, zh-tw).
+- [x] Retake the console screenshots (tools/site_screens.py in the console project) once its demo sets no longer write the retired `select` key: Settings now has the "ChatGPT (Codex, experimental)" choice; then put it in the Settings screenshot's alt text on the console quick-start pages (en, zh-tw). (2026-12-17, branch results-tab.)
 - [ ] Small polish left from the tunnel import review: the reason a zip is rejected is English only;
       the Replace question can outlive a change of join option; CHANGELOG "Fixed" line says "has" (should
       be "have"). (The CHANGELOG "have" slip is fixed, 2026-12-17.)

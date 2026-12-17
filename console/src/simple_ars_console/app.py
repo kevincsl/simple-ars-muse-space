@@ -64,7 +64,7 @@ ERROR_CODES = (
     "needs_pdf", "too_many_pages",
     "proposal_error",
     "class_running", "set_has_errors", "no_public_url", "nothing_to_reconnect", "no_pending_report", "no_class",
-    "report_busy", "no_run", "download_busy", "no_samples", "internal",
+    "report_busy", "no_run", "trash_failed", "download_busy", "no_samples", "internal",
     "dialog_open", "no_file_dialog", "no_tunnel_config", "tunnel_config_bad", "port_busy", "bad_tunnel_zip", "cant_write_cloudflared", "nothing_to_replace",
 )
 
@@ -522,10 +522,30 @@ class Console:
 
         threading.Thread(target=work, daemon=False).start()
 
+    def delete_run(self, name: str) -> None:
+        """Move a class's folder to the system's trash. Not while it runs or while a report is being made."""
+        run = runs.find_run(self.data / "runs", name)
+        if run is None:
+            raise ApiError(404, "no_run", "There is no such class in the results folder.")
+        if run["status"] == "running":
+            raise ApiError(409, "class_running", "This class is still running. Stop it first.")
+        with self.lock:
+            if self.report["state"] == "working" or self.run_report["busy"] \
+                    or self.classrun.status()["state"] == "stopping":
+                raise ApiError(409, "report_busy", "the report is already being made")
+            try:
+                runs.trash_run(Path(run["run_dir"]))
+            except Exception as e:  # never fall back to deleting for good
+                raise ApiError(500, "trash_failed", f"The class could not be moved to the trash: {e}") from None
+            self.classrun.forget_pending_for(Path(run["run_dir"]))
+            if self.run_report["last"] and self.run_report["last"]["name"] == name:
+                self.run_report = {"busy": None, "last": None}
+            self.recovery = self.classrun.recover()
+
     def runs_state(self) -> dict:
         with self.lock:
             job = {"busy": self.run_report["busy"], "last": self.run_report["last"]}
-        return {"runs": runs.list_runs(self.data / "runs"), **job}
+        return {"runs": runs.list_runs(self.data / "runs"), "trash": runs.trash_kind(), **job}
 
     def stop_class(self) -> None:
         if self.classrun.status()["state"] not in BUSY:
@@ -900,6 +920,11 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
     @api.post("/api/runs/report")
     def runs_report(body: RunReportBody):
         con.make_run_report(body.name)
+        return {"ok": True}
+
+    @api.post("/api/runs/delete")
+    def runs_delete(body: RunReportBody):
+        con.delete_run(body.name)
         return {"ok": True}
 
     @api.post("/api/report/discard")

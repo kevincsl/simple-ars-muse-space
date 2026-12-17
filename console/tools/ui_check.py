@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import socket
 import sys
 import tempfile
@@ -1103,6 +1104,9 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     opened: list[Path] = []
     real_open = app_module.open_path
     app_module.open_path = lambda p: opened.append(Path(p))
+    trashed: list[Path] = []  # never the real trash: the folder goes to the scratch folder instead
+    real_trash = app_module.runs.send2trash
+    app_module.runs.send2trash = lambda p: (trashed.append(Path(p)), shutil.move(p, scratch / ("trash-" + Path(p).name)))
     base4, stop4 = start_console(rdata)
     try:
         page.goto(base4 + "/")
@@ -1119,9 +1123,9 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
         expect(page.locator("#results .hint").first).to_contain_text("Your classes, newest first.")
         expect(rows.nth(0)).to_contain_text("1 question answered")
         expect(rows.nth(1)).to_contain_text("The computer may have shut down during class.")
-        expect(rows.nth(0).locator("button")).to_have_text(["Open report", "Open folder", "Make report again"])
-        expect(rows.nth(1).locator("button")).to_have_text(["Open folder", "Make report"])
-        expect(rows.nth(2).locator("button")).to_have_text(["Open folder"])
+        expect(rows.nth(0).locator("button")).to_have_text(["Open report", "Open folder", "Make report again", "Delete"])
+        expect(rows.nth(1).locator("button")).to_have_text(["Open folder", "Make report", "Delete"])
+        expect(rows.nth(2).locator("button")).to_have_text(["Open folder", "Delete"])
         steps.shot(page, "results-en")
         lang("zh-TW")
         expect(page.locator("nav.tabs button[data-area=results]")).to_have_text("結果")
@@ -1144,13 +1148,28 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
         steps.ok("Open folder and Open report open the class's folder and its report")
         rows.nth(1).get_by_role("button", name="Make report").click()
         expect(rows.nth(1).locator(".status-line")).to_have_text("Report ready", timeout=90000)
-        expect(rows.nth(1).locator("button")).to_have_text(["Open report", "Open folder", "Make report again"])
+        expect(rows.nth(1).locator("button")).to_have_text(["Open report", "Open folder", "Make report again", "Delete"])
         assert list(lost_run.glob("ars_report_*")), list(lost_run.iterdir())
         assert (lost_run / "sessions.csv").is_file()
         steps.shot(page, "results-made-en")
         steps.ok("Make report on the class that did not stop finishes it: Report ready, Open report")
+
+        empty_run = rdata / "runs" / "20261216-093000"
+        rows.nth(2).get_by_role("button", name="Delete").click()
+        expect(rows.nth(2).locator(".confirm")).to_contain_text("Move this class to the")
+        rows.nth(2).get_by_role("button", name="No").click()
+        expect(rows.nth(2).locator(".confirm")).to_have_count(0)
+        assert empty_run.is_dir()
+        rows.nth(2).get_by_role("button", name="Delete").click()
+        steps.shot(page, "results-delete-en")
+        rows.nth(2).get_by_role("button", name="Yes").click()
+        expect(rows).to_have_count(2)
+        expect(page.locator("#results-message")).to_contain_text("The class was moved to the")
+        assert trashed == [empty_run] and not empty_run.exists(), trashed
+        steps.ok("Delete asks first; No keeps the class, Yes moves it to the system trash and the row goes")
     finally:
         app_module.open_path = real_open
+        app_module.runs.send2trash = real_trash
         stop4()
 
     # -- the samples: Add the samples, and Don't ask again (each on a new data folder) ------------------------

@@ -1,16 +1,17 @@
 // The Results area: every class in the results folder, newest first, with its folder, its report, and a button
 // that makes the report (also for a class that did not stop). The list comes from GET /api/runs; while a
 // report is being made it is read again every second, and only while this area is on screen.
-import {S, t, el, clear, put, api, post, errorText, failed, message} from "./core.js";
+import {S, t, el, clear, put, api, post, errorText, failed, message, confirmInline} from "./core.js";
 
 const POLL_MS = 1000;
 const R = {runs: [], busy: null, last: null, loaded: false, sig: "", errors: {}, timer: null, seq: 0,
-           classState: null, note: null};
+           classState: null, note: null, info: null, trash: "other"};
 
 export function build(main, st) {
   clearTimeout(R.timer);
   R.timer = null;
   R.sig = "";
+  R.info = null;
   R.classState = st.class.state;
   put(main, el("section", {class: "card", id: "results"},
     el("h2", {}, t("results.title")),
@@ -37,6 +38,7 @@ async function load() {
     R.runs = r.data.runs || [];
     R.busy = r.data.busy || null;
     R.last = r.data.last || null;
+    R.trash = r.data.trash || "other";
     R.loaded = true;
     R.note = null;
   } else {
@@ -78,6 +80,7 @@ async function openPath(what, path, name) {
 
 async function makeReport(run) {
   delete R.errors[run.name];
+  R.info = null;
   const r = await post("/api/runs/report", {name: run.name});
   if (!r.ok) {
     R.errors[run.name] = errorText(r.data);
@@ -92,6 +95,24 @@ async function makeReport(run) {
   load();
 }
 
+function bin() {
+  return t("results.bin_" + R.trash);
+}
+
+async function deleteRun(run) {
+  delete R.errors[run.name];
+  const r = await post("/api/runs/delete", {name: run.name});
+  if (!r.ok) {
+    R.errors[run.name] = errorText(r.data);
+    R.sig = "";
+    draw();
+    return;
+  }
+  R.info = t("results.deleted", {bin: bin()});
+  R.sig = "";
+  load();
+}
+
 function statusLine(run) {
   const working = R.busy === run.name;
   const key = working ? "working" : run.status;
@@ -103,15 +124,19 @@ function buttons(run) {
   const working = R.busy === run.name;
   const folder = el("button", {class: "small", "data-act": "folder",
     onclick: () => openPath("results", run.run_dir, run.name)}, t("settings.support_open"));
-  if (working || run.status === "running" || run.status === "no_answers") return [folder];
+  if (working || run.status === "running") return [folder];
+  const slot = el("span", {class: "confirm-slot"});
+  const del = el("button", {class: "small", "data-act": "delete", disabled: Boolean(R.busy),
+    onclick: () => confirmInline(slot, t("results.delete_q", {bin: bin()}), () => deleteRun(run))}, t("btn.delete"));
+  if (run.status === "no_answers") return [folder, del, slot];
   const make = (key, primary) => el("button", {class: `small${primary ? " primary" : ""}`, "data-act": "make",
     disabled: Boolean(R.busy), onclick: () => makeReport(run)}, t(key));
   if (run.status === "report_ready") {
     return [el("button", {class: "small primary", "data-act": "report",
       onclick: () => openPath("report", run.report, run.name)}, t("class.open_report")),
-      folder, make("results.make_again", false)];
+      folder, make("results.make_again", false), del, slot];
   }
-  return [folder, make("results.make", true)];
+  return [folder, make("results.make", true), del, slot];
 }
 
 function row(run) {
@@ -135,10 +160,10 @@ function row(run) {
 function draw() {
   const box = document.getElementById("results-list");
   if (!box) return;
-  const sig = JSON.stringify([R.runs, R.busy, R.last, R.errors, R.loaded, R.note, S.lang]);
+  const sig = JSON.stringify([R.runs, R.busy, R.last, R.errors, R.loaded, R.note, R.info, S.lang]);
   if (sig === R.sig) return;
   R.sig = sig;
-  message(document.getElementById("results-message"), R.note, "error");
+  message(document.getElementById("results-message"), R.note || R.info, R.note ? "error" : "info");
   clear(box);
   if (!R.loaded) return;
   if (!R.runs.length) {

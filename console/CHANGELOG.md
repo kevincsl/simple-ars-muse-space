@@ -6,7 +6,7 @@
 - Settings: **ChatGPT (Codex, experimental)** as an AI choice, through OpenAI's Codex CLI with a ChatGPT login. The console finds `codex` on PATH or in the usual install folders. In the automatic choice it comes after Gemini (Antigravity) and before an API key. The quick start explains how to install it.
 - Settings: **Import tunnel file (.zip)…** for a Cloudflare named tunnel. Choose the zip you were given and the console puts its files in the `.cloudflared` folder (making the folder if needed) and chooses the config file. Importing again asks before replacing a different file.
 
-- **Results** tab: every past class with **Open report**, **Open folder** and **Make report** (**Make report again** when a report exists). A class that did not stop, for example because the computer shut down, can be finished and get its report from here. The message about a lost class at start has a **Go to Results** button.
+- **Results** tab: every past class with **Open report**, **Open folder** and **Make report** (**Make report again** when a report exists), and **Delete**, which moves the class to the Trash (Recycle Bin on Windows). A class that did not stop, for example because the computer shut down, can be finished and get its report from here. The message about a lost class at start has a **Go to Results** button.
 - Question editor: **Show answers as a list** and **Several answers per person** for free text questions, **Opens at once, no time limit**, and an answer time of 0 in quick-fire questions.
 
 ### Changed

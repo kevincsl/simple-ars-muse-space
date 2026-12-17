@@ -137,7 +137,7 @@ agy       # 選 Google OAuth，登入後離開</code></pre>
 codex login    # 用 ChatGPT 帳號登入</code></pre>
         <p>接著在「設定」→「AI」按「重新檢查」。</p>
         <figure><img class="shot narrow" src="../img/zh-TW/console-settings-ai.png" width="1052" height="381" loading="lazy"
-             alt="設定的 AI：Claude Code（建議）可以使用；其他選項是 Gemini（Antigravity）、API 金鑰和不使用 AI。"></figure></li>
+             alt="設定的 AI：Claude Code（建議）可以使用；其他選項是 Gemini（Antigravity）、ChatGPT（Codex，實驗性）、API 金鑰和不使用 AI。"></figure></li>
       <li><b>選擇聽眾如何加入。</b>打開「設定」→「聽眾如何加入」，選一個，再按「儲存」：
         <ul>
           <li>「Quick Tunnel（網路）」是預設值：任何網路都可以用，每堂課的網址都不同。它需要 Cloudflare 的 <code>cloudflared</code>，主控台第一次啟動時會自己下載。如果下載失敗（例如網路擋住了 GitHub）：
@@ -203,9 +203,9 @@ codex login    # 用 ChatGPT 帳號登入</code></pre>
       <li><b>結束。</b>按「結束上課」，再按「是」。主控台會產生報告，接著顯示「開啟結果資料夾」、「開啟報告」和「開啟結果檔（CSV zip）」。</li>
     </ol>
     <h3>結果</h3>
-    <p>「結果」分頁列出過去的課程，最新的在最上面。每一列有「開啟報告」、「開啟資料夾」和「產生報告」（已有報告時是「重新產生報告」）。如果某堂課顯示「沒有正常結束」，例如上課時電腦關機了，請按「產生報告」：主控台會先把這堂課收尾，再產生報告。</p>
+    <p>「結果」分頁列出過去的課程，最新的在最上面。每一列有「開啟報告」、「開啟資料夾」和「產生報告」（已有報告時是「重新產生報告」）。如果某堂課顯示「沒有正常結束」，例如上課時電腦關機了，請按「產生報告」：主控台會先把這堂課收尾，再產生報告。「刪除」會把這堂課移到垃圾桶（Windows 是資源回收筒），要找回來就從那裡放回。</p>
     <figure><img class="shot" src="../img/zh-TW/console-results.png" width="1280" height="520" loading="lazy"
-         alt="「結果」分頁：三堂課，一堂已有報告（「開啟報告」、「開啟資料夾」、「重新產生報告」），一堂沒有正常結束（附說明和「產生報告」），一堂沒有作答。"></figure>
+         alt="「結果」分頁：三堂課，一堂已有報告（「開啟報告」、「開啟資料夾」、「重新產生報告」、「刪除」），一堂沒有正常結束（附說明和「產生報告」），一堂沒有作答。"></figure>
   </section>
 
   <section id="update">

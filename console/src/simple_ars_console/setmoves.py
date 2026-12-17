@@ -106,9 +106,14 @@ def _used_by_others(folder: Path, own_name: str) -> set[str]:
 
 def _own_files(folder: Path, name: str) -> list[str]:
     d = folder / "figures" / name
-    if not d.is_dir():
+    if not d.is_dir() or setpaths.is_link(d):
         return []
-    return sorted(p.relative_to(folder).as_posix() for p in d.rglob("*") if p.is_file())
+    out: list[str] = []
+    for top, dirs, files in os.walk(d):  # links are never followed or carried
+        dirs[:] = [n for n in dirs if not setpaths.is_link(Path(top) / n)]
+        out += [(Path(top) / n).relative_to(folder).as_posix() for n in files
+                if not setpaths.is_link(Path(top) / n) and (Path(top) / n).is_file()]
+    return sorted(out)
 
 
 def _name_taken(folder: Path, name: str) -> str | None:

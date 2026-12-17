@@ -1378,3 +1378,19 @@ def test_delete_set_never_deletes_for_good_when_the_trash_fails(client, monkeypa
     assert r.status_code == 500 and r.json()["error"] == "trash_failed" and "no trash here" in r.json()["detail"]
     assert any(s["stem"] == stem for s in client.get("/api/state").json()["sets"])
     assert client.get("/api/state").json()["trash"] in ("mac", "windows", "other")
+
+
+def test_links_in_the_sets_folder_do_not_break_state(client, data, tmp_path):
+    post(client, "/api/sets/create", {"title": "Real", "language": "en"})
+    sets = data / "sets"
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "x.yaml").write_text("title: X\nquestions: []\n", encoding="utf-8")
+    import os
+    os.symlink(outside, sets / "away", target_is_directory=True)
+    os.symlink(sets, sets / "loop1", target_is_directory=True)
+    os.symlink(sets, sets / "loop2", target_is_directory=True)
+    r = client.get("/api/state")
+    assert r.status_code == 200 and [s["stem"] for s in r.json()["sets"]] == ["Real"]
+    assert client.get("/api/folders").json() == {"folders": [""]}
+    assert [f["name"] for f in client.get("/api/folder").json()["folders"]] == []

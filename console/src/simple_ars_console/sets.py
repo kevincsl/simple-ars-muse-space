@@ -190,6 +190,8 @@ class SetStore:
         hits = sorted((n for n in names if n.casefold() == name.casefold()), key=lambda n: n != name)
         for n in hits:
             p = folder / n
+            if setpaths.is_link(p):
+                continue
             if p.is_dir() if is_dir else p.is_file():
                 return n
         return None
@@ -235,8 +237,9 @@ class SetStore:
     @staticmethod
     def _scan(folder: Path) -> tuple[list[str], list[str]]:
         """One directory listing: (set file names, subfolder names). Names starting with ".", `figures`,
-        `logos` and names the console never follows (":" or control characters) are left out; a name the console
-        would not give (trailing space, CON, ...) is kept and listed with a note."""
+        `logos`, links (symlinks and junctions: never listed or followed) and names the console never follows (":"
+        or control characters) are left out; a name the console would not give (trailing space, CON, ...) is kept
+        and listed with a note."""
         files: list[str] = []
         dirs: list[str] = []
         try:
@@ -248,6 +251,8 @@ class SetStore:
                 if e.name.startswith("."):
                     continue
                 try:
+                    if setpaths.is_link(e):
+                        continue
                     if e.is_dir():
                         if not setpaths.unsafe_part(e.name):
                             dirs.append(e.name)

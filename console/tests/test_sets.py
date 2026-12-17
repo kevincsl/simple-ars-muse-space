@@ -410,3 +410,30 @@ def test_new_text_options_round_trip(store):
     q = store.get(stem)["questions"][-1]
     assert q["word_cloud"] is False and q["multiple"] is True and q["time_limit"] == [0, 0]
     assert store.check(stem).ok
+
+
+def test_links_inside_the_sets_folder_are_skipped(store, tmp_path):
+    """A symlink (or Windows junction) is never listed or followed: one to a folder outside, two to the sets
+    folder itself (a loop) and a linked set file."""
+    sid = store.create("Real", "en")
+    _mk(store, "a")
+    store.create("Deep", "en", "a")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "x.yaml").write_text("title: X\nquestions: []\n", encoding="utf-8")
+    os.symlink(outside, store.sets_dir / "away", target_is_directory=True)
+    os.symlink(store.sets_dir, store.sets_dir / "loop1", target_is_directory=True)
+    os.symlink(store.sets_dir, store.sets_dir / "a" / "loop2", target_is_directory=True)
+    os.symlink(outside / "x.yaml", store.sets_dir / "linked.yaml")
+    import time as _t
+    t0 = _t.monotonic()
+    assert store.all_sets() == ["Real", "a/Deep"]
+    assert store.folders() == ["", "a"]
+    assert _t.monotonic() - t0 < 2
+    lst = store.listing("")
+    assert [f.name for f in lst.folders] == ["a"] and [s.stem for s in lst.sets] == [sid]
+    for bad in ("away/x", "loop1/Real", "linked"):
+        with pytest.raises(KeyError):
+            store.yaml_path(bad)
+    with pytest.raises(KeyError):
+        store.listing("loop1")

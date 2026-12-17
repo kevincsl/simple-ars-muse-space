@@ -1,6 +1,7 @@
 """Names, ids and paths for question set folders."""
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -64,6 +65,20 @@ def split_id(set_id: str) -> tuple[str, str]:
 
 def join(folder: str, name: str) -> str:
     return f"{folder}/{name}" if folder else name
+
+
+def is_link(entry) -> bool:
+    """A symlink or (Windows) junction: an os.DirEntry or a path. Links inside the question sets folder are
+    never listed or followed."""
+    try:
+        if entry.is_symlink():
+            return True
+        if isinstance(entry, os.DirEntry):
+            junction = getattr(entry, "is_junction", None)
+            return bool(junction and junction())
+        return bool(getattr(os.path, "isjunction", lambda _p: False)(entry))
+    except OSError:
+        return True
 
 
 def unsafe_part(part: str) -> bool:

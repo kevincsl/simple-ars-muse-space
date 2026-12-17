@@ -250,3 +250,14 @@ def test_renames_follow_the_name_rules(store, bad):
     with pytest.raises(ValueError):
         setmoves.rename_folder(store, "f", bad)
     assert store.all_sets() == ["T"] and store.folders() == ["", "f"]
+
+
+def test_a_link_in_own_pictures_is_not_carried(store, tmp_path):
+    import os
+    sid = _set_with_picture(store, "", "A", "figures/A/p.png")
+    secret = tmp_path / "secret.png"
+    secret.write_bytes(PNG)
+    os.symlink(secret, store.sets_dir / "figures" / "A" / "linked.png")
+    assert setmoves.move(store, ["set:" + sid], _mk(store, "b")).done == ["set:A"]
+    assert (store.sets_dir / "b" / "figures" / "A" / "p.png").is_file()
+    assert not os.path.lexists(store.sets_dir / "b" / "figures" / "A" / "linked.png")

@@ -34,6 +34,10 @@ function samplesStep(notify) {
       return;
     }
     S.tab = "sets";
+    if (S.folder) {  // the samples go into the top folder: show it
+      S.folder = "";
+      post("/api/sets/open_folder", {path: ""});
+    }
     await S.refresh();
     S.rebuild();
     const failed = (r.data.failed || []).length;

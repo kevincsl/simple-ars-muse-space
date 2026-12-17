@@ -1,13 +1,16 @@
 // The Settings area: how students join (tunnel), which AI to use (API settings go in .env in the data folder),
 // the update check, the data folder and support logs. Everything is saved by the console in its data folder.
-import {S, t, el, clear, put, post, errorText, message, field, aiName} from "./core.js";
+import {S, t, el, clear, put, post, errorText, message, field, aiName, note, failed, noteText} from "./core.js";
+import {hasUnsaved} from "./editor.js";
 
 const ENV_FIELDS = ["base_url", "model", "sort_model", "timeout", "reasoning_effort"];
-const G = {sig: "", aiSig: "", checkSig: "", tunnel: null, replace: null, ai: null, logs: null, key: "", aiMsg: null, help: false};
+const G = {sig: "", aiSig: "", dirSig: "", checkSig: "", tunnel: null, replace: null, ai: null, logs: null, key: "", aiMsg: null, help: false};
 
 export function build(main, st) {
-  G.sig = G.aiSig = "";
-  put(main, 
+  G.sig = G.aiSig = G.dirSig = "";
+  forgetSetsDirMessage();
+  put(main,
+    el("section", {class: "card", id: "settings-sets-dir"}),
     el("section", {class: "card", id: "settings-tunnel"}),
     el("section", {class: "card", id: "settings-ai"}),
     el("section", {class: "card", id: "settings-help", hidden: !G.help}),
@@ -18,6 +21,11 @@ export function build(main, st) {
 
 // Forms the teacher is changing are drawn again only when the whole area is built (new language).
 export function update(main, st, all) {
+  const dirSig = JSON.stringify([st.sets_dir, S.lang]);
+  if (dirSig !== G.dirSig || all) {
+    G.dirSig = dirSig;
+    drawSetsDir(main.querySelector("#settings-sets-dir"), st);
+  }
   // The AI card is drawn again when what was found changes, keeping what the teacher typed (G.ai).
   const aiSig = JSON.stringify([st.ai, st.settings.ai, st.ai_env, S.lang]);
   if (aiSig !== G.aiSig || all) {
@@ -38,6 +46,102 @@ export function update(main, st, all) {
 function slotSay(id, text, kind) {
   const slot = document.getElementById(id);
   if (slot) message(slot, text, kind);
+}
+
+// ---- the question sets folder -------------------------------------------------------------------------------
+
+// What is being asked or was answered about the folder; shared by Settings and the Question sets tab (a missing
+// folder), so it stays when either is drawn again. ask: {path} for a chosen folder, {def: true} for the default.
+const DIR = {ask: null, msg: null, busy: false};
+
+function drawSetsDir(box, st) {
+  if (!box) return;
+  clear(box);
+  const sd = st.sets_dir || {path: "", available: true, default: true};
+  const redraw = () => drawSetsDir(document.getElementById("settings-sets-dir"), S.state);
+  put(box,
+    el("h2", {}, t("setsdir.title")),
+    el("p", {}, el("span", {class: "mono path", id: "sets-dir-path"}, sd.path),
+       sd.default ? el("span", {class: "hint"}, " ", t("setsdir.is_default")) : null),
+    sd.available ? null : el("p", {class: "message error", id: "sets-dir-gone"}, t("setsdir.missing")),
+    setsDirPart(st, redraw, true),
+    el("p", {class: "hint"}, t("setsdir.hint")));
+}
+
+// An earlier answer about the folder is not shown again when the area is drawn anew.
+export function forgetSetsDirMessage() {
+  if (!DIR.busy) DIR.msg = null;
+}
+
+// Choose folder… with its question (Move my sets there / Use this folder as it is / Cancel) and the answer.
+// full: also Open folder and Use the default folder (the Settings card). redraw() draws the part again.
+export function setsDirPart(st, redraw, full) {
+  const sd = st.sets_dir || {path: "", available: true, default: true};
+  const say = (text, kind, left) => {
+    DIR.msg = text ? {text, kind, left: left || []} : null;
+    redraw();
+  };
+  // The page never changes the folder under the editor's unsaved changes.
+  const blocked = () => {
+    if (!hasUnsaved()) return false;
+    DIR.ask = null;
+    say(note("setsdir.unsaved"), "error");
+    return true;
+  };
+  const choose = async () => {
+    if (blocked()) return;
+    DIR.msg = null;
+    const r = await post("/api/sets_dir/choose", {});
+    if (!r.ok) return say(failed(r.data), "error");
+    if (r.data.chosen) {
+      DIR.ask = {path: r.data.path};
+      redraw();
+    }
+  };
+  const change = async (mode) => {
+    if (blocked() || !DIR.ask) return;
+    const ask = DIR.ask;
+    DIR.busy = true;
+    DIR.msg = null;
+    redraw();
+    const r = ask.def ? await post("/api/sets_dir/default", {mode})
+      : await post("/api/sets_dir/set", {path: ask.path, mode});
+    DIR.busy = false;
+    DIR.ask = null;
+    if (!r.ok) return say(failed(r.data), "error");
+    S.folder = "";  // the console opens the new folder at its top
+    await S.refresh();
+    const left = r.data.left || [];
+    say(note(mode === "move" ? "setsdir.moved" : "setsdir.changed", {n: r.data.moved || 0}), left.length ? "info" : "ok", left);
+  };
+  const ask = DIR.ask;
+  const question = !ask ? null : el("div", {class: "field ask", id: "sets-dir-question"},
+    el("p", {}, ask.def ? t("setsdir.ask_default") : t("setsdir.ask"),
+       ask.def ? null : el("span", {class: "mono path"}, " ", ask.path)),
+    DIR.busy ? el("p", {class: "status-line busy", id: "sets-dir-busy"}, t("setsdir.busy")) : el("div", {class: "row"},
+      sd.available ? el("button", {class: "primary", id: "sets-dir-move", onclick: () => change("move")}, t("setsdir.move")) : null,
+      el("button", {id: "sets-dir-use", onclick: () => change("use")}, t("setsdir.use")),
+      el("button", {id: "sets-dir-cancel", onclick: () => { DIR.ask = null; redraw(); }}, t("btn.cancel"))),
+    el("p", {class: "hint"}, sd.available ? t("setsdir.ask_hint") : t("setsdir.ask_hint_missing")));
+  const msg = DIR.msg;
+  const answer = !msg ? null : el("div", {id: "sets-dir-message"},
+    el("p", {class: `message ${msg.kind}`, role: msg.kind === "error" ? "alert" : "status"}, noteText(msg.text)),
+    msg.left.length ? el("div", {class: "in-file"}, el("p", {class: "hint"}, t("setsdir.left")),
+                         el("ul", {}, msg.left.map((line) => el("li", {class: "mono"}, line)))) : null);
+  return el("div", {class: "sets-dir-part"},
+    el("div", {class: "row"},
+      el("button", {id: "sets-dir-choose", disabled: DIR.busy, onclick: choose}, t("setsdir.choose")),
+      full ? el("button", {id: "sets-dir-open", disabled: !sd.available, onclick: async () => {
+        const r = await post("/api/sets_dir/open", {});
+        if (!r.ok) say(failed(r.data), "error");
+      }}, t("setsdir.open")) : null,
+      full && !sd.default ? el("button", {id: "sets-dir-default", disabled: DIR.busy, onclick: () => {
+        if (blocked()) return;
+        DIR.ask = {def: true};
+        DIR.msg = null;
+        redraw();
+      }}, t("setsdir.use_default")) : null),
+    question, answer);
 }
 
 // ---- tunnel ----------------------------------------------------------------------------------------------------

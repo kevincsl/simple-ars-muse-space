@@ -174,7 +174,8 @@ function gateText(gate) {
 }
 
 function startPart(st) {
-  const sets = st.sets;
+  // folder path and file name ("a / b / name"), sorted by that path; the files are not read for this menu
+  const sets = [...st.sets].sort((x, y) => (x.stem < y.stem ? -1 : x.stem > y.stem ? 1 : 0));
   if (!sets.length) return el("p", {class: "hint"}, t("class.no_sets"));
   if (!sets.some((s) => s.stem === S.classSet)) S.classSet = sets[0].stem;
   const menu = select(sets.map((s) => [s.stem, s.stem.split("/").join(" / ")]), S.classSet, (v) => { S.classSet = v; }, {id: "class-set"});

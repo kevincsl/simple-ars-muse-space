@@ -10,6 +10,9 @@ export const S = {
   refresh: null,   // set by console.js: poll /api/state now
   rebuild: null,   // set by console.js: draw the whole page again
   show: null,      // set by console.js: switch to an area
+  folder: null,    // the folder open in the Question sets tab ("" is the top; null until the first state)
+  titles: {},      // set id -> title, for sets read in this visit (state lists sets without reading them)
+  setsNotice: null, // lines about the earlier layout's sets that could not be moved (shown once in Question sets)
 };
 
 export function t(key, vars) {
@@ -197,9 +200,14 @@ export function checkBox(check) {
   return box;
 }
 
+// A set's title when it has been read in this visit, else its folder path and file name ("a / b / name").
 export function setTitle(stem) {
-  const found = (S.state?.sets || []).find((s) => s.stem === stem);
-  return found ? found.title : stem;
+  if (stem === null || stem === undefined) return "";
+  return S.titles[stem] ?? String(stem).split("/").join(" / ");
+}
+
+export function rememberTitle(stem, title) {
+  if (stem && title !== undefined && title !== null) S.titles[stem] = String(title);
 }
 
 export function aiName(name) {

@@ -1,7 +1,7 @@
 // The set editor: a form over the set's YAML data. Keys the form doesn't know are shown as "set in the file"
 // and kept as they are. Every change is checked by the console (the engine's own rules) after a short pause.
 import {S, t, el, clear, put, api, post, errorText, message, note, failed, fileToBase64, checkBox, confirmInline, select,
-        field, itemCounts, countText} from "./core.js";
+        field, itemCounts, countText, rememberTitle} from "./core.js";
 import {openChange} from "./sets.js";
 import {usable, correctIndexes, isSelectAll} from "./proposal.js";
 
@@ -34,10 +34,17 @@ const E = {
   msg: null,       // {text, kind}
   root: null,
   ai: false,       // an AI is ready: the Change with AI button is shown
+  stamp: null,     // the file's stamp when it was read; a save with another stamp on disk is refused
+  conflict: false, // the last save was refused because the file changed on disk: Reload / Save anyway
 };
 
 export function isOpen() {
   return E.stem !== null;
+}
+
+// The editor is open with changes that are not saved yet.
+export function hasUnsaved() {
+  return E.stem !== null && E.dirty;
 }
 
 export async function open(stem) {
@@ -47,7 +54,8 @@ export async function open(stem) {
     return;
   }
   Object.assign(E, {stem: r.data.stem, model: r.data.data || {}, locked: r.data.locked, dirty: false, check: r.data.check,
-                    msg: null});
+                    msg: null, stamp: r.data.stamp ?? null, conflict: false});
+  rememberTitle(E.stem, E.model.title ?? null);
 }
 
 function close() {
@@ -57,7 +65,8 @@ function close() {
 
 function forget() {
   clearTimeout(E.timer);
-  Object.assign(E, {stem: null, model: null, dirty: false, check: null, msg: null, root: null});
+  Object.assign(E, {stem: null, model: null, dirty: false, check: null, msg: null, root: null, stamp: null,
+                    conflict: false});
 }
 
 function changeWithAi() {
@@ -126,7 +135,25 @@ function statusText() {
 
 function showMessage() {
   const slot = document.getElementById("editor-message");
-  if (slot) message(slot, E.msg?.text, E.msg?.kind);
+  if (!slot) return;
+  message(slot, E.msg?.text, E.msg?.kind);
+  if (E.conflict) {
+    put(slot, el("div", {class: "row", id: "editor-conflict"},
+      el("button", {id: "editor-reload", onclick: reload}, t("editor.reload")),
+      el("button", {class: "danger", id: "editor-save-anyway", onclick: () => save(true)}, t("editor.save_anyway"))));
+  }
+}
+
+// Read the file again (the changes made here are dropped).
+async function reload() {
+  const root = E.root;
+  await open(E.stem);
+  if (!isOpen()) {
+    S.rebuild();
+    return;
+  }
+  E.root = root;
+  draw();
 }
 
 function showCheck() {
@@ -140,6 +167,7 @@ function showCheck() {
 function changed(redraw) {
   E.dirty = true;
   E.msg = null;
+  E.conflict = false;
   if (redraw) draw();
   else {
     const status = document.getElementById("editor-status");
@@ -161,14 +189,22 @@ async function runCheck() {
   showMessage();
 }
 
-async function save() {
+// Save; `anyway` saves over a file that was changed on disk since it was read.
+async function save(anyway) {
   clearTimeout(E.timer);
-  const r = await post("/api/sets/save", {stem: E.stem, data: E.model});
+  const body = {stem: E.stem, data: E.model};
+  if (anyway !== true && E.stamp) body.expected = E.stamp;
+  const r = await post("/api/sets/save", body);
   if (!r.ok) {
-    E.msg = {text: failed(r.data), kind: "error"};
+    E.conflict = r.status === 409 && r.data?.error === "set_changed";
+    E.msg = E.conflict ? {text: note("editor.changed_on_disk"), kind: "error"} : {text: failed(r.data), kind: "error"};
     showMessage();
     return;
   }
+  E.conflict = false;
+  if (r.data.stamp) E.stamp = r.data.stamp;
+  if (r.data.stem) E.stem = r.data.stem;
+  rememberTitle(E.stem, E.model.title ?? null);
   E.seq++;
   E.check = r.data.check;
   E.dirty = false;

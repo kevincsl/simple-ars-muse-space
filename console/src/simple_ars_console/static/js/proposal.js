@@ -1,7 +1,7 @@
 // A set proposal written by the AI, shared by Write with AI (new sets) and Question sets (Change with AI): the
 // attachment picker, the working line, Accept / Reject, the preview of every question and the revise form.
 // Each view keeps its own small state P = {revise, reviseFiles, sending} and passes ui = {redraw, say, accepted}.
-import {S, t, el, put, post, note, failed, checkBox, field, fileToBase64, setTitle, itemCounts, countText} from "./core.js";
+import {S, t, el, put, post, note, failed, checkBox, field, fileToBase64, setTitle, rememberTitle, itemCounts, countText} from "./core.js";
 
 export const MAX_ATTACHMENTS = 4;
 // PDF and pictures; the server reads the content, so a file the browser does not know is still checked there.
@@ -84,7 +84,10 @@ export function proposalPart(st, P, ui) {
   if (locked) put(box, el("p", {class: "message info", id: "ai-target-locked"}, t("change.locked_accept")));
   put(box, el("div", {class: "row", id: "ai-decide"},
     p.state === "ready" ? el("button", {class: "primary", id: "ai-accept", disabled: P.sending || locked,
-                                        onclick: () => send(P, ui, "/api/ai/accept", {}, (d) => ui.accepted(d.stem))},
+                                        onclick: () => send(P, ui, "/api/ai/accept", {folder: S.folder || ""}, (d) => {
+                                          if (p.set && p.set.title) rememberTitle(d.stem, p.set.title);
+                                          ui.accepted(d.stem);
+                                        })},
       p.mode === "modify" ? t("ai.accept_modify", {title: setTitle(p.target)}) : t("ai.accept_create")) : null,
     el("button", {id: "ai-reject", disabled: P.sending,
                   onclick: () => send(P, ui, "/api/ai/discard", {}, () => ui.say(note("ai.rejected"), "info"))},

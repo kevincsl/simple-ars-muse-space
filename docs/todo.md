@@ -75,6 +75,25 @@ Muse; never edit those files here.
       flashes. If it fails, the page shows the dialog's error message.
 - [ ] Console: **Delete** on a question set (Question sets tab) and on a class (Results tab) moves its folder to the Recycle Bin. Restore puts it back
       and it shows again in its tab. Delete on a class is refused while that class is running.
+- [ ] Console question sets folder (branch `set-folders`, 2026-12-17): in Settings → **Question sets folder**,
+      press **Choose folder…**. The folder dialog (`windialog.py`, `SHBrowseForFolderW`) opens in front of
+      Edge and Chrome within a few seconds, starts in the current question sets folder, and returns a folder
+      with a Chinese name and spaces (for example `D:\教學 資料\題組`): the page shows that path exactly.
+      Cancel changes nothing. Text sharp on a scaled (125 %/150 %) screen; no black console window flashes.
+- [ ] Choose a question sets folder on another drive (a USB stick or `D:`), with a few sets (one with a
+      picture) and a subfolder in the old folder. Press **Move my sets there**: everything appears in the new
+      folder, the sets open and pass the check, and the originals are in the Recycle Bin (not deleted for
+      good). **Open folder** opens the new folder in File Explorer.
+- [ ] The same with a folder inside OneDrive and inside Google Drive for desktop (streaming mode, `G:\My
+      Drive\…`): **Move my sets there** copies the sets and puts the originals in the Recycle Bin. Then put a
+      file there from another computer (or the web) and check it shows up in the Question sets tab after
+      opening the tab again.
+- [ ] With the question sets folder in a Google Drive streaming folder, delete a set and a folder in the
+      Question sets tab. If Windows can't move them to the Recycle Bin there, the page shows the trash
+      message and nothing is deleted (the files are still in the folder).
+- [ ] Choose a question sets folder, quit the console, then rename or remove that folder in File Explorer.
+      Start the console: the Question sets tab says the folder is not there and offers **Choose folder…**;
+      the folder dialog still opens (in a folder that exists) and choosing a folder works.
 
 ### Windows: test of --ai codex
 

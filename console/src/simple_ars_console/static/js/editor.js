@@ -46,7 +46,7 @@ export async function open(stem) {
     E.stem = null;
     return;
   }
-  Object.assign(E, {stem, model: r.data.data || {}, locked: r.data.locked, dirty: false, check: r.data.check,
+  Object.assign(E, {stem: r.data.stem, model: r.data.data || {}, locked: r.data.locked, dirty: false, check: r.data.check,
                     msg: null});
 }
 

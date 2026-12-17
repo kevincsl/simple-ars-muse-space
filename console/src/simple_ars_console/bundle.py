@@ -12,10 +12,11 @@ import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
+import yaml
 from simple_ars.pictures import sniff
 
 from . import setmoves, setpaths
-from .sets import CheckResult, SetStore, has_comments
+from .sets import CheckResult, SetStore, has_comments, picture_values
 
 MAX_ZIP_BYTES = 100 * 1024 * 1024
 MAX_ENTRIES = 500
@@ -52,11 +53,13 @@ def import_file(store: SetStore, filename: str, raw: bytes, folder: str = "") ->
     base = setpaths.title_name(old) if setpaths.name_problem(old) else old
     files_here, dirs_here = SetStore._scan(dest)
     new = setpaths.unique(base, {Path(n).stem for n in files_here} | set(dirs_here))
-    staged_name = old if files else new  # a zip's own pictures folder is figures/<old>/
+    if new != old:  # its own pictures folder follows the new name, in the text and in the zip's files
+        text = _own_paths_renamed(text, old, new)
+        files = {_renamed(rel, old, new): data for rel, data in files.items()}
     store.root.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix=".import-", dir=store.root))
     try:
-        staged = tmp / f"{staged_name}{ext}"
+        staged = tmp / f"{new}{ext}"
         staged.write_text(text, encoding="utf-8", newline="")  # same bytes on every system
         for rel, data in files.items():
             target = tmp / rel
@@ -71,6 +74,28 @@ def import_file(store: SetStore, filename: str, raw: bytes, folder: str = "") ->
         shutil.rmtree(tmp, ignore_errors=True)
     set_id = setpaths.join(canon, new)
     return ImportResult(set_id, store.check(set_id), has_comments(text))
+
+
+def _renamed(rel: str, old: str, new: str) -> str:
+    prefix = f"figures/{old}/"
+    norm = posixpath.normpath(rel)
+    return f"figures/{new}/" + norm[len(prefix):] if norm.startswith(prefix) else rel
+
+
+def _own_paths_renamed(text: str, old: str, new: str) -> str:
+    """Picture paths in `figures/<old>/` become `figures/<new>/`; only those exact path strings change."""
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError:
+        return text
+    mapping = {}
+    for _, value in picture_values(data):
+        if isinstance(value, str):
+            v = value.strip()
+            moved = _renamed(v, old, new)
+            if moved != v:
+                mapping[v] = moved
+    return setmoves._rewrite(text, mapping)
 
 
 def _decode(raw: bytes) -> str:
@@ -101,6 +126,13 @@ def _bad_on_some_system(part: str) -> bool:
             or part.split(".", 1)[0].strip().lower() in _RESERVED)
 
 
+def _picture_elsewhere(name: str) -> bool:
+    """A picture outside figures/ and logos/ (a set may use any path inside its folder): a picture ending and
+    only parts the console follows."""
+    return (name.lower().endswith((".png", ".jpg", ".jpeg"))
+            and not any(setpaths.unsafe_part(p) for p in name.split("/")))
+
+
 def _read_zip(raw: bytes) -> tuple[str, str, dict[str, bytes]]:
     """(the question file's name, its text, the other files by path)."""
     if len(raw) > MAX_ZIP_BYTES:
@@ -123,15 +155,17 @@ def _read_zip(raw: bytes) -> tuple[str, str, dict[str, bytes]]:
         top = {n.split("/", 1)[0] for n in entries}
         if entries and not any("/" not in n for n in entries) and len(top) == 1:
             entries = {n.split("/", 1)[1]: i for n, i in entries.items()}
-        roots = [n for n in entries if "/" not in n]
-        if len(roots) != 1 or Path(roots[0]).suffix.lower() not in (".yaml", ".yml"):
+        roots = [n for n in entries if "/" not in n and Path(n).suffix.lower() in (".yaml", ".yml")]
+        if len(roots) != 1:
             raise ImportRefused("the zip must hold exactly one question file (.yaml) at its top level")
         files: dict[str, bytes] = {}
         total = 0
         for name, info in entries.items():
             if name == roots[0]:
                 continue
-            if name.split("/", 1)[0] not in ("figures", "logos") or "/" not in name:
+            in_place = name.split("/", 1)[0] in ("figures", "logos") and "/" in name
+            elsewhere = _picture_elsewhere(name)
+            if not in_place and not elsewhere:
                 raise ImportRefused(f"unexpected file in the zip: {name}")
             if info.file_size > MAX_PICTURE_BYTES:
                 raise ImportRefused(f"{name} is larger than 20 MB")
@@ -142,7 +176,7 @@ def _read_zip(raw: bytes) -> tuple[str, str, dict[str, bytes]]:
                 data = f.read(MAX_PICTURE_BYTES + 1)
             if len(data) > MAX_PICTURE_BYTES:
                 raise ImportRefused(f"{name} is larger than 20 MB")
-            if name.startswith("figures/") and sniff(data) is None:
+            if (name.startswith("figures/") or elsewhere) and sniff(data) is None:
                 raise ImportRefused(f"{name} is not a PNG or JPEG picture")
             files[name] = data
         with zf.open(entries[roots[0]]) as f:

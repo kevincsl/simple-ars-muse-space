@@ -258,3 +258,49 @@ def test_import_old_key_yaml(store):
 def test_import_old_key_zip(store):
     res = import_file(store, "x.zip", make_zip({"old.yaml": OLD}))
     _assert_kept_as_is(store, res.stem, res)
+
+
+# ---- fix round 1 ---------------------------------------------------------------------------------------------
+
+def test_picture_outside_figures_round_trips(store):
+    folder = store.sets_dir / "a"
+    (folder / "pics").mkdir(parents=True)
+    (folder / "pics" / "a.png").write_bytes(PNG)
+    (folder / "top.png").write_bytes(PNG)
+    (folder / "T.yaml").write_text("title: T\nquestions:\n"
+                                   "  - {id: q1, type: choice, title: Q, image: pics/a.png, options: [Y, N]}\n"
+                                   "  - {id: q2, type: choice, title: Q, image: top.png, options: [Y, N]}\n",
+                                   encoding="utf-8")
+    assert store.check("a/T").ok
+    name, data = export_set(store, "a/T")
+    assert sorted(zipfile.ZipFile(io.BytesIO(data)).namelist()) == ["T.yaml", "pics/a.png", "top.png"]
+    (store.sets_dir / "b").mkdir()
+    res = import_file(store, name, data, "b")
+    assert res.stem == "b/T" and res.check.ok, res.check.errors
+    assert (store.sets_dir / "b/pics/a.png").read_bytes() == PNG
+    assert (store.sets_dir / "b/top.png").read_bytes() == PNG
+
+
+@pytest.mark.parametrize("bad", ["pics/notes.txt", "pics/run.sh", ".hidden/a.png", "pics/.a.png", "two.yaml"])
+def test_other_entries_outside_figures_refused(store, bad):
+    with pytest.raises(ImportRefused):
+        import_file(store, "a.zip", make_zip({"a.yaml": QUESTIONS.format(stem="a"), bad: PNG}))
+    assert store.all_sets() == []
+
+
+def test_picture_outside_figures_must_be_a_picture(store):
+    with pytest.raises(ImportRefused):
+        import_file(store, "a.zip", make_zip({"a.yaml": QUESTIONS.format(stem="a"), "pics/a.png": b"not a picture"}))
+
+
+def test_yaml_import_with_a_new_name_points_at_its_own_pictures(store):
+    (store.sets_dir / "figures/a").mkdir(parents=True)
+    (store.sets_dir / "figures/a/a.png").write_bytes(PNG)
+    (store.sets_dir / "a.yaml").write_text(QUESTIONS.format(stem="a"), encoding="utf-8")
+    assert store.check("a").ok
+    text = "# note: see the picture\n" + QUESTIONS.format(stem="a")
+    res = import_file(store, "a.yaml", text.encode())
+    assert res.stem == "a-2"
+    saved = store.yaml_path("a-2").read_text(encoding="utf-8")
+    assert "image: figures/a-2/a.png" in saved and saved.startswith("# note: see the picture\n")
+    assert not res.check.ok  # its own picture is missing; it does not borrow the other set's

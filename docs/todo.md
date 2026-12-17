@@ -30,10 +30,34 @@ Muse; never edit those files here.
 - [ ] In Settings → How the audience joins → My Cloudflare named tunnel, both **Choose file…** and
       **Import tunnel file (.zip)…** open the file dialog in front of the browser (Edge and Chrome). If it
       still opens behind, its taskbar button has the dialog's title. The first dialog may take 1–2 s longer.
+      Partly checked 2026-12-17 (Windows 11 VM, Claude Code session): both dialogs, opened by a running
+      console through its API, became the foreground window over the terminal and stayed there; Cancel
+      returns `{"chosen": false}`. Not checked with Edge or Chrome in front (the browser could not reach the
+      VM). **Problem:** the dialog took about 25 s to appear, every time, not just the first. Most of it is
+      `powershell.exe` starting (21 s for `powershell -NoProfile -Command exit` on this VM; Python with
+      tkinter starts in 2 s). A teacher will think the console froze. Check on a real Windows laptop; if it
+      is more than a few seconds there, decide whether to show the dialog without PowerShell (for example
+      `GetOpenFileNameW` through ctypes in a child Python) or to show "Opening the file dialog…" in the page.
 - [ ] With no `.cloudflared` folder in the home folder: import a zip from the tunnel-create script, check
       the folder was made, start a class on that tunnel, and join from a phone.
-- [ ] Import the same zip again: no question. Import a zip with different files: it asks Replace; try
-      Cancel and Replace.
+      Partly checked 2026-12-17 with a made-up zip (no real tunnel) and a temporary home folder: picking the
+      zip in the real dialog made `.cloudflared`, wrote both files (no temp files left), chose the config
+      and showed the address and port. Still to do with a real zip from the tunnel-create script: start a
+      class and join from a phone. Also check that the script's yml has no `credentials-file:` with a
+      macOS path, which would fail on Windows.
+- [x] Import the same zip again: no question. Import a zip with different files: it asks Replace; try
+      Cancel and Replace. (2026-12-17, made-up zips through the real dialog: same zip imported silently;
+      a changed yml asked Replace; Cancel kept the old file; Replace wrote the new one; the token works
+      once.)
+- [x] Console tests on Windows (2026-12-17, 1d7257a): set files were written with CRLF on Windows, so an
+      exported set was not the imported file; fixed. Tests that assumed macOS paths or exec bits now pass
+      or are skipped on Windows. `test_check_select_all_and_info_pages` and the engine message table test
+      still fail (console follow-up below).
+- [ ] Core tests on Windows: `uv run pytest` in the core has 11 failures on Windows (run through the
+      console's `test_separation.py::test_core_works_without_console`): 8 in `tests/test_tunnel.py` (the fake
+      cloudflared cannot start: `WinError 193`, and timeouts), 2 in `tests/test_pictures.py`, 1 in
+      `tests/test_theme.py::test_logo_checks`. Not looked into yet; probably test-only (shell scripts and
+      POSIX paths), but check.
 
 ### Console follow-up (needs a core release first)
 

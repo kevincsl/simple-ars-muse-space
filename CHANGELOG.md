@@ -6,6 +6,7 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+- New AI choice `--ai codex` (experimental): group text answers with OpenAI's Codex CLI logged in with a ChatGPT account (a free one works). Tested on macOS with a free account; not yet confirmed with paid accounts, on Windows or on Linux. Setup is in the user manual §1.
 - **Two keys are renamed. A question file that still uses an old key no longer loads**, and the error says what to write instead:
   - `select: many` → `multiple: true`
   - `name_check: false` → `ai_moderation: false` (it now also stops the AI from hiding text answers)

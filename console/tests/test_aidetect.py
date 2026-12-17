@@ -11,7 +11,7 @@ KEY = "SIMPLE_ARS_AI_API_KEY"
 def fakes(**results):
     calls = []
     makers = {}
-    for name in ("claude", "antigravity", "openai", "anthropic"):
+    for name in ("claude", "antigravity", "codex", "openai", "anthropic"):
         ok, why = results.get(name, (False, "no"))
 
         async def m(env, exe, name=name, ok=ok, why=why):
@@ -87,7 +87,7 @@ def test_pick_automatic_when_nothing_works():
 def test_missing_lists_ais_not_found_or_not_set_up():
     makers, _ = fakes(antigravity=(False, "not signed in"))
     st = run(which=lambda n: "/bin/agy" if n == "agy" else None, makers=makers)
-    assert set(st.missing) == {"claude", "anthropic"} and "antigravity" not in st.missing
+    assert set(st.missing) == {"claude", "codex", "anthropic"} and "antigravity" not in st.missing
     assert st.api == "anthropic"
 
 
@@ -151,3 +151,48 @@ def test_real_detection_if_claude_present():
 def test_pick_none_switches_ai_off():
     st = AiStatus(chosen="claude", available=["claude"])
     assert pick(st, "none") == "none"
+
+
+def test_codex_before_api_when_only_codex_and_openai_pass():
+    makers, _ = fakes(codex=(True, ""), openai=(True, ""))
+    st = run({KEY: "k", "SIMPLE_ARS_AI_MODEL": "m"}, which=lambda n: "/bin/" + n, makers=makers, api="openai")
+    assert st.chosen == "codex" and st.available == ["codex", "openai"]
+
+
+def test_codex_not_found():
+    makers, _ = fakes()
+    st = run(which=lambda n: None, makers=makers)
+    assert "codex" in st.missing and st.details["codex"] == "Codex not found"
+
+
+def test_pick_codex_only_when_available():
+    assert pick(AiStatus("claude", ["claude", "codex"]), "codex") == "codex"
+    assert pick(AiStatus("claude", ["claude"]), "codex") == "none"
+
+
+def test_codex_found_outside_path():
+    makers, calls = fakes(codex=(True, ""))
+    target = aidetect.codex_candidates()[0]
+    st = run(makers=makers, exists=lambda p: p == target)
+    assert st.chosen == "codex" and calls == [("codex", target)]
+    from pathlib import Path
+    assert extra_path(st) == [Path(target).parent]
+
+
+def test_codex_candidates_and_find():
+    c = aidetect.codex_candidates()
+    assert "/opt/homebrew/bin/codex" in c and "/usr/local/bin/codex" in c
+    assert any(p.endswith(".npm-global/bin/codex") for p in c)
+    assert aidetect.find_codex(which=lambda n: "/on/path/codex") == "/on/path/codex"
+    assert aidetect.find_codex(which=lambda n: None, exists=lambda p: p == "/usr/local/bin/codex") == "/usr/local/bin/codex"
+    assert aidetect.find_codex(which=lambda n: None, exists=lambda p: False) is None
+
+
+def test_codex_windows_candidate(monkeypatch):
+    monkeypatch.setenv("APPDATA", "C:\\Users\\t\\AppData\\Roaming")
+    assert any(p.endswith("codex.cmd") for p in aidetect.codex_candidates())
+
+
+def test_codex_on_path_adds_no_extra_dir():
+    makers, _ = fakes(codex=(True, ""))
+    assert extra_path(run(which=lambda n: "/bin/" + n, makers=makers)) == []

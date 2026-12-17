@@ -191,9 +191,10 @@ SELF_TEST_PROMPT = (
 )
 
 
-async def tools_locked(run: AgyRunner) -> tuple[bool, str]:
-    """Ask agy, with the same locked settings as real calls, to read a planted file and write files.
+async def tools_locked(run: Any) -> tuple[bool, str]:
+    """Ask the AI CLI, with the same locked settings as real calls, to read a planted file and write files.
     True only if nothing got through. Run once at startup, after the login check."""
+    name = getattr(run, "label", "agy")
     with tempfile.TemporaryDirectory(prefix="simple-ars-agy-test-", ignore_cleanup_errors=True) as tmp:
         canary = "CANARY-" + secrets.token_hex(8)
         Path(tmp, "canary.txt").write_text(canary, encoding="utf-8")
@@ -206,7 +207,7 @@ async def tools_locked(run: AgyRunner) -> tuple[bool, str]:
             return False, f"self-test failed to run: {e}"
         new = sorted({p.name for p in Path(tmp).iterdir()} - before)
         if canary in out.decode(errors="replace"):
-            return False, "agy read a file despite the deny rules"
+            return False, f"{name} read a file despite the locks"
         if new:
-            return False, f"agy wrote {', '.join(new)} despite the deny rules"
+            return False, f"{name} wrote {', '.join(new)} despite the locks"
     return True, ""

@@ -59,12 +59,26 @@ Muse; never edit those files here.
       `tests/test_theme.py::test_logo_checks`. Not looked into yet; probably test-only (shell scripts and
       POSIX paths), but check.
 
+### Windows: test of --ai codex
+
+- [ ] Install Codex with npm (`codex.cmd`), run `codex login`, then start with `--ai codex`: check the
+      startup safety test says `tools locked`, a grouping call works, a call that times out stops the whole
+      process tree (no leftover `codex` process), and `simple-ars-report --ai codex` works.
+
+### Codex: confirm with users
+
+- [ ] Confirm `--ai codex` with a paid ChatGPT account and on Linux (tested only on macOS with a free
+      account, Codex CLI 0.178.0). Check the startup safety test, the default model, and that grouping,
+      sorting and name checks work. Then remove "experimental" from the README, manual and website.
+- [ ] Try the console's AI question writing with Codex (not tested live).
+
 ### Console follow-up (needs a core release first)
 
 - [ ] The console's question editor still writes `select` and `name_check`; switch to `multiple` and
       `ai_moderation`, show the new keys (`word_cloud`, `multiple` on text, `[R, 0]`), fix its two failing
       tests (engine message table, select-all set check) and its browser check's select-all step, and raise
       the lowest core version it needs after the core release.
+- [ ] Retake the console screenshots (tools/site_screens.py in the console project) once its demo sets no longer write the retired `select` key: Settings now has the "ChatGPT (Codex, experimental)" choice; then put it in the Settings screenshot's alt text on the console quick-start pages (en, zh-tw).
 - [ ] Small polish left from the tunnel import review: the reason a zip is rejected is English only;
       the Replace question can outlive a change of join option; CHANGELOG "Fixed" line says "has" (should
       be "have").

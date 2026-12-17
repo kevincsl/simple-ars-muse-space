@@ -192,7 +192,7 @@ simple-ars 1.6.0 is available (you have 1.5.1). To update (not during a talk): r
   - Windows: start with `creationflags=subprocess.CREATE_NEW_PROCESS_GROUP` and stop it with `os.kill(pid, signal.CTRL_BREAK_EVENT)`. `TerminateProcess` (what `Popen.terminate()` does on Windows) cannot be caught: no results are written.
 
   In a terminal it then asks whether to make a PDF report; when stdin is not a terminal it doesn't ask. Make a report later with `uv run simple-ars-report runs/<folder>`.
-- **No AI.** `--ai none` runs with no AI at all: no `claude`/`agy` check or login needed, raw word clouds, names shown as typed (no name check, no warning), no answer sorting. `--ai-model` is an error with it.
+- **No AI.** `--ai none` runs with no AI at all: no `claude`/`agy`/`codex` check or login needed, raw word clouds, names shown as typed (no name check, no warning), no answer sorting. `--ai-model` is an error with it.
 - **Polling, not push.** Phones poll every 2 s and the presenter page every 1 s. A tunnel doesn't need WebSockets or server-sent events.
 
 ## Where this is defined

@@ -794,3 +794,20 @@ def test_print_pdf_never_uses_the_system_keychain(monkeypatch, tmp_path):
     html.write_text("x", encoding="utf-8")
     report.print_pdf("chrome", html, tmp_path / "r.pdf")
     assert "--use-mock-keychain" in seen["args"] and "--password-store=basic" in seen["args"]
+
+
+def test_print_pdf_gives_the_browser_a_full_path(monkeypatch, tmp_path):
+    # The browser does not read a relative --print-to-pdf path against our folder (seen with Edge on Windows).
+    seen = {}
+
+    def fake_run(args, **kw):
+        seen["out"] = args[-2].split("=", 1)[1]
+        Path(seen["out"]).write_bytes(b"%PDF")
+        return subprocess.CompletedProcess(args, 0, b"", b"")
+
+    monkeypatch.setattr(report.subprocess, "run", fake_run)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "run").mkdir()
+    (tmp_path / "run" / "r.html").write_text("x", encoding="utf-8")
+    report.print_pdf("chrome", Path("run/r.html"), Path("run/r.pdf"))
+    assert Path(seen["out"]).is_absolute() and (tmp_path / "run" / "r.pdf").is_file()

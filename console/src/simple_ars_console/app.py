@@ -1169,20 +1169,6 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         mime = "application/zip" if name.endswith(".zip") else "application/x-yaml"
         return Response(raw, media_type=mime, headers={"Content-Disposition": _attachment(name)})
 
-    @api.post("/api/export/save")
-    def export_save(body: StemBody):
-        _need(con, body.stem)
-        name, raw = export_set(con.store, body.stem)
-        folder = data / "exports"
-        folder.mkdir(parents=True, exist_ok=True)
-        base, dot, ext = name.rpartition(".")
-        target, n = folder / name, 2
-        while target.exists():
-            target = folder / f"{base}-{n}.{ext}"
-            n += 1
-        target.write_bytes(raw)
-        return {"name": target.name, "path": str(target)}
-
     # -- class -------------------------------------------------------------------------------------------------
 
     @api.post("/api/class/start")

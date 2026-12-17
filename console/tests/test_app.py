@@ -491,10 +491,7 @@ def test_import_export_through_api(client, data):
     assert r.status_code == 200 and r.content.decode() == yaml_text
     assert 'filename="my-set.yaml"' in r.headers["content-disposition"]
 
-    r = post(client, "/api/export/save", {"stem": "my-set"})
-    assert r.json()["name"] == "my-set.yaml"
-    assert (data / "exports" / "my-set.yaml").read_text(encoding="utf-8") == yaml_text
-    assert post(client, "/api/export/save", {"stem": "my-set"}).json()["name"] == "my-set-2.yaml"
+    assert post(client, "/api/export/save", {"stem": "my-set"}).status_code in (404, 405)  # removed 2026-12-17
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:

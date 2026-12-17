@@ -396,7 +396,6 @@ function setRow(s, ai) {
     el("button", {class: "small", "data-act": "class", onclick: () => startClassFor(s.stem)}, t("sets.use_in_class")),
     el("a", {class: "button small", href: `/api/export?stem=${encodeURIComponent(s.stem)}`, download: "",
              "data-act": "export"}, t("btn.export")),
-    el("button", {class: "small", "data-act": "save-export", onclick: () => saveExport(s.stem)}, t("sets.save_export")),
     el("button", {class: "small", "data-act": "duplicate", onclick: () => duplicate(s.stem)}, t("btn.duplicate")),
     editing ? null : el("button", {class: "small", "data-act": "rename-file", disabled: s.locked, onclick: () => {
       F.edit = {kind: "set", key: s.stem, value: s.name};
@@ -458,19 +457,7 @@ function importForm() {
     say(note("sets.imported", {title: setTitle(r.data.stem)}), "ok",
         {extra: r.data.had_comments ? note("sets.comments_note") : null, check: r.data.check});
   });
-  return el("div", {}, field(t("sets.import_label"), input), el("p", {class: "hint"}, t("sets.import_hint")), slot,
-    el("p", {}, el("button", {class: "small", onclick: openExports}, t("sets.open_exports"))));
-}
-
-async function openExports() {
-  const r = await post("/api/open", {what: "exports"});
-  if (!r.ok) say(failed(r.data), "error");
-}
-
-async function saveExport(stem) {
-  const r = await post("/api/export/save", {stem});
-  if (!r.ok) return failedAction(r);
-  say(note("sets.saved_export", {name: r.data.name}), "ok");
+  return el("div", {}, field(t("sets.import_label"), input), el("p", {class: "hint"}, t("sets.import_hint")), slot);
 }
 
 async function duplicate(stem) {

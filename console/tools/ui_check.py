@@ -656,10 +656,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
         names = z.namelist()
     assert any(n.endswith(".yaml") for n in names) and any(n.endswith(".png") for n in names), names
     steps.ok(f"export downloads {exported.name} with the YAML and the picture")
-    row.locator('[data-act="save-export"]').click()
-    expect(page.locator("#sets-message")).to_contain_text("exports folder")
-    assert list((data / "exports").glob("*.zip"))
-    steps.ok("save export writes the zip to the exports folder")
+    expect(row.locator('[data-act="save-export"]')).to_have_count(0)
 
     hand = scratch / "hand-made.yaml"
     hand.write_text(COMMENTED, encoding="utf-8")

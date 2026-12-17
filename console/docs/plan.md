@@ -352,7 +352,7 @@ Test `console/tests/test_aiq.py`
   (body ≤ 120 MB). Routes (JSON): `GET /api/healthz` (`ok`, `version`, `core_version`, `core_ok`),
   `GET /api/state` (sets, class status, AI status, proposal status, settings, update notice, recovery offer),
   `POST /api/sets/create|save|duplicate|delete|check|picture`, `POST /api/import`, `GET /api/export/{stem}`
-  (download), `POST /api/export/save` (to `data/exports/`), `POST /api/class/start|stop|reconnect`,
+  (download), `POST /api/class/start|stop|reconnect`,
   `POST /api/report/make`, `POST /api/open` (`what: results|report|exports|data`; opens with `os.startfile` /
   `open` / `xdg-open`; only paths inside the data folder), `POST /api/ai/check|propose|revise|accept|discard`,
   `POST /api/settings`, `POST /api/cloudflared/download`, `GET /core/tokens.css` (the `:root { … }` block of the

@@ -152,7 +152,7 @@ function pictureUrl(p, path) {
     return `/api/ai/proposal/picture?path=${encodeURIComponent(path)}&round=${encodeURIComponent(p.round)}`;
   }
   if (p.mode === "modify" && p.target) {
-    return `/api/sets/${encodeURIComponent(p.target)}/picture?path=${encodeURIComponent(path)}`;
+    return `/api/sets/picture?stem=${encodeURIComponent(p.target)}&path=${encodeURIComponent(path)}`;
   }
   return null;
 }

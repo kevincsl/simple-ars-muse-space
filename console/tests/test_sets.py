@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from simple_ars_console.sets import SetChanged, SetLocked, SetStore, has_comments, slugify
+from simple_ars_console.sets import SetChanged, SetLocked, SetStore, has_comments
 
 REPO = Path(__file__).resolve().parents[2]
 PNG = (REPO / "questions" / "figures" / "sample-pictures" / "clock.png").read_bytes()
@@ -22,18 +22,6 @@ def store(tmp_path):
 def _mk(store, rel):
     store.sets_dir.joinpath(*rel.split("/")).mkdir(parents=True, exist_ok=True)
     return rel
-
-
-def test_slugify_chinese_title():
-    taken: set[str] = set()
-    assert slugify("期中複習", taken) == "set"
-    taken.add("set")
-    assert slugify("期中複習", taken) == "set-2"
-
-
-def test_slugify_punctuation_and_slashes():
-    assert slugify("a/b\\c?..", set()) == "a-b-c"
-    assert len(slugify("x" * 100, set())) <= 40
 
 
 def test_create_get_save_roundtrip(store):
@@ -232,11 +220,6 @@ def test_discard_removes_for_good(store, fake_trash):
     store.add_picture(sid, "x.png", PNG)
     store.discard(sid)
     assert store.all_sets() == [] and not (store.sets_dir / "figures" / "T").exists() and fake_trash == []
-
-
-def test_transitional_list_reads_the_whole_tree(store):
-    store.create("Top", "en"); store.create("Deep", "en", _mk(store, "a/b"))
-    assert [(s.stem, s.name, s.folder) for s in store.list()] == [("Top", "Top", ""), ("a/b/Deep", "Deep", "a/b")]
 
 
 def test_create_in_folder_named_after_title(store):

@@ -80,7 +80,7 @@ def test_create_proposal_then_accept(store):
     st = run(p, "create", "planets quiz", None, [])
     assert st["state"] == "ready" and st["round"] == 1 and st["mode"] == "create"
     assert st["set"]["title"] == "Planets" and st["check"].ok and st["summary"] == "A set."
-    assert store.list() == []  # nothing yet
+    assert store.all_sets() == []  # nothing yet
     stem = p.accept()
     assert store.get(stem)["questions"][0]["id"] == "q1"
     assert p.status()["state"] == "idle"
@@ -95,7 +95,7 @@ def test_modify_keeps_target_and_backs_up(store):
     assert p.accept() == stem
     assert store.get(stem)["title"] == "Planets"
     assert len(list((store.root / "backups" / stem).glob("*.yaml"))) == 1
-    assert len(store.list()) == 1
+    assert len(store.all_sets()) == 1
 
 
 def test_modify_accept_refused_while_class_runs(store):
@@ -142,7 +142,7 @@ def test_invalid_yaml_retried_twice_then_error(store):
     st = run(Proposals(store, fake), "create", "x", None, [])
     assert st["state"] == "error" and len(fake.prompts) == 3
     assert "broke these rules" in fake.prompts[1]
-    assert st["error"] and store.list() == []
+    assert st["error"] and store.all_sets() == []
 
 
 def test_invalid_then_valid_is_shown(store):
@@ -168,7 +168,7 @@ def test_embed_whole_page_as_picture(store):
     st = run(p, "create", "planets", None, [Attachment("jupiter.png", "image/png", png())])
     assert st["state"] == "ready" and st["check"].ok and st["pictures"] == ["figures/planets/q1.png"]
     assert fake.sent[0][0].name.startswith("Page 1 (file 1")
-    assert not (store.root / "sets").exists() or store.list() == []  # nothing saved before accept
+    assert not (store.root / "sets").exists() or store.all_sets() == []  # nothing saved before accept
     stem = p.accept()
     img = store.get(stem)["questions"][0]["image"]
     assert img == f"figures/{stem}/q1.png"
@@ -350,7 +350,7 @@ def test_absolute_picture_path_from_ai_refused(store, tmp_path):
     fake = Fake(bad)
     st = run(Proposals(store, fake), "create", "x", None, [])
     assert st["state"] == "error" and len(fake.prompts) == 3
-    assert "inside the set's folder" in st["error"] and store.list() == []
+    assert "inside the set's folder" in st["error"] and store.all_sets() == []
 
 
 def test_embed_page_number_cannot_be_bool(store):
@@ -521,5 +521,46 @@ def test_failed_create_accept_leaves_nothing_and_nothing_in_the_trash(store, fak
     monkeypatch.setattr(store, "save", boom)
     with pytest.raises(OSError):
         p.accept()
-    assert store.list() == [] and list(store._sets.iterdir()) == []
+    assert store.all_sets() == [] and list(store.sets_dir.iterdir()) == []
     assert fake_trash == []
+
+
+# ---- folders -------------------------------------------------------------------------------------------------
+
+def test_accept_with_folder_puts_the_new_set_there(store):
+    (store.sets_dir / "生物" / "2026 秋").mkdir(parents=True)
+    p = Proposals(store, Fake(ans(WITH_PIC, embed=[emb()])))
+    run(p, "create", "planets", None, [Attachment("jupiter.png", "image/png", png())])
+    sid = p.accept("生物/2026 秋")
+    assert sid == "生物/2026 秋/Planets"
+    assert (store.sets_dir / "生物" / "2026 秋" / "Planets.yaml").is_file()
+    assert store.get(sid)["questions"][0]["image"] == "figures/Planets/q1.png"
+    assert (store.sets_dir / "生物" / "2026 秋" / "figures" / "Planets" / "q1.png").is_file()
+    assert store.check(sid).ok
+
+
+def test_accept_into_a_missing_folder_is_a_key_error(store):
+    p = Proposals(store, Fake(ans()))
+    run(p, "create", "planets", None, [])
+    with pytest.raises(KeyError):
+        p.accept("no/such")
+    assert store.all_sets() == []
+
+
+def test_modify_check_sees_only_the_files_the_set_uses(store):
+    folder = store.sets_dir / "a"
+    folder.mkdir()
+    (folder / "figures" / "other").mkdir(parents=True)
+    (folder / "figures" / "other" / "x.png").write_bytes(png())
+    (folder / "figures" / "T").mkdir(parents=True)
+    (folder / "figures" / "T" / "mine.png").write_bytes(png())
+    (folder / "T.yaml").write_text(GOOD.replace("Planets", "T").replace(
+        '    options: ["Mars", "Jupiter"]', '    image: figures/T/mine.png\n    options: ["Mars", "Jupiter"]'),
+        encoding="utf-8")
+    assert store.check("a/T").ok
+    keeps = ans(GOOD.replace('    options', '    image: figures/T/mine.png\n    options'))
+    other = ans(GOOD.replace('    options', '    image: figures/other/x.png\n    options'))
+    st = run(Proposals(store, Fake(keeps)), "modify", "x", "a/T", [])
+    assert st["state"] == "ready" and st["check"].ok, st["error"]
+    st = run(Proposals(store, Fake(other)), "modify", "x", "a/T", [])
+    assert st["state"] == "error"  # another set's picture is not in the scratch folder

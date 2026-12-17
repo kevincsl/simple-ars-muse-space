@@ -10,10 +10,10 @@ import yaml
 from simple_ars_console.bundle import ImportRefused, export_set, import_file
 from simple_ars_console.sets import SetStore
 
-def _png() -> bytes:
+def _png(color="red") -> bytes:
     from PIL import Image
     buf = io.BytesIO()
-    Image.new("RGB", (4, 4), "red").save(buf, "PNG")
+    Image.new("RGB", (4, 4), color).save(buf, "PNG")
     return buf.getvalue()
 
 
@@ -41,11 +41,50 @@ def make_zip(entries: dict, *, links=()):
 
 def test_import_yaml(store):
     res = import_file(store, "My Talk.yaml", QUESTIONS.format(stem="My Talk").encode())
-    assert res.stem == "my-talk"
+    assert res.stem == "My Talk"  # the file keeps its own name
     assert not res.had_comments
     assert not res.check.ok  # picture missing: imported, error shown
-    assert store.get("my-talk")["title"] == "T"
-    assert "figures/my-talk/a.png" in store.yaml_path("my-talk").read_text()
+    assert store.get("My Talk")["title"] == "T"
+    assert "figures/My Talk/a.png" in store.yaml_path("My Talk").read_text()
+
+
+def test_import_yaml_keeps_yml_ending_and_takes_a_free_name(store):
+    store.create("a", "en")
+    res = import_file(store, "A.yml", b"title: T\nquestions:\n  - {id: q1, type: choice, title: Q, options: [Y, N]}\n")
+    assert res.stem == "A-2" and (store.sets_dir / "A-2.yml").is_file()
+
+
+def test_import_unusable_name_made_safe(store):
+    res = import_file(store, "figures.yaml", b"title: T\nquestions:\n  - {id: q1, type: choice, title: Q, options: [Y, N]}\n")
+    assert res.stem == "figures-set" and res.check.ok
+
+
+def test_import_into_a_folder(store):
+    (store.sets_dir / "生物" / "2026 秋").mkdir(parents=True)
+    z = make_zip({"T.yaml": QUESTIONS.format(stem="T"), "figures/T/a.png": PNG})
+    res = import_file(store, "T.zip", z, "生物/2026 秋")
+    assert res.stem == "生物/2026 秋/T" and res.check.ok, res.check.errors
+    assert (store.sets_dir / "生物/2026 秋/figures/T/a.png").read_bytes() == PNG
+    with pytest.raises(KeyError):
+        import_file(store, "T.zip", z, "no/such")
+
+
+def test_import_name_taken_by_a_folder(store):
+    (store.sets_dir / "T").mkdir()
+    res = import_file(store, "T.yaml", b"title: T\nquestions:\n  - {id: q1, type: choice, title: Q, options: [Y, N]}\n")
+    assert res.stem == "T-2"
+
+
+def test_import_logo_clash(store):
+    q = "title: T\ntheme:\n  logo: logos/x.png\nquestions:\n  - {id: q1, type: choice, title: Q, options: [Y, N]}\n"
+    import_file(store, "A.zip", make_zip({"A.yaml": q, "logos/x.png": PNG}))
+    other = _png("blue")
+    res = import_file(store, "B.zip", make_zip({"B.yaml": q, "logos/x.png": other}))
+    assert res.check.ok and store.get("B")["theme"]["logo"] == "logos/x-2.png"
+    assert (store.sets_dir / "logos/x-2.png").read_bytes() == other
+    res = import_file(store, "C.zip", make_zip({"C.yaml": q, "logos/x.png": PNG}))  # same bytes: shared
+    assert store.get("C")["theme"]["logo"] == "logos/x.png"
+    assert sorted(p.name for p in (store.sets_dir / "logos").iterdir()) == ["x-2.png", "x.png"]
 
 
 def test_import_yaml_with_comments_flags_it(store):
@@ -57,7 +96,7 @@ def test_import_zip_upstream_layout(store):
     z = make_zip({"a.yaml": QUESTIONS.format(stem="a"), "figures/a/a.png": PNG})
     res = import_file(store, "whatever.zip", z)
     assert res.stem == "a" and res.check.ok, res.check.errors
-    assert (store.root / "sets/a/figures/a/a.png").read_bytes() == PNG
+    assert (store.sets_dir / "figures/a/a.png").read_bytes() == PNG
 
 
 def test_import_zip_with_top_folder(store):
@@ -68,10 +107,12 @@ def test_import_zip_with_top_folder(store):
 
 def test_import_zip_renamed_stem_moves_pictures(store):
     import_file(store, "a.yaml", b"title: T\nquestions:\n  - {id: q1, type: choice, title: Q, options: [Y, N]}\n")
-    z = make_zip({"a.yaml": QUESTIONS.format(stem="a"), "figures/a/a.png": PNG})
+    z = make_zip({"a.yaml": "# kept\n" + QUESTIONS.format(stem="a"), "figures/a/a.png": PNG})
     res = import_file(store, "a.zip", z)
     assert res.stem == "a-2" and res.check.ok, res.check.errors
-    assert "figures/a-2/a.png" in store.yaml_path("a-2").read_text()
+    text = store.yaml_path("a-2").read_text()
+    assert "figures/a-2/a.png" in text and text.startswith("# kept\n")
+    assert (store.sets_dir / "figures/a-2/a.png").read_bytes() == PNG and not (store.sets_dir / "figures/a").exists()
 
 
 @pytest.mark.parametrize("bad", ["../evil.png", "/abs.png", pytest.param("figures\\x.png", marks=pytest.mark.skipif(
@@ -80,8 +121,9 @@ def test_zip_slip_refused(store, bad):
     z = make_zip({"a.yaml": QUESTIONS.format(stem="a"), bad: PNG})
     with pytest.raises(ImportRefused):
         import_file(store, "a.zip", z)
-    assert store._stems() == set()
+    assert store.all_sets() == []
     assert list(store.root.iterdir()) == [store.root / "sets"]
+    assert list(store.sets_dir.iterdir()) == []
 
 
 def test_zip_symlink_refused(store):
@@ -101,13 +143,13 @@ def test_zip_other_entries_and_non_pictures_refused(store):
     for extra in ({"run.sh": "x"}, {"figures/a/a.png": b"not a picture"}):
         with pytest.raises(ImportRefused):
             import_file(store, "a.zip", make_zip({"a.yaml": QUESTIONS.format(stem="a"), **extra}))
-    assert store._stems() == set()
+    assert store.all_sets() == []
 
 
 def test_export_plain_yaml(store):
     stem = store.create("Plain", "en")
     name, data = export_set(store, stem)
-    assert name == f"{stem}.yaml"
+    assert stem == "Plain" and name == "Plain.yaml"
     assert yaml.safe_load(data)["title"] == "Plain"
 
 
@@ -124,12 +166,31 @@ def test_export_zip_roundtrip(store, tmp_path):
     stem = _set_with_picture(store)
     name, data = export_set(store, stem)
     assert name == f"{stem}.zip"
+    assert sorted(zipfile.ZipFile(io.BytesIO(data)).namelist()) == [f"{stem}.yaml", f"figures/{stem}/a.png"]
     other = SetStore(tmp_path / "other")
     (tmp_path / "other" / "sets").mkdir(parents=True)
     res = import_file(other, name, data)
     assert res.stem == stem and res.check.ok, res.check.errors
     assert other.get(stem) == store.get(stem)
-    assert (other.root / f"sets/{stem}/figures/{stem}/a.png").read_bytes() == PNG
+    assert (other.sets_dir / f"figures/{stem}/a.png").read_bytes() == PNG
+
+
+def test_export_holds_exactly_the_files_the_set_uses(store):
+    folder = store.sets_dir / "生物"
+    folder.mkdir()
+    (folder / "figures/shared").mkdir(parents=True)
+    (folder / "figures/shared/s.png").write_bytes(PNG)
+    (folder / "figures/T").mkdir(parents=True)
+    (folder / "figures/T/unused.png").write_bytes(PNG)
+    (folder / "logos").mkdir()
+    (folder / "logos/l.png").write_bytes(PNG)
+    (folder / "logos/other.png").write_bytes(PNG)
+    (folder / "T.yaml").write_text("title: T\ntheme:\n  logo: logos/l.png\nquestions:\n"
+                                   "  - {id: q1, type: choice, title: Q, image: ./figures/shared/s.png, options: [Y, N]}\n",
+                                   encoding="utf-8")
+    name, data = export_set(store, "生物/T")
+    assert name == "T.zip"
+    assert sorted(zipfile.ZipFile(io.BytesIO(data)).namelist()) == ["T.yaml", "figures/shared/s.png", "logos/l.png"]
 
 
 def test_export_zip_runs_in_engine(store, tmp_path):
@@ -153,7 +214,7 @@ def test_damaged_zip_refused(store):
     raw[at] ^= 0xFF
     with pytest.raises(ImportRefused):
         import_file(store, "a.zip", bytes(raw))
-    assert store._stems() == set()
+    assert store.all_sets() == []
     assert list(store.root.iterdir()) == [store.root / "sets"]
 
 
@@ -164,7 +225,7 @@ def test_names_invalid_on_some_systems_refused(store, bad):
     z = make_zip({"a.yaml": QUESTIONS.format(stem="a"), bad: PNG})
     with pytest.raises(ImportRefused):
         import_file(store, "a.zip", z)
-    assert store.list() == []
+    assert store.all_sets() == []
 
 
 def test_write_failure_becomes_refusal(store, monkeypatch):
@@ -176,7 +237,7 @@ def test_write_failure_becomes_refusal(store, monkeypatch):
     z = make_zip({"a.yaml": QUESTIONS.format(stem="a"), "figures/a/a.png": PNG})
     with pytest.raises(ImportRefused):
         import_file(store, "a.zip", z)
-    assert store.list() == []
+    assert store.all_sets() == []
 
 
 OLD = (b"title: T\naudience: named\nname_check: false\nquestions:\n"

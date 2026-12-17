@@ -408,6 +408,7 @@
   "error.sets_dir_missing": "找不到題組資料夾。請接上磁碟，或到「設定」重新選擇資料夾。",
   "error.set_changed": "開啟之後，這個題組在主控台以外被修改過。",
   "error.name_refused": "這個名稱不能用作檔案或資料夾名稱。",
+  "error.set_unreadable": "無法讀取這個題目檔。如果檔案放在 Dropbox、Google 雲端硬碟或 iCloud，請先設為離線可用，再試一次。",
   "error.internal": "主控台發生錯誤。",
   "ai.new_only": "這裡會寫一個新的題組。要修改現有的題組，請在「題組」按「用 AI 修改」。",
   "ai.modify_elsewhere": "「{title}」的修改正在題組中準備。",

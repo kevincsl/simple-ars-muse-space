@@ -72,15 +72,6 @@ def item_counts(questions) -> tuple[int, int, int]:
     return (sum(t in ("choice", "text") for t in types), types.count("scoreboard"), types.count("page"))
 
 
-def slugify(title: str, taken: set[str]) -> str:
-    base = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40].strip("-") or "set"
-    stem, n = base, 2
-    while stem in taken:
-        stem = f"{base}-{n}"
-        n += 1
-    return stem
-
-
 def has_comments(text: str) -> bool:
     for line in text.splitlines():
         if line.lstrip().startswith("#"):
@@ -360,10 +351,6 @@ class SetStore:
                 seen.add(stem.casefold())
                 sets.append(self._summary(path / n, setpaths.join(folder, stem)))
         return FolderListing(folder, folders, sets)
-
-    def list(self) -> list[SetSummary]:
-        # transitional: removed in Task 6 (reads every set file in the tree)
-        return [self._summary(self.yaml_path(sid), sid) for sid in self.all_sets()]
 
     def get(self, set_id: str) -> dict:
         data = yaml.safe_load(self.yaml_path(set_id).read_text(encoding="utf-8"))

@@ -654,3 +654,78 @@ def test_port_free_after_a_connection_closed():
     cli.close()
     srv.close()
     assert classrun.port_free(port) is True
+
+
+# ---- sets in folders -----------------------------------------------------------------------------------------
+
+def test_class_runs_on_a_set_in_a_folder(env):
+    data, store, stem, fake, make = env
+    folder = store.sets_dir / "a" / "b"
+    folder.mkdir(parents=True)
+    sid = store.create("T", "en", "a/b")
+    assert sid == "a/b/T"
+    cr = make()
+    cr.start(sid, ["--ai", "none"], Settings())
+    st = wait_state(cr, "running")
+    assert st["set"] == "a/b/T" and store.locked("a/b/T")
+    assert class_json(data)["set"] == "a/b/T"
+    assert fake.engine_calls()[0][0][3] == str(folder / "T.yaml")
+    cr.stop()
+    assert not store.locked("a/b/T")
+
+
+def test_class_start_locks_the_set_as_spelled_on_disk(env):
+    data, store, stem, fake, make = env
+    cr = make()
+    cr.start(stem.upper(), ["--ai", "none"], Settings())
+    st = wait_state(cr, "running")
+    assert st["set"] == stem and class_json(data)["set"] == stem
+    cr.stop()
+
+
+def test_class_start_missing_set(env):
+    data, store, stem, fake, make = env
+    with pytest.raises(ClassRunError) as e:
+        make().start("no/such", ["--ai", "none"], Settings())
+    assert e.value.code == "set_not_found" and not fake.calls
+
+
+@pytest.mark.skipif(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0),
+                    reason="needs a file the user cannot read")
+def test_class_start_unreadable_file_says_make_it_available_offline(env):
+    data, store, stem, fake, make = env
+    path = store.yaml_path(stem)
+    path.chmod(0)
+    try:
+        with pytest.raises(ClassRunError) as e:
+            make().start(stem, ["--ai", "none"], Settings())
+    finally:
+        path.chmod(0o644)
+    assert e.value.code == "set_unreadable"
+    assert "If this file is in Dropbox, Google Drive or iCloud, make it available offline and try again." in str(e.value)
+    assert not store.locked(stem) and not fake.calls
+
+
+def test_recover_after_the_layout_move_finds_the_old_set(env):
+    from simple_ars_console.layout import migrate_old_layout
+    data, store, stem, fake, make = env
+    old = data / "sets" / "x"
+    old.mkdir(parents=True)
+    (old / "x.yaml").write_text("title: X\nlanguage: en\nquestions:\n"
+                                "  - {id: q1, type: choice, title: Q, options: [Y, N]}\n", encoding="utf-8")
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    wait_state(cr, "running")
+    saved = class_json(data)
+    # What an earlier console wrote for a class on its set "x" (old layout: sets/x/x.yaml).
+    (data / "class.json").write_text(json.dumps({**saved, "set": "x"}), encoding="utf-8")
+    # The console restarts while the class runs; the sets move into the new layout.
+    assert migrate_old_layout(data / "sets", data / "backups") == []
+    assert (data / "sets" / "x.yaml").is_file() and not old.exists()
+    later = ClassRun(data, SetStore(data), popen=fake, **FAST)
+    offer = later.recover()
+    assert offer["kind"] == "live" and offer["set"] == "x"
+    later.reconnect()
+    assert later.store.locked("x") and later.store.yaml_path("x") == data / "sets" / "x.yaml"
+    later.stop()
+    assert not later.store.locked("x")

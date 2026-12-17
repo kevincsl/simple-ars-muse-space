@@ -288,8 +288,8 @@ def test_problem_ignores_capitals_on_mac_and_windows(tmp_path):
     upper = Path(str(sets).upper())
     if not upper.is_dir():
         pytest.skip("this disk tells capitals apart")
-    assert setsdir.problem(sets, upper, "darwin") == "This is already the question sets folder."
-    assert setsdir.problem(sets, Path(str(sets / "Sub").upper()), "win32") is not None
+    assert setsdir.problem(sets, upper, platform="darwin") == "This is already the question sets folder."
+    assert setsdir.problem(sets, Path(str(sets / "Sub").upper()), platform="win32") is not None
 
 
 # ---- fix round 1: never replace what is in the new folder ---------------------------------------------------
@@ -397,7 +397,14 @@ def test_set_changes_refused_while_moving(data, tmp_path):
                        ("/api/sets/duplicate", {"stem": stem}),
                        ("/api/sets/delete", {"stem": stem}),
                        ("/api/ai/accept", None),
-                       ("/api/class/start", {"stem": stem})):
+                       ("/api/class/start", {"stem": stem}),
+                       ("/api/sets/rename", {"stem": stem, "name": "X"}),
+                       ("/api/folders/create", {"parent": "", "name": "F"}),
+                       ("/api/folders/rename", {"path": "F", "name": "G"}),
+                       ("/api/items/move", {"items": [f"set:{stem}"], "dest": "F"}),
+                       ("/api/items/delete", {"items": [f"set:{stem}"]}),
+                       ("/api/import", {"filename": "a.yaml", "data": "dGl0bGU6IHgK"}),
+                       ("/api/samples/add", {"language": "en"})):
         r = post(c, path, body)
         assert r.status_code == 409 and r.json()["error"] == "sets_dir_busy", path
     c.app.state.console.moving_sets = False

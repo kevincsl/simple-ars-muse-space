@@ -408,6 +408,7 @@
   "error.sets_dir_missing": "The question sets folder is not there any more. Connect the drive, or choose the folder again in Settings.",
   "error.set_changed": "This set was changed outside the console since you opened it.",
   "error.name_refused": "This name can't be used for a file or folder.",
+  "error.set_unreadable": "The question file could not be read. If this file is in Dropbox, Google Drive or iCloud, make it available offline and try again.",
   "error.internal": "Something went wrong in the console.",
   "ai.new_only": "This makes a new set. To change a set you have, use Change with AI in Question sets.",
   "ai.modify_elsewhere": "A change to \"{title}\" is being prepared in Question sets.",

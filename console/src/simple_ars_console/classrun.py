@@ -23,6 +23,7 @@ from .settings import Settings, _atomic_write, log, mask
 
 ATTEMPTS = 3
 BUSY = ("starting", "checking", "running", "stopping")
+OFFLINE_HINT = "If this file is in Dropbox, Google Drive or iCloud, make it available offline and try again."
 
 
 class ClassRunError(Exception):
@@ -226,10 +227,18 @@ class ClassRun:
             if fixed_port is not None and not port_free(fixed_port):
                 raise ClassRunError("port_busy", f"Port {fixed_port} is in use by another program. Close it, or "
                                                  "choose another port in the settings.")
+            try:
+                yaml, stem, _ = self.store._locate(stem)  # the id as spelled on disk
+            except KeyError:
+                raise ClassRunError("set_not_found", "There is no such question set.") from None
+            try:
+                yaml.read_bytes()
+            except OSError as e:
+                raise ClassRunError("set_unreadable", f"The question file {yaml.name} could not be read "
+                                                      f"({e.strerror or e}). {OFFLINE_HINT}") from None
             check = self.store.check(stem)
             if not check.ok:
                 raise ClassRunError("set_has_errors", "This question set has errors: " + "; ".join(check.errors))
-            yaml = self.store.yaml_path(stem)
             self.store.lock(stem)
             ai = ai_args[ai_args.index("--ai") + 1] if "--ai" in ai_args[:-1] else None
             self._st = {**self._idle(), "state": "starting", "set": stem, "ai": ai,

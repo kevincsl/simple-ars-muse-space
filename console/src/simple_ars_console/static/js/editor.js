@@ -41,7 +41,7 @@ export function isOpen() {
 }
 
 export async function open(stem) {
-  const r = await api("GET", `/api/sets/${encodeURIComponent(stem)}`);
+  const r = await api("GET", `/api/sets/get?stem=${encodeURIComponent(stem)}`);
   if (!r.ok) {
     E.stem = null;
     return;
@@ -227,7 +227,7 @@ function unknownCard(obj, known, title) {
 }
 
 function pictureUrl(path) {
-  return `/api/sets/${encodeURIComponent(E.stem)}/picture?path=${encodeURIComponent(path)}`;
+  return `/api/sets/picture?stem=${encodeURIComponent(E.stem)}&path=${encodeURIComponent(path)}`;
 }
 
 // A picture: preview, the path in the set's folder, Choose picture, Remove.

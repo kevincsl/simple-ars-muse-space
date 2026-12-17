@@ -96,7 +96,7 @@ function drawList(box, list, ai) {
       ai && !s.locked ? el("button", {class: "small", "data-act": "change-ai", onclick: () => openChange(s.stem)},
                            t("sets.change_ai")) : null,
       el("button", {class: "small", "data-act": "class", onclick: () => startClassFor(s.stem)}, t("sets.use_in_class")),
-      el("a", {class: "button small", href: `/api/export/${encodeURIComponent(s.stem)}`, download: "",
+      el("a", {class: "button small", href: `/api/export?stem=${encodeURIComponent(s.stem)}`, download: "",
                "data-act": "export"}, t("btn.export")),
       el("button", {class: "small", "data-act": "save-export", onclick: () => saveExport(s.stem)}, t("sets.save_export")),
       el("button", {class: "small", "data-act": "duplicate", onclick: () => duplicate(s.stem)}, t("btn.duplicate")),

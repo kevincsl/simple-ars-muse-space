@@ -48,10 +48,17 @@ def d(tmp_path):
 
 @pytest.fixture
 def store(tmp_path):
-    return SetStore(tmp_path / "data")
+    s = SetStore(tmp_path / "data")
+    s.sets_dir.mkdir(parents=True)
+    return s
+
+
+def summaries(store):
+    return store.listing("").sets
 
 
 STEMS = ["sample", "sample-party", "sample-pictures"]
+ZH_STEMS = ["sample-party.zh-TW", "sample-pictures.zh-TW", "sample.zh-TW"]
 
 
 def test_files_by_language(d):
@@ -64,47 +71,63 @@ def test_files_by_language(d):
 
 def test_add_english_only(d, store):
     r = add(store, d, "en")
-    assert sorted(s.stem for s in store.list()) == STEMS
-    assert {s.language for s in store.list()} == {"en"}
+    assert sorted(r.added) == STEMS == store.all_sets()  # in the top folder
+    assert {s.language for s in summaries(store)} == {"en"}
     assert r.skipped == r.failed == []
+    assert (store.sets_dir / "sample-party.yaml").is_file()
 
 
-def test_add_chinese_uses_plain_stems(d, store):
+def test_add_chinese_keeps_the_core_file_names(d, store):
     add(store, d, "zh-TW")
-    assert sorted(s.stem for s in store.list()) == STEMS
-    assert all(s.title.endswith("ZH") for s in store.list())
+    assert store.all_sets() == ZH_STEMS
+    assert (store.sets_dir / "sample-party.zh-TW.yaml").is_file()
+    assert all(s.title.endswith("ZH") for s in summaries(store))
+
+
+def test_add_both_languages_share_pictures(d, store):
+    add(store, d, "zh-TW")
+    add(store, d, "en")
+    assert len(store.all_sets()) == 6
+    assert sorted(p.name for p in (store.sets_dir / "figures").iterdir()) == ["sample-pictures"]
+    assert all(store.check(sid).ok for sid in store.all_sets())
 
 
 def test_add_copies_pictures_and_logo(d, store):
     add(store, d, "zh-TW")
-    assert (store.yaml_path("sample-pictures").parent / "figures/sample-pictures/a.png").is_file()
-    assert (store.yaml_path("sample-party").parent / "logos/sample-party.zh-TW.svg").is_file()
-    assert all(store.check(stem).ok for stem in STEMS)
+    assert (store.sets_dir / "figures/sample-pictures/a.png").is_file()
+    assert (store.sets_dir / "logos/sample-party.zh-TW.svg").is_file()
+    assert all(store.check(stem).ok for stem in ZH_STEMS)
 
 
 def test_add_twice_adds_nothing_new(d, store):
     add(store, d, "en")
     r = add(store, d, "en")
     assert r.added == []
-    assert sorted(r.skipped) == ["Party EN", "Pictures EN", "Plain EN"]
-    assert len(store.list()) == 3
+    assert sorted(r.skipped) == ["sample-party.yaml", "sample-pictures.yaml", "sample.yaml"]
+    assert len(store.all_sets()) == 3
 
 
-def test_add_renames_when_stem_taken(d, store):
-    import_file(store, "sample-party.yaml", _q("Other", "en").encode())
+def test_add_skips_only_names_in_the_top_folder(d, store):
+    (store.sets_dir / "old").mkdir()
+    import_file(store, "sample.yaml", _q("Mine", "en").encode(), "old")
     r = add(store, d, "en")
-    assert "sample-party-2" in r.added
-    text = store.yaml_path("sample-party-2").read_text(encoding="utf-8")
-    assert "logos/sample-party.svg" in text
-    assert (store.yaml_path("sample-party-2").parent / "logos/sample-party.svg").is_file()
-    assert store.check("sample-party-2").ok
+    assert sorted(r.added) == STEMS and r.skipped == []
 
 
-def test_add_renames_pictures_when_stem_taken(d, store):
-    import_file(store, "sample-pictures.yaml", _q("Other", "en").encode())
+def test_add_skips_a_sample_whose_name_is_taken(d, store):
+    import_file(store, "sample-party.yml", _q("Other", "en").encode())
+    r = add(store, d, "en")
+    assert r.skipped == ["sample-party.yaml"] and "sample-party-2" not in store.all_sets()
+    assert store.get("sample-party")["title"] == "Other"
+
+
+def test_add_logo_clash_gets_a_new_name(d, store):
+    (store.sets_dir / "logos").mkdir()
+    (store.sets_dir / "logos/sample-party.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'><g/></svg>",
+                                                          encoding="utf-8")
     add(store, d, "en")
-    assert "figures/sample-pictures-2/a.png" in store.yaml_path("sample-pictures-2").read_text(encoding="utf-8")
-    assert store.check("sample-pictures-2").ok
+    assert store.get("sample-party")["theme"]["logo"] == "logos/sample-party-2.svg"
+    assert store.check("sample-party").ok
 
 
 def test_add_reports_failed_sample(d, store):
@@ -130,6 +153,7 @@ def test_real_samples_check_ok(lang, store):
     assert r.failed == []
     assert len(r.added) == len(files(d, lang))
     assert all(store.check(stem).ok for stem in r.added)
+    assert sorted(r.added) == sorted(p.name[: -len(".yaml")] for p in files(d, lang))
 
 
 def test_ask_samples_round_trip(tmp_path):
@@ -152,8 +176,9 @@ def test_same_picture_twice_imports_without_warning(tmp_path):
            "    options: [Y, N]\n")
     (d / "sample-twice.yaml").write_text(two, encoding="utf-8")
     store = SetStore(tmp_path / "data")
+    store.sets_dir.mkdir(parents=True)
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         r = add(store, d, "en")
     assert r.failed == []
-    assert any(s.title == "Twice" for s in store.list())
+    assert any(s.title == "Twice" for s in summaries(store))

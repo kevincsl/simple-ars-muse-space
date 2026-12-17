@@ -56,6 +56,7 @@ class FolderEntry:
     name: str
     path: str
     sets: int  # set files directly inside, from the folder listing alone
+    sets_total: int = 0  # set files at any depth inside, from folder listings alone (links skipped)
 
 
 @dataclass
@@ -294,6 +295,12 @@ class SetStore:
         walk("")
         return sorted(out)
 
+    @classmethod
+    def count_sets(cls, folder: Path) -> int:
+        """How many set files are in `folder` at any depth, from directory listings only (no file is read)."""
+        files, dirs = cls._scan(folder)
+        return len(files) + sum(cls.count_sets(folder / d) for d in dirs)
+
     def folders(self) -> list[str]:
         """Every folder path in the tree, sorted, "" (the question sets folder itself) first."""
         out: list[str] = []
@@ -341,11 +348,12 @@ class SetStore:
                           mtime, n_scoreboards, n_pages, name=name, folder=folder, problem=problem)
 
     def listing(self, folder: str) -> FolderListing:
-        """One folder: its subfolders (with how many sets are directly inside each, from the listing alone)
-        and its sets. Only this folder's set files are read."""
+        """One folder: its subfolders (with how many sets are directly inside each and at any depth, from
+        listings alone) and its sets. Only this folder's set files are read."""
         path, folder = self._open_folder(folder)
         files, dirs = self._scan(path)
-        folders = [FolderEntry(d, setpaths.join(folder, d), len(self._scan(path / d)[0])) for d in dirs]
+        folders = [FolderEntry(d, setpaths.join(folder, d), len(self._scan(path / d)[0]), self.count_sets(path / d))
+                   for d in dirs]
         sets: list[SetSummary] = []
         seen: set[str] = set()
         for n in files:

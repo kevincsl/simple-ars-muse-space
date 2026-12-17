@@ -391,7 +391,7 @@ def test_a_set_in_a_folder_round_trips(client, data):
 
     listing = client.get("/api/folder", params={"path": "生物"}).json()
     assert listing["path"] == "生物" and listing["sets"] == []
-    assert listing["folders"] == [{"name": "2026 秋", "path": "生物/2026 秋", "sets": 1, "locked": False}]
+    assert listing["folders"] == [{"name": "2026 秋", "path": "生物/2026 秋", "sets": 1, "sets_total": 1, "locked": False}]
     listing = client.get("/api/folder", params={"path": "生物/2026 秋"}).json()
     [one] = listing["sets"]
     assert one["stem"] == stem and one["name"] == "T" and one["folder"] == "生物/2026 秋" and one["title"] == "T"
@@ -1417,3 +1417,17 @@ def test_state_reads_the_sets_tree_once_in_a_while(client, data, monkeypatch):
     monkeypatch.setattr(con.classrun, "status", lambda: {**real_status(), "state": "running"})
     client.get("/api/state"); client.get("/api/state")
     assert len(walks) == n + 1  # in class: the list is not read again
+
+def test_folder_rows_count_every_set_inside(client, data, tmp_path):
+    import os
+    post(client, "/api/folders/create", {"name": "a"})
+    post(client, "/api/folders/create", {"parent": "a", "name": "b"})
+    post(client, "/api/sets/create", {"title": "One", "language": "en", "folder": "a"})
+    for title in ("Two", "Three"):
+        post(client, "/api/sets/create", {"title": title, "language": "en", "folder": "a/b"})
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "x.yaml").write_text("title: X\nquestions: []\n", encoding="utf-8")
+    os.symlink(outside, data / "sets" / "a" / "away", target_is_directory=True)
+    [row] = client.get("/api/folder").json()["folders"]
+    assert row["name"] == "a" and row["sets"] == 1 and row["sets_total"] == 3

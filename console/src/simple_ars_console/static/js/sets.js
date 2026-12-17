@@ -279,8 +279,9 @@ function deleteQuestion(items, L) {
 }
 
 function folderDeleteQuestion(f) {
-  const key = f.sets === 0 ? "sets.delete_folder_empty_q" : f.sets === 1 ? "sets.delete_folder_q_one" : "sets.delete_folder_q";
-  return t(key, {name: f.name, n: f.sets, bin: bin()});
+  const n = f.sets_total ?? f.sets;  // every set inside, at any depth
+  const key = n === 0 ? "sets.delete_folder_empty_q" : n === 1 ? "sets.delete_folder_q_one" : "sets.delete_folder_q";
+  return t(key, {name: f.name, n, bin: bin()});
 }
 
 async function openMove() {

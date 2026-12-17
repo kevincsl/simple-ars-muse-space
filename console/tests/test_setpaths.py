@@ -30,3 +30,9 @@ def test_ids_and_resolve(tmp_path):
     for bad in ("../x", "a/../../x", "/etc", "a\\b", "figures/x", "a//b", ".git", "a/."):
         with pytest.raises(KeyError):
             sp.resolve(tmp_path, bad)
+
+
+def test_resolve_refuses_bad_names(tmp_path):
+    for bad in ("a:b", "x./y", "x /y", "CON", "a/nul.txt"):
+        with pytest.raises(KeyError):
+            sp.resolve(tmp_path, bad)

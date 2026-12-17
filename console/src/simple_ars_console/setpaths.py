@@ -72,8 +72,7 @@ def resolve(root: Path, rel: str) -> Path:
     if "\\" in rel:
         raise KeyError(rel)
     for part in rel.split("/"):
-        if (not part or part.startswith(".") or part.casefold() in RESERVED
-                or _has_control(part)):
+        if name_problem(part) is not None:
             raise KeyError(rel)
     path = root.joinpath(*rel.split("/"))
     base = root.resolve()

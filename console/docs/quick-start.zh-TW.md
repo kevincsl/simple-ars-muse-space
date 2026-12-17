@@ -100,6 +100,8 @@ agy       # 選 Google OAuth，登入後離開
 - Windows：`%APPDATA%\simple-ars-console`
 - macOS：`~/Library/Application Support/simple-ars-console`
 
+過去的課程列在「結果」分頁，最新的在最上面。每一列有「開啟報告」、「開啟資料夾」和「產生報告」（已有報告時是「重新產生報告」）。如果某堂課顯示「沒有正常結束」，例如上課時電腦關機了，請按「產生報告」：主控台會先把這堂課收尾，再產生報告。
+
 ## 7. 更新
 
 有新版本時，主控台會告訴你。更新的方法：

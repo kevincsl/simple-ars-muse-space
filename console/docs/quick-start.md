@@ -100,6 +100,8 @@ Your sets, results and settings are kept in your user folder, not in the console
 - Windows: `%APPDATA%\simple-ars-console`
 - macOS: `~/Library/Application Support/simple-ars-console`
 
+Past classes are listed in the **Results** tab, newest first. Each row has **Open report**, **Open folder** and **Make report** (**Make report again** when a report exists). If a class shows **Did not stop**, for example because the computer shut down during class, press **Make report**: the console finishes the class and makes its report.
+
 ## 7. Updating
 
 The console tells you when a newer version is available. To update:

@@ -66,13 +66,13 @@ Muse; never edit those files here.
 ### Console follow-up (needs a core release first)
 
 - [ ] After the core release, raise the console's lowest core version to it.
-- [ ] The console's question editor still writes `select` and `name_check`; switch to `multiple` and
-      `ai_moderation`, show the new keys (`word_cloud`, `multiple` on text, `[R, 0]`), fix its two failing
-      tests (engine message table, select-all set check) and its browser check's select-all step, and raise
-      the lowest core version it needs after the core release.
+- [x] The console's question editor switched to `multiple` and `ai_moderation`, shows the new keys
+      (`word_cloud`, `multiple` on text, `[R, 0]`), and its two failing tests and the browser check's
+      select-all step are fixed (2026-12-17, branch results-tab). Still open: raise the lowest core
+      version it needs after the core release (first item above).
 - [ ] Small polish left from the tunnel import review: the reason a zip is rejected is English only;
       the Replace question can outlive a change of join option; CHANGELOG "Fixed" line says "has" (should
-      be "have").
+      be "have"). (The CHANGELOG "have" slip is fixed, 2026-12-17.)
 
 ### Main builder (macOS): left from the Windows test on 2026-12-17
 
@@ -88,7 +88,7 @@ Muse; never edit those files here.
 
 ### Next design: past runs and making the report again
 
-- [ ] Agreed scope (2026-12-17): a list of past runs in the console, open each one's results, and make its
+- [x] Built on branch results-tab (2026-12-17). Agreed scope (2026-12-17): a list of past runs in the console, open each one's results, and make its
       report again, also for a run that ended without Stop (laptop shut down). No continuing an interrupted
       class. First a core change that any launcher can use: finish an unfinished run from `state.json`
       (write the missing `sessions.csv`/`answers.csv` rows), then the console screens.

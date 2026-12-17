@@ -520,6 +520,12 @@ def run_lang(lang: str, p) -> None:
         page.click("#class-stop")
         page.locator("#class-running .confirm button.danger").click()
         expect(page.locator("#class-results")).to_be_visible(timeout=180000)
+
+        # Results: the class just finished
+        area("results")
+        expect(page.locator("#area .run-row").first).to_be_visible(timeout=30000)
+        page.wait_for_timeout(300)
+        shot_page("results", height=420)
         if problems:
             raise AssertionError("errors in the page: " + "; ".join(problems))
     finally:

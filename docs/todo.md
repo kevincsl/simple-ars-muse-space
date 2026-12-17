@@ -106,10 +106,12 @@ Muse; never edit those files here.
 
 ### Main builder (macOS): left from the Windows test on 2026-12-17
 
-- [ ] Run the console tests on macOS once after 1d7257a: it changed `tests/test_filedialog.py` (macOS and
+- [x] Run the console tests on macOS once after 1d7257a: it changed `tests/test_filedialog.py` (macOS and
       Linux dialog tests now use `PurePosixPath`), `tests/test_release.py`, `tests/test_macapp.py`,
       `tests/test_bundle.py`, `tests/test_sets.py`, and how `sets.py`/`bundle.py` write set files
       (`newline=""`). It was only run on Windows.
+      (2026-12-17: 410 passed on main after 1d7257a; the 3 failures were the two known editor tests and
+      test_separation, fixed in ca28193 and on branch results-tab; main at 6aeda99: 440 passed.)
 - [x] Decide how to fix the slow Windows file dialog (about 25 s, see the first Windows item above):
       a dialog without PowerShell, or an "Opening the file dialog…" note in the page. Can be written on
       macOS; its speed must be checked on Windows. (2026-12-17, Samson chose no PowerShell: the console runs

@@ -173,7 +173,7 @@ Muse; never edit those files here.
       "[WinError 3] The system cannot find the path specified: '…'". A set whose own path was 252 characters
       opened and passed the check, but **Save gave 500**: the backup copy goes to
       `<data>\backups\<the set's folder path>\<set>\<time>.yaml`, which was past 260. Move and delete
-      worked.
+      worked. Fixed in 20f3805, see Main builder below.
 - [x] **Open folder** on a question sets folder whose path has a comma (for example `C:\Users\me\Sets, 2026`)
       opens that folder in File Explorer, not another one.
       (2026-12-17, fixed in 93af4a2: `C:\…\Sets, 2026` (comma and space) already worked, because Python
@@ -243,16 +243,20 @@ Muse; never edit those files here.
 
 ### Main builder (macOS): left from the Windows test of the question sets folder (2026-12-17)
 
-- [ ] Run the console tests on macOS after f548258, 93af4a2, c7f1214 and af64aaf (`setsdir.folder_command`
+- [ ] Run the console tests on macOS after f548258, 93af4a2, c7f1214, af64aaf and 20f3805 (`setsdir.folder_command`
       now returns a command line string on Windows; `trash.move` checks `trash.has_recycle_bin` first, always
       True off Windows; new keys `reason.no_recycle_bin` (also in `sets.js`) and
-      `error.trash_failed.no_recycle_bin`, sent as `reason` by `/api/sets/delete` and `/api/runs/delete`).
-- [ ] Long paths on Windows (`LongPathsEnabled` is off by default and needs an administrator): a set's backup
-      path is `<data>\backups\` + the set's whole folder path + `\<set>\<time>.yaml`, so Save fails with a
-      500 once the set's path inside the question sets folder is longer than about 175 characters, before
-      the set's own path reaches 260. Decide: shorter backup paths (for example a short hash of the set's
-      path), `\\?\` paths on Windows, or at least a readable message instead of 500. Making a folder past
-      260 shows the raw "[WinError 3] …" text in English; it could say the path is too long for Windows.
+      `error.trash_failed.no_recycle_bin`, sent as `reason` by `/api/sets/delete` and `/api/runs/delete`;
+      20f3805: `setpaths.long_form` (the path as given off Windows) for backups, `setpaths.os_problem` for OS
+      errors in `setmoves.py`).
+- [x] Long paths on Windows: Save gave 500 once a set's backup path (`<data>\\backups\\` + the set's folder path)
+      passed 260 characters, and a folder past 260 showed the raw "[WinError 3] …". Fixed on Windows
+      (20f3805, 2026-12-17): backups are written and moved with the `\\?\` form of their path (Windows only;
+      the backup layout is unchanged), and such errors say "the path is too long for Windows (over 260
+      characters); use shorter folder names or fewer folders". Checked live: a set at 247 characters saved,
+      renamed, saved again and moved down and back, with backups at 270 characters. Not changed: a set whose
+      own path passes 260 still can't be made on Windows (it gets that message). Like the other name
+      messages, it is in English on a Chinese page.
 - [ ] A deleted set's pictures go to the Recycle Bin one by one (each is its own item, 10 for
       `sample-pictures`), so a teacher who restores only the `.yaml` gets a set without pictures. Maybe
       say in the page that its pictures are in the Recycle Bin too, or trash a set and its pictures as one

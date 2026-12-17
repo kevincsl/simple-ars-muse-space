@@ -188,24 +188,64 @@ class SetStore:
     def _folder(self, folder: str) -> Path:
         return setpaths.resolve(self.sets_dir, folder)
 
-    def _base(self, set_id: str) -> Path:
-        """The set's path without its ending; KeyError for an id that is not safe."""
+    @staticmethod
+    def _entry(folder: Path, name: str, is_dir: bool) -> str | None:
+        """The real spelling of `name` in `folder`, matched without case (as macOS and Windows do); the exact
+        spelling wins when both exist (case-sensitive file systems)."""
+        try:
+            names = os.listdir(folder)
+        except OSError:
+            return None
+        hits = sorted((n for n in names if n.casefold() == name.casefold()), key=lambda n: n != name)
+        for n in hits:
+            p = folder / n
+            if p.is_dir() if is_dir else p.is_file():
+                return n
+        return None
+
+    def _open_folder(self, folder: str) -> tuple[Path, str]:
+        """An existing folder by its path, with its real spelling; KeyError when unsafe or missing."""
+        setpaths.resolve(self.sets_dir, folder)
+        path, parts = self.sets_dir, []
+        for part in folder.split("/") if folder else []:
+            n = self._entry(path, part, True)
+            if n is None:
+                raise KeyError(folder)
+            path, parts = path / n, [*parts, n]
+        if not path.is_dir():
+            raise KeyError(folder)
+        return path, "/".join(parts)
+
+    def _locate(self, set_id: str) -> tuple[Path, str, bool]:
+        """(file, id as spelled on disk, exact) for a set id. `name` finds name.yaml, else name.yml; an id whose
+        last part ends in .yaml/.yml (the second of two same-named files) names that exact file (exact=True).
+        KeyError when the id is unsafe or no such set exists."""
         if not set_id:
             raise KeyError(set_id)
-        return setpaths.resolve(self.sets_dir, set_id)
+        setpaths.resolve(self.sets_dir, set_id)
+        folder, last = setpaths.split_id(set_id)
+        try:
+            path, canon = self._open_folder(folder)
+        except KeyError:
+            raise KeyError(set_id) from None
+        for ext in SET_ENDINGS:
+            n = self._entry(path, last + ext, False)
+            if n is not None and n.endswith(ext):
+                return path / n, setpaths.join(canon, n[: -len(ext)]), False
+        if last.endswith(SET_ENDINGS):
+            n = self._entry(path, last, False)
+            if n is not None and n.endswith(SET_ENDINGS):
+                return path / n, setpaths.join(canon, n), True
+        raise KeyError(set_id)
 
     def yaml_path(self, set_id: str) -> Path:
-        base = self._base(set_id)
-        for ext in SET_ENDINGS:
-            path = base.parent / (base.name + ext)
-            if path.is_file():
-                return path
-        raise KeyError(set_id)
+        return self._locate(set_id)[0]
 
     @staticmethod
     def _scan(folder: Path) -> tuple[list[str], list[str]]:
         """One directory listing: (set file names, subfolder names). Names starting with ".", `figures`,
-        `logos` and names the console could not use as an id are left out."""
+        `logos` and names the console never follows (":" or control characters) are left out; a name the console
+        would not give (trailing space, CON, ...) is kept and listed with a note."""
         files: list[str] = []
         dirs: list[str] = []
         try:
@@ -218,11 +258,11 @@ class SetStore:
                     continue
                 try:
                     if e.is_dir():
-                        if setpaths.name_problem(e.name) is None:
+                        if not setpaths.unsafe_part(e.name):
                             dirs.append(e.name)
                     elif e.is_file():
                         stem, ext = os.path.splitext(e.name)
-                        if ext in SET_ENDINGS and setpaths.name_problem(stem) is None:
+                        if ext in SET_ENDINGS and not setpaths.unsafe_part(stem):
                             files.append(e.name)
                 except OSError:
                     continue
@@ -275,7 +315,8 @@ class SetStore:
 
     @staticmethod
     def _summary(path: Path, set_id: str, problem: str | None = None) -> SetSummary:
-        folder, name = setpaths.split_id(set_id)
+        folder = setpaths.split_id(set_id)[0]
+        name = path.name[: -len(path.suffix)]
         data: dict = {}
         try:
             text = path.read_text(encoding="utf-8")
@@ -288,6 +329,7 @@ class SetStore:
                 data = loaded if isinstance(loaded, dict) else {}
             except yaml.YAMLError:
                 pass
+            problem = problem or setpaths.name_problem(name)
             if problem is None:
                 try:
                     parse_questions(text, None)  # no picture or logo files are opened
@@ -305,18 +347,18 @@ class SetStore:
     def listing(self, folder: str) -> FolderListing:
         """One folder: its subfolders (with how many sets are directly inside each, from the listing alone)
         and its sets. Only this folder's set files are read."""
-        path = self._folder(folder)
-        if not path.is_dir():
-            raise KeyError(folder)
+        path, folder = self._open_folder(folder)
         files, dirs = self._scan(path)
         folders = [FolderEntry(d, setpaths.join(folder, d), len(self._scan(path / d)[0])) for d in dirs]
         sets: list[SetSummary] = []
         seen: set[str] = set()
         for n in files:
             stem = os.path.splitext(n)[0]
-            problem = SAME_NAME if stem.casefold() in seen else None
-            seen.add(stem.casefold())
-            sets.append(self._summary(path / n, setpaths.join(folder, stem), problem))
+            if stem.casefold() in seen:  # the second of two same-named files: addressed by its file name
+                sets.append(self._summary(path / n, setpaths.join(folder, n), SAME_NAME))
+            else:
+                seen.add(stem.casefold())
+                sets.append(self._summary(path / n, setpaths.join(folder, stem)))
         return FolderListing(folder, folders, sets)
 
     def list(self) -> list[SetSummary]:
@@ -328,41 +370,38 @@ class SetStore:
         return data if isinstance(data, dict) else {}
 
     def modified(self, set_id: str) -> float:
+        """For display. Change detection uses stamp()."""
         return self.yaml_path(set_id).stat().st_mtime
+
+    def stamp(self, set_id: str) -> str:
+        """Modified time and size: a file changed on disk has another stamp."""
+        st = self.yaml_path(set_id).stat()
+        return f"{st.st_mtime_ns}:{st.st_size}"
 
     # --- writing -----------------------------------------------------------------------------------------
 
-    def _write(self, set_id: str, data: dict) -> None:
-        """Write atomically with LF line endings; a new set gets a `.yaml` file."""
-        try:
-            path = self.yaml_path(set_id)
-        except KeyError:
-            base = self._base(set_id)
-            path = base.parent / (base.name + ".yaml")
+    @staticmethod
+    def _write(path: Path, data: dict) -> None:
+        """Write atomically with LF line endings."""
         tmp = path.parent / f".{path.name}.tmp"  # starts with "." so it is never listed as a set
         tmp.write_text(set_yaml(data), encoding="utf-8", newline="")  # LF on Windows too
         tmp.replace(path)
 
     def create(self, title: str, language: str, folder: str = "") -> str:
-        path = self._folder(folder)
-        if not path.is_dir():
-            raise KeyError(folder)
-        set_id = setpaths.join(folder, setpaths.unique(setpaths.title_name(title), self._taken(path)))
-        self._write(set_id, {
+        path, folder = self._open_folder(folder)
+        name = setpaths.unique(setpaths.title_name(title), self._taken(path))
+        self._write(path / f"{name}.yaml", {
             "title": title, "language": language,
             "questions": [{"id": "q1", "type": "choice", "title": "Question 1", "options": ["Yes", "No"]}],
         })
-        return set_id
+        return setpaths.join(folder, name)
 
     def _refuse_if_locked(self, set_id: str) -> None:
         if self.locked(set_id):
             raise SetLocked(set_id)
 
-    def _backup(self, set_id: str) -> None:
-        try:
-            path = self.yaml_path(set_id)
-        except KeyError:
-            return
+    def _backup(self, path: Path, set_id: str) -> None:
+        """Copy the file to backups/<id>/ (set_id as spelled on disk)."""
         folder = self.root.joinpath("backups", *set_id.split("/"))
         folder.mkdir(parents=True, exist_ok=True)
         ts = time.strftime("%Y%m%d-%H%M%S") + f"-{time.time_ns() % 1_000_000_000:09d}"
@@ -370,31 +409,33 @@ class SetStore:
         for old in sorted(folder.glob("*.yaml"))[:-KEEP_BACKUPS]:
             old.unlink()
 
-    def save(self, set_id: str, data: dict, expected: float | None = None) -> CheckResult:
-        """Save a set. With `expected` (the modified time the editor loaded), refuse with SetChanged when the
-        file was changed on disk since then; without it, save anyway."""
-        self._refuse_if_locked(set_id)
-        if expected is not None and self.modified(set_id) != expected:
-            raise SetChanged(set_id)
-        self._backup(set_id)
-        self._write(set_id, data)
-        return self.check(set_id)
+    def save(self, set_id: str, data: dict, expected: str | None = None) -> CheckResult:
+        """Save an existing set (KeyError when there is none). With `expected` (the stamp() the editor loaded),
+        refuse with SetChanged when the file was changed on disk since then; without it, save anyway."""
+        path, canon, _ = self._locate(set_id)
+        self._refuse_if_locked(canon)
+        if expected is not None and self.stamp(canon) != expected:
+            raise SetChanged(canon)
+        self._backup(path, canon)
+        self._write(path, data)
+        return self.check(canon)
 
     def duplicate(self, set_id: str) -> str:
         """A copy in the same folder, named after the new title, with its own `figures/<name>/`."""
-        folder, name = setpaths.split_id(set_id)
-        data = self.get(set_id)
+        path, canon, _ = self._locate(set_id)
+        folder = setpaths.split_id(canon)[0]
+        name = path.name[: -len(path.suffix)]
+        data = self.get(canon)
         title = f"{data.get('title', name)} copy"
-        parent = self.yaml_path(set_id).parent
+        parent = path.parent
         new = setpaths.unique(setpaths.title_name(title), self._taken(parent))
         figures = parent / "figures" / name
         if figures.is_dir():
             shutil.copytree(figures, parent / "figures" / new)
         data["title"] = title
         self._rewrite_figure_paths(data, name, new)
-        new_id = setpaths.join(folder, new)
-        self._write(new_id, data)
-        return new_id
+        self._write(parent / f"{new}.yaml", data)
+        return setpaths.join(folder, new)
 
     @staticmethod
     def _rewrite_figure_paths(node, old: str, new: str):
@@ -409,32 +450,35 @@ class SetStore:
         return node
 
     def delete(self, set_id: str) -> None:
-        """Move the set's file, then its own `figures/<name>/` folder, to the system's trash."""
-        self._refuse_if_locked(set_id)
-        path = self.yaml_path(set_id)
-        figures = path.parent / "figures" / setpaths.split_id(set_id)[1]
+        """Move the set's file, then its own `figures/<name>/` folder, to the system's trash. The second of two
+        same-named files (an exact .yml/.yaml id) goes alone: the pictures belong to the first."""
+        path, canon, exact = self._locate(set_id)
+        self._refuse_if_locked(canon)
+        figures = path.parent / "figures" / path.name[: -len(path.suffix)]
         trash.move(path)
-        if figures.is_dir():
+        if not exact and figures.is_dir():
             trash.move(figures)
 
     def discard(self, set_id: str) -> None:
         """Remove a set the console has just made and never shown (a failed AI accept). Not the teacher's delete."""
         try:
-            path = self.yaml_path(set_id)
+            path, _, exact = self._locate(set_id)
         except KeyError:
             return
         path.unlink(missing_ok=True)
-        shutil.rmtree(path.parent / "figures" / setpaths.split_id(set_id)[1], ignore_errors=True)
+        if not exact:
+            shutil.rmtree(path.parent / "figures" / path.name[: -len(path.suffix)], ignore_errors=True)
 
     def add_picture(self, set_id: str, name: str, raw: bytes) -> str:
         """Write a picture into `figures/<file name>/` next to the set file; returns its path as written in the file."""
-        self._refuse_if_locked(set_id)
+        path, canon, _ = self._locate(set_id)
+        self._refuse_if_locked(canon)
         seen = sniff(raw)
         if seen is None:
             raise ValueError("only PNG and JPEG pictures are accepted")
         ext = "png" if seen[0] == "png" else "jpg"
-        set_name = setpaths.split_id(set_id)[1]
-        folder = self.yaml_path(set_id).parent / "figures" / set_name
+        set_name = path.name[: -len(path.suffix)]
+        folder = path.parent / "figures" / set_name
         folder.mkdir(parents=True, exist_ok=True)
         safe = _safe_name(name, ext)
         base, n = safe[: -len(ext) - 1], 2
@@ -461,13 +505,16 @@ class SetStore:
         self._locked.discard(set_id)
 
     def locked(self, set_id: str) -> bool:
-        return set_id in self._locked
+        """Ids are compared without case, as macOS and Windows compare file names."""
+        key = set_id.casefold()
+        return any(sid.casefold() == key for sid in self._locked)
 
     def folder_locked(self, folder: str) -> bool:
         """A set inside this folder (at any depth) is in use in class. The question sets folder itself never is."""
         if not folder:
             return False
-        return any(sid.startswith(folder + "/") for sid in self._locked)
+        prefix = folder.casefold() + "/"
+        return any(sid.casefold().startswith(prefix) for sid in self._locked)
 
 
 class _Quoted(str):

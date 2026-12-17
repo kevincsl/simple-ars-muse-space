@@ -273,11 +273,64 @@ def test_broken_file_is_listed(store):
 
 
 def test_save_refuses_a_file_changed_on_disk(store):
-    sid = store.create("T", "en"); seen = store.modified(sid)
-    p = store.yaml_path(sid); p.write_text(p.read_text(encoding="utf-8") + "\n", encoding="utf-8"); os.utime(p, (seen + 5, seen + 5))
+    sid = store.create("T", "en"); seen = store.stamp(sid)
+    p = store.yaml_path(sid); st = p.stat()
+    p.write_text(p.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))  # same modified time, other size
     with pytest.raises(SetChanged):
         store.save(sid, store.get(sid), expected=seen)
     assert store.save(sid, store.get(sid)).ok  # Save anyway
+    assert store.save(sid, store.get(sid), expected=store.stamp(sid)).ok  # unchanged: saves
+    assert isinstance(store.modified(sid), float)
+
+
+def test_case_different_ids_keep_the_lock(store, fake_trash):
+    sid = store.create("T", "en", _mk(store, "a"))
+    store.lock(sid)
+    with pytest.raises(SetLocked):
+        store.save("a/t", store.get(sid))
+    with pytest.raises(SetLocked):
+        store.delete("A/t")
+    with pytest.raises(SetLocked):
+        store.add_picture("a/t", "x.png", PNG)
+    assert store.locked("A/T") and store.folder_locked("A") and fake_trash == []
+
+
+def test_case_different_id_finds_the_real_file(store):
+    sid = store.create("T", "en", _mk(store, "a"))
+    assert store.yaml_path("A/t") == store.sets_dir / "a" / "T.yaml"
+    store.save("A/t", store.get(sid))
+    assert [p.relative_to(store.root / "backups").as_posix() for p in (store.root / "backups").glob("*/*")] == ["a/T"]
+
+
+def test_unusable_names_are_listed_with_a_note(store):
+    for name in ("midterm ", "CON"):
+        (store.sets_dir / f"{name}.yaml").write_text("title: X\nquestions: []\n", encoding="utf-8")
+    sets = {s.stem: s for s in store.listing("").sets}
+    assert set(sets) == {"midterm ", "CON"}
+    assert all(s.problem for s in sets.values())
+    assert store.get("midterm ")["title"] == "X" and store.get("CON")["title"] == "X"
+    _mk(store, "2026 秋 ")
+    (store.sets_dir / "2026 秋 " / "q.yaml").write_text("title: Q\nquestions: []\n", encoding="utf-8")
+    assert [f.name for f in store.listing("").folders] == ["2026 秋 "]
+    assert "2026 秋 /q" in store.all_sets()
+
+
+def test_same_name_row_has_its_own_address(store, fake_trash):
+    store.create("M", "en", _mk(store, "a"))
+    (store.sets_dir / "a" / "M.yml").write_text("title: Other\nquestions: []\n", encoding="utf-8")
+    assert [s.stem for s in store.listing("a").sets] == ["a/M", "a/M.yml"]
+    assert store.get("a/M.yml")["title"] == "Other" and store.get("a/M")["title"] == "M"
+    store.delete("a/M.yml")
+    assert fake_trash == [store.sets_dir / "a" / "M.yml"] and store.all_sets() == ["a/M"]
+
+
+def test_save_never_creates(store):
+    with pytest.raises(KeyError):
+        store.save("nope", {"title": "x"})
+    with pytest.raises(KeyError):
+        store.save("no/such", {"title": "x"})
+    assert store.all_sets() == []
 
 
 def test_picture_goes_next_to_the_file(store):

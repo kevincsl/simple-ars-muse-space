@@ -66,13 +66,20 @@ def join(folder: str, name: str) -> str:
     return f"{folder}/{name}" if folder else name
 
 
+def unsafe_part(part: str) -> bool:
+    """A path part the console never follows. Looser than name_problem: a name the console would not give a
+    new item (trailing space or dot, CON, ...) is still safe to read, list and fix."""
+    return (not part or part in (".", "..") or part.startswith(".") or any(c in part for c in "/\\:")
+            or _has_control(part) or part.casefold() in RESERVED)
+
+
 def resolve(root: Path, rel: str) -> Path:
     if rel == "":
         return root
     if "\\" in rel:
         raise KeyError(rel)
     for part in rel.split("/"):
-        if name_problem(part) is not None:
+        if unsafe_part(part):
             raise KeyError(rel)
     path = root.joinpath(*rel.split("/"))
     base = root.resolve()

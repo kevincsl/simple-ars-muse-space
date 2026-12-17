@@ -32,7 +32,10 @@ def test_ids_and_resolve(tmp_path):
             sp.resolve(tmp_path, bad)
 
 
-def test_resolve_refuses_bad_names(tmp_path):
-    for bad in ("a:b", "x./y", "x /y", "CON", "a/nul.txt"):
+def test_resolve_refuses_only_unsafe_parts(tmp_path):
+    for bad in ("a:b", "a/b:c", "a/\x01b", "LOGOS/x", "..", "x/.."):
         with pytest.raises(KeyError):
             sp.resolve(tmp_path, bad)
+    # names the console would not give a new item, but which are safe to read: listed with a note
+    for ok in ("x./y", "x /y", "CON", "a/nul.txt", "2026 秋 /midterm "):
+        assert sp.resolve(tmp_path, ok) == tmp_path.joinpath(*ok.split("/"))

@@ -70,12 +70,22 @@ function drawSetsDir(box, st) {
   const sd = st.sets_dir || {path: "", available: true, default: true};
   const redraw = () => drawSetsDir(bodyOf("sets-dir"), S.state);
   put(box,
-    el("div", {class: `path-box${sd.available ? "" : " gone"}`},
+    el("div", {class: `path-line${sd.available ? "" : " gone"}`},
       icon("folder"),
-      el("span", {class: "mono path", id: "sets-dir-path"}, sd.path),
+      el("span", {class: "mono path one-line", id: "sets-dir-path", title: sd.path}, shortPath(sd.path)),
       sd.default ? el("span", {class: "hint path-note"}, t("setsdir.is_default")) : null),
     sd.available ? null : withId(notice("error", t("setsdir.missing")), "sets-dir-gone"),
     setsDirPart(st, redraw, true));
+}
+
+// A long path on one line: its first part, "…", and its last two parts; the full path goes in the title.
+export function shortPath(path) {
+  const text = String(path || "");
+  const sep = text.includes("\\") && !text.includes("/") ? "\\" : "/";
+  const parts = text.split(sep);
+  if (parts.length <= 5) return text;
+  const head = parts[0] === "" ? sep + parts[1] : parts[0];
+  return [head, "…", ...parts.slice(-2)].join(sep);
 }
 
 function withId(node, id) {
@@ -169,15 +179,23 @@ function drawTunnel(box, st) {
                              public_port: st.settings.public_port ?? 8000};
   const url = el("input", {type: "url", id: "public-url", placeholder: "https://ars.example.org", value: draft.public_url,
                            disabled: draft.tunnel !== "public_url"});
+  // Save is on once something in the section changed (the draft G.tunnel exists), with "Saved." next to it after.
+  const save = btn(t("btn.save"), {class: "primary", type: "submit", id: "tunnel-save", disabled: !G.tunnel});
+  const touched = () => {
+    G.tunnel = draft;
+    save.disabled = false;
+    const msg = document.querySelector("#tunnel-message .message.ok");
+    if (msg) msg.remove();
+  };
   url.addEventListener("input", () => {
     draft.public_url = url.value;
-    G.tunnel = draft;
+    touched();
   });
   const port = el("input", {type: "number", id: "public-port", min: 1024, max: 65535, step: 1, value: draft.public_port,
                             disabled: draft.tunnel !== "public_url"});
   port.addEventListener("input", () => {
     draft.public_port = port.value;
-    G.tunnel = draft;
+    touched();
   });
   const choose = btn(t("settings.tunnel_config_choose"), {icon: "file", id: "tunnel-config-choose", disabled: draft.tunnel !== "named"});
   choose.addEventListener("click", async () => {
@@ -228,7 +246,7 @@ function drawTunnel(box, st) {
     const input = el("input", {type: "radio", name: "tunnel", value, checked: draft.tunnel === value, "data-tunnel": value});
     input.addEventListener("change", () => {
       draft.tunnel = value;
-      G.tunnel = draft;
+      touched();
       url.disabled = port.disabled = value !== "public_url";
       choose.disabled = importBtn.disabled = value !== "named";
       // A Replace question belongs to the named tunnel; another choice drops it (the server forgets it on save).
@@ -254,6 +272,8 @@ function drawTunnel(box, st) {
       if (!r.ok) return slotSay("tunnel-message", errorText(r.data), "error");
       G.tunnel = null;
       await S.refresh();
+      const now = document.getElementById("tunnel-save");
+      if (now) now.disabled = true;
       slotSay("tunnel-message", t("settings.saved"), "ok");
     }},
       el("div", {class: "choices", role: "radiogroup", "aria-label": t("settings.tunnel_title")},
@@ -261,7 +281,7 @@ function drawTunnel(box, st) {
         radio("named", t("settings.tunnel_named"), t("settings.tunnel_named_hint"), "link",
           el("div", {class: "field"},
             el("span", {class: "field-label"}, t("settings.tunnel_config")),
-            el("div", {class: `path-box small${chosen ? "" : " none"}`},
+            el("div", {class: "path-line"},
               icon("file"), el("span", {class: chosen ? "mono path" : "path-none", id: "tunnel-config-path"},
                                chosen || t("settings.tunnel_config_none"))),
             el("div", {class: "actions"}, choose, importBtn),
@@ -273,8 +293,7 @@ function drawTunnel(box, st) {
             field(t("settings.public_url"), url),
             field(t("settings.public_port"), port))),
         radio("none", t("settings.tunnel_none"), t("settings.tunnel_none_hint"), "wifi")),
-      el("div", {id: "tunnel-message", class: "settings-message"}),
-      el("div", {class: "section-foot"}, btn(t("btn.save"), {class: "primary", type: "submit", id: "tunnel-save"}))));
+      el("div", {class: "section-foot"}, el("div", {id: "tunnel-message", class: "foot-message"}), save)));
 }
 
 // One option of a radio group as a card: the radio, an icon, its name and line, an optional status on the right,
@@ -283,7 +302,7 @@ function choiceCard(input, label, hint, iconName, status, body) {
   const parts = (body || []).filter(Boolean);
   return el("div", {class: "choice"},
     el("label", {class: "radio"}, input,
-      iconName ? el("span", {class: "choice-icon", "aria-hidden": "true"}, icon(iconName)) : null,
+      el("span", {class: "choice-icon", "aria-hidden": "true"}, iconName ? icon(iconName) : null),
       el("span", {class: "choice-text"}, el("strong", {}, label), hint ? el("span", {class: "hint"}, hint) : null),
       status),
     parts.length ? el("div", {class: "choice-body"}, parts) : null);
@@ -337,8 +356,10 @@ function drawAi(box, st) {
     const statusNode = !status ? null : status.kind === "bad"
       ? el("span", {class: "ai-status bad", "data-ai-status": value}, status.text)
       : badge(status.text, status.kind === "ok" ? "success" : "", {class: "ai-status", "data-ai-status": value});
-    const name = [label, auto && draft.choice === value ? el("span", {class: "auto"}, S.lang === "zh-TW" ? "" : " ", t("settings.ai_auto")) : null];
-    const card = choiceCard(input, name, hint, null, status && status.kind !== "bad" ? statusNode : null, body);
+    // The line under the name: "Recommended", "Chosen automatically", the option's own hint, joined by " · ".
+    const lines = [value === "claude" ? t("settings.ai_recommended") : null,
+                   auto && draft.choice === value ? t("settings.ai_auto_line") : null, hint].filter(Boolean);
+    const card = choiceCard(input, label, lines.join(" · "), null, status && status.kind !== "bad" ? statusNode : null, body);
     if (status && status.kind === "bad") card.querySelector(".choice-text").append(statusNode);
     return card;
   };
@@ -348,12 +369,11 @@ function drawAi(box, st) {
     missingNote ? withId(notice("error", t("ai.not_ready", {name: aiName(missingNote)})), "settings-ai-not-ready") : null,
     el("form", {class: "settings-form", onsubmit: (e) => { e.preventDefault(); saveAi(draft); }},
       el("div", {class: "choices", role: "radiogroup", "aria-label": t("settings.ai_title")},
-        radio("claude", t("settings.ai_claude")),
+        radio("claude", aiName("claude")),
         radio("antigravity", t("settings.ai_antigravity")),
         radio("codex", t("settings.ai_codex")),
         radio("api", t("settings.ai_api"), null, draft.choice === "api" ? apiPart(draft, st, change) : null),
         radio("none", t("settings.ai_none"), t("settings.ai_none_hint"))),
-      el("div", {id: "ai-settings-message", class: "settings-message"}),
       el("div", {class: "section-foot split"},
         btn(t("ai.check_again"), {icon: "refresh", id: "settings-ai-check", class: `ghost${checking ? " spinning" : ""}`,
                                   disabled: checking, onclick: async () => {
@@ -363,9 +383,17 @@ function drawAi(box, st) {
         }}),
         btn(t("ai.how_to_add"), {icon: "info", id: "settings-ai-help", class: "ghost", "aria-expanded": String(G.help),
                                  "aria-controls": "settings-help", onclick: toggleHelp}),
-        el("span", {class: "grow"}),
-        btn(t("btn.save"), {class: "primary", type: "submit", id: "ai-save", disabled: !draft.choice}))));
+        el("div", {id: "ai-settings-message", class: "foot-message grow"}),
+        btn(t("btn.save"), {class: "primary", type: "submit", id: "ai-save", disabled: !draft.choice || !G.ai}))));
   aiSay(G.aiMsg?.text, G.aiMsg?.kind);
+}
+
+// Something in the AI section was typed: Save is on, an earlier "Saved." goes.
+function aiTouched(draft) {
+  G.ai = draft;
+  const save = document.getElementById("ai-save");
+  if (save) save.disabled = !draft.choice;
+  if (G.aiMsg?.kind === "ok") aiSay(null);
 }
 
 // The card's message is kept so it stays when the card is drawn again (e.g. when a check ends).
@@ -379,7 +407,7 @@ function apiPart(draft, st, change) {
     const node = el("input", {type: "text", "data-env": name, value: draft[name] || "", ...(attrs || {})});
     node.addEventListener("input", () => {
       draft[name] = node.value;
-      G.ai = draft;
+      aiTouched(draft);
     });
     return node;
   };
@@ -387,7 +415,7 @@ function apiPart(draft, st, change) {
                            placeholder: st.ai_env.key_set ? t("settings.key_saved") : ""});
   key.addEventListener("input", () => {
     G.key = key.value;
-    G.ai = draft;
+    aiTouched(draft);
   });
   const service = (value, label) => {
     const node = el("input", {type: "radio", name: "ai-service", value, checked: draft.service === value, "data-service": value});
@@ -442,6 +470,8 @@ async function saveAi(draft) {
   G.ai = null;
   G.key = "";
   await S.refresh();
+  const now = document.getElementById("ai-save");
+  if (now) now.disabled = true;
   aiSay(done, "ok");
 }
 

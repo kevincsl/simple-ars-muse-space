@@ -769,7 +769,8 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(page.locator("#ai-accept")).to_have_text('Accept: save over "Plants review"')
     preview_box = page.locator("#ai-preview").bounding_box()
     decide_box = page.locator("#ai-decide").bounding_box()
-    assert decide_box["y"] > preview_box["y"] + preview_box["height"] - 1, (preview_box, decide_box)  # Accept/Reject below the proposal
+    assert decide_box["y"] + decide_box["height"] <= preview_box["y"] + 1, (preview_box, decide_box)  # Accept/Reject in the bar above the proposal
+    expect(page.locator("#ai-decide")).to_have_css("position", "sticky")  # and it stays at the top while the preview scrolls
     steps.shot(page, "change-proposal-en")
     lang("zh-TW")
     expect(page.locator("#ai-accept")).to_have_text("接受：覆蓋「Plants review」")
@@ -1020,7 +1021,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     for value in ("claude", "antigravity", "codex", "api", "none"):
         expect(card.locator(f'input[data-ai="{value}"]')).to_be_visible()
     expect(card.locator('input[data-ai="claude"]')).to_be_checked()
-    expect(card).to_contain_text("Claude Code (recommended) (chosen automatically)")
+    expect(card.locator('input[data-ai="claude"]').locator("xpath=..")).to_contain_text("Recommended · Chosen automatically")
     expect(card.locator('[data-ai-status="claude"]')).to_have_text("Ready")
     expect(card.locator('[data-ai-status="antigravity"]')).to_have_text("Not found on this computer")
     expect(card.locator('[data-ai-status="codex"]')).to_have_text("Not found on this computer")
@@ -1030,7 +1031,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     steps.ok("settings: the five AI choices, Claude Code chosen automatically, a status for each")
     steps.shot_of(card, "settings-ai-en")
     lang("zh-TW")
-    expect(card).to_contain_text("Claude Code（建議）（自動選擇）")
+    expect(card.locator('input[data-ai="claude"]').locator("xpath=..")).to_contain_text("建議使用 · 自動選擇")
     expect(card.locator('[data-ai-status="antigravity"]')).to_have_text("這台電腦上找不到")
     steps.shot_of(card, "settings-ai-zh-TW")
     lang("en")
@@ -1067,7 +1068,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     not_ready = "Gemini (Antigravity) is chosen but not ready on this computer. AI question writing is off until it is."
     expect(page.locator("#settings-ai-not-ready")).to_have_text(not_ready)
     expect(page.locator('#settings-ai input[data-ai="antigravity"]')).to_be_checked()
-    expect(page.locator("#settings-ai")).not_to_contain_text("(chosen automatically)")
+    expect(page.locator("#settings-ai")).not_to_contain_text("Chosen automatically")
     area("ai")
     expect(page.locator("#ai-in-use")).to_have_text("Gemini (Antigravity): not ready")  # header badge
     expect(page.locator("#no-ai")).to_contain_text(not_ready)
@@ -1331,7 +1332,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.locator('#set-fields [data-key="subtitle"]').fill("Not saved yet")
     area("settings")
     card = page.locator("#settings-sets-dir")
-    expect(card.locator("#sets-dir-path")).to_have_text(str(default_dir))
+    expect(card.locator("#sets-dir-path")).to_have_attribute("title", str(default_dir))  # shown cut in the middle
     expect(card.locator("#sets-dir-default")).to_have_count(0)
     DIALOG["folder"] = str(synced)
     card.locator("#sets-dir-choose").click()
@@ -1359,7 +1360,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     card = page.locator("#settings-sets-dir")
     card.locator("#sets-dir-use").click()
     expect(card.locator("#sets-dir-message")).to_contain_text("The question sets folder was changed.")
-    expect(card.locator("#sets-dir-path")).to_have_text(str(synced))
+    expect(card.locator("#sets-dir-path")).to_have_attribute("title", str(synced))
     saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
     assert saved["sets_dir"] == str(synced) and saved["open_folder"] == "", saved
     assert (default_dir / f"{stem}.yaml").is_file()  # "as it is": the sets stay in the old folder
@@ -1392,7 +1393,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     card = page.locator("#settings-sets-dir")
     card.locator("#sets-dir-default").click()
     card.locator("#sets-dir-use").click()
-    expect(card.locator("#sets-dir-path")).to_have_text(str(default_dir))
+    expect(card.locator("#sets-dir-path")).to_have_attribute("title", str(default_dir))  # shown cut in the middle
     expect(card.locator("#sets-dir-default")).to_have_count(0)
     area("sets")
     expect(page.locator(f'.set-row[data-stem="{stem}"]')).to_be_visible()

@@ -16,11 +16,21 @@ const A = {
 export function build(main, st) {
   A.statusSig = A.proposalSig = "";
   put(main,
-    pageHeader(t("tab.ai"), t("page.ai"), el("div", {class: "ai-status-slot", id: "ai-status"})),
+    aiHeader(),
     el("div", {id: "ai-message", class: "area-message"}),
     el("section", {class: "panel ai-panel", id: "ai-proposal"}),
-    el("p", {class: "hint ai-footnote"}, t("ai.settings_hint"), " ", t("ai.class_note")));
+    el("p", {class: "hint ai-footnote"}, t("ai.class_note")));
   update(main, st);
+}
+
+// The page header: title, what the page is for and that it only makes new sets, the AI in use on the right.
+function aiHeader() {
+  // The AI in use, and under it where it is chosen.
+  const head = pageHeader(t("tab.ai"), t("page.ai"),
+    el("div", {class: "ai-status-box"}, el("div", {class: "ai-status-slot", id: "ai-status"}),
+       el("p", {class: "ai-status-hint"}, t("ai.settings_hint"))));
+  head.querySelector(".page-title").append(el("p", {class: "page-desc", id: "ai-new-only"}, t("ai.new_only")));
+  return head;
 }
 
 export function update(main, st) {
@@ -90,6 +100,8 @@ const ui = {
 
 function drawProposal(box, st) {
   clear(box);
+  // A proposal is the page's document itself; the other states sit in one panel.
+  box.classList.toggle("panel", !(active(st.proposal) && st.proposal.mode !== "modify") || Boolean(A.accepted));
   if (A.accepted) {
     put(box, el("div", {class: "ai-done"},
       el("div", {class: "ai-done-icon", "aria-hidden": "true"}, icon("check", 20)),
@@ -114,8 +126,6 @@ function drawProposal(box, st) {
     put(box, noAiNote(st));
     return;
   }
-  put(box, el("div", {class: "panel-head"},
-    el("div", {}, el("h3", {}, t("ai.write_title")), el("p", {class: "hint", id: "ai-new-only"}, t("ai.new_only")))));
   if (p.state === "error" && p.mode !== "modify") put(box, errorPart(p));
   put(box, startForm());
 }

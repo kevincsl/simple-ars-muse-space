@@ -78,34 +78,48 @@ export async function send(P, ui, path, body, onOk) {
 export function proposalPart(st, P, ui) {
   const p = st.proposal;
   const box = el("div", {class: "proposal"});
-  const working = p.state === "working";
-  put(box, el("div", {class: "proposal-head"},
-    el("h3", {}, p.mode === "modify" ? t("ai.mode_modify_of", {title: setTitle(p.target)}) : t("ai.mode_create_new")),
-));
-  if (working) {
-    put(box, el("div", {class: "proposal-working"},
-      el("p", {class: "status-line busy", id: "ai-working"}, t("ai.working", {n: p.round}))));
+  const what = p.mode === "modify" ? t("ai.mode_modify_of", {title: setTitle(p.target)}) : t("ai.mode_create_new");
+  if (p.state === "working") {
+    put(box, el("div", {class: "proposal-bar"},
+      el("div", {class: "grow bar-text"}, el("p", {class: "bar-what"}, what),
+        el("p", {class: "status-line busy", id: "ai-working"}, t("ai.working", {n: p.round})))));
     if (p.set) put(box, preview(p));
     return box;
+  }
+  const locked = p.mode === "modify" && Boolean(st.sets.find((s) => s.stem === p.target)?.locked);
+  // A bar that stays at the top while the preview scrolls: what it is, the check in one line, Accept and Reject.
+  if (p.set) {
+    put(box, el("div", {class: "proposal-bar", id: "ai-decide"},
+      el("div", {class: "grow bar-text"},
+        el("p", {class: "bar-what"}, what),
+        el("h3", {class: "bar-title"}, String(p.set.title ?? "")),
+        checkLine(p.check)),
+      p.state === "ready" ? btn(p.mode === "modify" ? t("ai.accept_modify", {title: setTitle(p.target)}) : t("ai.accept_create"),
+        {icon: "check", class: "primary", id: "ai-accept", disabled: P.sending || locked,
+         onclick: () => send(P, ui, "/api/ai/accept", {folder: S.folder || ""}, (d) => {
+           if (p.set && p.set.title) rememberTitle(d.stem, p.set.title);
+           ui.accepted(d.stem);
+         })}) : null,
+      btn(t("ai.reject"), {icon: "x", id: "ai-reject", disabled: P.sending,
+                           onclick: () => send(P, ui, "/api/ai/discard", {}, () => ui.say(note("ai.rejected"), "info"))})));
+  } else {
+    put(box, el("div", {class: "proposal-bar"}, el("div", {class: "grow bar-text"}, el("p", {class: "bar-what"}, what))));
   }
   if (p.state === "error") put(box, errorPart(p));
   else if (p.error) put(box, errorPart(p, "ai.revise_failed"));  // a failed revise: the proposal below is unchanged
   if (!p.set) return box;
-  const locked = p.mode === "modify" && Boolean(st.sets.find((s) => s.stem === p.target)?.locked);
-  // The proposal first, then what to do with it: Accept or Reject at its end, then the revise form.
-  put(box, preview(p));
   if (locked) put(box, withId(notice("info", t("change.locked_accept")), "ai-target-locked"));
-  put(box, el("div", {class: "proposal-decide", id: "ai-decide"},
-    p.state === "ready" ? btn(p.mode === "modify" ? t("ai.accept_modify", {title: setTitle(p.target)}) : t("ai.accept_create"),
-      {icon: "check", class: "primary big", id: "ai-accept", disabled: P.sending || locked,
-       onclick: () => send(P, ui, "/api/ai/accept", {folder: S.folder || ""}, (d) => {
-         if (p.set && p.set.title) rememberTitle(d.stem, p.set.title);
-         ui.accepted(d.stem);
-       })}) : null,
-    btn(t("ai.reject"), {icon: "x", class: "big", id: "ai-reject", disabled: P.sending,
-                         onclick: () => send(P, ui, "/api/ai/discard", {}, () => ui.say(note("ai.rejected"), "info"))})));
+  put(box, preview(p));
   put(box, reviseForm(st, P, ui));
   return box;
+}
+
+// The check result in one line for the bar; the details stay in the check box under it.
+function checkLine(check) {
+  if (!check) return null;
+  return el("p", {class: `bar-check ${check.ok ? "ok" : "bad"}`},
+    icon(check.ok ? "check" : "alert", 14),
+    el("span", {}, check.ok ? t("check.ok") : t("check.errors", {n: check.errors.length})));
 }
 
 function withId(node, id) {
@@ -157,10 +171,10 @@ export function preview(p) {
   if (set.math === true) facts.push(t("preview.math"));
   if (set.theme && typeof set.theme === "object") facts.push(t("preview.theme"));
   return el("div", {class: "preview", id: "ai-preview"},
-    p.summary ? el("div", {class: "preview-summary"},
-      el("span", {class: "summary-icon", "aria-hidden": "true"}, icon("ai")),
-      el("div", {class: "grow"}, el("h4", {}, t("ai.summary")), el("p", {class: "pre"}, p.summary))) : null,
-    p.check ? el("div", {class: "preview-check"}, checkBox(p.check)) : null,
+    p.summary ? notice("info", el("p", {class: "strong"}, t("ai.summary")), el("p", {class: "pre"}, p.summary)) : null,
+    // The bar says the check in one line; here only what it has beyond that (errors, warnings, pictures).
+    p.check && (!p.check.ok || p.check.warnings?.length || p.check.pictures)
+      ? el("div", {class: "preview-check"}, checkBox(p.check)) : null,
     el("article", {class: "preview-doc"},
       el("header", {class: "preview-set"},
         el("h3", {}, String(set.title ?? "")),
@@ -225,7 +239,7 @@ export function pageText(text) {
 const KNOWN_TYPES = ["choice", "text", "scoreboard", "page"];
 
 function previewQuestion(q, p) {
-  if (!q || typeof q !== "object") return el("li", {class: "preview-q"}, el("div", {class: "q-body"}, JSON.stringify(q)));
+  if (!q || typeof q !== "object") return el("li", {class: "preview-q"}, el("div", {class: "pq-body"}, JSON.stringify(q)));
   const opts = Array.isArray(q.options) ? q.options : [];
   const letters = opts.some((o) => o && typeof o === "object" && o.image !== undefined);
   const correct = q.type === "page" ? [] : correctIndexes(q, opts);
@@ -234,10 +248,10 @@ function previewQuestion(q, p) {
   if (q.time_limit !== undefined) extra.push(timeText(q.time_limit));
   if (q.hide_results === true) extra.push(t("q.hide_results"));
   return el("li", {class: q.type === "page" ? "preview-q preview-page" : "preview-q"},
-    el("div", {class: "q-body"},
-      el("p", {class: "q-title"}, String(q.title ?? "")),
-      q.subtitle ? el("p", {class: "q-subtitle"}, String(q.subtitle)) : null,
-      el("p", {class: "q-meta"}, extra.join(" · ")),
+    el("div", {class: "pq-body"},
+      el("p", {class: "pq-title"}, String(q.title ?? "")),
+      q.subtitle ? el("p", {class: "pq-subtitle"}, String(q.subtitle)) : null,
+      el("p", {class: "pq-meta"}, extra.join(" · ")),
       q.type === "page" && typeof q.text === "string" && q.text.trim() ? pageText(q.text) : null,
       q.image ? picturePart(p, q.image, "preview-picture") : null,
       opts.length ? el("ul", {class: "preview-options"}, opts.map((o, j) => {
@@ -251,5 +265,5 @@ function previewQuestion(q, p) {
             right ? el("span", {class: "badge success opt-correct"}, icon("check", 12), t("preview.correct")) : null),
           image ? picturePart(p, image, "preview-option-picture") : null);
       })) : null,
-      q.sort_answers ? el("p", {class: "q-meta"}, t("preview.sort", {text: String(q.sort_answers)})) : null));
+      q.sort_answers ? el("p", {class: "pq-meta"}, t("preview.sort", {text: String(q.sort_answers)})) : null));
 }

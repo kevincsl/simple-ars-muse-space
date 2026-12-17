@@ -568,5 +568,7 @@
   "results.empty_text": "They appear here after you start a class.",
   "about.to_settings": "Go to Settings",
   "settings.other_desc": "Update notices, the data folder and logs for support.",
-  "ai.badge_not_ready": "{name}: not ready"
+  "ai.badge_not_ready": "{name}: not ready",
+  "settings.ai_recommended": "Recommended",
+  "settings.ai_auto_line": "Chosen automatically"
 }

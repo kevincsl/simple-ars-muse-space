@@ -568,5 +568,7 @@
   "results.empty_text": "開始上課後，這裡就會列出來。",
   "about.to_settings": "前往設定",
   "settings.other_desc": "更新通知、主控台資料夾和問題回報記錄。",
-  "ai.badge_not_ready": "{name}：還不能使用"
+  "ai.badge_not_ready": "{name}：還不能使用",
+  "settings.ai_recommended": "建議使用",
+  "settings.ai_auto_line": "自動選擇"
 }

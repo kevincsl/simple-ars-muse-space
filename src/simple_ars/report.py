@@ -28,9 +28,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
+from .finish import FinishError, did_not_stop, finish_run
 from .grouping import GroupingError, clean_label, parse_output
 from .mathtext import MathError, _split, formula, to_mathml
-from .storage import QUESTION_COPY
+from .storage import QUESTION_COPY, RunLocked, is_running
 from .pictures import data_url, letter
 from .questions import QuestionFileError, load_questions, parse_questions
 from .storage import now_iso
@@ -969,9 +970,23 @@ def main(argv: list[str] | None = None) -> None:
     if run_dir is None:
         print(f"No run folder found under {args.runs_dir}/; give one, e.g. runs/20261204-140544", file=sys.stderr)
         sys.exit(2)
+    if is_running(run_dir):
+        print("This run is still going. Stop simple-ars first, then make the report.", file=sys.stderr)
+        sys.exit(3)
     if not (run_dir / "state.json").exists():
         print(f"{run_dir} is not a simple-ars run folder (no state.json)", file=sys.stderr)
         sys.exit(2)
+    if did_not_stop(run_dir):
+        try:
+            n = finish_run(run_dir)
+        except RunLocked:  # it started in the meantime
+            print("This run is still going. Stop simple-ars first, then make the report.", file=sys.stderr)
+            sys.exit(3)
+        except FinishError as e:
+            print(str(e), file=sys.stderr)
+            sys.exit(2)
+        print(f"This run did not stop (the computer may have shut down). Finished it from state.json: "
+              f"{n} questions with answers.", flush=True)
     if not has_results(run_dir):
         print(f"{run_dir} has no finished questions yet (sessions.csv is written when simple-ars stops).",
               file=sys.stderr)

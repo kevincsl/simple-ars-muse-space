@@ -118,14 +118,18 @@ def _unlock_file(fh) -> None:
 
 
 def is_running(run_dir: str | Path) -> bool:
-    """Whether a simple-ars holds this run folder now. Tries the lock and lets go at once; never creates it."""
+    """Whether a simple-ars holds this run folder now. Tries the lock and lets go at once; never creates it.
+    False when the lock file can't be opened."""
     if not (Path(run_dir) / "run.lock").is_file():
         return False
     lock = RunLock(run_dir)
-    if lock.acquire():
-        lock.release()
+    try:
+        if not lock.acquire():
+            return True
+    except OSError:  # e.g. a read-only folder: no simple-ars can be writing to it either
         return False
-    return True
+    lock.release()
+    return False
 
 
 class RunStorage:

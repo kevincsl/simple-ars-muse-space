@@ -325,7 +325,7 @@ def test_build_only_commits_nothing(repo, no_quick_start_files, capsys):
                  which=lambda _: None)
     assert seen == [("win", head, "1.0.0.dev0"), ("mac", head, "1.0.0.dev0")]
     out = capsys.readouterr().out
-    assert "/o/win.zip" in out and "/o/mac.zip" in out
+    assert str(Path("/o/win.zip")) in out and str(Path("/o/mac.zip")) in out
     assert sh(repo, "git", "rev-parse", "HEAD") == head
     assert not any(c[0] == "gh" or "push" in c or "commit" in c for c in calls)
 

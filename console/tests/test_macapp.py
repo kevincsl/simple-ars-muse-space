@@ -45,6 +45,7 @@ def signing_reply(identities: str, profile_ok: bool = True):
     return reply
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no exec bits; the Mac app is built on a Mac")
 def test_assemble_app_layout(tmp_path):
     files = {"pyproject.toml": (b"[project]\n", 0o644), "console/run.sh": (b"#!/bin/sh\n", 0o755)}
     start = b"#!/bin/bash\nstart\n"

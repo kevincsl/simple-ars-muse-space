@@ -199,7 +199,7 @@ class SetStore:
         path = self.yaml_path(stem)
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".yaml.tmp")
-        tmp.write_text(text, encoding="utf-8")
+        tmp.write_text(text, encoding="utf-8", newline="")  # LF on Windows too
         tmp.replace(path)
 
     def create(self, title: str, language: str) -> str:

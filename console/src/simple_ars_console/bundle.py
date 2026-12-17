@@ -51,7 +51,7 @@ def import_file(store: SetStore, filename: str, raw: bytes) -> ImportResult:
     try:
         folder = tmp / stem
         (folder / f"{stem}.yaml").parent.mkdir()
-        (folder / f"{stem}.yaml").write_text(text, encoding="utf-8")
+        (folder / f"{stem}.yaml").write_text(text, encoding="utf-8", newline="")  # same bytes on every system
         for rel, data in files.items():
             if stem != old_stem and rel.startswith(f"figures/{old_stem}/"):
                 rel = f"figures/{stem}/" + rel[len(f"figures/{old_stem}/"):]

@@ -1,6 +1,6 @@
 import base64
 import subprocess
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
 
@@ -32,7 +32,7 @@ def both(_name):
 
 def test_mac_command():
     run = Runner(stdout="/Users/me/.cloudflared/config.yml\n")
-    got = choose_file("Pick", Path("/Users/me/.cloudflared"), platform="darwin", run=run, which=both)
+    got = choose_file("Pick", PurePosixPath("/Users/me/.cloudflared"), platform="darwin", run=run, which=both)
     assert got == "/Users/me/.cloudflared/config.yml"
     argv, kw = run.calls[0]
     assert argv[0] == "osascript"
@@ -92,7 +92,7 @@ def test_linux_without_tools_is_no_dialog():
 
 def test_quotes_are_escaped():
     run = Runner(stdout="/a\n")
-    choose_file('Pick "this"', Path('/tmp/a"b'), platform="darwin", run=run, which=both)
+    choose_file('Pick "this"', PurePosixPath('/tmp/a"b'), platform="darwin", run=run, which=both)
     script = " ".join(run.calls[0][0])
     assert 'Pick \\"this\\"' in script
     assert '/tmp/a\\"b' in script
@@ -111,14 +111,14 @@ def test_default_start(tmp_path):
 
 def test_zenity_exact_argv():
     run = Runner(stdout="/h/c.yml\n")
-    choose_file("T", Path("/h"), platform="linux", run=run, which=both)
+    choose_file("T", PurePosixPath("/h"), platform="linux", run=run, which=both)
     assert run.calls[0][0] == ["zenity", "--file-selection", "--title=T", "--filename=/h/",
                                "--file-filter=Cloudflare config | *.yml *.yaml", "--file-filter=All files | *"]
 
 
 def test_kdialog_exact_argv():
     run = Runner(stdout="/h/c.yml\n")
-    choose_file("T", Path("/h"), platform="linux", run=run,
+    choose_file("T", PurePosixPath("/h"), platform="linux", run=run,
                 which=lambda n: "/usr/bin/kdialog" if n == "kdialog" else None)
     assert run.calls[0][0] == ["kdialog", "--getopenfilename", "/h", "*.yml *.yaml|Cloudflare config\n*|All files"]
 

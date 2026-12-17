@@ -74,7 +74,8 @@ def test_import_zip_renamed_stem_moves_pictures(store):
     assert "figures/a-2/a.png" in store.yaml_path("a-2").read_text()
 
 
-@pytest.mark.parametrize("bad", ["../evil.png", "/abs.png", "figures\\x.png", "figures/../../e.png"])
+@pytest.mark.parametrize("bad", ["../evil.png", "/abs.png", pytest.param("figures\\x.png", marks=pytest.mark.skipif(
+    sys.platform == "win32", reason="zipfile on Windows turns \\ into / when writing and reading")), "figures/../../e.png"])
 def test_zip_slip_refused(store, bad):
     z = make_zip({"a.yaml": QUESTIONS.format(stem="a"), bad: PNG})
     with pytest.raises(ImportRefused):

@@ -146,7 +146,7 @@ def _yaml(image="", logo=""):
 def test_absolute_picture_path_refused(tmp_path):
     from simple_ars_console.sets import check_text
     pic = _pic(tmp_path)
-    res = check_text(_yaml(str(pic)), tmp_path / "set")
+    res = check_text(_yaml(pic.as_posix()), tmp_path / "set")  # as_posix: no YAML escapes on Windows
     assert not res.ok and "picture paths must be inside the set's folder" in res.errors[0]
 
 
@@ -161,7 +161,7 @@ def test_home_and_dotdot_picture_paths_refused(tmp_path):
 def test_logo_outside_folder_refused(tmp_path):
     from simple_ars_console.sets import check_text
     pic = _pic(tmp_path)
-    res = check_text(_yaml(logo=str(pic)), tmp_path / "set")
+    res = check_text(_yaml(logo=pic.as_posix()), tmp_path / "set")
     assert not res.ok and res.errors[0].startswith("theme: logo")
 
 

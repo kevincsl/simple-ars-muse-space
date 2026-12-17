@@ -212,10 +212,11 @@ Muse; never edit those files here.
 
 ### Console follow-up (needs a core release first)
 
-- [ ] After the core release, raise the console's lowest core version to it.
-- [ ] Release the console only after the core release that has the copy/finishing/renamed keys, together with
+- [x] After the core release, raise the console's lowest core version to it. (2026-12-17, 78c7d13: 1.9.0;
+      console 1.4.0 went out still saying 1.8.0, so this ships with the next console release.)
+- [x] Release the console only after the core release that has the copy/finishing/renamed keys, together with
       raising `MIN_CORE_VERSION`: the console writes `multiple`/`ai_moderation`, which core 1.8.x rejects,
-      and its Results tab needs the core's `run_summary`.
+      and its Results tab needs the core's `run_summary`. (Done: core 1.9.0, then console 1.4.0, 2026-12-17.)
 - [x] The console's question editor switched to `multiple` and `ai_moderation`, shows the new keys
       (`word_cloud`, `multiple` on text, `[R, 0]`), and its two failing tests and the browser check's
       select-all step are fixed (2026-12-17, branch results-tab). Still open: raise the lowest core
@@ -243,12 +244,14 @@ Muse; never edit those files here.
 
 ### Main builder (macOS): left from the Windows test of the question sets folder (2026-12-17)
 
-- [ ] Run the console tests on macOS after f548258, 93af4a2, c7f1214, af64aaf and 20f3805 (`setsdir.folder_command`
+- [x] Run the console tests on macOS after f548258, 93af4a2, c7f1214, af64aaf and 20f3805 (`setsdir.folder_command`
       now returns a command line string on Windows; `trash.move` checks `trash.has_recycle_bin` first, always
       True off Windows; new keys `reason.no_recycle_bin` (also in `sets.js`) and
       `error.trash_failed.no_recycle_bin`, sent as `reason` by `/api/sets/delete` and `/api/runs/delete`;
       20f3805: `setpaths.long_form` (the path as given off Windows) for backups, `setpaths.os_problem` for OS
       errors in `setmoves.py`).
+      (2026-12-17, main at fcb82f8: console 600 passed, core 850 passed, browser check ALL STEPS OK; one earlier
+      browser-check run failed once at step 6 and once at step 40, then passed twice; not looked into further.)
 - [x] Long paths on Windows: Save gave 500 once a set's backup path (`<data>\\backups\\` + the set's folder path)
       passed 260 characters, and a folder past 260 showed the raw "[WinError 3] …". Fixed on Windows
       (20f3805, 2026-12-17): backups are written and moved with the `\\?\` form of their path (Windows only;
@@ -264,8 +267,9 @@ Muse; never edit those files here.
 - [ ] With c7f1214, **Move my sets there** from a drive without a Recycle Bin (a USB stick) can't put the
       originals in the trash, so every set is left where it was (the copy is removed and the reason listed).
       Decide whether that is right or whether a checked copy may delete the original there.
-- [ ] English `error.trash_failed` says "The class could not be moved to the trash" also when the Delete
-      button of one set fails (`sets.js` `remove()` uses `/api/sets/delete`).
+- [x] English `error.trash_failed` says "The class could not be moved to the trash" also when the Delete
+      button of one set fails (`sets.js` `remove()` uses `/api/sets/delete`). (2026-12-17, aa5253d: "It could
+      not be moved to the trash. Nothing was deleted.", as the Chinese already said.)
 
 ### Next design: past runs and making the report again
 

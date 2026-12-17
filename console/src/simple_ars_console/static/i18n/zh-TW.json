@@ -405,6 +405,7 @@
   "error.report_busy": "報告已經在製作中。",
   "error.no_run": "結果資料夾裡已經沒有這堂課。",
   "error.trash_failed": "無法移到垃圾桶，沒有刪除任何檔案。",
+  "error.trash_failed.no_recycle_bin": "這個磁碟沒有資源回收筒（USB 隨身碟、網路磁碟或虛擬磁碟）。確定要刪除的話，請在檔案總管裡刪除。",
   "error.download_busy": "cloudflared 已經在下載中。",
   "error.no_samples": "這份 simple-ars 裡找不到範例題組。",
   "error.sets_dir_bad": "這個資料夾不能當作題組資料夾。請選一個不在目前題組資料夾裡、也不包含它的資料夾。",

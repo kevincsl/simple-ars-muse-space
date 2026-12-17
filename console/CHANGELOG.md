@@ -13,7 +13,7 @@
 - Question editor: select-all questions are saved as `multiple: true` and the **AI check (names and answers)** box as `ai_moderation`. Older sets with `select` or `name_check` are not converted: the check names the new key to write. This needs the next simple-ars core release.
 
 ### Fixed
-- Windows: the file dialogs (**Choose file…** and **Import tunnel file (.zip)…**) now open in front of the browser and have a taskbar button, so it no longer looks as if the console has frozen.
+- Windows: the file dialogs (**Choose file…** and **Import tunnel file (.zip)…**) now open in front of the browser and have a taskbar button, so it no longer looks as if the console has frozen. They also open in a few seconds instead of about 25: the console shows the system dialog itself instead of starting PowerShell.
 
 ## 1.3.3 (2026-12-16)
 

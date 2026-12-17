@@ -1,7 +1,6 @@
 """Open the operating system's own file dialog on this computer and return the chosen path."""
 from __future__ import annotations
 
-import base64
 import shutil
 import subprocess
 import sys
@@ -34,36 +33,8 @@ _FILTERS = {
             "*.zip|Tunnel file\n*|All files"),
 }
 
-# Windows only lets the foreground process bring windows forward; borrow the browser's input queue for a moment.
-_PS_FRONT = (
-    "try { "
-    "$o.Show(); $o.Activate(); "
-    "Add-Type -Namespace ArsFront -Name Win -MemberDefinition '"
-    '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); '
-    '[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr p); '
-    '[DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool f); '
-    '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); '
-    '[DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h); '
-    '[DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();'
-    "'; "
-    "$fg = [ArsFront.Win]::GetForegroundWindow(); "
-    "$a = [ArsFront.Win]::GetWindowThreadProcessId($fg, [IntPtr]::Zero); "
-    "$b = [ArsFront.Win]::GetCurrentThreadId(); "
-    "[void][ArsFront.Win]::AttachThreadInput($b, $a, $true); "
-    "[void][ArsFront.Win]::SetForegroundWindow($o.Handle); "
-    "[void][ArsFront.Win]::BringWindowToTop($o.Handle); "
-    "[void][ArsFront.Win]::AttachThreadInput($b, $a, $false) "
-    "} catch { }; ")
-
-
 def _applescript_quote(s: str) -> str:
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-
-def _ps_quote(s: str) -> str:
-    for q in ("'", "\u2018", "\u2019", "\u201a", "\u201b"):
-        s = s.replace(q, q * 2)
-    return "'" + s + "'"
 
 
 def choose_file(title: str, start_dir: Path | None, kind: str = "config", *, platform: str = sys.platform,
@@ -79,22 +50,8 @@ def choose_file(title: str, start_dir: Path | None, kind: str = "config", *, pla
         script = f"tell application (path to frontmost application as text)\n{choose}\nend tell"
         argv = ["osascript", "-e", script]
     elif platform == "win32":
-        script = (
-            "[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
-            "Add-Type -AssemblyName System.Windows.Forms; "
-            "$o = New-Object System.Windows.Forms.Form; $o.TopMost = $true; $o.ShowInTaskbar = $true; "
-            "$o.FormBorderStyle = 'None'; $o.Opacity = 0; $o.Size = New-Object System.Drawing.Size(1, 1); "
-            "$o.StartPosition = 'CenterScreen'; "
-            f"$o.Text = {_ps_quote(title)}; "
-            + _PS_FRONT +
-            "$d = New-Object System.Windows.Forms.OpenFileDialog; "
-            f"$d.Title = {_ps_quote(title)}; $d.InitialDirectory = {_ps_quote(start)}; "
-            f"$d.Filter = {_ps_quote(win_filter)}; "
-            "if ($d.ShowDialog($o) -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.FileName }; "
-            "$o.Dispose()")
-        # -EncodedCommand (base64 of UTF-16LE) avoids every command-line quoting problem.
-        encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
-        argv = ["powershell", "-NoProfile", "-STA", "-EncodedCommand", encoded]
+        # A child Python with the system dialog through ctypes (windialog.py): PowerShell took about 20 s to start.
+        argv = [sys.executable, "-I", str(Path(__file__).with_name("windialog.py")), title, start, win_filter]
         kw["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     elif which("zenity"):
         argv = ["zenity", "--file-selection", f"--title={title}", f"--filename={start.rstrip('/')}/",
@@ -119,7 +76,7 @@ def choose_file(title: str, start_dir: Path | None, kind: str = "config", *, pla
                 return None
             raise NoDialog((r.stderr or "").strip() or "osascript failed")
         if platform == "win32":
-            raise NoDialog((r.stderr or "").strip() or "powershell failed")
+            raise NoDialog((r.stderr or "").strip() or "the Windows file dialog failed")
         if r.returncode == 1:
             return None
         raise NoDialog((r.stderr or "").strip() or "file dialog failed")

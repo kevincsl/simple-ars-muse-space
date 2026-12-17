@@ -1,5 +1,5 @@
-import base64
 import subprocess
+import sys
 from pathlib import Path, PurePosixPath
 
 import pytest
@@ -7,9 +7,11 @@ import pytest
 from simple_ars_console.filedialog import NoDialog, choose_file, default_start, default_zip_start
 
 
-def ps_script(argv):
-    assert argv[:4] == ["powershell", "-NoProfile", "-STA", "-EncodedCommand"]
-    return base64.b64decode(argv[4]).decode("utf-16-le")
+def win_args(argv):
+    """The child Python's arguments: TITLE START FILTER."""
+    assert argv[:2] == [sys.executable, "-I"] and argv[2].endswith("windialog.py") and Path(argv[2]).is_file()
+    assert "powershell" not in " ".join(argv).lower()
+    return argv[3:]
 
 
 class Runner:
@@ -69,9 +71,8 @@ def test_windows_command():
     got = choose_file("Pick", Path("C:/Users/me"), platform="win32", run=run, which=both)
     assert got == "C:\\Users\\me\\config.yml"
     argv, kw = run.calls[0]
-    script = ps_script(argv)
-    for part in ("OpenFileDialog", "TopMost", "*.yml;*.yaml", "UTF8"):
-        assert part in script
+    title, start, spec = win_args(argv)
+    assert title == "Pick" and start == str(Path("C:/Users/me")) and "*.yml;*.yaml" in spec
     assert "creationflags" in kw
 
 
@@ -128,12 +129,6 @@ def test_windows_bom_stripped():
     assert choose_file("t", Path("C:/"), platform="win32", run=run, which=both) == "C:\\Users\\me\\a.yml"
 
 
-def test_powershell_typographic_quotes_doubled():
-    run = Runner(stdout="")
-    choose_file("It\u2019s \u2018x\u2019 it's", Path("C:/"), platform="win32", run=run, which=both)
-    assert "'It\u2019\u2019s \u2018\u2018x\u2019\u2019 it''s'" in ps_script(run.calls[0][0])
-
-
 class SeqRunner:
     def __init__(self, results):
         self.results = list(results)
@@ -166,28 +161,10 @@ def test_mac_automation_refused_then_failure_is_no_dialog():
     assert len(run.calls) == 2
 
 
-def test_powershell_single_low_quotes_doubled():
-    run = Runner(stdout="")
-    choose_file("a\u201ab\u201bc", Path("C:/"), platform="win32", run=run, which=both)
-    assert "'a\u201a\u201ab\u201b\u201bc'" in ps_script(run.calls[0][0])
-
-
-def test_windows_dialog_is_shown_in_front():
-    run = Runner(stdout="C:\\x.yml\r\n")
-    choose_file("Pick", Path("C:/Users/me"), platform="win32", run=run, which=both)
-    s = ps_script(run.calls[0][0])
-    assert "$o.ShowInTaskbar = $true" in s and "ShowInTaskbar = $false" not in s
-    assert "$o.Show()" in s and "$o.Activate()" in s and "SetForegroundWindow" in s
-    assert s.index("$o.Activate()") < s.index("ShowDialog($o)")
-    assert "$o.Text = 'Pick'" in s
-    assert s.index("try {") < s.index("$o.Show()")
-    assert s.index("} catch") < s.index("ShowDialog($o)")
-
-
 def test_zip_filters():
     run = Runner(stdout="C:\\t.zip\r\n")
     choose_file("Pick", Path("C:/x"), "zip", platform="win32", run=run, which=both)
-    z = ps_script(run.calls[0][0])
+    z = win_args(run.calls[0][0])[2]
     assert "*.zip" in z and "*.yml" not in z
     run = Runner(stdout="/home/me/t.zip\n")
     choose_file("Pick", Path("/home/me"), "zip", platform="linux", run=run, which=lambda n: n == "zenity")
@@ -201,3 +178,46 @@ def test_default_zip_start(tmp_path):
     assert default_zip_start(tmp_path) == tmp_path
     (tmp_path / "Downloads").mkdir()
     assert default_zip_start(tmp_path) == tmp_path / "Downloads"
+
+
+def test_windows_title_with_quotes_and_chinese_is_passed_as_is():
+    run = Runner(stdout="C:\\隧道\\t.zip")
+    title = "It\u2019s \u2018x\u2019 it's \"隧道\""
+    assert choose_file(title, Path("C:/我的 檔案"), "zip", platform="win32", run=run, which=both) == "C:\\隧道\\t.zip"
+    assert win_args(run.calls[0][0])[0] == title
+
+
+def test_windows_dialog_failure_is_no_dialog():
+    with pytest.raises(NoDialog, match="0x3002"):
+        choose_file("t", Path("C:/"), platform="win32", run=Runner(2, "", "GetOpenFileNameW failed (error 0x3002)"),
+                    which=both)
+
+
+def test_windialog_filter_and_struct():
+    import ctypes
+    from simple_ars_console import windialog
+    assert windialog.win_filter("A (*.zip)|*.zip|All|*.*") == "A (*.zip)\0*.zip\0All\0*.*\0\0"
+    if sys.platform == "win32" and ctypes.sizeof(ctypes.c_void_p) == 8:  # DWORD is 4 bytes only on Windows
+        assert ctypes.sizeof(windialog.OPENFILENAMEW) == 152  # the size Windows checks in lStructSize
+
+
+def test_windialog_main(monkeypatch, capsysbinary):
+    from simple_ars_console import windialog
+    assert windialog.main(["only one"]) == 2
+    monkeypatch.setattr(windialog, "choose", lambda *a: "C:\\隧道\\c.yml")
+    assert windialog.main(["t", "C:\\", "A|*.yml"]) == 0
+    assert capsysbinary.readouterr().out == "C:\\隧道\\c.yml".encode("utf-8")
+    monkeypatch.setattr(windialog, "choose", lambda *a: None)
+    assert windialog.main(["t", "C:\\", "A|*.yml"]) == 0 and capsysbinary.readouterr().out == b""
+
+    def boom(*a):
+        raise OSError("GetOpenFileNameW failed (error 0x3002)")
+
+    monkeypatch.setattr(windialog, "choose", boom)
+    assert windialog.main(["t", "C:\\", "A|*.yml"]) == 2
+
+
+def test_windialog_runs_isolated_as_a_child():
+    from simple_ars_console import windialog
+    r = subprocess.run([sys.executable, "-I", windialog.__file__], capture_output=True, text=True)
+    assert r.returncode == 2 and "usage" in r.stderr

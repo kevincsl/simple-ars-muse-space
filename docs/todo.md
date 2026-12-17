@@ -62,6 +62,12 @@ Muse; never edit those files here.
       POSIX paths), but check.
 - [ ] Core: two simple-ars on the same run folder (`--resume` the same run twice): the second says the run is
       already open; and `simple-ars-report` on a running run says it is still going.
+- [ ] Console file dialog without PowerShell (`windialog.py`, 2026-12-17): in Settings → My Cloudflare named
+      tunnel, **Choose file…** and **Import tunnel file (.zip)…** should open in a few seconds (was about
+      25 s), in front of Edge and Chrome, with a taskbar button that has the dialog's title. Check: the
+      file filter (yml / zip, and All files); Cancel; a file in a folder with a Chinese name and spaces;
+      hidden `.cloudflared` shown; text sharp on a scaled (125 %/150 %) screen; no black console window
+      flashes. If it fails, the page shows the dialog's error message.
 - [ ] Console Results tab: **Delete** on a class moves its folder to the Recycle Bin (Restore puts it back in
       the results folder and the class shows again); Delete is refused while that class is running.
 
@@ -99,9 +105,11 @@ Muse; never edit those files here.
       Linux dialog tests now use `PurePosixPath`), `tests/test_release.py`, `tests/test_macapp.py`,
       `tests/test_bundle.py`, `tests/test_sets.py`, and how `sets.py`/`bundle.py` write set files
       (`newline=""`). It was only run on Windows.
-- [ ] Decide how to fix the slow Windows file dialog (about 25 s, see the first Windows item above):
+- [x] Decide how to fix the slow Windows file dialog (about 25 s, see the first Windows item above):
       a dialog without PowerShell, or an "Opening the file dialog…" note in the page. Can be written on
-      macOS; its speed must be checked on Windows.
+      macOS; its speed must be checked on Windows. (2026-12-17, Samson chose no PowerShell: the console runs
+      `windialog.py` in a child Python, the system dialog through ctypes; to be checked on Windows, see the
+      Windows item.)
 - [ ] Look into the 11 core test failures on Windows (see the Windows items above). Most of the fixing
       can be done on macOS; confirm with one run on Windows.
 

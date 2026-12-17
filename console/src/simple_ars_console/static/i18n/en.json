@@ -112,7 +112,7 @@
   "theme.logo": "Logo",
   "theme.logo_hint": "PNG or JPEG. Shown above the title and small on the other screens.",
   "q.type": "Type",
-  "q.id": "ID",
+  "q.id": "ID (for results files)",
   "q.id_hint": "Lowercase letters, digits and hyphens; different for each question.",
   "q.title": "Question",
   "q.subtitle": "Subtitle",
@@ -570,5 +570,18 @@
   "settings.other_desc": "Update notices, the data folder and logs for support.",
   "ai.badge_not_ready": "{name}: not ready",
   "settings.ai_recommended": "Recommended",
-  "settings.ai_auto_line": "Chosen automatically"
+  "settings.ai_auto_line": "Chosen automatically",
+  "editor.no_title": "(no title)",
+  "editor.fact_options": "{n} options",
+  "editor.fact_answer": "answer {a}",
+  "editor.fact_seconds": "{n} s",
+  "editor.fact_quick": "{r} + {a} s",
+  "editor.fact_open": "opens at once",
+  "editor.fact_picture": "picture",
+  "editor.fact_list": "list",
+  "editor.expand_all": "Expand all",
+  "editor.collapse_all": "Collapse all",
+  "editor.more_q": "Subtitle, ID and picture",
+  "editor.more_page": "Subtitle and ID",
+  "editor.has_errors": "Has errors"
 }

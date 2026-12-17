@@ -282,6 +282,19 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
             row.locator('[data-act="more"]').click()
         target.click()
 
+    def open_q(card) -> None:
+        """Open a question in the set editor (a question shows as one line until it is opened)."""
+        toggle = card.locator(".q-toggle")
+        if toggle.get_attribute("aria-expanded") != "true":
+            toggle.click()
+        expect(card.locator(".q-toggle")).to_have_attribute("aria-expanded", "true")
+
+    def open_more(card) -> None:
+        """Open a question's "Subtitle, ID and picture" part."""
+        more = card.locator("details.q-more")
+        if more.get_attribute("open") is None:
+            more.locator("summary").click()
+
     def run_actions(row, shown: list[str], in_menu: list[str]) -> None:
         """A Results row's visible action buttons and the items of its ⋯ menu."""
         expect(row.locator(".row-actions > button")).to_have_text(shown)
@@ -352,9 +365,9 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     card.locator('[data-key="title"]').fill("Which planet is the largest?")
     card.locator('[data-key="option"]').nth(0).fill("Jupiter")
     card.locator('[data-key="option"]').nth(1).fill("Mars")
-    card.locator(':scope > [data-picture="image"] [data-key="image-file"]').set_input_files(str(picture))
+    card.locator('.q-more [data-picture="image"] [data-key="image-file"]').set_input_files(str(picture))
     card = page.locator(".question").last
-    expect(card.locator(':scope > [data-picture="image"] img.thumb')).to_be_visible()
+    expect(card.locator('.q-more [data-picture="image"] img.thumb')).to_be_visible()
     card.locator('select[data-key="answer"]').select_option("1")
     page.click("#editor-save")
     expect(page.locator("#editor-status")).to_have_text("All changes saved")
@@ -455,6 +468,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.click("#editor-back")
     page.locator(f'.set-row[data-stem="{stem}"] [data-act="edit"]').click()
     card = page.locator(".question").last
+    open_q(card)
     expect(card.locator('input[data-key="word_cloud"]')).to_be_checked()
     expect(card.locator('input[data-key="multiple"]')).to_be_checked()
     expect(card.locator('select[data-key="time_mode"]')).to_have_value("open")
@@ -495,6 +509,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     card = page.locator(".question").last
     expect(card.locator('select[data-key="type"]')).to_have_value("page")
     card.locator('[data-key="title"]').fill("Coffee break")
+    open_more(card)
     card.locator('[data-key="subtitle"]').fill("Back at 10:30")
     card.locator('textarea[data-key="text"]').fill("Before we go on:\n- get a coffee\n- stretch")
     page.click("#editor-save")
@@ -584,6 +599,10 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     row.locator('[data-act="edit"]').click()
     expect(page.locator("#editor-save")).to_be_visible()
     cards = page.locator(".question")
+    expect(cards).to_have_count(6)
+    expect(cards.locator(".q-body")).to_have_count(0)  # questions show as one line until opened
+    for k in range(6):
+        open_q(cards.nth(k))
     expect(cards.nth(0).locator('input[data-key="multiple"]')).to_be_checked()
     expect(cards.nth(1).locator('input[data-key="multiple"]')).to_be_checked()
     cards.nth(0).locator('[data-key="answer-tick"]').nth(2).uncheck()

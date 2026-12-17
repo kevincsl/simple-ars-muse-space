@@ -23,6 +23,11 @@ const MAX_PAGE_TEXT = 1000;
 // before a picture is chosen, and questions whose extra correct answers were dropped when select-all went off.
 const pageMode = new WeakMap();
 const answersDropped = new WeakSet();
+// Which questions are open (question object -> true/false, set when the teacher opens or closes one; a question
+// with no entry is open when the check names it), and which "Subtitle, ID and picture" parts were opened or closed.
+let openQ = new WeakMap();
+let openMore = new WeakMap();
+const hintsShown = new Set();  // hints already shown in this drawing: later ones go in the tooltip only
 
 const E = {
   stem: null,
@@ -58,6 +63,8 @@ export async function open(stem) {
   }
   Object.assign(E, {stem: r.data.stem, model: r.data.data || {}, locked: r.data.locked, dirty: false, check: r.data.check,
                     msg: null, stamp: r.data.stamp ?? null, conflict: false, lookOpen: null});
+  openQ = new WeakMap();
+  openMore = new WeakMap();
   rememberTitle(E.stem, E.model.title ?? null);
   return null;
 }
@@ -124,6 +131,8 @@ function draw() {
   const scroll = window.scrollY;
   clear(main);
   const m = E.model;
+  hintsShown.clear();
+  const focusQ = document.activeElement?.closest?.(".q-toggle") ? document.activeElement.closest(".question")?.dataset.q : null;
   const backSlot = el("span", {class: "confirm-slot editor-confirm"});
   const aiSlot = el("span", {class: "confirm-slot editor-confirm end"});
   const toolbar = el("div", {class: "toolbar sticky editor-bar"},
@@ -134,8 +143,8 @@ function draw() {
     el("span", {id: "editor-status", class: "editor-status"}),
     E.ai && !E.locked ? btn(t("sets.change_ai"), {class: "small", icon: "ai", id: "editor-change-ai", onclick: () => (E.dirty
       ? confirmInline(aiSlot, t("editor.leave_q"), changeWithAi) : changeWithAi())}) : null,
-    btn(t("btn.save"), {class: "primary small", icon: "check", id: "editor-save", disabled: E.locked || !E.dirty,
-                        onclick: save}),
+    btn(t("btn.save"), {class: E.dirty && !E.locked ? "primary small" : "small", icon: "check", id: "editor-save",
+                        disabled: E.locked || !E.dirty, onclick: save}),
     backSlot, aiSlot);
   const body = el("fieldset", {class: "plain editor-form", disabled: E.locked},
     setCard(m), themeCard(m), questionsCard(m), unknownCard(m, TOP_KEYS, t("editor.set_in_file_top")));
@@ -149,6 +158,9 @@ function draw() {
   showMessage();
   showCheck();
   window.scrollTo(0, scroll);
+  if (focusQ !== null && focusQ !== undefined) {
+    main.querySelector(`.question[data-q="${focusQ}"] .q-toggle`)?.focus({preventScroll: true});
+  }
 }
 
 function statusText() {
@@ -197,19 +209,34 @@ function showCheck() {
   const slot = document.getElementById("editor-check");
   if (!slot) return;
   clear(slot);
+  markErrors();
   if (!E.check) return;
   const c = E.check;
   const kind = !c.ok ? "error" : c.warnings && c.warnings.length ? "warn" : "ok";
-  const box = checkBox(c);
-  const pictures = box.querySelector(".check-pictures");
-  if (pictures) {
-    const more = el("details", {class: "check-more"}, el("summary", {}, icon("chevron-right", 14), t("check.pictures")));
-    pictures.replaceWith(more);
-    more.append(pictures);
-  }
   put(slot, el("div", {class: `notice ${kind} editor-check`, role: kind === "error" ? "alert" : null},
-    icon(kind === "ok" ? "check-circle" : "alert"),
-    el("div", {class: "grow"}, el("h3", {class: "sr-only"}, t("editor.check_title")), box)));
+    el("div", {class: "grow"}, el("h3", {class: "sr-only"}, t("editor.check_title")), checkBox(c))));
+}
+
+// The questions the check's errors name ("question #3: ..." or "question 'q3': ..."), as list indexes.
+function errorIndexes() {
+  const found = new Set();
+  const list = Array.isArray(E.model?.questions) ? E.model.questions : [];
+  for (const text of E.check?.errors || []) {
+    const byNumber = /^question #(\d+)/.exec(text);
+    if (byNumber) { found.add(Number(byNumber[1]) - 1); continue; }
+    const byId = /^question '([^']+)'/.exec(text);
+    if (byId) list.forEach((q, i) => { if (q && q.id === byId[1]) found.add(i); });
+  }
+  return found;
+}
+
+// A question named by the check gets a red mark on its head line (it does not open by itself while typing).
+function markErrors() {
+  if (!E.root) return;
+  const bad = errorIndexes();
+  for (const node of E.root.querySelectorAll(".question[data-q]")) {
+    node.classList.toggle("has-error", bad.has(Number(node.dataset.q)));
+  }
 }
 
 // After every change: mark unsaved and check again after a short pause.
@@ -221,7 +248,10 @@ function changed(redraw) {
   else {
     showStatus();
     const saveButton = document.getElementById("editor-save");
-    if (saveButton) saveButton.disabled = E.locked;
+    if (saveButton) {
+      saveButton.disabled = E.locked;
+      saveButton.classList.toggle("primary", !E.locked);
+    }
   }
   clearTimeout(E.timer);
   E.timer = setTimeout(runCheck, CHECK_PAUSE_MS);
@@ -280,12 +310,34 @@ function textInput(obj, key, opts = {}) {
   return input;
 }
 
-function toggle(label, checked, onchange, key, hint) {
+function toggle(label, checked, onchange, key, hint, once) {
   const box = el("input", {type: "checkbox", checked, "data-key": key});
   box.addEventListener("change", () => onchange(box.checked));
+  const quiet = hint && once && !firstTime(hint);
+  if (quiet) box.title = hint;
   return el("label", {class: "toggle"}, box,
     el("span", {class: "toggle-text"}, el("span", {class: "toggle-label"}, label),
-       hint ? el("span", {class: "hint"}, hint) : null));
+       hint ? el("span", {class: quiet ? "sr-only" : "hint"}, hint) : null));
+}
+
+// True the first time a hint is shown in this drawing.
+function firstTime(text) {
+  if (hintsShown.has(text)) return false;
+  hintsShown.add(text);
+  return true;
+}
+
+// A field whose hint is the same on every question: shown under the first one, after that only in the tooltip
+// (and still read out by screen readers).
+function onceField(label, control, hint) {
+  if (firstTime(hint)) return field(label, control, hint);
+  control.title = hint;
+  return put(field(label, control), el("span", {class: "sr-only"}, hint));
+}
+
+function spans(node, n) {
+  node.classList.add(`span-${n}`);
+  return node;
 }
 
 function shown(value) {
@@ -452,15 +504,15 @@ function themeCard(m) {
     fontChoices.push([theme.font, theme.font]);
   }
   return lookPart(m,
-    el("div", {class: "ed-grid four"},
-      colorField(theme, "accent", t("theme.accent"), "#2c5ea8", commit),
-      colorField(theme, "background", t("theme.background"), "#f7f6f3", commit),
-      colorField(theme, "text", t("theme.text"), "#111111", commit),
-      field(t("theme.font"), select(fontChoices, typeof theme.font === "string" ? theme.font : "", (v) => {
+    el("div", {class: "ed-grid six"},
+      spans(colorField(theme, "accent", t("theme.accent"), "#2c5ea8", commit), 2),
+      spans(colorField(theme, "background", t("theme.background"), "#f7f6f3", commit), 2),
+      spans(colorField(theme, "text", t("theme.text"), "#111111", commit), 2),
+      spans(field(t("theme.font"), select(fontChoices, typeof theme.font === "string" ? theme.font : "", (v) => {
         if (v) theme.font = v;
         else delete theme.font;
         commit(false);
-      }, {"data-key": "font"}))),
+      }, {"data-key": "font"})), 2)),
     pictureField(theme, "logo", t("theme.logo"), (path) => {
       if (path === undefined) delete theme.logo;
       else theme.logo = path;
@@ -506,16 +558,29 @@ function questionsCard(m) {
   }
   const list = m.questions || (m.questions = []);
   const add = (id, type, label) => btn(label, {icon: "plus", class: "small", id, onclick: () => addQuestion(list, type)});
+  const bad = errorIndexes();
+  const anyClosed = list.some((q, i) => !isOpenQ(q, i, bad));
+  const all = list.length > 1
+    ? btn(anyClosed ? t("editor.expand_all") : t("editor.collapse_all"), {class: "ghost small", "data-act": "toggle-all",
+        onclick: () => { list.forEach((q) => { if (q && typeof q === "object") openQ.set(q, anyClosed); }); draw(); }})
+    : null;
   return el("section", {class: "ed-part", id: "questions"},
     el("div", {class: "ed-head"},
-      el("h3", {}, t("editor.questions_title"), " ", el("span", {class: "hint"}, countText(itemCounts(list))))),
-    el("div", {class: "q-list"}, list.map((q, i) => questionCard(list, q, i))),
+      el("h3", {}, t("editor.questions_title"), " ", el("span", {class: "hint"}, countText(itemCounts(list)))),
+      all ? el("span", {class: "grow"}) : null, all),
+    el("div", {class: "q-list"}, list.map((q, i) => questionCard(list, q, i, isOpenQ(q, i, bad)))),
     el("div", {class: "add-row"},
       add("add-choice", "choice", t("editor.add_choice")),
       add("add-text", "text", t("editor.add_text")),
       add("add-scoreboard", "scoreboard", t("editor.add_scoreboard")),
       add("add-page", "page", t("editor.add_page")),
       m.audience !== "named" ? el("p", {class: "hint"}, t("editor.scoreboard_hint")) : null));
+}
+
+// Open: as the teacher left it; else open when the check names it.
+function isOpenQ(q, i, bad) {
+  if (!q || typeof q !== "object") return true;
+  return openQ.has(q) ? openQ.get(q) : bad.has(i);
 }
 
 function newId(list) {
@@ -529,6 +594,7 @@ function addQuestion(list, type) {
   const q = {id: newId(list), type, title: ""};
   if (type === "choice") q.options = ["", ""];
   list.push(q);
+  openQ.set(q, true);
   changed(true);
   const cards = E.root.querySelectorAll(".question");
   const last = cards[cards.length - 1];
@@ -561,13 +627,48 @@ function changeType(q, type) {
   changed(true);
 }
 
-// The head line of a question: its number, the type menu, then Up, Down and Remove as small icon buttons.
-function questionHead(list, q, i, typeMenu) {
+// The short facts on a closed question's line: "4 options · answer 1 · 20 s".
+function facts(q) {
+  const out = [];
+  const time = timeMode(q.time_limit);
+  if (q.type === "choice" && Array.isArray(q.options)) {
+    out.push(t("editor.fact_options", {n: q.options.length}));
+    const found = correctIndexes(q, q.options);
+    if (q.answer !== undefined && found.length) {
+      out.push(t("editor.fact_answer", {a: found.map((k) => optionName(q.options, k).split(".")[0]).join(t("sets.count_sep"))}));
+    }
+  }
+  if (q.type === "text" && q.word_cloud === false) out.push(t("editor.fact_list"));
+  if (q.type === "page") out.push("image" in q || pageKind(q) === "picture" ? t("page.kind_picture") : t("page.kind_text"));
+  else if (q.image !== undefined) out.push(t("editor.fact_picture"));
+  if (time === "timed") out.push(t("editor.fact_seconds", {n: q.time_limit}));
+  else if (time === "quick") out.push(t("editor.fact_quick", {r: q.time_limit[0], a: q.time_limit[1]}));
+  else if (time === "open") out.push(t("editor.fact_open"));
+  return out.join(" · ");
+}
+
+function typeName(type) {
+  return QUESTION_KEYS[type] ? t("qtype." + type) : type || t("editor.no_type");
+}
+
+// The head line of a question: a button that opens and closes it (number, type, title, facts), then Up, Down and
+// Remove as small icon buttons.
+function questionHead(list, q, i, open) {
   const removeSlot = el("span", {class: "confirm-slot"});
+  const isObj = q && typeof q === "object" && !Array.isArray(q);
+  const title = isObj && typeof q.title === "string" && q.title.trim() ? q.title : null;
+  const toggleBtn = el("button", {type: "button", class: "q-toggle", "aria-expanded": open ? "true" : "false",
+    "aria-controls": `q-body-${i}`, onclick: () => { if (isObj) { openQ.set(q, !open); draw(); } }},
+    icon("chevron-right"),
+    el("span", {class: "q-num", "aria-hidden": "true"}, String(i + 1)),
+    el("span", {class: "sr-only"}, t("editor.question_n", {n: i + 1})),
+    isObj ? el("span", {class: "badge q-badge"}, typeName(q.type)) : null,
+    el("span", {class: title ? "q-title" : "q-title none"}, title ?? (isObj ? t("editor.no_title") : shown(q))),
+    isObj && !open ? el("span", {class: "q-facts"}, facts(q)) : null,
+    el("span", {class: "q-error", title: t("editor.has_errors")}, icon("alert", 14),
+       el("span", {class: "sr-only"}, t("editor.has_errors"))));
   return el("div", {class: "question-head"},
-    el("h4", {}, t("editor.question_n", {n: i + 1})),
-    typeMenu,
-    el("span", {class: "grow"}),
+    el("h4", {class: "q-h"}, toggleBtn),
     btn(t("btn.up"), {icon: "arrow-up", iconOnly: true, class: "ghost small", "data-act": "question-up",
                       disabled: i === 0, onclick: () => move(list, i, -1)}),
     btn(t("btn.down"), {icon: "arrow-down", iconOnly: true, class: "ghost small", "data-act": "question-down",
@@ -577,60 +678,75 @@ function questionHead(list, q, i, typeMenu) {
     removeSlot);
 }
 
-function questionCard(list, q, i) {
+// "Subtitle, ID and picture": a quiet part that opens and closes. Open at first when the subtitle or picture has a
+// value (or the ID is missing); then as the teacher leaves it.
+function morePart(q, label, ...body) {
+  const wanted = q.subtitle !== undefined || (q.type !== "page" && q.image !== undefined) || typeof q.id !== "string" || !q.id;
+  const box = el("details", {class: "q-more span-6", open: openMore.has(q) ? openMore.get(q) : wanted},
+    el("summary", {}, icon("chevron-right", 14), label),
+    el("div", {class: "q-more-body ed-grid six"}, body));
+  box.addEventListener("toggle", () => openMore.set(q, box.open));
+  return box;
+}
+
+function questionCard(list, q, i, open) {
   if (!q || typeof q !== "object" || Array.isArray(q)) {
-    return el("div", {class: "question", "data-q": String(i)}, questionHead(list, q, i, null),
+    return el("div", {class: "question", "data-q": String(i)}, questionHead(list, q, i, true),
       el("div", {class: "in-file"}, el("p", {class: "hint"}, t("editor.set_in_file")), el("code", {}, shown(q))));
   }
   const type = typeof q.type === "string" ? q.type : "";
+  const head = questionHead(list, q, i, open);
+  if (!open) return el("div", {class: `question closed ${type || "unknown"}`, "data-q": String(i)}, head);
   const typeChoices = [["choice", t("qtype.choice")], ["text", t("qtype.text")], ["scoreboard", t("qtype.scoreboard")],
                        ["page", t("qtype.page")]];
   if (!QUESTION_KEYS[type]) typeChoices.unshift([type, type || t("editor.no_type")]);
   const known = QUESTION_KEYS[type] || ANY_QUESTION_KEYS;
-  const typeMenu = select(typeChoices, type, (v) => changeType(q, v),
-                          {"data-key": "type", class: "q-type", "aria-label": t("q.type"), title: t("q.type")});
-  const head = questionHead(list, q, i, typeMenu);
-  if (type === "page") return pageCard(q, i, head, known);
-  const votes = type === "choice" || type === "text";
-  return el("div", {class: `question ${type || "unknown"}`, "data-q": String(i)}, head,
-    type === "scoreboard" ? el("p", {class: "hint q-type-hint"}, t("q.scoreboard_hint")) : null,
-    el("div", {class: "ed-grid two"},
-      span2(field(t("q.title"), textInput(q, "title", {required: true, max: 200, multiline: true}))),
-      field(t("q.subtitle"), textInput(q, "subtitle", {max: 200}), t("q.subtitle_hint")),
-      field(t("q.id"), textInput(q, "id", {required: true, max: 40}), t("q.id_hint"))),
-    votes ? pictureField(q, "image", t("q.image")) : null,
-    type === "choice" ? optionsPart(q) : null,
-    type === "choice" ? el("div", {class: "q-settings"},
-      el("div", {class: "ed-toggles"},
-        selectAllPart(q),
-        toggle(t("q.hide_results"), q.hide_results === true, (on) => {
-          if (on) q.hide_results = true;
-          else delete q.hide_results;
-          changed(false);
-        }, "hide_results", t("q.hide_results_hint"))),
-      answerPart(q),
-      timePart(q)) : null,
-    type === "text" ? el("div", {class: "q-settings"},
-      el("div", {class: "ed-toggles"},
-        toggle(t("q.answer_list"), q.word_cloud === false, (on) => {
-          if (on) q.word_cloud = false;
-          else delete q.word_cloud;
-          changed(false);
-        }, "word_cloud", t("q.answer_list_hint")),
-        toggle(t("q.several_answers"), q.multiple === true, (on) => {
-          if (on) q.multiple = true;
-          else delete q.multiple;
-          changed(false);
-        }, "multiple", t("q.several_answers_hint"))),
-      field(t("q.sort_answers"), textInput(q, "sort_answers", {max: 200,
-            placeholder: t("q.sort_answers_placeholder")}), t("q.sort_answers_hint")),
-      timePart(q)) : null,
-    unknownList(q, known));
+  const typeField = spans(field(t("q.type"), select(typeChoices, type, (v) => changeType(q, v), {"data-key": "type"}),
+    type === "scoreboard" ? t("q.scoreboard_hint") : type === "page" ? t("q.page_hint") : null), 2);
+  const body = type === "page" ? pageBody(q, typeField) : questionBody(q, type, typeField);
+  return el("div", {class: `question open ${type || "unknown"}`, "data-q": String(i)}, head,
+    el("div", {class: "q-body ed-grid six", id: `q-body-${i}`}, body,
+      spans(unknownList(q, known) || el("span", {hidden: true}), 6)));
 }
 
-function span2(node) {
-  node.classList.add("span-2");
-  return node;
+function idField(q) {
+  return spans(onceField(t("q.id"), textInput(q, "id", {required: true, max: 40}), t("q.id_hint")), 3);
+}
+
+function subtitleField(q) {
+  return spans(onceField(t("q.subtitle"), textInput(q, "subtitle", {max: 200}), t("q.subtitle_hint")), 3);
+}
+
+function questionBody(q, type, typeField) {
+  const votes = type === "choice" || type === "text";
+  return [
+    spans(field(t("q.title"), textInput(q, "title", {required: true, max: 200, multiline: true})), 6),
+    type === "choice" ? spans(optionsPart(q), 6) : null,
+    typeField,
+    type === "choice" ? spans(answerPart(q), 4) : null,
+    type === "text" ? spans(field(t("q.sort_answers"), textInput(q, "sort_answers", {max: 200,
+      placeholder: t("q.sort_answers_placeholder")}), t("q.sort_answers_hint")), 4) : null,
+    type === "choice" ? spans(selectAllPart(q), 3) : null,
+    type === "choice" ? spans(toggle(t("q.hide_results"), q.hide_results === true, (on) => {
+      if (on) q.hide_results = true;
+      else delete q.hide_results;
+      changed(false);
+    }, "hide_results", t("q.hide_results_hint"), true), 3) : null,
+    type === "text" ? spans(toggle(t("q.answer_list"), q.word_cloud === false, (on) => {
+      if (on) q.word_cloud = false;
+      else delete q.word_cloud;
+      changed(false);
+    }, "word_cloud", t("q.answer_list_hint"), true), 3) : null,
+    type === "text" ? spans(toggle(t("q.several_answers"), q.multiple === true, (on) => {
+      if (on) q.multiple = true;
+      else delete q.multiple;
+      changed(false);
+    }, "multiple", t("q.several_answers_hint"), true), 3) : null,
+    votes ? timePart(q) : null,
+    morePart(q, votes ? t("editor.more_q") : t("editor.more_page"),
+      subtitleField(q), idField(q),
+      votes ? spans(pictureField(q, "image", t("q.image")), 6) : null),
+  ];
 }
 
 // ---- info pages ----------------------------------------------------------------------------------------------
@@ -643,7 +759,7 @@ function pageKind(q) {
   return pageMode.get(q);
 }
 
-function pageCard(q, i, head, known) {
+function pageBody(q, typeField) {
   const kind = pageKind(q);
   const kindMenu = select([["text", t("page.kind_text")], ["picture", t("page.kind_picture")]], kind, (v) => {
     pageMode.set(q, v);
@@ -654,24 +770,22 @@ function pageCard(q, i, head, known) {
   const showText = kind === "text" || "text" in q;
   const showPicture = kind === "picture" || "image" in q;
   const showSubtitle = kind === "text" || "subtitle" in q;
-  return el("div", {class: "question page", "data-q": String(i)}, head,
-    el("p", {class: "hint q-type-hint"}, t("q.page_hint")),
-    el("div", {class: "ed-grid two"},
-      span2(field(t("q.page_title"), textInput(q, "title", {required: true, max: 200, multiline: true}))),
-      field(t("page.kind"), kindMenu),
-      field(t("q.id"), textInput(q, "id", {required: true, max: 40}), t("q.id_hint")),
-      showSubtitle ? span2(field(t("q.subtitle"), textInput(q, "subtitle", {max: 200}), t("q.subtitle_hint"))) : null,
-      kind === "picture" ? el("p", {class: "hint span-2", "data-hint": "no-subtitle"}, t("page.no_subtitle_hint")) : null),
-    showText ? field(t("page.text"), textInput(q, "text", {multiline: true, rows: 6, max: MAX_PAGE_TEXT}),
-                     t("page.text_hint")) : null,
-    showPicture ? pictureField(q, "image", t("page.picture"), (path) => {
+  return [
+    spans(field(t("q.page_title"), textInput(q, "title", {required: true, max: 200, multiline: true})), 6),
+    typeField,
+    spans(field(t("page.kind"), kindMenu), 2),
+    showText ? spans(field(t("page.text"), textInput(q, "text", {multiline: true, rows: 6, max: MAX_PAGE_TEXT}),
+                           t("page.text_hint")), 6) : null,
+    showPicture ? spans(pictureField(q, "image", t("page.picture"), (path) => {
       if (path === undefined) delete q.image;
       else {
         q.image = path;
         delete q.subtitle;  // picture pages have no subtitle
       }
-    }, {hint: t("page.picture_hint")}) : null,
-    unknownList(q, known));
+    }, {hint: t("page.picture_hint")}), 6) : null,
+    kind === "picture" ? spans(el("p", {class: "hint", "data-hint": "no-subtitle"}, t("page.no_subtitle_hint")), 6) : null,
+    morePart(q, showSubtitle ? t("editor.more_page") : t("q.id"), showSubtitle ? subtitleField(q) : null, idField(q)),
+  ];
 }
 
 // ---- options -------------------------------------------------------------------------------------------------
@@ -692,7 +806,8 @@ function optionsPart(q) {
   return el("div", {class: "options"},
     el("div", {class: "options-head"},
       el("span", {class: "field-label"}, t("q.options")),
-      el("span", {class: "hint"}, letters ? t("q.options_letters_hint") : t("q.options_hint"))),
+      letters ? el("span", {class: "hint"}, t("q.options_letters_hint"))
+        : firstTime(t("q.options_hint")) ? el("span", {class: "hint"}, t("q.options_hint")) : null),
     el("div", {class: "option-list"}, opts.map((opt, j) => optionRow(q, opts, opt, j, letters))),
     btn(t("q.add_option"), {icon: "plus", class: "ghost small add-option", "data-act": "add-option",
                             disabled: opts.length >= MAX_OPTIONS, onclick: () => { opts.push(""); changed(true); }}));
@@ -802,7 +917,7 @@ function selectAllPart(q) {
         }
       }
       changed(true);
-    }, "multiple", t("q.select_all_hint")),
+    }, "multiple", t("q.select_all_hint"), true),
     !on && answersDropped.has(q) ? el("p", {class: "message info answers-dropped", "data-note": "answers-dropped"},
                                       t("q.answers_dropped")) : null);
 }
@@ -825,12 +940,12 @@ function answerPart(q) {
   }
   const choices = [["", t("q.answer_none")], ...opts.map((o, j) => [String(j + 1), optionName(opts, j)])];
   if (current === "file") choices.push(["file", `${t("editor.set_in_file")} ${shown(q.answer)}`]);
-  return el("div", {class: "ed-grid two"}, field(t("q.answer"), select(choices, current, (v) => {
+  return onceField(t("q.answer"), select(choices, current, (v) => {
     if (v === "") delete q.answer;
     else if (v !== "file") q.answer = Number(v);
     answersDropped.delete(q);
     changed(true);
-  }, {"data-key": "answer"}), t("q.answer_hint")));
+  }, {"data-key": "answer"}), t("q.answer_hint"));
 }
 
 // Select-all: a tick box per option. One ticked is written as a number, two or more as a list, none removes
@@ -897,17 +1012,18 @@ function timePart(q) {
     else if (v === "open") q.time_limit = [0, 0];
     changed(true);
   }, {"data-key": "time_mode"});
-  const parts = [field(t("time.label"), menu)];
+  const parts = [spans(field(t("time.label"), menu), 2)];
   if (mode === "timed") {
-    parts.push(field(t("time.answer"), numberInput(q.time_limit, "time_answer", (v) => { q.time_limit = v; }),
-                     t("time.answer_hint")));
+    parts.push(spans(field(t("time.answer"), numberInput(q.time_limit, "time_answer", (v) => { q.time_limit = v; }),
+                     t("time.answer_hint")), 2));
   } else if (mode === "quick") {
     const pair = q.time_limit;
-    parts.push(field(t("time.read"), numberInput(pair[0], "time_read", (v) => { pair[0] = v; }), t("time.read_hint")),
-               field(t("time.answer"), numberInput(pair[1], "time_answer", (v) => { pair[1] = v; }),
-                     t("time.answer_hint")));
+    parts.push(spans(field(t("time.read"), numberInput(pair[0], "time_read", (v) => { pair[0] = v; }),
+                           t("time.read_hint")), 2),
+               spans(field(t("time.answer"), numberInput(pair[1], "time_answer", (v) => { pair[1] = v; }),
+                           t("time.answer_hint")), 2));
   }
-  return el("div", {class: "time"}, el("div", {class: "ed-grid time-grid"}, parts),
-            mode === "quick" ? el("p", {class: "hint"}, t("time.quick_hint")) : null,
-            mode === "open" ? el("p", {class: "hint"}, t("time.open_hint")) : null);
+  return el("div", {class: "time span-6 ed-grid six"}, parts,
+            mode === "quick" ? el("p", {class: "hint span-6"}, t("time.quick_hint")) : null,
+            mode === "open" ? el("p", {class: "hint span-6"}, t("time.open_hint")) : null);
 }

@@ -30,6 +30,7 @@ from typing import Any, Awaitable, Callable
 
 from .grouping import GroupingError, clean_label, parse_output
 from .mathtext import MathError, _split, formula, to_mathml
+from .storage import QUESTION_COPY
 from .pictures import data_url, letter
 from .questions import QuestionFileError, load_questions, parse_questions
 from .storage import now_iso
@@ -267,16 +268,23 @@ def _by_name(rows: list[dict]) -> list[dict]:
     return out
 
 
+def question_file_of(run_dir: Path, state: dict) -> Path:
+    """The run's own copy of the question file if it has one, else the file it was started from."""
+    copy = Path(run_dir) / QUESTION_COPY
+    return copy if copy.is_file() else Path(state.get("question_file") or "")
+
+
 def load_run(run_dir: str | Path) -> Run:
     d = Path(run_dir)
     state = json.loads((d / "state.json").read_text(encoding="utf-8"))
     qfile = None
+    qpath = question_file_of(d, state)
     try:
-        qfile, _ = load_questions(state.get("question_file") or "")
+        qfile, _ = load_questions(qpath)
     except QuestionFileError:
         # e.g. a picture file was moved away: still read the text, without checking the pictures
         try:
-            qfile, _ = parse_questions(Path(state.get("question_file") or "").read_text(encoding="utf-8"))
+            qfile, _ = parse_questions(qpath.read_text(encoding="utf-8"))
         except (QuestionFileError, OSError):
             pass
     except OSError:

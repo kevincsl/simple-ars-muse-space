@@ -5,13 +5,44 @@ from __future__ import annotations
 import csv
 import json
 import os
+import shutil
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 
 def now_iso() -> str:
     return datetime.now().astimezone().isoformat(timespec="milliseconds")
+
+QUESTION_COPY = "questions/questions.yaml"
+
+
+def copy_questions(question_file: Path, pictures: Iterable[Path], run_dir: Path) -> str | None:
+    """Keep a copy of the question file and its pictures in the run folder (`questions/`), so the run can be
+    reported on after the originals change or move. Pictures keep their path relative to the question file's
+    folder; pictures outside that folder are skipped. Replaces an older copy. Returns None, or a one-line
+    reason when it failed (never raises OSError)."""
+    dest = Path(run_dir) / "questions"
+    try:
+        src = Path(question_file)
+        base = src.resolve().parent
+        if dest.is_dir() and not dest.is_symlink():
+            shutil.rmtree(dest)
+        elif dest.exists() or dest.is_symlink():
+            dest.unlink()
+        dest.mkdir(parents=True)
+        shutil.copyfile(src, dest / "questions.yaml")
+        for pic in pictures:
+            try:
+                rel = Path(pic).resolve().relative_to(base)
+            except ValueError:
+                continue
+            target = dest / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(pic, target)
+    except OSError as e:
+        return f"{e.strerror or e}"
+    return None
 
 
 class RunStorage:

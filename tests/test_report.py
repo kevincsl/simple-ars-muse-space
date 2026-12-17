@@ -674,3 +674,12 @@ def test_report_keeps_responses_line_on_one_answer_questions(multi_run_dir):
     run = report.load_run(multi_run_dir)
     assert run.rounds[0].people is None
     assert "3 responses" in report.render_html(run)
+
+
+def test_report_reads_copy_when_original_is_gone(run_dir, tmp_path):
+    from simple_ars.storage import QUESTION_COPY, copy_questions
+    assert copy_questions(tmp_path / "talk.yaml", [], run_dir) is None
+    assert (run_dir / QUESTION_COPY).is_file()
+    (tmp_path / "talk.yaml").unlink()
+    page = report.render_html(report.load_run(run_dir))
+    assert "Pick one?" in page and "Say something?" in page

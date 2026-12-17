@@ -127,6 +127,17 @@ class QuestionFile:
     math: bool = False           # `math: true`: $...$ in titles, subtitles and options are LaTeX formulas
     rich: dict[str, list[Segment]] = field(default_factory=dict, compare=False)  # text -> segments, math files only
 
+    def picture_paths(self) -> list[Path]:
+        """Every picture file the file uses (question and option images, info-page images, theme logo), each
+        once, in file order. Paths are as resolved at load time."""
+        out: list[Path] = []
+        for q in self.questions:
+            pics = [q.image, *q.option_images]
+            out += [p.path for p in pics if p is not None]
+        if self.theme is not None and self.theme.logo is not None:
+            out.append(self.theme.logo)
+        return list(dict.fromkeys(out))
+
     def rich_of(self, text: str) -> list[Segment] | None:
         """Text and formulas for a question-file string; None when the file has no `math: true`."""
         if not self.math:

@@ -16,7 +16,7 @@ from simple_ars.questions import QuestionFileError, parse_questions
 from . import setpaths, trash
 
 KEEP_BACKUPS = 20
-SET_ENDINGS = (".yaml", ".yml")  # in this order: name.yaml wins over name.yml
+SET_ENDINGS = (".yaml", ".yml")  # in this order: name.yaml wins over name.yml; matched without case
 SAME_NAME = "same name as another set"
 
 
@@ -221,13 +221,13 @@ class SetStore:
             path, canon = self._open_folder(folder)
         except KeyError:
             raise KeyError(set_id) from None
-        for ext in SET_ENDINGS:
+        for ext in SET_ENDINGS:  # endings match without case (`Quiz.YAML`); the id keeps the name as on disk
             n = self._entry(path, last + ext, False)
-            if n is not None and n.endswith(ext):
+            if n is not None and n.casefold().endswith(ext):
                 return path / n, setpaths.join(canon, n[: -len(ext)]), False
-        if last.endswith(SET_ENDINGS):
+        if last.casefold().endswith(SET_ENDINGS):
             n = self._entry(path, last, False)
-            if n is not None and n.endswith(SET_ENDINGS):
+            if n is not None and n.casefold().endswith(SET_ENDINGS):
                 return path / n, setpaths.join(canon, n), True
         raise KeyError(set_id)
 
@@ -258,12 +258,12 @@ class SetStore:
                             dirs.append(e.name)
                     elif e.is_file():
                         stem, ext = os.path.splitext(e.name)
-                        if ext in SET_ENDINGS and not setpaths.unsafe_part(stem):
+                        if ext.casefold() in SET_ENDINGS and not setpaths.unsafe_part(stem):
                             files.append(e.name)
                 except OSError:
                     continue
         files.sort(key=lambda n: (os.path.splitext(n)[0].casefold(), os.path.splitext(n)[0],
-                                  SET_ENDINGS.index(os.path.splitext(n)[1])))
+                                  SET_ENDINGS.index(os.path.splitext(n)[1].casefold()), n))
         dirs.sort(key=lambda n: (n.casefold(), n))
         return files, dirs
 
@@ -398,7 +398,7 @@ class SetStore:
         folder.mkdir(parents=True, exist_ok=True)
         ts = time.strftime("%Y%m%d-%H%M%S") + f"-{time.time_ns() % 1_000_000_000:09d}"
         shutil.copy2(path, folder / f"{ts}.yaml")
-        for old in sorted(folder.glob("*.yaml"))[:-KEEP_BACKUPS]:
+        for old in sorted(p for p in folder.glob("*.yaml") if p.is_file())[:-KEEP_BACKUPS]:
             old.unlink()
 
     def save(self, set_id: str, data: dict, expected: str | None = None) -> CheckResult:

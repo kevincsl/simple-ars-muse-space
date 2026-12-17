@@ -437,3 +437,25 @@ def test_links_inside_the_sets_folder_are_skipped(store, tmp_path):
             store.yaml_path(bad)
     with pytest.raises(KeyError):
         store.listing("loop1")
+
+
+def test_set_endings_match_without_case(store):
+    (store.sets_dir / "Quiz.YAML").write_text("title: Quiz\nquestions: []\n", encoding="utf-8")
+    _mk(store, "a")
+    (store.sets_dir / "a" / "Old.Yml").write_text("title: Old\nquestions: []\n", encoding="utf-8")
+    assert store.all_sets() == ["Quiz", "a/Old"]
+    assert [s.stem for s in store.listing("").sets] == ["Quiz"]
+    assert store.yaml_path("quiz").name == "Quiz.YAML" and store.yaml_path("a/Old").name == "Old.Yml"
+    store.save("Quiz", store.get("Quiz"))
+    assert sorted(p.name for p in store.sets_dir.iterdir() if p.is_file()) == ["Quiz.YAML"]  # the ending as on disk
+
+
+def test_old_backups_skip_folders(store):
+    stem = store.create("T", "en")
+    folder = store.root / "backups" / stem
+    folder.mkdir(parents=True)
+    (folder / "00000000-odd.yaml").mkdir()  # a folder named like a backup is never unlinked
+    for i in range(22):
+        store.save(stem, store.get(stem))
+    assert (folder / "00000000-odd.yaml").is_dir()
+    assert len([p for p in folder.glob("*.yaml") if p.is_file()]) == 20

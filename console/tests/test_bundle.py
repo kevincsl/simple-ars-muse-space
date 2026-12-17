@@ -177,3 +177,24 @@ def test_write_failure_becomes_refusal(store, monkeypatch):
     with pytest.raises(ImportRefused):
         import_file(store, "a.zip", z)
     assert store.list() == []
+
+
+OLD = (b"title: T\naudience: named\nname_check: false\nquestions:\n"
+       b"  - {id: q1, type: choice, title: Q, options: [A, B, C], select: many, answer: [1, 2]}\n")
+
+
+def _assert_new_keys(store, stem, res):
+    assert res.check.ok, res.check.errors
+    text = store.yaml_path(stem).read_text()
+    assert "ai_moderation: false" in text and "multiple: true" in text
+    assert "name_check" not in text and "select" not in text
+
+
+def test_import_old_key_yaml(store):
+    res = import_file(store, "old.yaml", OLD)
+    _assert_new_keys(store, res.stem, res)
+
+
+def test_import_old_key_zip(store):
+    res = import_file(store, "x.zip", make_zip({"old.yaml": OLD}))
+    _assert_new_keys(store, res.stem, res)

@@ -132,17 +132,28 @@ def check_text(text: str, base_dir: Path) -> CheckResult:
                        pictures=lines or None)
 
 
-def _new_keys(data: dict) -> dict:
-    """Sets saved before the core renamed its keys still open: `select: many` is `multiple: true` and
-    `name_check` is `ai_moderation`. Saving then writes only the new keys."""
-    if "name_check" in data:
-        value = data.pop("name_check")
-        data.setdefault("ai_moderation", value)
-    for q in data.get("questions") or []:
-        if isinstance(q, dict) and "select" in q:
-            if q.pop("select") == "many":
-                q["multiple"] = True
-    return data
+_OLD_SELECT = re.compile(r"^(\s+)select:[ \t]*[\"']?many[\"']?([ \t]*(?:#.*)?)$", re.M)
+_OLD_SELECT_FLOW = re.compile(r"([{,][ \t]*)select:[ \t]*[\"']?many[\"']?(?=[ \t]*[,}])")
+_OLD_NAME_CHECK = re.compile(r"^name_check:", re.M)
+
+
+def migrate_text(text: str) -> str:
+    """Sets written before the core renamed its keys: `select: many` is `multiple: true` and `name_check` is
+    `ai_moderation`. Only those lines change; comments, order and line endings stay. A `select` with any other
+    value stays, so the core reports it."""
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError:
+        return text
+    if not isinstance(data, dict):
+        return text
+    if "name_check" in data and "ai_moderation" not in data:
+        text = _OLD_NAME_CHECK.sub("ai_moderation:", text)
+    questions = data.get("questions")
+    if isinstance(questions, list) and any(isinstance(q, dict) and q.get("select") == "many" for q in questions):
+        text = _OLD_SELECT.sub(lambda m: f"{m.group(1)}multiple: true{m.group(2)}", text)
+        text = _OLD_SELECT_FLOW.sub(lambda m: f"{m.group(1)}multiple: true", text)
+    return text
 
 
 def set_yaml(data: dict) -> str:
@@ -204,8 +215,22 @@ class SetStore:
         return out
 
     def get(self, stem: str) -> dict:
+        self.migrate(stem)
         data = yaml.safe_load(self.yaml_path(stem).read_text(encoding="utf-8"))
-        return _new_keys(data) if isinstance(data, dict) else {}
+        return data if isinstance(data, dict) else {}
+
+    def migrate(self, stem: str) -> None:
+        """Rewrite the old key names in the file on disk, so the core can read it too."""
+        path = self.yaml_path(stem)
+        try:
+            text = path.read_bytes().decode("utf-8")
+            new = migrate_text(text)
+            if new != text:
+                tmp = path.with_suffix(".yaml.tmp")
+                tmp.write_bytes(new.encode("utf-8"))
+                tmp.replace(path)
+        except (OSError, UnicodeDecodeError):
+            pass
 
     def _write(self, stem: str, data: dict) -> None:
         text = set_yaml(data)
@@ -294,6 +319,7 @@ class SetStore:
 
     def check(self, stem: str) -> CheckResult:
         path = self.yaml_path(stem)
+        self.migrate(stem)
         try:
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as e:

@@ -255,3 +255,32 @@ def test_old_keys_saved_as_new(store):
     saved = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert saved["ai_moderation"] is False and "name_check" not in saved
     assert saved["questions"][0]["multiple"] is True and "select" not in saved["questions"][0]
+
+
+OLD_KEYS = (
+    "# my notes\r\ntitle: T\r\naudience: named\r\nname_check: false  # keep\r\nquestions:\r\n"
+    "  - id: q1\r\n    type: choice\r\n    title: Q\r\n    options: [A, B, C]\r\n"
+    "    select: many  # all that apply\r\n    answer: [1, 2]\r\n")
+NEW_KEYS = OLD_KEYS.replace("name_check", "ai_moderation").replace("select: many", "multiple: true")
+
+
+def test_check_and_get_migrate_unsaved_old_file(store):
+    stem = store.create("Old2", "en")
+    path = store.yaml_path(stem)
+    path.write_bytes(OLD_KEYS.encode())
+    res = store.check(stem)
+    assert res.ok, res.errors
+    assert path.read_bytes().decode() == NEW_KEYS  # only the two keys changed; comments and CRLF kept
+    path.write_bytes(OLD_KEYS.encode())
+    assert store.get(stem)["questions"][0]["multiple"] is True
+    assert path.read_bytes().decode() == NEW_KEYS
+
+
+def test_select_other_than_many_stays_for_the_core(store):
+    stem = store.create("Odd", "en")
+    path = store.yaml_path(stem)
+    path.write_text("title: T\nquestions:\n  - {id: q1, type: choice, title: Q, options: [A, B], select: one}\n",
+                    encoding="utf-8")
+    res = store.check(stem)
+    assert not res.ok and "select" in res.errors[0]
+    assert "select: one" in path.read_text()

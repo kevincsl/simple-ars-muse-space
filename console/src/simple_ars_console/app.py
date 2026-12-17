@@ -19,6 +19,7 @@ import subprocess
 import shutil
 import sys
 import threading
+import time
 import traceback
 from urllib.parse import urlparse
 from collections.abc import Callable
@@ -377,6 +378,10 @@ class Guard:
         await self.app(scope, replay, guarded_send)
 
 
+SETS_CACHE_SECONDS = 10.0  # how long /api/state may show the list of sets without reading the folder tree again
+# POST routes that may change sets or folders: the list is read again after each (Console.forget_sets)
+CHANGES_SETS = ("/api/sets/", "/api/folders/", "/api/items/", "/api/import", "/api/samples/add", "/api/ai/accept",
+                "/api/sets_dir/set", "/api/sets_dir/default")
 SETS_BUSY = "The question sets are busy (a folder change, or an AI proposal waiting). Try again in a moment."
 LAYOUT_MARKER = "sets-layout"  # in the data folder: the sets were moved into the folder layout
 
@@ -405,6 +410,8 @@ class Console:
         self.settings = Settings.load(self.data)
         self.store.sets_dir = self.sets_dir()
         self.moving_sets = False  # the question sets folder is being changed
+        self._sets_cache: tuple[float, list[str]] | None = None  # (when read, every set id) for state()
+        self._sets_generation = 0  # forget_sets() counts up: a walk that started before is not kept
         self.sets_notice: list[str] = self._move_old_sets()  # shown once by state()
         self.own_proposals = proposals is None
         self.proposals = aiq.Proposals(self.store, None) if proposals is None else proposals
@@ -654,6 +661,7 @@ class Console:
         finally:
             with self.lock:
                 self.moving_sets = False
+            self.forget_sets()
         log(self.data, f"sets: question sets folder changed ({mode}): moved {moved}, left {len(left)}")
         for line in left:
             log(self.data, "sets: " + line)
@@ -677,9 +685,30 @@ class Console:
 
     # -- state -------------------------------------------------------------------------------------------------
 
+    def forget_sets(self) -> None:
+        """The list of sets is read again at the next state(): after anything that changes sets or folders."""
+        with self.lock:
+            self._sets_generation += 1
+            self._sets_cache = None
+
+    def set_ids(self) -> list[str]:
+        """Every set id for state(), read from the folder tree at most every SETS_CACHE_SECONDS (a synced folder
+        can be slow to list), and not at all while a class runs once it was read."""
+        now = time.monotonic()
+        with self.lock:
+            cached, generation = self._sets_cache, self._sets_generation
+        if cached is not None and (now - cached[0] < SETS_CACHE_SECONDS
+                                   or self.classrun.status()["state"] in BUSY):
+            return cached[1]
+        ids = self.store.all_sets()  # no file is read
+        with self.lock:
+            if generation == self._sets_generation:
+                self._sets_cache = (now, ids)
+        return ids
+
     def state(self) -> dict:
         sets = [{"stem": sid, "name": setpaths.split_id(sid)[1], "folder": setpaths.split_id(sid)[0],
-                 "locked": self.store.locked(sid)} for sid in self.store.all_sets()]  # no file is read
+                 "locked": self.store.locked(sid)} for sid in self.set_ids()]
         proposal = {k: _plain(v) for k, v in self.proposals.status().items()}
         env = read_env(self.data)
         ai_env = {field: env.get(key, "") for field, key in ENV_FIELDS.items() if field != "api_key"}
@@ -1290,6 +1319,14 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
                         media_type="text/html; charset=utf-8")
 
     api.mount("/", StaticFiles(directory=STATIC, html=True), name="static")
+    @api.middleware("http")
+    async def _forget_sets_after_changes(request: Request, call_next):
+        try:
+            return await call_next(request)
+        finally:
+            if request.method == "POST" and request.url.path.startswith(CHANGES_SETS):
+                con.forget_sets()
+
     api.add_middleware(Guard, port=port)
     return api
 

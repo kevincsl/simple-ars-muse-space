@@ -1394,3 +1394,26 @@ def test_links_in_the_sets_folder_do_not_break_state(client, data, tmp_path):
     assert r.status_code == 200 and [s["stem"] for s in r.json()["sets"]] == ["Real"]
     assert client.get("/api/folders").json() == {"folders": [""]}
     assert [f["name"] for f in client.get("/api/folder").json()["folders"]] == []
+
+
+def test_state_reads_the_sets_tree_once_in_a_while(client, data, monkeypatch):
+    con = client.app.state.console
+    walks = []
+    real = SetStore.all_sets
+    monkeypatch.setattr(SetStore, "all_sets", lambda self: (walks.append(1), real(self))[1])
+    con.forget_sets()
+    client.get("/api/state"); client.get("/api/state")
+    assert len(walks) == 1
+    stem = post(client, "/api/sets/create", {"title": "New", "language": "en"}).json()["stem"]
+    assert [s["stem"] for s in client.get("/api/state").json()["sets"]] == [stem] and len(walks) == 2
+    post(client, "/api/folders/create", {"name": "f"})
+    post(client, "/api/items/move", {"items": ["set:" + stem], "dest": "f"})
+    assert [s["stem"] for s in client.get("/api/state").json()["sets"]] == ["f/New"]
+    monkeypatch.setattr(app_module, "SETS_CACHE_SECONDS", 0.0)
+    n = len(walks)
+    client.get("/api/state")
+    assert len(walks) == n + 1  # old: read again
+    real_status = con.classrun.status
+    monkeypatch.setattr(con.classrun, "status", lambda: {**real_status(), "state": "running"})
+    client.get("/api/state"); client.get("/api/state")
+    assert len(walks) == n + 1  # in class: the list is not read again

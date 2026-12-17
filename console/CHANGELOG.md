@@ -2,6 +2,49 @@
 
 ## Unreleased
 
+## 1.4.1 (2026-12-18)
+
+### New
+- On Windows, the question sets folder can now be a long path. Saving a set deep in folders works. If a path is too long for Windows, the console tells you.
+- If you have no question sets, the console always offers the sample sets. Choose Add the samples to get them.
+
+### Changed
+- The Class tab's set menu now shows each set's title, with its folder, instead of its file name.
+- The Save to exports folder and Open exports folder buttons are gone from Question sets. Use Export to download a set. Your sets are real files in the question sets folder.
+- Save logs for support now puts its zip file in the logs folder inside the data folder. It used to go in the exports folder.
+- After you delete a set with pictures, the page tells you the pictures are in the trash too. Put them back along with the set.
+- When you move the question sets folder off a drive with no Recycle Bin, such as a USB stick, each original is deleted once its copy is checked.
+- The console now needs core 1.9.0 or newer.
+
+### Fixed
+- On Windows, Open folder now opens a question sets folder with a comma in its name. It used to open Documents.
+- On Windows, deleting on a drive with no Recycle Bin (a USB stick, or a network or virtual drive) now deletes nothing and tells you why. It used to delete for good.
+- The message about a set or class that can't be deleted for lack of a Recycle Bin now appears in the page's language.
+- When a set can't be moved to the trash, the message no longer calls it a class.
+- If you start the console again right after pressing Ctrl-C, it now starts at once. It no longer says the port is in use for 30 seconds.
+
+<details>
+<summary>All commits (16)</summary>
+
+- Console tests pass on Windows: a full path for the sets folder setting, a moment for a killed run's lock, no folder name ending in a space (f548258)
+- Console on Windows: Open folder opens a question sets folder with a comma in its name, not Documents (93af4a2)
+- Console on Windows: deleting on a drive without a Recycle Bin (USB stick, network or virtual drive) deletes nothing and says why, instead of deleting for good (c7f1214)
+- Console: a set or class that can't be deleted because the drive has no Recycle Bin says so in the page's language (af64aaf)
+- Console: the Class tab's set menu shows each set's title (with its folder) instead of its file name (c5fd25d)
+- Console on Windows: saving a set deep in folders works (its backup path may pass 260 characters), and a path too long for Windows says so (20f3805)
+- Console needs core 1.9.0 or newer (it writes multiple and ai_moderation and reads run summaries) (78c7d13)
+- Console: when a set can't be moved to the trash, the message no longer calls it a class (aa5253d)
+- Console: moving the question sets folder off a drive with no Recycle Bin (a USB stick) deletes each original once its copy is checked (063bb8d)
+- Console: after deleting a set with pictures, the page says its pictures are in the trash too, to put back with the set (0be5064)
+- Console decision C16 and docs/todo.md: titles in the Class menu, pictures in the trash, moving off a USB stick (d246f22)
+- Console: the Save to exports folder and Open exports folder buttons are gone from Question sets (Export downloads the set; sets are real files in the question sets folder) (fc9b281)
+- Console: Save logs for support puts its zip in the data folder's logs folder (was exports) (b8e6809)
+- Console: starting again right after Ctrl-C works at once; it no longer says the port is in use for 30 seconds while the last connections close (30f319b)
+- Console: the sample sets are offered whenever there are no question sets (Add the samples or Don't ask again; no Not now) (07a2af8)
+- Console: the offer of the sample sets is always there when there are no question sets (no Don't ask again) (6b9be29)
+
+</details>
+
 ## 1.4.0 (2026-12-17)
 
 Comes with simple-ars core 1.9.0 (the previous console release had 1.8.3).

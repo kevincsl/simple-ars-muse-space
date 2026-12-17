@@ -140,7 +140,7 @@ def open_path(path: Path) -> None:
                          stderr=subprocess.DEVNULL)
 
 
-def _show_folder(argv: list[str]) -> None:
+def _show_folder(argv: list[str] | str) -> None:
     subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 

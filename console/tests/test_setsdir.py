@@ -1,7 +1,7 @@
 """The question sets folder: choosing it, moving the sets there, and a chosen folder that went away."""
 import sys
 import time
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import pytest
 from fastapi.testclient import TestClient
@@ -276,7 +276,8 @@ def test_open_uses_the_system_file_manager(data):
 def test_folder_command():
     p = Path("/a/b c")
     assert setsdir.folder_command(p, "darwin") == ["open", str(p)]
-    assert setsdir.folder_command(p, "win32") == ["explorer", str(p)]
+    win = PureWindowsPath(r"C:\Users\me\Sets,2026")  # unquoted, Explorer would open Documents
+    assert setsdir.folder_command(win, "win32") == r'explorer "C:\Users\me\Sets,2026"'
     assert setsdir.folder_command(p, "linux") == ["xdg-open", str(p)]
 
 

@@ -111,6 +111,10 @@ Your sets, results and settings are kept in your user folder, not in the console
 - Windows: `%APPDATA%\simple-ars-console`
 - macOS: `~/Library/Application Support/simple-ars-console`
 
+Each question set is a `.yaml` file in the question sets folder, at first the `sets` folder in the data folder. To keep your sets in Dropbox, Google Drive or iCloud, open **Settings** → **Question sets folder**, press **Choose folder…**, pick a folder, then press **Move my sets there** or **Use this folder as it is**. **Open folder** shows the folder on your computer; **Use the default folder** goes back to the console's own folder.
+
+**Folders.** The line at the top of **Question sets** shows the open folder (**All sets** is the top). Click a folder to open it, and a part of that line to go back up. **New folder** makes a folder in the open folder, and **New set**, **Import a set** and **Write with AI** put new sets there. Folder rows have **Rename** and **Delete**, set rows have **Rename file**. Tick sets and folders, then press **Move to…** or **Delete**; deleted items go to the Trash (the Recycle Bin on Windows). A set moves with its pictures. The folders are real folders in the question sets folder: a `.yaml` question file you put there yourself shows up in the list.
+
 Past classes are listed in the **Results** tab, newest first. Each row has **Open report**, **Open folder** and **Make report** (**Make report again** when a report exists). If a class shows **Did not stop**, for example because the computer shut down during class, press **Make report**: the console finishes the class and makes its report. **Delete** moves a class to the Trash (the Recycle Bin on Windows); to get it back, put it back from there.
 
 ## 7. Updating
@@ -127,7 +131,7 @@ Your sets and results stay where they are. The first start of a new version take
 
 To remove everything the console put on your computer:
 
-1. To keep your sets or results, copy them first: open **Settings** → **Other** → **Open data folder**, and copy the `sets` and `runs` folders somewhere else.
+1. To keep your sets or results, copy them first: open **Settings** → **Other** → **Open data folder**, and copy the `sets` and `runs` folders somewhere else. If you chose another question sets folder in **Settings**, your sets are there instead.
 2. Quit the console (close its window).
 3. Delete the `simple-ars-console` folder you unzipped, and the downloaded zip.
 4. Delete the data folder (your sets, results and settings): `%APPDATA%\simple-ars-console` on Windows, `~/Library/Application Support/simple-ars-console` on macOS.

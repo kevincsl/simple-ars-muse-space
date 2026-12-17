@@ -188,6 +188,11 @@ Muse; never edit those files here.
       `C:`, **Move my sets there**. Every set and picture is in the new folder and opens, and the originals are
       gone from the stick (deleted, since the stick has no Recycle Bin). (Console after 2026-12-17.)
 
+- [ ] Start the console, open its page, press Ctrl-C, and start it again at once (30f319b): it should start
+      without "Port 8300 is already used by another program". On Windows the port check binds without
+      `SO_REUSEADDR` (there it would let two programs share a port), as the server does; check that a port whose
+      connections are closing does not block it.
+
 ### Windows: test of --ai codex
 
 - [x] Install Codex with npm (`codex.cmd`), run `codex login`, then start with `--ai codex`: check the

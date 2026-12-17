@@ -308,3 +308,23 @@ def test_kill_on_windows_falls_back_when_taskkill_fails(monkeypatch):
         raise FileNotFoundError("taskkill")
     assert _win_kill(monkeypatch, boom) is True
     assert _win_kill(monkeypatch, lambda *a, **k: _Done(0)) is False
+
+
+@skip_shebang
+def test_schema_file_is_the_strict_form(fake, monkeypatch):
+    # Codex sends the schema in strict mode: every object closed, every key required (found in the live check).
+    from simple_ars.grouping import SCHEMA
+    exe, _ = fake
+    seen = {}
+    real = codex.codex_args
+
+    def spy(exe_, schema_path, model, effort):
+        seen["schema"] = json.loads(Path(schema_path).read_text(encoding="utf-8"))
+        return real(exe_, schema_path, model, effort)
+
+    monkeypatch.setattr(codex, "codex_args", spy)
+    asyncio.run(CodexRunner(exe=exe)("x", SCHEMA))
+    top = seen["schema"]
+    assert top["additionalProperties"] is False and top["required"] == ["terms", "themes", "hidden"]
+    term = top["properties"]["terms"]["items"]
+    assert term["additionalProperties"] is False and "maxItems" not in term["properties"]["labels"]

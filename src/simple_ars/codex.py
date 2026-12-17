@@ -18,6 +18,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from .apirunners import strict_schema
 from .grouping import SCHEMA, TIMEOUT, GroupingError, reap
 
 GROUP_EFFORT = "low"
@@ -170,7 +171,7 @@ class CodexRunner:
             schema_path = None
             if schema is not None:
                 schema_path = str(Path(tmp) / "schema.json")
-                Path(schema_path).write_text(json.dumps(schema), encoding="utf-8")
+                Path(schema_path).write_text(json.dumps(strict_schema(schema)), encoding="utf-8")  # Codex sends it in strict mode
             args = codex_args(self.exe, schema_path, self.model, effort)
             self.last = {"command": list(args)}
             self.proc = await asyncio.create_subprocess_exec(

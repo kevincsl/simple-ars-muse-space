@@ -23,6 +23,7 @@ import uvicorn
 from .app import create_app, remote_link_lines, remote_presenter_url, title_join_url
 from .antigravity import DEFAULT_MODEL as AGY_DEFAULT_MODEL, SORT_MODEL as AGY_SORT_MODEL
 from .antigravity import AgyRunner, tools_locked
+from .codex import CodexRunner
 from .apirunners import ENV_MODEL, ApiSettings, load_env_file, make_api_runner
 from .grouping import ClaudeRunner, Grouper, check_available, console
 from .pictures import PagePictures, PictureStore
@@ -114,14 +115,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         "a new session if there is none")
     r.add_argument("--new-session", action="store_true",
                    help="always start a new session; never offer to resume an earlier run (for scripts)")
-    p.add_argument("--ai", choices=("claude", "antigravity", "openai", "anthropic", "none"), default="claude",
+    p.add_argument("--ai", choices=("claude", "antigravity", "codex", "openai", "anthropic", "none"), default="claude",
                    help="AI that groups text answers: claude (Claude Code CLI, default), antigravity (Google's agy "
-                        "CLI), openai (any OpenAI-compatible API: OpenAI, Gemini, OpenRouter, Ollama, vLLM...) or "
+                        "CLI), codex (OpenAI's Codex CLI with a ChatGPT login; experimental), openai (any OpenAI-compatible API: OpenAI, Gemini, OpenRouter, Ollama, vLLM...) or "
                         "anthropic (Anthropic API), or none (no AI at all: raw word clouds, names as typed, no sorting). The two APIs read SIMPLE_ARS_AI_BASE_URL, SIMPLE_ARS_AI_API_KEY "
                         "and SIMPLE_ARS_AI_MODEL from the environment")
     p.add_argument("--ai-model", help=f"model for grouping and sorting with --ai antigravity (default {AGY_DEFAULT_MODEL}, "
                                       f"and {AGY_SORT_MODEL} to sort answers; list: agy models), openai or anthropic "
-                                      f"(instead of {ENV_MODEL})")
+                                      f"(instead of {ENV_MODEL}); with --ai codex: the account's default model if not given")
     p.add_argument("--check", action="store_true", help="check the question file and exit; starts nothing")
     p.add_argument("--no-update-check", action="store_true",
                    help="don't check GitHub for a newer simple-ars at start (also: SIMPLE_ARS_NO_UPDATE_CHECK=1)")
@@ -431,6 +432,7 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
         app.state.runner = None
     else:
         runner = (AgyRunner(model=args.ai_model) if args.ai == "antigravity"
+                  else CodexRunner(model=args.ai_model) if args.ai == "codex"
                   else make_api_runner(args.ai, args.ai_model) if args.ai in ("openai", "anthropic")
                   else ClaudeRunner())
         grouper = Grouper(engine, app.state.lock, runner)
@@ -451,8 +453,8 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
     async def ai_check() -> None:
         ok, why = await check_available(runner)
         log_check("startup_check", ok, why)
-        if ok and isinstance(runner, AgyRunner):
-            # agy can't switch its tools off; make sure the deny rules really block them (antigravity.py).
+        if ok and isinstance(runner, (AgyRunner, CodexRunner)):
+            # agy and codex can't switch their tools off; make sure the lock really blocks them (antigravity.py).
             ok, why = await tools_locked(runner)
             log_check("tool_lock_test", ok, why)
             if not ok:
@@ -460,7 +462,9 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
                 engine.sink.event("ai_check", ok=False, detail=f"tool lock test: {why}")
                 engine.bump()
                 unavailable(f"safety test failed: {why}",
-                            "this agy version doesn't honour the deny rules; use --ai claude, or update agy.")
+                            "this Codex version has a tool simple-ars can't switch off; use another --ai, or tell the "
+                            "simple-ars maintainers" if isinstance(runner, CodexRunner)
+                            else "this agy version doesn't honour the deny rules; use --ai claude, or update agy.")
                 return
         engine.ai_available = ok
         engine.sink.event("ai_check", ok=ok, detail=why)
@@ -470,6 +474,7 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
         else:
             mode = "" if getattr(runner, "isolated", True) else " (using your Claude settings files for login)"
             model = (f", model {runner.model}, tools locked" if isinstance(runner, AgyRunner)
+                     else f", model {runner.model or 'account default'}, tools locked" if isinstance(runner, CodexRunner)
                      else f", sorting with {runner.sort_model}" if args.ai in ("openai", "anthropic")
                      and runner.sort_model != runner.model else "")
             console(f"grouping ready ({runner.label} answered{model}){mode}")

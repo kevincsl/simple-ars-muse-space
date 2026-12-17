@@ -148,7 +148,9 @@ def test_move_to_another_disk_copies_checks_and_trashes(data, tmp_path, monkeypa
     r = post(c, "/api/sets_dir/set", {"path": str(target), "mode": "move"})
     assert r.json() == {"ok": True, "moved": 4, "left": []}
     _moved_ok(target, data / "sets")
-    assert sorted(p.name for p in fake_trash) == ["figures", "logos", "week-1.yaml", "生物"]
+    # a subfolder is made anew on the other disk: only its sets go, each checked and then trashed
+    assert sorted(p.name for p in fake_trash) == ["figures", "logos", "week-1.yaml", "期中.yaml"]
+    assert not (data / "sets" / "生物").exists()
 
 
 def test_move_copy_that_differs_is_removed_and_original_kept(data, tmp_path, monkeypatch, fake_trash):
@@ -431,3 +433,31 @@ def test_problem_normalizes_unicode(tmp_path):
     if not nfd.is_dir():
         pytest.skip("this disk keeps NFC and NFD names apart")
     assert setsdir.problem(nfc, nfd, platform="linux") == "This is already the question sets folder."
+
+
+@pytest.mark.parametrize("same", [True, False])
+def test_only_sets_and_their_pictures_move(tmp_path, monkeypatch, fake_trash, same):
+    """A PDF or other file next to the sets stays in the old folder and is reported, once per folder; links stay
+    too. Inside a subfolder that is merged (or copied to another disk) the same rule applies."""
+    import os
+    monkeypatch.setattr(setsdir, "same_volume", lambda a, b: same)
+    old, new = tmp_path / "old", tmp_path / "new"
+    two_sets(old)
+    new.mkdir()
+    (old / "Quiz.YML").write_text("title: Q\nquestions: []\n", encoding="utf-8")
+    (old / "syllabus.pdf").write_bytes(b"%PDF")
+    (old / "notes.txt").write_text("x", encoding="utf-8")
+    (old / "生物" / "slides.pdf").write_bytes(b"%PDF")
+    os.symlink(tmp_path, old / "away", target_is_directory=True)
+    if same:  # a subfolder in both is merged item by item
+        (new / "生物").mkdir()
+    moved, left = setsdir.move_all(old, new)
+    assert (new / "week-1.yaml").is_file() and (new / "Quiz.YML").is_file() and (new / "生物" / "期中.yaml").is_file()
+    assert (new / "figures" / "week-1" / "q1.png").is_file() and (new / "logos" / "school.png").is_file()
+    assert (old / "syllabus.pdf").is_file() and (old / "notes.txt").is_file() and (old / "生物" / "slides.pdf").is_file()
+    assert not (new / "syllabus.pdf").exists() and not (new / "生物" / "slides.pdf").exists()
+    assert not os.path.lexists(new / "away") and os.path.islink(old / "away")
+    assert moved == 5
+    assert left == ['Other files were left in "生物" in the old folder.',
+                    'Other files were left in the old folder.']
+    assert all(p.suffix != ".pdf" for p in fake_trash)

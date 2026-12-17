@@ -128,15 +128,6 @@ def test_version_compare():
     assert not app_module.version_at_least("unknown", "1.6.0")
 
 
-def test_tokens_css_is_root_block_only(client):
-    r = client.get("/core/tokens.css")
-    assert r.status_code == 200 and r.headers["content-type"].startswith("text/css")
-    text = r.text.strip()
-    assert text.startswith(":root {") and text.endswith("}")
-    assert text.count("{") == 1 and text.count("}") == 1
-    assert "--surface-slide" in text
-
-
 def test_index_served(client):
     r = client.get("/")
     assert r.status_code == 200 and "<html" in r.text.lower()

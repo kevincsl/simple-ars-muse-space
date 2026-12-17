@@ -278,10 +278,13 @@ off. A teacher with at least one set is never asked.
 
 ### 6.6 Look
 
-Same design tokens as the core presenter (light theme, Course Deck variables), never a copy: the console
-serves the core's design tokens, read from the installed `simple_ars` package, at `/core/tokens.css`, and its own
-`console.css` uses those variables for its layout. If the core restyles, the console follows. Plain admin
-page; no icons or emoji.
+The console has its own design tokens (`static/css/tokens.css`: five type sizes, a 4 px spacing grid, neutral
+grays with one blue accent and success, warning and danger colors, radii, shadows, motion) and its own
+components (`static/css/components.css`, `static/js/ui.js`): a left sidebar with the areas, page headers,
+buttons, fields, panels, settings sections, lists with a ⋯ menu per row, badges, notices, inline confirms and a
+toast. It uses a small set of line icons drawn for the console (`static/js/icons.js`, built with
+`createElementNS`); no emoji and no icon library. The core's presenter keeps its own Course Deck look. Details,
+the audit that led here and the review scores are in `docs/redesign/` (decision C17).
 
 ### 6.7 Data folder
 

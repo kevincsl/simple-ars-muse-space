@@ -28,7 +28,6 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, Literal
 
-import simple_ars
 import yaml
 from simple_ars.questions import LANGUAGES as QUESTION_LANGUAGES
 from simple_ars.apirunners import (
@@ -123,13 +122,6 @@ def _versions() -> dict:
     core = core_version()
     return {"version": __version__, "core_version": core, "core_ok": version_at_least(core, MIN_CORE_VERSION),
             "min_core_version": MIN_CORE_VERSION}
-
-
-def tokens_css() -> str:
-    """The first `:root { ... }` block of the core's app.css: the shared design tokens."""
-    text = (Path(simple_ars.__file__).parent / "static" / "app.css").read_text(encoding="utf-8")
-    m = re.search(r":root\s*\{[^{}]*\}", text)
-    return (m.group(0) if m else ":root {}") + "\n"
 
 
 # ---- opening files with the system ------------------------------------------------------------------------------
@@ -760,7 +752,6 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
     if samples_dir is _DEFAULT:
         samples_dir = samples.default_dir()
     con = Console(data, detect, classrun, proposals, update_notice, samples_dir)
-    tokens = tokens_css()
     if isinstance(con.proposals, aiq.Proposals) and con.proposals.log is None:
         con.proposals.log = lambda msg: log(data, msg)
     api = FastAPI(title="simple-ars-console", docs_url=None, redoc_url=None, openapi_url=None)
@@ -808,10 +799,6 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
     @api.get("/api/state")
     def state():
         return con.state()
-
-    @api.get("/core/tokens.css")
-    def core_tokens():
-        return Response(tokens, media_type="text/css")
 
     # -- settings ----------------------------------------------------------------------------------------------
 

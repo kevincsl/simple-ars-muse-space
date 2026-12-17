@@ -102,5 +102,38 @@ def test_missing_folder_and_bad_names(tmp_path):
     runs = tmp_path / "runs"
     make_run(runs, "20261211-090000")
     assert find_run(runs, "20261211-090000")["status"] == "no_report"
-    for name in ("../x", "", "20261211-090000/..", "..", "nope"):
+    for name in ("../x", "", "20261211-090000/..", "..", "nope", "20261211-090000\n"):
         assert find_run(runs, name) is None
+
+
+OLD_CORE = """
+import sys, types
+from pathlib import Path
+old = types.ModuleType("simple_ars.report")  # a core from before run_summary
+sys.modules["simple_ars.report"] = old
+import simple_ars
+simple_ars.report = old
+from fastapi.testclient import TestClient
+import simple_ars_console.__main__  # what the console imports at start
+from simple_ars_console import app as app_module
+from simple_ars_console.paths import data_dir
+data = data_dir(sys.argv[1])
+(data / "runs" / "20261201-090000").mkdir(parents=True)
+(data / "runs" / "20261201-090000" / "state.json").write_text("{}")
+async def no_ai(env, api=None):
+    from simple_ars_console.aidetect import AiStatus
+    return AiStatus()
+c = TestClient(app_module.create_app(data, detect=no_ai), base_url="http://127.0.0.1:8300")
+assert c.get("/api/healthz").status_code == 200
+assert c.get("/api/runs").json()["runs"] == []
+r = c.post("/api/runs/report", json={"name": "20261201-090000"}, headers={"X-Console": "1"})
+assert r.status_code == 404 and r.json()["error"] == "no_run", r.text
+print("ok")
+"""
+
+
+def test_console_starts_with_a_core_without_run_summary(tmp_path):
+    p = subprocess.run([sys.executable, "-c", OLD_CORE, str(tmp_path / "data")], capture_output=True, text=True,
+                       timeout=60)
+    assert p.returncode == 0, p.stderr
+    assert p.stdout.strip().endswith("ok")

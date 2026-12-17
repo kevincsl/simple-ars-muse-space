@@ -503,8 +503,10 @@ class Console:
                 raise ApiError(409, "report_busy", "the report is already being made")
             self.run_report = {"busy": name, "last": self.run_report["last"]}
             dirs = aidetect.extra_path(self.ai_status) if self.ai_status else []
-            wanted = self.settings.ai
-        ai = self.picked() or wanted  # still looking for an AI: the one chosen in Settings, if any
+            checking = self.ai_state != "done" or self.ai_status is None
+            # as after Stop: the AI picked now ("none" when nothing works); while still looking, the one chosen in
+            # Settings (None, automatic: no flag, the core's own default)
+            ai = self.settings.ai if checking else aidetect.pick(self.ai_status, self.settings.ai)
 
         def work():
             try:

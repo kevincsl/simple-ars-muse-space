@@ -99,3 +99,28 @@ def test_keep_question_copy_ok_and_warning(tmp_path, capsys):
     assert keep_question_copy(q, qfile, run) == QUESTION_COPY
     assert keep_question_copy(tmp_path / "missing.yaml", qfile, run) is None
     assert "warning: could not copy the question file into the run folder:" in capsys.readouterr().err
+
+
+def test_failed_copy_keeps_the_previous_copy(tmp_path):
+    q = make_talk(tmp_path)
+    qfile, _ = load_questions(q)
+    run = tmp_path / "run"
+    assert copy_questions(q, qfile.picture_paths(), run) is None
+    before = (run / QUESTION_COPY).read_bytes()
+    assert copy_questions(tmp_path / "missing.yaml", [], run)
+    assert (run / QUESTION_COPY).read_bytes() == before
+    assert (run / "questions" / "opt.png").is_file()
+    assert not (run / "questions.tmp").exists()
+
+
+def test_source_inside_the_runs_own_copy(tmp_path):
+    q = make_talk(tmp_path)
+    qfile, _ = load_questions(q)
+    run = tmp_path / "run"
+    assert copy_questions(q, qfile.picture_paths(), run) is None
+    own = run / QUESTION_COPY
+    qfile2, _ = load_questions(own)
+    assert copy_questions(own, qfile2.picture_paths(), run) is None
+    assert own.read_bytes() == q.read_bytes()
+    assert (run / "questions" / "figures" / "a b" / "圖.png").is_file()
+    assert not (run / "questions.tmp").exists()

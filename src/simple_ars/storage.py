@@ -23,23 +23,33 @@ def copy_questions(question_file: Path, pictures: Iterable[Path], run_dir: Path)
     folder; pictures outside that folder are skipped. Replaces an older copy. Returns None, or a one-line
     reason when it failed (never raises OSError)."""
     dest = Path(run_dir) / "questions"
+    tmp = Path(run_dir) / "questions.tmp"
     try:
         src = Path(question_file)
         base = src.resolve().parent
-        if dest.is_dir() and not dest.is_symlink():
-            shutil.rmtree(dest)
-        elif dest.exists() or dest.is_symlink():
-            dest.unlink()
-        dest.mkdir(parents=True)
-        shutil.copyfile(src, dest / "questions.yaml")
-        for pic in pictures:
-            try:
-                rel = Path(pic).resolve().relative_to(base)
-            except ValueError:
-                continue
-            target = dest / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(pic, target)
+        if tmp.is_dir() and not tmp.is_symlink():
+            shutil.rmtree(tmp)
+        elif tmp.exists() or tmp.is_symlink():
+            tmp.unlink()
+        tmp.mkdir(parents=True)  # built beside the old copy: a failure leaves the old copy alone
+        try:
+            shutil.copyfile(src, tmp / "questions.yaml")
+            for pic in pictures:
+                try:
+                    rel = Path(pic).resolve().relative_to(base)
+                except ValueError:
+                    continue
+                target = tmp / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(pic, target)
+            if dest.is_dir() and not dest.is_symlink():
+                shutil.rmtree(dest)
+            elif dest.exists() or dest.is_symlink():
+                dest.unlink()
+            tmp.rename(dest)
+        except BaseException:
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise
     except OSError as e:
         return f"{e.strerror or e}"
     return None

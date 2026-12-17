@@ -75,7 +75,7 @@ Muse; never edit those files here.
       flashes. If it fails, the page shows the dialog's error message.
 - [ ] Console: **Delete** on a question set (Question sets tab) and on a class (Results tab) moves its folder to the Recycle Bin. Restore puts it back
       and it shows again in its tab. Delete on a class is refused while that class is running.
-- [ ] Console question sets folder (branch `set-folders`, 2026-12-17): in Settings → **Question sets folder**,
+- [ ] Console question sets folder (console with question set folders, 2026-12-17): in Settings → **Question sets folder**,
       press **Choose folder…**. The folder dialog (`windialog.py`, `SHBrowseForFolderW`) opens in front of
       Edge and Chrome within a few seconds, starts in the current question sets folder, and returns a folder
       with a Chinese name and spaces (for example `D:\教學 資料\題組`): the page shows that path exactly.
@@ -94,6 +94,16 @@ Muse; never edit those files here.
 - [ ] Choose a question sets folder, quit the console, then rename or remove that folder in File Explorer.
       Start the console: the Question sets tab says the folder is not there and offers **Choose folder…**;
       the folder dialog still opens (in a folder that exists) and choosing a folder works.
+- [ ] Choose **Documents** as the question sets folder. Its hidden `My Music`, `My Pictures` and `My Videos`
+      junctions must not break the Question sets tab: the tab lists the sets and folders, and the junctions are
+      not shown as folders.
+- [ ] In folders with Chinese names on an NTFS drive (for example `D:\教學\生物`), move, rename and delete a set
+      that has pictures: the pictures follow (or go to the Recycle Bin with the set), and the set still passes
+      the check.
+- [ ] A deep OneDrive path longer than 260 characters (folders inside folders): the sets there are listed,
+      open, save, move and delete without errors.
+- [ ] **Open folder** on a question sets folder whose path has a comma (for example `C:\Users\me\Sets, 2026`)
+      opens that folder in File Explorer, not another one.
 
 ### Windows: test of --ai codex
 

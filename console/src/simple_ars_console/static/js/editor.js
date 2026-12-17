@@ -2,7 +2,7 @@
 // and kept as they are. Every change is checked by the console (the engine's own rules) after a short pause.
 import {S, t, el, clear, put, api, post, errorText, message, note, failed, fileToBase64, checkBox, confirmInline, select,
         field, itemCounts, countText, rememberTitle} from "./core.js";
-import {openChange} from "./sets.js";
+import {openChange, openEditor} from "./sets.js";
 import {usable, correctIndexes, isSelectAll} from "./proposal.js";
 
 const TOP_KEYS = ["title", "subtitle", "code", "language", "audience", "ai_moderation", "math", "theme", "questions"];
@@ -47,20 +47,36 @@ export function hasUnsaved() {
   return E.stem !== null && E.dirty;
 }
 
+// Open a set in the editor. Returns null, or the error answer when it could not be opened.
 export async function open(stem) {
   const r = await api("GET", `/api/sets/get?stem=${encodeURIComponent(stem)}`);
   if (!r.ok) {
     E.stem = null;
-    return;
+    return r.data || {};
   }
   Object.assign(E, {stem: r.data.stem, model: r.data.data || {}, locked: r.data.locked, dirty: false, check: r.data.check,
                     msg: null, stamp: r.data.stamp ?? null, conflict: false});
   rememberTitle(E.stem, E.model.title ?? null);
+  return null;
+}
+
+// Why a set could not be opened, as a message: a file with a mistake, a file that can't be read, or gone.
+export function openProblem(err) {
+  if (err?.error === "set_unreadable" && err.reason === "mistake") {
+    return err.line ? note("editor.mistake_line", {line: err.line}) : note("editor.mistake");
+  }
+  if (err?.error === "set_unreadable") return failed(err);
+  return null;
 }
 
 function close() {
   forget();
   S.rebuild();
+}
+
+// Close the editor without drawing (the question sets folder changed: the open set is not there any more).
+export function closeEditor() {
+  forget();
 }
 
 function forget() {
@@ -138,7 +154,8 @@ function showMessage() {
   if (!slot) return;
   message(slot, E.msg?.text, E.msg?.kind);
   if (E.conflict) {
-    put(slot, el("div", {class: "row", id: "editor-conflict"},
+    put(slot, el("p", {class: "hint", id: "editor-reload-hint"}, t("editor.reload_drops")),
+      el("div", {class: "row", id: "editor-conflict"},
       el("button", {id: "editor-reload", onclick: reload}, t("editor.reload")),
       el("button", {class: "danger", id: "editor-save-anyway", onclick: () => save(true)}, t("editor.save_anyway"))));
   }
@@ -147,9 +164,10 @@ function showMessage() {
 // Read the file again (the changes made here are dropped).
 async function reload() {
   const root = E.root;
-  await open(E.stem);
+  const stem = E.stem;
+  await open(stem);
   if (!isOpen()) {
-    S.rebuild();
+    openEditor(stem);  // tries once more and says why it can't be opened
     return;
   }
   E.root = root;

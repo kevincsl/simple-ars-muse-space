@@ -904,12 +904,14 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(page.locator("#editor-message")).to_contain_text(
         "This file was changed after you opened it (for example by cloud sync).")
     expect(page.locator("#editor-reload")).to_be_visible()
+    expect(page.locator("#editor-reload-hint")).to_have_text("Reload drops the changes you made here.")
     expect(page.locator("#editor-save-anyway")).to_be_visible()
     assert store.get(stem)["subtitle"] == "From the cloud"
     steps.shot(page, "editor-changed-en")
     lang("zh-TW")
     expect(page.locator("#editor-message")).to_contain_text("這個檔案在你開啟之後被改過（例如雲端同步）。")
     expect(page.locator("#editor-reload")).to_have_text("重新載入")
+    expect(page.locator("#editor-reload-hint")).to_have_text("重新載入會放棄你在這裡的修改。")
     steps.shot(page, "editor-changed-zh-TW")
     lang("en")
     page.click("#editor-reload")
@@ -931,6 +933,14 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.click("#editor-back")
     steps.ok("editor: a file changed on disk stops Save with Reload and Save anyway; Reload reads it, "
              "Save anyway saves over it, and the next Save uses the new stamp")
+
+    good = store.yaml_path(stem).read_text(encoding="utf-8")
+    store.yaml_path(stem).write_text("title: [broken\n", encoding="utf-8")
+    page.locator(f'.set-row[data-stem="{stem}"] [data-act="edit"]').click()
+    expect(page.locator("#sets-message")).to_contain_text("This file has a mistake (line 2), so the editor can't open it.")
+    expect(page.locator("#editor-save")).to_have_count(0)
+    store.yaml_path(stem).write_text(good, encoding="utf-8")
+    steps.ok("editor: a file with a mistake says so instead of opening (not \"not there any more\")")
 
     # -- convert a quiz sheet (PDF) with pictures cut out ---------------------------------------------------
     sheet = scratch / "quiz-sheet.pdf"
@@ -1282,6 +1292,8 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     area("sets")
     page.click("#editor-back")
     page.locator(".toolbar .confirm button.danger").click()
+    page.locator(f'.set-row[data-stem="{stem}"] [data-act="edit"]').click()  # open, nothing changed
+    expect(page.locator("#editor-save")).to_be_visible()
     area("settings")
     card = page.locator("#settings-sets-dir")
     card.locator("#sets-dir-choose").click()
@@ -1306,10 +1318,11 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.wait_for_timeout(300)
     assert OPENED_DIRS and str(synced.resolve()) in " ".join(OPENED_DIRS[-1]), OPENED_DIRS
     area("sets")
+    expect(page.locator("#editor-save")).to_have_count(0)  # the editor closed with the old folder
     expect(page.locator('.set-row[data-stem="From Dropbox"]')).to_contain_text("Shared quiz")
     expect(page.locator(f'.set-row[data-stem="{stem}"]')).to_have_count(0)
     steps.ok("settings: Choose folder… (fake dialog) and Use this folder as it is: the tab lists that folder; "
-             "Open folder opens it")
+             "Open folder opens it; an open editor closes")
 
     gone = scratch / "Dropbox" / "ARS sets (offline)"
     synced.rename(gone)

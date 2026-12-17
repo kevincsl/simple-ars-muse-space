@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import simple_ars
+import yaml
 from simple_ars.questions import LANGUAGES as QUESTION_LANGUAGES
 from simple_ars.apirunners import (
     ENV_API_KEY, ENV_BASE_URL, ENV_MODEL, ENV_REASONING, ENV_SORT_MODEL, ENV_TIMEOUT,
@@ -43,7 +44,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import MIN_CORE_VERSION, __version__, aidetect, aiq, cloudflared
 from .aidetect import AiStatus
 from .bundle import ImportRefused, export_set, import_file
-from .classrun import BUSY, ClassRun, ClassRunError
+from .classrun import BUSY, OFFLINE_HINT, ClassRun, ClassRunError
 from .sets import SetChanged, SetLocked, SetStore, check_text, set_yaml
 from . import filedialog, layout, runs, samples, setmoves, setpaths, setsdir, support, trash
 from .tunnelcfg import named_tunnel_info
@@ -77,14 +78,14 @@ assert set(ENV_FIELDS.values()) == set(ENV_KEYS)
 
 
 class ApiError(Exception):
-    def __init__(self, status: int, code: str, detail: str = ""):
+    def __init__(self, status: int, code: str, detail: str = "", **extra):
         super().__init__(detail)
         assert code in ERROR_CODES, code
-        self.status, self.code, self.detail = status, code, detail
+        self.status, self.code, self.detail, self.extra = status, code, detail, extra
 
 
-def _error(status: int, code: str, detail: str = "") -> JSONResponse:
-    return JSONResponse({"error": code, "detail": detail}, status_code=status)
+def _error(status: int, code: str, detail: str = "", **extra) -> JSONResponse:
+    return JSONResponse({"error": code, "detail": detail, **extra}, status_code=status)
 
 
 # ---- versions -------------------------------------------------------------------------------------------------
@@ -765,7 +766,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.exception_handler(ApiError)
     async def _api_error(request: Request, e: ApiError):
-        return _error(e.status, e.code, e.detail)
+        return _error(e.status, e.code, e.detail, **e.extra)
 
     @api.exception_handler(ClassRunError)
     async def _class_error(request: Request, e: ClassRunError):
@@ -1027,9 +1028,22 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
     @api.get("/api/sets/get")
     def get_set(stem: str):
         _need(con, stem)
-        sid = con.store._locate(stem)[1]
-        return {"stem": sid, "data": con.store.get(sid), "check": asdict(con.store.check(sid)),
-                "locked": con.store.locked(sid), "stamp": con.store.stamp(sid), "modified": con.store.modified(sid)}
+        path, sid, _ = con.store._locate(stem)
+        try:
+            loaded = con.store.get(sid)
+            stamp, modified = con.store.stamp(sid), con.store.modified(sid)
+        except OSError as e:
+            raise ApiError(409, "set_unreadable", f"The question file {path.name} could not be read "
+                                                  f"({e.strerror or e}). {OFFLINE_HINT}", reason="read") from None
+        except (yaml.YAMLError, UnicodeDecodeError) as e:
+            mark = getattr(e, "problem_mark", None)
+            line = mark.line + 1 if mark is not None else None
+            where = f" (line {line})" if line else ""
+            raise ApiError(409, "set_unreadable", f"This file has a mistake{where}, so the editor can't open it. "
+                                                  "Fix it in a text editor, or delete it.",
+                           reason="mistake", line=line) from None
+        return {"stem": sid, "data": loaded, "check": asdict(con.store.check(sid)),
+                "locked": con.store.locked(sid), "stamp": stamp, "modified": modified}
 
     @api.get("/api/sets/picture")
     def get_picture(stem: str, path: str):

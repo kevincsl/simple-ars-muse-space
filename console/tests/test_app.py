@@ -1418,6 +1418,28 @@ def test_state_reads_the_sets_tree_once_in_a_while(client, data, monkeypatch):
     client.get("/api/state"); client.get("/api/state")
     assert len(walks) == n + 1  # in class: the list is not read again
 
+
+def test_a_set_that_cannot_be_opened_says_why(client, data, monkeypatch):
+    sets = data / "sets"
+    sets.mkdir(exist_ok=True)
+    (sets / "bad.yaml").write_text("title: [broken\nquestions: []\n", encoding="utf-8")
+    r = client.get("/api/sets/get", params={"stem": "bad"})
+    assert r.status_code == 409 and r.json()["error"] == "set_unreadable" and r.json()["reason"] == "mistake"
+    assert r.json()["detail"].startswith("This file has a mistake") and r.json()["line"] == 2
+    post(client, "/api/sets/create", {"title": "T", "language": "en"})
+    real = Path.read_text
+
+    def read_text(self, *a, **k):
+        if self.name == "T.yaml":
+            raise OSError(5, "Input/output error")
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(Path, "read_text", read_text)
+    r = client.get("/api/sets/get", params={"stem": "T"})
+    assert r.status_code == 409 and r.json()["error"] == "set_unreadable" and r.json()["reason"] == "read"
+    assert "Input/output error" in r.json()["detail"] and "available offline" in r.json()["detail"]
+
+
 def test_folder_rows_count_every_set_inside(client, data, tmp_path):
     import os
     post(client, "/api/folders/create", {"name": "a"})

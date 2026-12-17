@@ -81,9 +81,9 @@ export function update(main, st) {
 }
 
 export function openEditor(stem) {
-  editor.open(stem).then(() => {
+  editor.open(stem).then((err) => {
     if (editor.isOpen()) Object.assign(C, {stem: null, root: null, msg: null});
-    else say(note("sets.not_found"), "error");
+    else say(editor.openProblem(err) || note("sets.not_found"), "error");
     S.tab = "sets";
     S.rebuild();
   });

@@ -1,7 +1,7 @@
 // The Settings area: how students join (tunnel), which AI to use (API settings go in .env in the data folder),
 // the update check, the data folder and support logs. Everything is saved by the console in its data folder.
 import {S, t, el, clear, put, post, errorText, message, field, aiName, note, failed, noteText} from "./core.js";
-import {hasUnsaved} from "./editor.js";
+import {hasUnsaved, closeEditor} from "./editor.js";
 
 const ENV_FIELDS = ["base_url", "model", "sort_model", "timeout", "reasoning_effort"];
 const G = {sig: "", aiSig: "", dirSig: "", checkSig: "", tunnel: null, replace: null, ai: null, logs: null, key: "", aiMsg: null, help: false};
@@ -109,6 +109,7 @@ export function setsDirPart(st, redraw, full) {
     DIR.busy = false;
     DIR.ask = null;
     if (!r.ok) return say(failed(r.data), "error");
+    closeEditor();  // the set it had open belongs to the old folder
     S.folder = "";  // the console opens the new folder at its top
     await S.refresh();
     const left = r.data.left || [];

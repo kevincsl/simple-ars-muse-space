@@ -337,7 +337,8 @@ async function removeItems(items) {
   if (!r.ok) return failedAction(r);
   F.ticked.clear();
   F.moving = null;
-  outcome(r.data, note(r.data.done.length === 1 ? "sets.trashed_one" : "sets.trashed", {n: r.data.done.length, bin: bin()}));
+  const key = (r.data.done.length === 1 ? "sets.trashed_one" : "sets.trashed") + (r.data.pictures ? "_pictures" : "");
+  outcome(r.data, note(key, {n: r.data.done.length, bin: bin()}));
   await after();
 }
 
@@ -488,7 +489,7 @@ async function remove(stem) {
   const r = await post("/api/sets/delete", {stem});
   if (!r.ok) return failedAction(r);
   F.ticked.delete("set:" + stem);
-  say(note("sets.deleted", {bin: bin()}), "ok");
+  say(note(r.data.pictures ? "sets.deleted_pictures" : "sets.deleted", {bin: bin()}), "ok");
   await after();
 }
 

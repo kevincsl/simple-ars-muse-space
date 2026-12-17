@@ -1091,13 +1091,13 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         con.refuse_while_moving()
         _need(con, body.stem)
         try:
-            _set_call(con.store.delete, body.stem)
+            pictures = _set_call(con.store.delete, body.stem)
         except ApiError:
             raise
         except Exception as e:  # never fall back to deleting for good
             raise ApiError(500, "trash_failed", f"The set could not be moved to the trash: {e}",
                            **_trash_reason(e)) from None
-        return {"ok": True}
+        return {"ok": True, "pictures": bool(pictures)}
 
     @api.post("/api/sets/rename")
     def rename_set(body: RenameSetBody):
@@ -1129,7 +1129,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         con.refuse_while_moving()
         out = setmoves.delete(con.store, body.items)
         log(data, f"sets: moved {len(out.done)} items to the trash, {len(out.refused)} refused")
-        return _outcome(out)
+        return {**_outcome(out), "pictures": out.pictures}
 
     @api.post("/api/sets/check")
     def check_set(body: CheckBody):

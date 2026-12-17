@@ -434,9 +434,10 @@ def test_rename_move_and_delete_through_api(client, data, monkeypatch):
     r = post(client, "/api/folders/rename", {"path": "b", "name": "c"})
     assert r.status_code == 409 and r.json()["error"] == "set_locked"
     r = post(client, "/api/items/delete", {"items": ["folder:b", "set:Other"]})
-    assert r.json() == {"done": ["set:Other"], "refused": [{"item": "folder:b", "reason": "in use in class"}]}
+    assert r.json() == {"done": ["set:Other"], "refused": [{"item": "folder:b", "reason": "in use in class"}],
+                        "pictures": False}
     client.app.state.console.store.unlock(other)
-    assert post(client, "/api/items/delete", {"items": ["folder:b"]}).json() == {"done": ["folder:b"], "refused": []}
+    assert post(client, "/api/items/delete", {"items": ["folder:b"]}).json() == {"done": ["folder:b"], "refused": [], "pictures": False}
     assert client.get("/api/state").json()["sets"] == []
 
 
@@ -1498,3 +1499,19 @@ def test_state_lists_each_set_with_its_title(client, data):
     client.app.state.console.forget_sets()
     entry = next(s for s in client.get("/api/state").json()["sets"] if s["stem"] == "bio/week1")
     assert entry["title"] == "Photosynthesis quiz" and entry["name"] == "week1" and entry["folder"] == "bio"
+
+
+def test_delete_says_when_pictures_went_to_the_trash_too(client, data, fake_trash):
+    sets = data / "sets"
+    (sets / "figures" / "p").mkdir(parents=True)
+    (sets / "figures" / "p" / "q1.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"\0" * 32)
+    (sets / "p.yaml").write_text("title: P\nlanguage: en\nquestions:\n  - title: Look\n    type: choice\n"
+                                 "    image: figures/p/q1.png\n    options: [A, B]\n", encoding="utf-8")
+    (sets / "plain.yaml").write_text("title: Plain\nlanguage: en\nquestions: []\n", encoding="utf-8")
+    (sets / "plain2.yaml").write_text("title: Plain 2\nlanguage: en\nquestions: []\n", encoding="utf-8")
+    client.app.state.console.forget_sets()
+    assert post(client, "/api/sets/delete", {"stem": "plain"}).json() == {"ok": True, "pictures": False}
+    assert post(client, "/api/sets/delete", {"stem": "p"}).json() == {"ok": True, "pictures": True}
+    assert not (sets / "figures" / "p" / "q1.png").exists()
+    r = post(client, "/api/items/delete", {"items": ["set:plain2"]}).json()
+    assert r["done"] == ["set:plain2"] and r["pictures"] is False

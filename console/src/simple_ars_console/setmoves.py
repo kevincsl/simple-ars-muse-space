@@ -37,6 +37,7 @@ PATHS_NOT_CHANGED = "its picture paths could not be changed in the file"
 class Outcome:
     done: list[str] = field(default_factory=list)
     refused: list[tuple[str, str]] = field(default_factory=list)  # (item, reason in English)
+    pictures: bool = False  # a deleted set's pictures or logos went to the trash as items of their own
 
 
 class _Refused(Exception):
@@ -556,7 +557,8 @@ def _to_trash(path: Path) -> None:
         raise _Refused(str(e) or "could not be moved to the trash") from e
 
 
-def _delete_set(store: SetStore, ref: str) -> None:
+def _delete_set(store: SetStore, ref: str) -> bool:
+    """True when some of its pictures or logos went to the trash too."""
     try:
         path, canon, exact = store._locate(ref)
     except KeyError:
@@ -582,6 +584,7 @@ def _delete_set(store: SetStore, ref: str) -> None:
             own_gone = True
         except _Refused:
             pass
+    pictures = own_gone
     for v in used:
         if (own_gone and _key(v).startswith(own_key)) or _key(v) in others:
             continue
@@ -590,10 +593,12 @@ def _delete_set(store: SetStore, ref: str) -> None:
             _to_trash(p)
         except _Refused:
             continue
+        pictures = True
         if _key(v).startswith("figures/"):
             _prune(p.parent, folder / "figures")
     if not own_gone and own_dir.is_dir():
         _prune(own_dir, folder / "figures")
+    return pictures
 
 
 def _delete_folder(store: SetStore, ref: str) -> None:
@@ -618,7 +623,7 @@ def delete(store: SetStore, items: list[str]) -> Outcome:
         kind, _, ref = item.partition(":")
         try:
             if kind == "set":
-                _delete_set(store, ref)
+                out.pictures = _delete_set(store, ref) or out.pictures
             elif kind == "folder":
                 _delete_folder(store, ref)
             else:

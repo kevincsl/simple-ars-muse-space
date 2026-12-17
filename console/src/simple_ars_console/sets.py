@@ -456,9 +456,9 @@ class SetStore:
         from . import setmoves
         return setmoves.duplicate(self, set_id)
 
-    def delete(self, set_id: str) -> None:
-        """Move the set's file to the system's trash, with each picture and logo no other set in its folder uses.
-        Raises SetLocked in class, KeyError when missing, ValueError with the reason when refused otherwise."""
+    def delete(self, set_id: str) -> bool:
+        """Move the set's file to the system's trash, with each picture and logo no other set in its folder uses;
+        True when pictures or logos went too. Raises SetLocked in class, KeyError when missing, ValueError with the reason when refused otherwise."""
         from . import setmoves
         out = setmoves.delete(self, ["set:" + set_id])
         if out.refused:
@@ -468,6 +468,7 @@ class SetStore:
             if reason == setmoves.NOT_FOUND:
                 raise KeyError(set_id)
             raise ValueError(reason)
+        return out.pictures
 
     def discard(self, set_id: str) -> None:
         """Remove a set the console has just made and never shown (a failed AI accept). Not the teacher's delete."""

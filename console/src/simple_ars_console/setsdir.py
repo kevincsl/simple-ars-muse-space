@@ -5,7 +5,7 @@ Nothing already in the new folder is overwritten: an item whose name (in any spe
 there stays where it is and is listed; a folder in both is merged item by item. Only set files, `figures`,
 `logos` and subfolders move; other files (a PDF next to the sets) and links stay, one line per folder. On the same disk items are
 moved; to another disk (or a synced folder on one) each is copied, checked against the original (same size and
-bytes), and only then is the original moved to the system's trash."""
+bytes), and only then is the original moved to the system's trash (deleted, on a drive that has none)."""
 from __future__ import annotations
 
 import filecmp
@@ -160,6 +160,16 @@ def _carry(src: Path, dst: Path, same: bool) -> str | None:
     if not ok:
         _remove_copy(dst)
         return "the copy was not the same as the original"
+    if not trash.has_recycle_bin(src):
+        # A drive with no Recycle Bin (a USB stick): the copy is checked, so the original is deleted.
+        try:
+            if src.is_dir() and not src.is_symlink():
+                shutil.rmtree(src)
+            else:
+                src.unlink()
+        except OSError as e:  # the checked copy stays: nothing is lost
+            return f"it was copied, but the original could not be deleted ({e})"
+        return None
     try:
         trash.move(src)
     except Exception as e:  # never delete for good instead

@@ -463,3 +463,31 @@ def test_only_sets_and_their_pictures_move(tmp_path, monkeypatch, fake_trash, sa
     assert left == ['Other files were left in "生物" in the old folder.',
                     'Other files were left in the old folder.']
     assert all(p.suffix != ".pdf" for p in fake_trash)
+
+
+def test_move_off_a_drive_without_recycle_bin_deletes_checked_originals(data, tmp_path, monkeypatch, fake_trash):
+    monkeypatch.setattr(setsdir, "same_volume", lambda a, b: False)
+    monkeypatch.setattr(setsdir.trash, "has_recycle_bin", lambda p: False)
+    target = tmp_path / "disk"
+    target.mkdir()
+    two_sets(data / "sets")
+    c = make_client(data)
+    r = post(c, "/api/sets_dir/set", {"path": str(target), "mode": "move"})
+    assert r.json() == {"ok": True, "moved": 4, "left": []}
+    _moved_ok(target, data / "sets")
+    assert fake_trash == []  # no trash there: each original is deleted once its copy is checked
+    for name in ("week-1.yaml", "figures", "logos", "生物"):
+        assert not (data / "sets" / name).exists()
+
+
+def test_move_off_a_drive_without_recycle_bin_keeps_original_of_a_bad_copy(data, tmp_path, monkeypatch, fake_trash):
+    monkeypatch.setattr(setsdir, "same_volume", lambda a, b: False)
+    monkeypatch.setattr(setsdir.trash, "has_recycle_bin", lambda p: False)
+    monkeypatch.setattr(setsdir, "same_files", lambda a, b: False)
+    target = tmp_path / "disk"
+    target.mkdir()
+    two_sets(data / "sets")
+    c = make_client(data)
+    r = post(c, "/api/sets_dir/set", {"path": str(target), "mode": "move"})
+    assert r.json()["moved"] == 0
+    assert (data / "sets" / "week-1.yaml").exists() and (data / "sets" / "logos" / "school.png").exists()

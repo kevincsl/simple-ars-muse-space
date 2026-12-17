@@ -422,6 +422,21 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     steps.ok("text question: answer list, several answers, opens at once saved and still set after reopening; "
              "quick-fire with answer time 0 saved as [5, 0]; unticking the list removes the key")
 
+    # -- `multiple` is not carried over when the type changes ---------------------------------------------------
+    page.click("#add-text")
+    card = page.locator(".question").last
+    card.locator('input[data-key="multiple"]').check()
+    card.locator('select[data-key="type"]').select_option("choice")
+    card = page.locator(".question").last
+    expect(card.locator('input[data-key="multiple"]')).not_to_be_checked()
+    card.locator('input[data-key="multiple"]').check()
+    card.locator('select[data-key="type"]').select_option("text")
+    card = page.locator(".question").last
+    expect(card.locator('input[data-key="multiple"]')).not_to_be_checked()
+    card.locator(".question-head button.danger", has_text="Remove").click()
+    card.locator(".confirm button.danger").click()
+    steps.ok("multiple is dropped when a question changes between text and choice, both ways")
+
     # -- info pages: text and picture ------------------------------------------------------------------------
     page.click("#add-page")
     card = page.locator(".question").last

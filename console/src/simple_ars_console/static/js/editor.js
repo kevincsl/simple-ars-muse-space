@@ -418,6 +418,8 @@ function move(list, i, by) {
 // page's picture are not the same thing, so the picture goes when a page becomes a question or the other way.
 function changeType(q, type) {
   const wasPage = q.type === "page";
+  // `multiple` means select-all on a choice question and several answers on a text question: never carry it over.
+  if (q.type !== type) delete q.multiple;
   q.type = type;
   const keep = QUESTION_KEYS[type] || ANY_QUESTION_KEYS;
   for (const key of Object.keys(q)) {

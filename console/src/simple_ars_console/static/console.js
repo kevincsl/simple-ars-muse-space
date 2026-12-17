@@ -135,6 +135,8 @@ function drawNav() {
 
 function rebuild() {
   const root = document.getElementById("app");
+  // the toast stays when the page is drawn again (another area, another language)
+  const toast = document.getElementById("page-message") || el("div", {id: "page-message", "aria-live": "polite"});
   clear(root);
   const main = el("main", {id: "area", "data-area": S.tab});
   put(root, el("div", {class: "frame"},
@@ -144,7 +146,7 @@ function rebuild() {
         el("div", {id: "notices"}, notices(S.state)),
         el("section", {id: "welcome"}),
         main))),
-    el("div", {id: "page-message", "aria-live": "polite"}));
+    toast);
   drawWelcome();
   if (S.state) AREAS[S.tab].build(main, S.state);
   else put(main, skeleton(4));

@@ -49,7 +49,8 @@ export function section(attrs, title, desc, ...body) {
 }
 
 export function badge(text, kind, attrs) {
-  return el("span", {...(attrs || {}), class: `badge${kind ? " " + kind : ""}`}, text);
+  const a = attrs || {};
+  return el("span", {...a, class: ["badge", kind || "", a.class || ""].join(" ").replace(/\s+/g, " ").trim()}, text);
 }
 
 export function liveDot() {

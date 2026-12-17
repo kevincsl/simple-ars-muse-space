@@ -803,7 +803,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     # -- folders in Question sets ------------------------------------------------------------------------------
     lang("zh-TW")
     area("sets")
-    expect(page.locator("#sets-path")).to_have_text("全部題組")
+    expect(page.locator("#sets-path")).to_have_count(0)  # the top: no path line (the page title says it)
     page.click("#folder-new")
     page.fill("#folder-new-name", "生物")
     page.locator('#folder-new-form [data-act="name-save"]').click()
@@ -844,7 +844,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     steps.ok("tick two sets, Move to… the top: the list offers every other folder, both leave 生物")
 
     page.locator('#sets-path button[data-path=""]').click()
-    expect(page.locator("#sets-path")).to_have_text("全部題組")
+    expect(page.locator("#sets-path")).to_have_count(0)  # the top: no path line (the page title says it)
     row = page.locator('.folder-row[data-folder="生物"]')
     act(row, "rename")
     row.locator('[data-key="new-name"]').fill("生物科")
@@ -904,7 +904,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.fill("#folder-new-name", "Inside")
     page.locator('#folder-new-form [data-act="name-save"]').click()
     expect(page.locator("#sets-message")).to_contain_text("That set or folder is not there any more.")
-    expect(page.locator("#sets-path")).to_have_text("All sets")
+    expect(page.locator("#sets-path")).to_have_count(0)  # the top: no path line (the page title says it)
     steps.ok("a folder that went away meanwhile: not found, and the list is read again (back at the top)")
 
     # -- the editor: the file changed on disk since it was opened -----------------------------------------------
@@ -1481,7 +1481,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
         steps.shot(page, "welcome-samples-en")
         page.click("#welcome-add")
         expect(page.locator("#welcome .welcome")).to_have_count(0)
-        area("sets")
+        expect(page.locator("#area")).to_have_attribute("data-area", "sets")
         expect(page.locator("#page-message")).to_contain_text(f"Added {len(wanted)} sample sets.")
         for title in wanted:
             expect(page.locator("#sets-list")).to_contain_text(title)

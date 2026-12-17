@@ -219,7 +219,8 @@ function pathLine(path) {
     : el("button", {class: "crumb link", "data-path": to, onclick: () => go(to)}, label));
   crumbs.push(step(t("sets.all"), "", parts.length === 0));
   parts.forEach((name, i) => {
-    crumbs.push(el("span", {class: "crumb-sep", "aria-hidden": "true"}, icon("chevron-right", 14)));
+    crumbs.push(el("span", {class: "crumb-sep", "aria-hidden": "true"}, icon("chevron-right", 14),
+                       el("span", {class: "sr-only"}, " › ")));
     crumbs.push(step(name, parts.slice(0, i + 1).join("/"), i === parts.length - 1));
   });
   return el("div", {class: "path-row"},
@@ -443,7 +444,7 @@ function setRow(s, ai) {
       el("div", {class: "row-meta"}, meta,
          // the file name only when it says something the title does not
          !editing && s.name !== s.title ? [" · ", el("span", {class: "file-name", "data-key": "file-name",
-                                                             title: t("sets.file_name")}, s.name + ".yaml")] : null),
+                                                             title: t("sets.file_name")}, s.name)] : null),
       s.problem ? el("div", {class: "problem", "data-key": "problem"}, icon("alert", 14), s.problem) : null),
     actions,
     confirmSlot);

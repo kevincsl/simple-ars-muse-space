@@ -3,7 +3,7 @@
 /* ---- class ----------------------------------------------------------------------------------------------------- */
 
 /* forms and documents (Class, About, the welcome card) use the 760 px column, left-aligned, header included */
-.class-area, .about-area, #welcome .welcome { --doc-max: 760px; --label-w: 200px; }
+.class-area, .about-area, #welcome .welcome { --label-w: 200px; }
 .class-area { max-width: var(--doc-max); display: flex; flex-direction: column; gap: var(--sp-4); }
 .class-area > .page-head { margin-bottom: var(--sp-2); }
 .class-area > .panel + .panel, #class-main > .panel + .panel, .class-running > .panel + .panel { margin-top: 0; }

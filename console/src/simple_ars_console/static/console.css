@@ -16,19 +16,6 @@ input.num { width: 96px; }
 .color { display: flex; align-items: center; gap: var(--sp-2); }
 .color input[type="text"] { width: 120px; }
 
-/* ---- engine check results ------------------------------------------------------------------------------------ */
-
-.check { display: flex; flex-direction: column; gap: var(--sp-2); }
-.check-title { display: flex; align-items: center; gap: var(--sp-2); font-weight: var(--fw-label); color: var(--text-1); }
-.check-title.ok { color: var(--success); }
-.check-title.bad { color: var(--danger); }
-.check-title.warn { color: var(--warning); }
-.check-list { margin: 0; padding-left: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-2); }
-.check-list.errors .engine-text { color: var(--danger); }
-.engine-text { display: block; font-family: var(--font-mono); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-2); overflow-wrap: anywhere; }
-.engine-zh { display: block; color: var(--text-1); }
-.check-pictures { display: flex; flex-direction: column; gap: var(--sp-1); }
-
 /* ---- question sets --------------------------------------------------------------------------------------------- */
 
 #sets-forms:empty, #sets-message:empty { display: none; }
@@ -61,7 +48,7 @@ input.num { width: 96px; }
   position: sticky; top: var(--sp-3); z-index: 10;
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1);
   margin-bottom: var(--sp-3); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
-  background: var(--accent-soft); border: 1px solid var(--accent); border-radius: var(--r-lg); box-shadow: var(--shadow-md);
+  background: var(--accent-soft); border-radius: var(--r-lg);
   animation: pop var(--dur) var(--ease);
 }
 #sets-bar-count { font-weight: var(--fw-label); color: var(--accent-hover); margin-right: auto; }
@@ -76,7 +63,12 @@ input.num { width: 96px; }
 .move-list li button { width: 100%; justify-content: flex-start; }
 
 ul.item-list { list-style: none; margin: 0; padding: 0; }
-.list-row { flex-wrap: wrap; }
+/* set and folder rows: a grid that never wraps (tick · icon · text · actions); a confirm takes its own line */
+.item-list > .list-row {
+  display: grid; grid-template-columns: 16px 20px minmax(0, 1fr) auto; column-gap: var(--sp-3); align-items: center;
+}
+.item-list > .list-row > .confirm-slot { grid-column: 1 / -1; }
+.row-line .row-link { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-row > .tick { display: flex; align-items: center; width: 16px; flex: none; }
 .list-row > .row-icon { display: flex; }
 .folder-row > .row-icon { color: var(--accent); }
@@ -88,7 +80,7 @@ button.row-link {
 }
 button.row-link:hover { background: none; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 .row-meta .badge { margin-left: var(--sp-2); vertical-align: 1px; }
-.row-meta .file-name { font-family: var(--font-mono); font-size: var(--fs-xs); }
+.row-meta .file-name { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-3); }
 .item .problem { display: flex; align-items: center; gap: var(--sp-1); color: var(--danger); font-size: var(--fs-xs); line-height: var(--lh-xs); }
 .list-row .row-actions { opacity: 1; }
 .list-row > .confirm-slot { flex-basis: 100%; display: flex; justify-content: flex-end; padding-bottom: var(--sp-1); }
@@ -108,20 +100,8 @@ button.row-link:hover { background: none; color: var(--accent); text-decoration:
 }
 .elsewhere { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--border-strong); }
 .attachments ul { margin: var(--sp-1) 0; padding-left: var(--sp-5); }
-.preview { border-top: 1px solid var(--border); margin-top: var(--sp-6); padding-top: var(--sp-6); }
-.preview-list { padding-left: var(--sp-6); margin: 0; display: flex; flex-direction: column; gap: var(--sp-4); }
-.preview-q p + p { margin-top: 2px; }
-.preview-options { padding-left: var(--sp-5); margin: var(--sp-1) 0; }
-.preview-options li.correct { font-weight: var(--fw-label); color: var(--success); }
 .page-text { box-shadow: inset 2px 0 0 var(--border-strong); padding-left: var(--sp-3); margin: var(--sp-1) 0; }
 .page-text ul { padding-left: var(--sp-5); margin: 2px 0; }
-.preview-picture, .preview-option-picture {
-  display: block; margin: var(--sp-2) 0; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg);
-}
-.preview-picture { max-width: 360px; max-height: 260px; }
-.preview-option-picture { max-width: 200px; max-height: 150px; }
-.summary { padding: var(--sp-3) var(--sp-4); margin-bottom: var(--sp-4); background: var(--surface-2); border-radius: var(--r-md); }
-.revise { border-top: 1px solid var(--border); margin-top: var(--sp-6); padding-top: var(--sp-6); }
 
 /* ---- class --------------------------------------------------------------------------------------------------------- */
 
@@ -129,7 +109,6 @@ button.row-link:hover { background: none; color: var(--accent); text-decoration:
 .link-row input { width: 100%; font-family: var(--font-mono); font-size: var(--fs-sm); }
 @media (max-width: 760px) { .link-row { grid-template-columns: 1fr; } }
 
-.results { border: 1px solid var(--border); border-radius: var(--r-lg); padding: var(--sp-5); margin-bottom: var(--sp-4); }
 .picture.compact { margin: var(--sp-1) 0 0; }
 
 /* ---- settings ------------------------------------------------------------------------------------------------------ */
@@ -138,11 +117,6 @@ button.row-link:hover { background: none; color: var(--accent); text-decoration:
 .ai-status.ok { color: var(--success); font-weight: var(--fw-label); }
 .ai-status.bad { color: var(--danger); }
 .radio strong .auto { font-weight: var(--fw-text); color: var(--text-3); }
-.api-part {
-  display: flex; flex-direction: column; gap: var(--sp-3);
-  margin: calc(-1 * var(--sp-1)) 0 0 var(--sp-8); padding-left: var(--sp-4); box-shadow: inset 2px 0 0 var(--border);
-}
-.api-part .row { align-items: center; }
 
 /* ---- welcome --------------------------------------------------------------------------------------------------------- */
 
@@ -150,7 +124,6 @@ button.row-link:hover { background: none; color: var(--accent); text-decoration:
 
 /* ---- results ----------------------------------------------------------------------------------------------------------- */
 
-.run-list { list-style: none; margin: 0; padding: 0; }
 .run-when { color: var(--text-3); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .run-title { font-weight: var(--fw-label); color: var(--text-1); }
 .status-line.warn { color: var(--warning); font-weight: var(--fw-label); }

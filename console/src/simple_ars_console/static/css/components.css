@@ -12,6 +12,8 @@ body {
   background: var(--bg);
   -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  text-wrap: pretty;      /* no single word or character left alone on the last line */
+  line-break: strict;     /* Chinese: no line starting with 。，」 and the like */
 }
 h1, h2, h3, h4 { margin: 0; color: var(--text-1); font-weight: var(--fw-title); }
 h2 { font-size: var(--fs-xl); line-height: var(--lh-xl); letter-spacing: -0.01em; }
@@ -78,7 +80,7 @@ pre.mono {
 .tab.active .icon { color: var(--accent); }
 .tab .tab-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab .live {
-  display: inline-flex; align-items: center; gap: var(--sp-1);
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
   font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--success); font-weight: var(--fw-label);
 }
 
@@ -406,13 +408,13 @@ label.radio .hint { font-size: var(--fs-sm); }
   padding: 0; background: none; box-shadow: none; color: inherit; font-size: var(--fs-md); line-height: var(--lh-md);
 }
 #page-message .toast .toast-icon { margin-top: 2px; }
-#page-message .toast.ok .toast-icon { color: #6fd3a0; }
-#page-message .toast.error .toast-icon { color: #ff9b87; }
-#page-message .toast.info .toast-icon { color: #9db8f2; }
+#page-message .toast.ok .toast-icon { color: var(--on-dark-ok); }
+#page-message .toast.error .toast-icon { color: var(--on-dark-error); }
+#page-message .toast.info .toast-icon { color: var(--on-dark-info); }
 #page-message .toast button {
-  height: 24px; width: 24px; padding: 0; background: none; border: 0; box-shadow: none; color: #c9ccd3;
+  height: 24px; width: 24px; padding: 0; background: none; border: 0; box-shadow: none; color: var(--on-dark-2);
 }
-#page-message .toast button:hover { background: rgba(255, 255, 255, 0.12); color: #ffffff; }
+#page-message .toast button:hover { background: var(--on-dark-hover); color: var(--on-dark); }
 #page-message .toast button .icon { color: inherit; margin: 0; }
 @media (max-width: 860px) { #page-message { left: 50%; max-width: calc(100vw - 32px); } }
 
@@ -434,19 +436,50 @@ label.radio .hint { font-size: var(--fs-sm); }
   content: ""; position: absolute; left: var(--sp-4); top: 50%; width: 40%; height: 10px; margin-top: -5px;
   border-radius: var(--r-sm); background: var(--surface-3);
 }
-.skeleton::after {
-  content: ""; position: absolute; inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent);
-  transform: translateX(-100%); animation: shimmer 1.2s var(--ease) infinite;
-}
+.skeleton::before { animation: breathe 1.4s var(--ease) infinite; }
 
 /* ---- motion ------------------------------------------------------------------------------------------------------ */
+
+/* ---- check result (core.js checkBox: the editor, the AI proposal and the import message) ----------------------- */
+
+.check-title { display: flex; align-items: center; gap: var(--sp-2); font-weight: var(--fw-label); color: var(--text-1); }
+.check-title.ok { color: var(--success); }
+.check-title.bad { color: var(--danger); }
+.check-title.warn { color: var(--warning); }
+.check-list { margin: 0; padding-left: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-2); }
+.check-list.errors .engine-text { color: var(--danger); }
+.engine-text { display: block; font-family: var(--font-mono); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-2); overflow-wrap: anywhere; }
+.engine-zh { display: block; color: var(--text-1); }
+.check-pictures { display: flex; flex-direction: column; gap: var(--sp-1); }
+.check { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.check .check-title { display: flex; align-items: flex-start; gap: var(--sp-2); font-weight: var(--fw-label); }
+.check .check-title .icon { margin-top: 1px; }
+.check .check-title.ok { color: var(--success); }
+.check .check-title.bad { color: var(--danger); }
+.check .check-title.warn { color: var(--warning); }
+.check .check-list { margin: 0 0 var(--sp-2); padding-left: calc(16px + var(--sp-2) + var(--sp-4)); gap: var(--sp-1); }
+.check .engine-text { font-family: var(--font-sans); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-2); }
+.check .check-list.errors .engine-text { color: var(--text-1); }
+.check .engine-zh { color: var(--text-2); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.check-more { margin-left: calc(16px + var(--sp-2)); }
+.check-more > summary {
+  display: inline-flex; align-items: center; gap: var(--sp-1); cursor: pointer; list-style: none;
+  color: var(--text-3); font-weight: var(--fw-label); border-radius: var(--r-sm);
+}
+.check-more > summary::-webkit-details-marker { display: none; }
+.check-more > summary:hover { color: var(--text-1); }
+.check-more > summary .icon { transition: transform var(--dur-fast) var(--ease); }
+.check-more[open] > summary .icon { transform: rotate(90deg); }
+.check-more .check-pictures { margin-top: var(--sp-1); padding-left: calc(14px + var(--sp-1)); }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@keyframes shimmer { to { transform: translateX(100%); } }
-@keyframes live { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+/* the running dot keeps its color; a ring grows around it and fades */
+@keyframes live { 0% { box-shadow: 0 0 0 0 currentColor; } 70%, 100% { box-shadow: 0 0 0 5px transparent; } }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0ms !important; }
+  *, *::before, *::after { animation: none !important; transition-duration: 0ms !important; }
+  /* busy must still look busy: spinners turn, slowly */
+  button.busy::after, .status-line.busy::before { animation: spin 1.6s linear infinite !important; }
 }

@@ -32,28 +32,6 @@
 .editor-confirm { position: absolute; top: calc(100% + var(--sp-1)); left: 0; z-index: 25; }
 .editor-confirm.end { left: auto; right: 0; }
 
-/* ---- check result (core.js checkBox: the editor, the AI proposal and the import message) ----------------------- */
-
-.check { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); line-height: var(--lh-sm); }
-.check .check-title { display: flex; align-items: flex-start; gap: var(--sp-2); font-weight: var(--fw-label); }
-.check .check-title .icon { margin-top: 1px; }
-.check .check-title.ok { color: var(--success); }
-.check .check-title.bad { color: var(--danger); }
-.check .check-title.warn { color: var(--warning); }
-.check .check-list { margin: 0 0 var(--sp-2); padding-left: calc(16px + var(--sp-2) + var(--sp-4)); gap: var(--sp-1); }
-.check .engine-text { font-family: var(--font-sans); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-2); }
-.check .check-list.errors .engine-text { color: var(--text-1); }
-.check .engine-zh { color: var(--text-2); font-size: var(--fs-sm); line-height: var(--lh-sm); }
-.check-more { margin-left: calc(16px + var(--sp-2)); }
-.check-more > summary {
-  display: inline-flex; align-items: center; gap: var(--sp-1); cursor: pointer; list-style: none;
-  color: var(--text-3); font-weight: var(--fw-label); border-radius: var(--r-sm);
-}
-.check-more > summary::-webkit-details-marker { display: none; }
-.check-more > summary:hover { color: var(--text-1); }
-.check-more > summary .icon { transition: transform var(--dur-fast) var(--ease); }
-.check-more[open] > summary .icon { transform: rotate(90deg); }
-.check-more .check-pictures { margin-top: var(--sp-1); padding-left: calc(14px + var(--sp-1)); }
 .editor-check.ok .check .check-title.ok { color: var(--text-1); }
 .editor-check.ok .check .check-title.ok .icon { color: var(--success); }
 .editor-conflict { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin-top: var(--sp-2); }

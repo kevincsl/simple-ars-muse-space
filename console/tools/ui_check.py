@@ -773,7 +773,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     steps.ok("Question sets: each row has Change with AI right after Edit while an AI is ready")
     act(row, "change-ai")
     expect(page.locator("#change-card")).to_be_visible()
-    expect(page.locator("#area h2").first).to_have_text('Change "Plants review" with AI')
+    expect(page.locator("#area h2").first).to_have_text('Change with AI: Plants review')
     expect(page.locator("#change-card [data-key=attachments]")).to_be_visible()
     steps.shot(page, "change-en")
     lang("zh-TW")
@@ -861,6 +861,22 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     area("sets")
     expect(page.locator("#sets-path")).to_contain_text("全部題組 › 生物")
     steps.ok("the tab opens the saved folder after a reload")
+
+    # every control the keyboard reaches shows where the focus is (an outline, or a ring on text fields)
+    page.locator("body").click(position={"x": 5, "y": 5})
+    seen = []
+    for _ in range(40):
+        page.keyboard.press("Tab")
+        info = page.evaluate("""() => { const e = document.activeElement; const c = getComputedStyle(e);
+            return {tag: e.tagName, name: (e.id || e.getAttribute('data-act') || e.getAttribute('aria-label')
+                    || e.textContent || '').trim().slice(0, 30),
+                    mark: c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) > 0 || c.boxShadow !== 'none'}; }""")
+        if info["tag"] == "BODY":
+            continue
+        seen.append(info)
+        assert info["mark"], f"no visible focus on {info}"
+    assert len(seen) >= 20, seen
+    steps.ok(f"keyboard: {len(seen)} controls in a row by Tab, each with a visible focus mark")
 
     for sid in ("生物/細胞", second):
         page.locator(f'.set-row[data-stem="{sid}"] [data-act="tick"]').check()

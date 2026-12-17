@@ -414,8 +414,10 @@ function setRow(s, ai) {
   const editing = F.edit?.kind === "set" && F.edit.key === s.stem;
   const lang = t("lang." + (LANGS.includes(s.language) ? s.language : "bilingual"));
   const actions = el("div", {class: "actions row-actions"},
-    btn(t("sets.use_in_class"), {class: "ghost small", icon: "play", "data-act": "class", onclick: () => startClassFor(s.stem)}),
-    btn(t("btn.edit"), {class: "small", icon: "edit", "data-act": "edit", onclick: () => openEditor(s.stem)}),
+    btn(t("sets.use_in_class"), {class: "ghost small use-in-class", icon: "play", "data-act": "class",
+                                 "aria-label": t("sets.use_in_class"), title: t("sets.use_in_class"),
+                                 onclick: () => startClassFor(s.stem)}),
+    btn(t("btn.edit"), {class: "ghost small", icon: "edit", "data-act": "edit", onclick: () => openEditor(s.stem)}),
     menu(t("btn.more"), [
       ai && !s.locked ? {label: t("sets.change_ai"), icon: "ai", act: "change-ai", onclick: () => openChange(s.stem)} : null,
       {label: t("btn.export"), icon: "download", act: "export", href: `/api/export?stem=${encodeURIComponent(s.stem)}`},
@@ -428,7 +430,7 @@ function setRow(s, ai) {
       {label: t("btn.delete"), icon: "trash", act: "delete", danger: true, disabled: s.locked,
        onclick: () => confirmInline(confirmSlot, t("sets.delete_q", {title: s.title, bin: bin()}), () => remove(s.stem))},
     ], {small: true}));
-  const meta = [countText(s), lang, t(s.audience === "named" ? "audience.named" : "audience.anonymous"),
+  const meta = [countText(s), lang, t(s.audience === "named" ? "audience.named_short" : "audience.anonymous"),
                 s.modified ? formatDate(s.modified) : null].filter(Boolean).join(" · ");
   const ticked = F.ticked.has("set:" + s.stem);
   return el("li", {class: `item list-row set-row${ticked ? " selected" : ""}`, "data-stem": s.stem},
@@ -436,7 +438,9 @@ function setRow(s, ai) {
     el("span", {class: "tick"}, s.locked ? null : tickBox("set:" + s.stem, s.title, false)),
     el("span", {class: "row-icon"}, icon("file", 20)),
     el("div", {class: "item-main row-main"},
-      el("div", {class: "row-line"}, el("strong", {class: "row-title"}, s.title),
+      // the title opens the editor too (for the mouse; the Edit button is the keyboard's way)
+      el("div", {class: "row-line"}, el("button", {class: "row-title row-link", tabindex: "-1", type: "button",
+                                                  onclick: () => openEditor(s.stem)}, s.title),
         s.locked ? badge(t("sets.in_class"), "ok", {class: "tag"}) : null),
       editing ? nameForm("set-rename-name", t("sets.rename_file"), async (name) => {
         const r = await post("/api/sets/rename", {stem: s.stem, name});
@@ -600,8 +604,9 @@ function drawChange(main, st, info) {
   clear(main);
   const title = setTitle(C.stem);
   put(main,
-    el("div", {class: "subpage-head"},
+    el("div", {class: "toolbar sticky editor-bar"},
       btn(t("editor.back"), {class: "ghost small", icon: "chevron-left", id: "change-back", onclick: closeChange}),
+      el("span", {class: "editor-bar-sep", "aria-hidden": "true"}),
       el("h2", {}, t("change.title", {title}))),
     el("div", {id: "change-message"}),
     put(el("section", {class: "panel", id: "change-card"}), changeBody(st, info)));

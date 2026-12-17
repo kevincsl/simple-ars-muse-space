@@ -24,6 +24,7 @@ import site_screens as demo  # noqa: E402  (the website tool's demo sets, fake A
 
 from simple_ars_console.aiq import Proposals  # noqa: E402
 from simple_ars_console.app import create_app  # noqa: E402
+import simple_ars_console.app as app_module  # noqa: E402
 from simple_ars_console.sets import SetStore  # noqa: E402
 
 WIDTHS = tuple(int(w) for w in os.environ.get("UI_SCREENS_WIDTHS", "1024 1440").split())
@@ -166,11 +167,18 @@ def run_lang(lang: str, p, out: Path) -> None:
         shot("results")
         area("settings")
         shot("settings")
-        assert httpx.post(base + "/api/settings", json={"tunnel": "quick"}, headers=H).status_code == 200
-        page.reload()
-        area("class")
-        page.wait_for_timeout(500)
-        shot("class-needs-cloudflared")
+        # as on a computer without cloudflared (this one may have it); no download is started
+        real_find, real_fetch = app_module.cloudflared.find, app_module.Console.fetch_cloudflared_if_needed
+        app_module.cloudflared.find = lambda *a, **k: None
+        app_module.Console.fetch_cloudflared_if_needed = lambda self, *a, **k: None
+        try:
+            assert httpx.post(base + "/api/settings", json={"tunnel": "quick"}, headers=H).status_code == 200
+            page.reload()
+            area("class")
+            page.wait_for_timeout(500)
+            shot("class-needs-cloudflared")
+        finally:
+            app_module.cloudflared.find, app_module.Console.fetch_cloudflared_if_needed = real_find, real_fetch
         area("about")
         shot("about")
         if problems:

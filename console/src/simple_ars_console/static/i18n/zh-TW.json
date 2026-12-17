@@ -569,8 +569,7 @@
   "about.to_settings": "前往設定",
   "settings.other_desc": "更新通知、主控台資料夾和問題回報記錄。",
   "ai.badge_not_ready": "{name}：還不能使用",
-  "settings.ai_recommended": "建議使用",
-  "settings.ai_auto_line": "自動選擇",
+  "audience.named_short": "記名",
   "editor.no_title": "（沒有標題）",
   "editor.fact_options": "{n} 個選項",
   "editor.fact_answer": "答案 {a}",
@@ -583,5 +582,7 @@
   "editor.collapse_all": "全部收合",
   "editor.more_q": "副標題、代號和圖片",
   "editor.more_page": "副標題和代號",
-  "editor.has_errors": "有錯誤"
+  "editor.has_errors": "有錯誤",
+  "settings.ai_recommended": "建議使用",
+  "settings.ai_auto_line": "自動選擇"
 }

@@ -420,7 +420,7 @@
   "sets.n_pages": "{n} info pages",
   "sets.n_pages_one": "{n} info page",
   "sets.count_sep": ", ",
-  "change.title": "Change \"{title}\" with AI",
+  "change.title": "Change with AI: {title}",
   "change.prompt": "What should change?",
   "change.prompt_placeholder": "e.g. make question 2 easier and add a word cloud at the end",
   "change.prompt_hint": "The set stays as it is until you accept the proposal.",
@@ -569,8 +569,7 @@
   "about.to_settings": "Go to Settings",
   "settings.other_desc": "Update notices, the data folder and logs for support.",
   "ai.badge_not_ready": "{name}: not ready",
-  "settings.ai_recommended": "Recommended",
-  "settings.ai_auto_line": "Chosen automatically",
+  "audience.named_short": "Named",
   "editor.no_title": "(no title)",
   "editor.fact_options": "{n} options",
   "editor.fact_answer": "answer {a}",
@@ -583,5 +582,7 @@
   "editor.collapse_all": "Collapse all",
   "editor.more_q": "Subtitle, ID and picture",
   "editor.more_page": "Subtitle and ID",
-  "editor.has_errors": "Has errors"
+  "editor.has_errors": "Has errors",
+  "settings.ai_recommended": "Recommended",
+  "settings.ai_auto_line": "Chosen automatically"
 }

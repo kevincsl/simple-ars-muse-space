@@ -60,7 +60,7 @@ function navButton(name, st) {
                        "aria-selected": S.tab === name ? "true" : "false",
                        "aria-current": S.tab === name ? "page" : null, onclick: () => show(name)},
     icon(name, 16), el("span", {class: "tab-label"}, t("tab." + name)),
-    running ? el("span", {class: "live", "data-live": "class"}, liveDot(), el("span", {class: "sr-only"}, t("nav.running"))) : null);
+    running ? el("span", {class: "live", "data-live": "class"}, liveDot(), t("nav.running")) : null);
 }
 
 function sidebar() {
@@ -126,6 +126,19 @@ function drawWelcome() {
   welcomeSig = JSON.stringify(S.state && S.state.welcome);
   clear(box);
   put(box, welcome.card(S.state, chooseLanguage, notice));
+  welcomeAlone();
+}
+
+// On Class, where the page opens, the welcome card is the page when Class has nothing else to show (no sets: no
+// start form); a message there (a lost class, a class to reconnect) keeps Class visible under the card.
+// Other areas always stay, so a set can still be made or imported by hand.
+function welcomeAlone() {
+  const main = document.getElementById("area");
+  const box = document.getElementById("welcome");
+  if (!main || !box) return;
+  const w = S.state && S.state.welcome;
+  const onlyHead = !main.querySelector(":scope > :not(.page-head)");
+  main.hidden = Boolean(box.firstChild) && S.tab === "class" && Boolean(w && (w.ask_language || onlyHead));
 }
 
 function drawNav() {
@@ -147,9 +160,9 @@ function rebuild() {
         el("section", {id: "welcome"}),
         main))),
     toast);
-  drawWelcome();
   if (S.state) AREAS[S.tab].build(main, S.state);
   else put(main, skeleton(4));
+  drawWelcome();
 }
 
 let navSig = "";
@@ -170,6 +183,7 @@ function update() {
   } else {
     AREAS[S.tab].update(main, S.state);
   }
+  welcomeAlone();
 }
 
 // ---- polling ---------------------------------------------------------------------------------------------------

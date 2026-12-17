@@ -34,6 +34,9 @@
   --success: #137a4b; --success-soft: #e9f6ef;
   --warning: #8f5400; --warning-soft: #fdf4e2;
   --danger: #c2331d;  --danger-hover: #a92b17; --danger-soft: #fdeeeb;
+  /* on the dark toast */
+  --on-dark: #ffffff; --on-dark-2: #c9ccd3; --on-dark-hover: rgba(255, 255, 255, 0.12);
+  --on-dark-ok: #6fd3a0; --on-dark-error: #ff9b87; --on-dark-info: #9db8f2;
 
   /* shape */
   --r-sm: 4px; --r-md: 6px; --r-lg: 8px; --r-xl: 12px;
@@ -44,7 +47,7 @@
   /* sizes */
   --control-sm: 28px; --control-md: 32px; --control-lg: 40px;
   --sidebar-w: 232px;
-  --content-max: 1040px;
+  --content-max: 1040px; --doc-max: 760px;  /* forms and documents: Class, About, Write with AI */
   --form-max: 560px;
 
   /* motion */

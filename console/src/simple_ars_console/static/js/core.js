@@ -241,8 +241,10 @@ export function formatTime(seconds) {
   return h ? `${h}:${two(m)}:${two(r)}` : `${m}:${two(r)}`;
 }
 
+// "Dec 18, 1:09 AM" this year, "Dec 18, 2025, 1:09 AM" before (zh-TW: 12月18日 上午1:09).
 export function formatDate(epochSeconds) {
   const d = new Date(epochSeconds * 1000);
-  return d.toLocaleString(S.lang === "zh-TW" ? "zh-TW" : "en-US",
-                          {year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"});
+  const opts = {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"};
+  if (d.getFullYear() !== new Date().getFullYear()) opts.year = "numeric";
+  return d.toLocaleString(S.lang === "zh-TW" ? "zh-TW" : "en-US", opts);
 }

@@ -19,6 +19,7 @@ import subprocess
 import shutil
 import sys
 import threading
+import time
 import traceback
 from urllib.parse import urlparse
 from collections.abc import Callable
@@ -28,6 +29,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import simple_ars
+import yaml
 from simple_ars.questions import LANGUAGES as QUESTION_LANGUAGES
 from simple_ars.apirunners import (
     ENV_API_KEY, ENV_BASE_URL, ENV_MODEL, ENV_REASONING, ENV_SORT_MODEL, ENV_TIMEOUT,
@@ -36,15 +38,15 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import MIN_CORE_VERSION, __version__, aidetect, aiq, cloudflared
 from .aidetect import AiStatus
 from .bundle import ImportRefused, export_set, import_file
-from .classrun import BUSY, ClassRun, ClassRunError
-from .sets import SetLocked, SetStore, check_text, set_yaml
-from . import filedialog, runs, samples, support, trash
+from .classrun import BUSY, OFFLINE_HINT, ClassRun, ClassRunError
+from .sets import SetChanged, SetLocked, SetStore, check_text, set_yaml
+from . import filedialog, layout, runs, samples, setmoves, setpaths, setsdir, support, trash
 from .tunnelcfg import named_tunnel_info
 from .tunnelzip import TunnelZip, TunnelZipError, differing, install, read_zip
 from .settings import ENV_KEYS, LANGUAGES, TUNNELS, Settings, log, mask, read_env, write_env
@@ -66,6 +68,7 @@ ERROR_CODES = (
     "class_running", "set_has_errors", "no_public_url", "nothing_to_reconnect", "no_pending_report", "no_class",
     "report_busy", "no_run", "trash_failed", "download_busy", "no_samples", "internal",
     "dialog_open", "no_file_dialog", "no_tunnel_config", "tunnel_config_bad", "port_busy", "bad_tunnel_zip", "cant_write_cloudflared", "nothing_to_replace",
+    "sets_dir_bad", "sets_dir_busy", "sets_dir_missing", "set_changed", "name_refused", "set_unreadable",
 )
 
 # The AI settings form's fields, and the .env keys they are kept under.
@@ -75,20 +78,14 @@ assert set(ENV_FIELDS.values()) == set(ENV_KEYS)
 
 
 class ApiError(Exception):
-    def __init__(self, status: int, code: str, detail: str = "", reason: str | None = None,
-                 vars: dict[str, str] | None = None):
+    def __init__(self, status: int, code: str, detail: str = "", **extra):
         super().__init__(detail)
         assert code in ERROR_CODES, code
-        self.status, self.code, self.detail = status, code, detail
-        self.reason, self.vars = reason, vars  # the page says `error.<code>.<reason>` in its own language
+        self.status, self.code, self.detail, self.extra = status, code, detail, extra
 
 
-def _error(status: int, code: str, detail: str = "", reason: str | None = None,
-           vars: dict[str, str] | None = None) -> JSONResponse:
-    body = {"error": code, "detail": detail}
-    if reason:
-        body.update(reason=reason, vars=vars or {})
-    return JSONResponse(body, status_code=status)
+def _error(status: int, code: str, detail: str = "", **extra) -> JSONResponse:
+    return JSONResponse({"error": code, "detail": detail, **extra}, status_code=status)
 
 
 # ---- versions -------------------------------------------------------------------------------------------------
@@ -143,6 +140,10 @@ def open_path(path: Path) -> None:
                          stderr=subprocess.DEVNULL)
 
 
+def _show_folder(argv: list[str]) -> None:
+    subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def _inside(path: Path, folder: Path) -> bool:
     return path.resolve().is_relative_to(folder.resolve())
 
@@ -161,6 +162,7 @@ class ReplaceImportBody(_Body):
 class CreateBody(_Body):
     title: str
     language: Literal["en", "zh-TW", "bilingual"] = "bilingual"
+    folder: str = ""
 
 
 class StemBody(_Body):
@@ -170,6 +172,39 @@ class StemBody(_Body):
 class SaveBody(_Body):
     stem: str
     data: dict[str, Any]
+    expected: str | None = None  # the "stamp" GET /api/sets/get gave; another stamp on disk answers set_changed
+
+
+class RenameSetBody(_Body):
+    stem: str
+    name: str
+
+
+class FolderCreateBody(_Body):
+    parent: str = ""
+    name: str
+
+
+class FolderRenameBody(_Body):
+    path: str
+    name: str
+
+
+class ItemsMoveBody(_Body):
+    items: list[str]  # "set:<id>" and "folder:<path>"
+    dest: str
+
+
+class ItemsDeleteBody(_Body):
+    items: list[str]
+
+
+class OpenFolderBody(_Body):
+    path: str = Field(max_length=1000)
+
+
+class AcceptBody(_Body):
+    folder: str = ""  # where a new set goes (a change proposal saves over its own set)
 
 
 class CheckBody(_Body):
@@ -186,6 +221,7 @@ class PictureBody(_Body):
 class ImportBody(_Body):
     filename: str
     data: str
+    folder: str = ""
 
 
 class RunReportBody(_Body):
@@ -222,6 +258,15 @@ class SettingsBody(_Body):
     public_url: str | None = None
     public_port: StrictInt | None = None
     update_check: StrictBool | None = None
+
+
+class SetsDirBody(_Body):
+    path: str
+    mode: Literal["move", "use"]
+
+
+class SetsDirModeBody(_Body):
+    mode: Literal["move", "use"]
 
 
 class SamplesAddBody(_Body):
@@ -334,6 +379,14 @@ class Guard:
         await self.app(scope, replay, guarded_send)
 
 
+SETS_CACHE_SECONDS = 10.0  # how long /api/state may show the list of sets without reading the folder tree again
+# POST routes that may change sets or folders: the list is read again after each (Console.forget_sets)
+CHANGES_SETS = ("/api/sets/", "/api/folders/", "/api/items/", "/api/import", "/api/samples/add", "/api/ai/accept",
+                "/api/sets_dir/set", "/api/sets_dir/default")
+SETS_BUSY = "The question sets are busy (a folder change, or an AI proposal waiting). Try again in a moment."
+LAYOUT_MARKER = "sets-layout"  # in the data folder: the sets were moved into the folder layout
+
+
 # ---- the console ------------------------------------------------------------------------------------------------
 
 class Console:
@@ -355,10 +408,15 @@ class Console:
                                 extra_path=lambda: [d for d in [cloudflared.cloudflared_dir(self.data)] if d])
         self.classrun = classrun
         self.store: SetStore = classrun.store
+        self.settings = Settings.load(self.data)
+        self.store.sets_dir = self.sets_dir()
+        self.moving_sets = False  # the question sets folder is being changed
+        self._sets_cache: tuple[float, list[str]] | None = None  # (when read, every set id) for state()
+        self._sets_generation = 0  # forget_sets() counts up: a walk that started before is not kept
+        self.sets_notice: list[str] = self._move_old_sets()  # shown once by state()
         self.own_proposals = proposals is None
         self.proposals = aiq.Proposals(self.store, None) if proposals is None else proposals
         self.lock = threading.RLock()
-        self.settings = Settings.load(self.data)
         self.tunnel_check = self.compute_tunnel_check()
         self.ai_state = "checking"
         self.ai_status: AiStatus | None = None
@@ -558,10 +616,100 @@ class Console:
             raise ApiError(409, "no_class", "No class is running.")
         threading.Thread(target=self.classrun.stop, daemon=False).start()
 
+    # -- the question sets folder ------------------------------------------------------------------------------
+
+    def sets_dir(self) -> Path:
+        """The question sets folder: the one chosen in Settings, else `<data>/sets`."""
+        return Path(self.settings.sets_dir) if self.settings.sets_dir else self.data / "sets"
+
+    def refuse_while_moving(self) -> None:
+        """Every route that changes a set or the folder answers `sets_dir_busy` while the folder is changed."""
+        if self.moving_sets:
+            raise ApiError(409, "sets_dir_busy", SETS_BUSY)
+
+    def need_sets_dir(self) -> None:
+        """Before a new set is written: the default folder is made when missing; a chosen folder never is (it may
+        be a drive that is not connected), it answers `sets_dir_missing`."""
+        if not self.store.available():
+            if self.settings.sets_dir:
+                raise ApiError(409, "sets_dir_missing", "The question sets folder is not there any more.")
+            self.store.sets_dir.mkdir(parents=True, exist_ok=True)
+
+    def change_sets_dir(self, target: Path, mode: str, default: bool = False) -> dict:
+        """Make `target` the question sets folder; with mode "move", move everything there first. `default`:
+        target is `<data>/sets`, the one folder inside the data folder that may be chosen."""
+        with self.lock:
+            if self.classrun.status()["state"] in BUSY:
+                raise ApiError(409, "class_running", "The question sets folder can't change while a class runs.")
+            waiting = self.proposals.status()
+            if waiting.get("state") != "idle" and waiting.get("target"):
+                raise ApiError(409, "sets_dir_busy", SETS_BUSY)
+            self.refuse_while_moving()
+            current = self.sets_dir()
+            refused = setsdir.problem(current, target, self.data, self.data / "sets" if default else None)
+            if refused:
+                raise ApiError(400, "sets_dir_bad", refused)
+            self.moving_sets = True
+        try:
+            moved, left = setsdir.move_all(current, target) if mode == "move" and current.is_dir() else (0, [])
+            with self.lock:
+                default = self.data / "sets"
+                same_as_default = target.resolve() == default.resolve()
+                self.settings.sets_dir = "" if same_as_default else str(target)
+                self.settings.open_folder = ""
+                self.settings.save(self.data)
+                self.store.sets_dir = self.sets_dir()
+        finally:
+            with self.lock:
+                self.moving_sets = False
+            self.forget_sets()
+        log(self.data, f"sets: question sets folder changed ({mode}): moved {moved}, left {len(left)}")
+        for line in left:
+            log(self.data, "sets: " + line)
+        return {"ok": True, "moved": moved, "left": left}
+
+    def _move_old_sets(self) -> list[str]:
+        """Sets of earlier versions (`sets/<stem>/<stem>.yaml`) move once into the folder layout; the marker
+        file keeps a teacher's later folder `quiz/quiz.yaml` where it is."""
+        marker = self.data / LAYOUT_MARKER
+        default = self.data / "sets"
+        if marker.exists() or self.store.sets_dir.resolve() != default.resolve():
+            return []
+        problems = layout.migrate_old_layout(default, self.data / "backups")
+        for p in problems:
+            log(self.data, "sets: " + p)
+        try:
+            marker.write_text("2\n", encoding="utf-8")
+        except OSError:
+            pass  # tried again next start; only sets still in the old layout move then
+        return problems
+
     # -- state -------------------------------------------------------------------------------------------------
 
+    def forget_sets(self) -> None:
+        """The list of sets is read again at the next state(): after anything that changes sets or folders."""
+        with self.lock:
+            self._sets_generation += 1
+            self._sets_cache = None
+
+    def set_ids(self) -> list[str]:
+        """Every set id for state(), read from the folder tree at most every SETS_CACHE_SECONDS (a synced folder
+        can be slow to list), and not at all while a class runs once it was read."""
+        now = time.monotonic()
+        with self.lock:
+            cached, generation = self._sets_cache, self._sets_generation
+        if cached is not None and (now - cached[0] < SETS_CACHE_SECONDS
+                                   or self.classrun.status()["state"] in BUSY):
+            return cached[1]
+        ids = self.store.all_sets()  # no file is read
+        with self.lock:
+            if generation == self._sets_generation:
+                self._sets_cache = (now, ids)
+        return ids
+
     def state(self) -> dict:
-        sets = [{**asdict(s), "locked": self.store.locked(s.stem)} for s in self.store.list()]
+        sets = [{"stem": sid, "name": setpaths.split_id(sid)[1], "folder": setpaths.split_id(sid)[0],
+                 "locked": self.store.locked(sid)} for sid in self.set_ids()]
         proposal = {k: _plain(v) for k, v in self.proposals.status().items()}
         env = read_env(self.data)
         ai_env = {field: env.get(key, "") for field, key in ENV_FIELDS.items() if field != "api_key"}
@@ -572,13 +720,16 @@ class Console:
             report = dict(self.report)
             recovery = self.recovery
             tunnel_check = dict(self.tunnel_check)
+            sets_notice, self.sets_notice = self.sets_notice, []
+            sets_dir = {"path": str(self.sets_dir()), "available": self.store.available(),
+                        "default": not self.settings.sets_dir}
             welcome = {"ask_language": self.settings.ui_language is None,
                        "ask_samples": self.samples_dir is not None and self.settings.ask_samples
                        and not self.samples_dismissed and not sets}
         return {"welcome": welcome, "sets": sets, "class": self.classrun.status(), "ai": self._ai_block(), "proposal": proposal,
                 "settings": settings, "ai_env": ai_env, "update": self.update_notice(), "recovery": recovery,
                 "cloudflared": cf, "report": report, "versions": _versions(), "tunnel_check": tunnel_check,
-                "trash": trash.kind()}
+                "trash": trash.kind(), "sets_notice": sets_notice, "sets_dir": sets_dir}
 
 
 # ---- the app ----------------------------------------------------------------------------------------------------
@@ -601,7 +752,8 @@ _DEFAULT = object()
 
 def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None = None, proposals=None,
                update_notice: Callable[[], str | None] = lambda: None, port: int = 8300,
-               samples_dir: Path | None | object = _DEFAULT, choose_file=filedialog.choose_file) -> FastAPI:
+               samples_dir: Path | None | object = _DEFAULT, choose_file=filedialog.choose_file,
+               choose_folder=filedialog.choose_folder, open_runner=None) -> FastAPI:
     data = Path(data)
     if samples_dir is _DEFAULT:
         samples_dir = samples.default_dir()
@@ -614,7 +766,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.exception_handler(ApiError)
     async def _api_error(request: Request, e: ApiError):
-        return _error(e.status, e.code, e.detail, e.reason, e.vars)
+        return _error(e.status, e.code, e.detail, **e.extra)
 
     @api.exception_handler(ClassRunError)
     async def _class_error(request: Request, e: ClassRunError):
@@ -713,7 +865,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         try:
             yml = install(z, Path.home() / ".cloudflared")
         except TunnelZipError as e:
-            raise ApiError(400, "cant_write_cloudflared", str(e), e.reason, e.vars) from None
+            raise ApiError(400, "cant_write_cloudflared", str(e), reason=e.reason, vars=e.vars) from None
         con.settings.tunnel_config = str(yml)
         con.settings.tunnel = "named"
         con.settings.save(data)
@@ -741,7 +893,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         try:
             z = read_zip(Path(path))
         except TunnelZipError as e:
-            raise ApiError(400, "bad_tunnel_zip", str(e), e.reason, e.vars) from None
+            raise ApiError(400, "bad_tunnel_zip", str(e), reason=e.reason, vars=e.vars) from None
         with con.lock:
             dest = Path.home() / ".cloudflared"
             clash = differing(z, dest)
@@ -762,10 +914,51 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
                 return {"imported": False}
             return _installed(pending[1], True)
 
+    @api.post("/api/sets_dir/choose")
+    def choose_sets_dir(body: _Body):
+        """The system folder dialog only; nothing changes until /api/sets_dir/set."""
+        with con.lock:
+            if con.dialog_open:
+                raise ApiError(409, "dialog_open", "A file dialog is already open.")
+            con.dialog_open = True
+            current = con.sets_dir()
+        try:
+            try:
+                path = choose_folder("Choose the question sets folder", current if current.is_dir() else None)
+            except filedialog.NoDialog as e:
+                raise ApiError(409, "no_file_dialog", str(e)) from None
+        finally:
+            with con.lock:
+                con.dialog_open = False
+        return {"chosen": True, "path": path} if path else {"chosen": False}
+
+    @api.post("/api/sets_dir/set")
+    def set_sets_dir(body: SetsDirBody):
+        return con.change_sets_dir(Path(body.path), body.mode)
+
+    @api.post("/api/sets_dir/default")
+    def default_sets_dir(body: SetsDirModeBody):
+        default = data / "sets"
+        default.mkdir(parents=True, exist_ok=True)  # only the console's own folder is ever made again
+        return con.change_sets_dir(default, body.mode, default=True)
+
+    @api.post("/api/sets_dir/open")
+    def open_sets_dir(body: _Body):
+        folder = con.sets_dir()
+        if not folder.is_dir():
+            raise ApiError(409, "sets_dir_missing", "The question sets folder is not there any more.")
+        try:
+            (open_runner or _show_folder)(setsdir.folder_command(folder.resolve()))
+        except OSError as e:
+            raise ApiError(500, "open_failed", str(e)) from None
+        return {"ok": True}
+
     @api.post("/api/samples/add")
     def add_samples(body: SamplesAddBody):
+        con.refuse_while_moving()
         if con.samples_dir is None:
             raise ApiError(409, "no_samples", "The sample sets were not found.")
+        con.need_sets_dir()
         with con.samples_lock:
             result = samples.add(con.store, con.samples_dir, body.language)
         con.samples_dismissed = True  # the card stays away for this run, even if every set is deleted later
@@ -805,13 +998,56 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     # -- sets --------------------------------------------------------------------------------------------------
 
-    @api.get("/api/sets/{stem}")
+    @api.get("/api/folder")
+    def folder_listing(path: str = ""):
+        """One folder of the question sets folder: its subfolders, then its sets (only these files are read)."""
+        if not con.store.available() and not con.settings.sets_dir and not path:
+            return {"path": "", "folders": [], "sets": []}  # the default folder is made with the first set
+        listing = _found(con, con.store.listing, path)
+        out = asdict(listing)
+        for one in out["sets"]:
+            one["locked"] = con.store.locked(one["stem"])
+        for one in out["folders"]:
+            one["locked"] = con.store.folder_locked(one["path"])
+        return out
+
+    @api.get("/api/folders")
+    def all_folders():
+        """Every folder path, "" (the question sets folder itself) first: the Move to… list."""
+        if not con.store.available():
+            return {"folders": [""]}
+        return {"folders": con.store.folders()}
+
+    @api.post("/api/sets/open_folder")
+    def save_open_folder(body: OpenFolderBody):
+        """The folder open in the Question sets tab, kept for the next visit."""
+        with con.lock:
+            if con.settings.open_folder != body.path:
+                con.settings.open_folder = body.path
+                con.settings.save(data)
+        return {"ok": True}
+
+    @api.get("/api/sets/get")
     def get_set(stem: str):
         _need(con, stem)
-        return {"stem": stem, "data": con.store.get(stem), "check": asdict(con.store.check(stem)),
-                "locked": con.store.locked(stem)}
+        path, sid, _ = con.store._locate(stem)
+        try:
+            loaded = con.store.get(sid)
+            stamp, modified = con.store.stamp(sid), con.store.modified(sid)
+        except OSError as e:
+            raise ApiError(409, "set_unreadable", f"The question file {path.name} could not be read "
+                                                  f"({e.strerror or e}). {OFFLINE_HINT}", reason="read") from None
+        except (yaml.YAMLError, UnicodeDecodeError) as e:
+            mark = getattr(e, "problem_mark", None)
+            line = mark.line + 1 if mark is not None else None
+            where = f" (line {line})" if line else ""
+            raise ApiError(409, "set_unreadable", f"This file has a mistake{where}, so the editor can't open it. "
+                                                  "Fix it in a text editor, or delete it.",
+                           reason="mistake", line=line) from None
+        return {"stem": sid, "data": loaded, "check": asdict(con.store.check(sid)),
+                "locked": con.store.locked(sid), "stamp": stamp, "modified": modified}
 
-    @api.get("/api/sets/{stem}/picture")
+    @api.get("/api/sets/picture")
     def get_picture(stem: str, path: str):
         _need(con, stem)
         folder = con.store.yaml_path(stem).parent
@@ -824,20 +1060,29 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.post("/api/sets/create")
     def create_set(body: CreateBody):
-        return {"stem": con.store.create(body.title.strip() or "Untitled", body.language)}
+        con.refuse_while_moving()
+        con.need_sets_dir()
+        return {"stem": _found(con, con.store.create, body.title.strip() or "Untitled", body.language, body.folder)}
 
     @api.post("/api/sets/save")
     def save_set(body: SaveBody):
+        con.refuse_while_moving()
         _need(con, body.stem)
-        return {"stem": body.stem, "check": asdict(_set_call(con.store.save, body.stem, body.data))}
+        try:
+            check = _set_call(con.store.save, body.stem, body.data, body.expected)
+        except SetChanged:
+            raise ApiError(409, "set_changed", "The file was changed on disk since it was opened.") from None
+        return {"stem": con.store._locate(body.stem)[1], "check": asdict(check), "stamp": con.store.stamp(body.stem)}
 
     @api.post("/api/sets/duplicate")
     def duplicate_set(body: StemBody):
+        con.refuse_while_moving()
         _need(con, body.stem)
         return {"stem": _set_call(con.store.duplicate, body.stem)}
 
     @api.post("/api/sets/delete")
     def delete_set(body: StemBody):
+        con.refuse_while_moving()
         _need(con, body.stem)
         try:
             _set_call(con.store.delete, body.stem)
@@ -846,6 +1091,38 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         except Exception as e:  # never fall back to deleting for good
             raise ApiError(500, "trash_failed", f"The set could not be moved to the trash: {e}") from None
         return {"ok": True}
+
+    @api.post("/api/sets/rename")
+    def rename_set(body: RenameSetBody):
+        con.refuse_while_moving()
+        new = _named(_set_call, _found, con, setmoves.rename_set, con.store, body.stem, body.name)
+        log(data, "sets: a set was renamed")
+        return {"stem": new}
+
+    @api.post("/api/folders/create")
+    def create_folder(body: FolderCreateBody):
+        con.refuse_while_moving()
+        con.need_sets_dir()
+        return {"path": _named(_found, con, setmoves.create_folder, con.store, body.parent, body.name)}
+
+    @api.post("/api/folders/rename")
+    def rename_folder(body: FolderRenameBody):
+        con.refuse_while_moving()
+        return {"path": _named(_set_call, _found, con, setmoves.rename_folder, con.store, body.path, body.name)}
+
+    @api.post("/api/items/move")
+    def move_items(body: ItemsMoveBody):
+        con.refuse_while_moving()
+        out = _found(con, setmoves.move, con.store, body.items, body.dest)
+        log(data, f"sets: moved {len(out.done)} items, {len(out.refused)} refused")
+        return _outcome(out)
+
+    @api.post("/api/items/delete")
+    def delete_items(body: ItemsDeleteBody):
+        con.refuse_while_moving()
+        out = setmoves.delete(con.store, body.items)
+        log(data, f"sets: moved {len(out.done)} items to the trash, {len(out.refused)} refused")
+        return _outcome(out)
 
     @api.post("/api/sets/check")
     def check_set(body: CheckBody):
@@ -856,6 +1133,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.post("/api/sets/picture")
     def add_picture(body: PictureBody):
+        con.refuse_while_moving()
         raw = _b64(body.data, MAX_PICTURE_BYTES)
         _need(con, body.stem)
         try:
@@ -867,20 +1145,22 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.post("/api/import")
     def import_set(body: ImportBody):
+        con.refuse_while_moving()
         raw = _b64(body.data, MAX_BODY)
+        con.need_sets_dir()
         try:
-            result = import_file(con.store, body.filename, raw)
+            result = _found(con, import_file, con.store, body.filename, raw, body.folder)
         except ImportRefused as e:
             raise ApiError(400, "import_refused", str(e)) from None
-        log(data, f"sets: imported {result.stem}")
+        log(data, "sets: imported a set")
         return {"stem": result.stem, "check": asdict(result.check), "had_comments": result.had_comments}
 
-    @api.get("/api/export/{stem}")
+    @api.get("/api/export")
     def export(stem: str):
         _need(con, stem)
         name, raw = export_set(con.store, stem)
         mime = "application/zip" if name.endswith(".zip") else "application/x-yaml"
-        return Response(raw, media_type=mime, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+        return Response(raw, media_type=mime, headers={"Content-Disposition": _attachment(name)})
 
     @api.post("/api/export/save")
     def export_save(body: StemBody):
@@ -900,6 +1180,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.post("/api/class/start")
     def class_start(body: StemBody):
+        con.refuse_while_moving()
         _need(con, body.stem)
         picked = con.picked()
         if picked is None:
@@ -996,6 +1277,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.post("/api/ai/propose")
     def ai_propose(body: ProposeBody):
+        con.refuse_while_moving()
         attachments = _attachments(body.attachments)
         con.ready_proposals()
         if body.mode == "modify" and body.target:
@@ -1020,9 +1302,12 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         return Response(raw, media_type=mime)
 
     @api.post("/api/ai/accept")
-    def ai_accept():
-        stem = _set_call(con.proposals.accept)
-        log(data, f"ai: proposal accepted as {stem}")
+    def ai_accept(body: AcceptBody):
+        con.refuse_while_moving()
+        if con.proposals.status().get("mode") != "modify":
+            con.need_sets_dir()
+        stem = _set_call(_found, con, con.proposals.accept, body.folder)
+        log(data, "ai: proposal accepted")
         return {"stem": stem}
 
     @api.post("/api/ai/discard")
@@ -1050,8 +1335,49 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
                         media_type="text/html; charset=utf-8")
 
     api.mount("/", StaticFiles(directory=STATIC, html=True), name="static")
+    @api.middleware("http")
+    async def _forget_sets_after_changes(request: Request, call_next):
+        try:
+            return await call_next(request)
+        finally:
+            if request.method == "POST" and request.url.path.startswith(CHANGES_SETS):
+                con.forget_sets()
+
     api.add_middleware(Guard, port=port)
     return api
+
+
+def _found(con: Console, fn, *args, **kwargs):
+    """Run a call that names a set or folder; KeyError (no such set or folder) answers `not_found`, or
+    `sets_dir_missing` when the question sets folder itself is gone."""
+    try:
+        return fn(*args, **kwargs)
+    except KeyError:
+        if not con.store.available():
+            raise ApiError(409, "sets_dir_missing", "The question sets folder is not there any more.") from None
+        raise ApiError(404, "not_found", "There is no such question set or folder.") from None
+
+
+def _named(fn, *args, **kwargs):
+    """Run a call that names a new file or folder: a refused name (ValueError with the reason) answers
+    `name_refused`."""
+    try:
+        return fn(*args, **kwargs)
+    except ValueError as e:
+        raise ApiError(400, "name_refused", str(e)) from None
+
+
+def _outcome(out: setmoves.Outcome) -> dict:
+    return {"done": out.done, "refused": [{"item": item, "reason": reason} for item, reason in out.refused]}
+
+
+def _attachment(name: str) -> str:
+    """A Content-Disposition value for any file name: an ASCII stand-in plus the real name (RFC 6266)."""
+    from urllib.parse import quote
+    plain = re.sub(r'[^A-Za-z0-9._-]+', "_", name).strip("_") or "set"
+    if plain.startswith("."):
+        plain = "set" + plain
+    return f'attachment; filename="{plain}"; filename*=UTF-8\'\'{quote(name, safe="")}'
 
 
 def _exists(con: Console, stem: str) -> bool:

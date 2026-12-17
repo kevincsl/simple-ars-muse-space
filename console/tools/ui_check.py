@@ -35,8 +35,13 @@ from simple_ars_console.aidetect import AiStatus
 from simple_ars_console import sources
 from simple_ars_console.aiq import Attachment, Proposals
 from simple_ars_console.app import create_app
+from simple_ars_console import app as app_module
 from simple_ars_console import trash as trash_mod
 from simple_ars_console.sets import SetStore
+
+# This check writes sets straight to disk (as a sync client would) and waits for the page: the list of sets
+# is read again after 1 s here instead of 10 s, so those waits stay short.
+app_module.SETS_CACHE_SECONDS = 1.0
 
 AI = {"available": ["claude"]}
 
@@ -163,11 +168,27 @@ def fake_call_ai(text, attachments):
 fake_call_ai.supports_attachments = True
 
 
-DIALOG = {"path": None, "zip": None}
+DIALOG = {"path": None, "zip": None, "folder": None}
+OPENED_DIRS: list[list[str]] = []  # what Open folder would have run
 
 
 def fake_choose_file(title, start_dir, kind="config"):
     return DIALOG["zip"] if kind == "zip" else DIALOG["path"]
+
+
+def fake_choose_folder(title, start_dir):
+    return DIALOG["folder"]
+
+
+def titled(store: SetStore, title: str) -> str | None:
+    """The id of the set with this title (reads every set file), or None."""
+    for sid in store.all_sets():
+        try:
+            if store.get(sid).get("title") == title:
+                return sid
+        except Exception:
+            continue
+    return None
 
 
 def write_tunnel_config(folder: Path, name: str, good: bool) -> str:
@@ -293,7 +314,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.fill("#new-set-title", "Week 1 review")
     page.click("#new-set-create")
     expect(page.locator("#editor-save")).to_be_visible()
-    stem = "week-1-review"
+    stem = "Week 1 review"  # a set the console makes is named after its title
     assert store.yaml_path(stem).is_file()
     steps.ok("create a set: the editor opens")
 
@@ -405,7 +426,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     assert q["word_cloud"] is False and q["multiple"] is True and q["time_limit"] == [0, 0], q
     assert store.check(stem).ok
     page.click("#editor-back")
-    page.locator(f'tr[data-stem="{stem}"] [data-act="edit"]').click()
+    page.locator(f'.set-row[data-stem="{stem}"] [data-act="edit"]').click()
     card = page.locator(".question").last
     expect(card.locator('input[data-key="word_cloud"]')).to_be_checked()
     expect(card.locator('input[data-key="multiple"]')).to_be_checked()
@@ -513,8 +534,8 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     lang("en")
     steps.ok("the pictures line of the check has a Traditional Chinese line")
     page.click("#editor-back")
-    expect(page.locator("#sets-list table")).to_be_visible()
-    expect(page.locator(f'tr[data-stem="{stem}"]')).to_contain_text("3 questions, 2 info pages")
+    expect(page.locator("#sets-list .item-list")).to_be_visible()
+    expect(page.locator(f'.set-row[data-stem="{stem}"]')).to_contain_text("3 questions, 2 info pages")
     steps.ok("Question sets: the row counts questions and info pages apart")
 
     # -- a set written by hand: select-all from an answer list, type changes, page Text / Picture ------------
@@ -531,7 +552,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
         {"id": "q6", "type": "page", "title": "Text page", "subtitle": "A subtitle", "text": "Words"},
     ]
     assert store.save(hand_stem, hand).ok
-    row = page.locator(f'tr[data-stem="{hand_stem}"]')
+    row = page.locator(f'.set-row[data-stem="{hand_stem}"]')
     expect(row).to_be_visible(timeout=20000)
     row.locator('[data-act="edit"]').click()
     expect(page.locator("#editor-save")).to_be_visible()
@@ -615,17 +636,17 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     steps.ok("Text to Picture keeps the subtitle until a picture is chosen, with a hint that it goes then")
 
     page.click("#editor-back")
-    row = page.locator(f'tr[data-stem="{hand_stem}"]')
+    row = page.locator(f'.set-row[data-stem="{hand_stem}"]')
     row.locator('[data-act="delete"]').click()
     expect(row.locator(".confirm")).to_contain_text("to the Trash? You can put it back from there.")
     row.locator(".confirm button.danger").click()
-    expect(page.locator(f'tr[data-stem="{hand_stem}"]')).to_have_count(0)
+    expect(page.locator(f'.set-row[data-stem="{hand_stem}"]')).to_have_count(0)
     expect(page.locator("#sets-message")).to_contain_text("The set was moved to the Trash.")
-    assert [p.name for p in trashed] == [hand_stem], trashed
+    assert f"{hand_stem}.yaml" in [p.name for p in trashed], trashed
     steps.ok("Delete a set: asks first, then moves it to the system trash")
 
     # -- export and import -------------------------------------------------------------------------------
-    row = page.locator(f'tr[data-stem="{stem}"]')
+    row = page.locator(f'.set-row[data-stem="{stem}"]')
     with page.expect_download() as info:
         row.locator('[data-act="export"]').click()
     exported = scratch / info.value.suggested_filename
@@ -653,7 +674,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     steps.ok("the import notice follows the language menu")
     page.set_input_files("#import-file", str(exported))
     expect(page.locator("#sets-message")).to_contain_text('Imported "Week 1 review"')
-    expect(page.locator("#sets-list tbody tr")).to_have_count(3)
+    expect(page.locator("#sets-list .set-row")).to_have_count(3)
     steps.ok("import a hand-written file (comments note shown) and the exported zip")
     steps.shot(page, "sets-en")
 
@@ -672,7 +693,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     steps.shot(page, "ai-proposal-en")
     page.click("#ai-accept")
     expect(page.locator("#ai-proposal")).to_contain_text('Saved as "Plants review"')
-    assert any(s.title == "Plants review" for s in store.list())
+    assert titled(store, "Plants review")
     steps.ok("AI proposal: preview of every question, accepted as a new set")
     page.get_by_role("button", name="Write another").click()
     expect(page.locator("#ai-prompt")).to_be_visible()
@@ -701,9 +722,9 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     steps.ok("AI preview: a select-all question (every correct answer marked) and an info page with its text")
 
     # -- change a set with AI, from Question sets -----------------------------------------------------------
-    plants = next(s.stem for s in store.list() if s.title == "Plants review")
+    plants = titled(store, "Plants review")
     area("sets")
-    row = page.locator(f'tr[data-stem="{plants}"]')
+    row = page.locator(f'.set-row[data-stem="{plants}"]')
     expect(row.locator('[data-act="change-ai"]')).to_have_text("Change with AI")
     expect(page.locator('[data-act="change-ai"]')).to_have_count(4)
     steps.ok("Question sets: each row has Change with AI right after Edit while an AI is ready")
@@ -742,7 +763,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     before = store.yaml_path(plants).read_text(encoding="utf-8")
     page.click("#ai-accept")
     expect(page.locator("#sets-message")).to_contain_text('"Plants review, changed" was changed.')
-    expect(page.locator("#sets-list table")).to_be_visible()
+    expect(page.locator("#sets-list .item-list")).to_be_visible()
     after = store.yaml_path(plants).read_text(encoding="utf-8")
     assert after != before and "What do roots take in?" in after, after
     backups = list((data / "backups" / plants).glob("*.yaml"))
@@ -759,14 +780,172 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(page.locator("#change-prompt")).to_be_visible()
     assert "Unsaved words" not in store.yaml_path(plants).read_text(encoding="utf-8")
     page.click("#change-back")
-    expect(page.locator("#sets-list table")).to_be_visible()
+    expect(page.locator("#sets-list .item-list")).to_be_visible()
     steps.ok("the editor's Change with AI asks first about unsaved changes, then opens the change view")
     store.lock(plants)  # what a running class does
-    expect(page.locator(f'tr[data-stem="{plants}"] .tag')).to_be_visible(timeout=20000)
-    expect(page.locator(f'tr[data-stem="{plants}"] [data-act="change-ai"]')).to_have_count(0)
+    expect(page.locator(f'.set-row[data-stem="{plants}"] .tag')).to_be_visible(timeout=20000)
+    expect(page.locator(f'.set-row[data-stem="{plants}"] [data-act="change-ai"]')).to_have_count(0)
     store.unlock(plants)
-    expect(page.locator(f'tr[data-stem="{plants}"] [data-act="change-ai"]')).to_have_count(1, timeout=20000)
+    expect(page.locator(f'.set-row[data-stem="{plants}"] [data-act="change-ai"]')).to_have_count(1, timeout=20000)
     steps.ok("a set a class is using has no Change with AI")
+
+    # -- folders in Question sets ------------------------------------------------------------------------------
+    lang("zh-TW")
+    area("sets")
+    expect(page.locator("#sets-path")).to_have_text("全部題組")
+    page.click("#folder-new")
+    page.fill("#folder-new-name", "生物")
+    page.locator('#folder-new-form [data-act="name-save"]').click()
+    folder_row = page.locator('.folder-row[data-folder="生物"]')
+    expect(folder_row).to_contain_text("0 個題組")
+    assert (data / "sets" / "生物").is_dir()
+    folder_row.locator('[data-act="open"]').click()
+    expect(page.locator("#sets-path")).to_contain_text("全部題組 › 生物")
+    expect(page.locator("#sets-empty")).to_be_visible()
+    page.fill("#new-set-title", "細胞")
+    page.click("#new-set-create")
+    expect(page.locator("#editor-save")).to_be_visible()
+    assert store.yaml_path("生物/細胞").is_file()
+    page.click("#editor-back")
+    expect(page.locator("#sets-path")).to_contain_text("全部題組 › 生物")
+    expect(page.locator('.set-row[data-stem="生物/細胞"]')).to_be_visible()
+    assert json.loads((data / "settings.json").read_text(encoding="utf-8"))["open_folder"] == "生物"
+    second = store.create("Second", "en", "生物")
+    expect(page.locator(f'.set-row[data-stem="{second}"]')).to_be_visible(timeout=20000)
+    steps.shot(page, "sets-folder-zh-TW")
+    steps.ok("New folder 生物, open it (path line 全部題組 › 生物), a new set made inside it; the open folder is saved")
+    page.reload()
+    area("sets")
+    expect(page.locator("#sets-path")).to_contain_text("全部題組 › 生物")
+    steps.ok("the tab opens the saved folder after a reload")
+
+    for sid in ("生物/細胞", second):
+        page.locator(f'.set-row[data-stem="{sid}"] [data-act="tick"]').check()
+    expect(page.locator("#sets-bar-count")).to_have_text("已選 2 個")
+    page.click("#sets-move")
+    move_list = page.locator("#sets-move-list")
+    expect(move_list.locator('button[data-dest=""]')).to_have_text("全部題組")
+    expect(move_list.locator('button[data-dest="生物"]')).to_have_count(0)
+    steps.shot(page, "sets-move-zh-TW")
+    move_list.locator('button[data-dest=""]').click()
+    expect(page.locator("#sets-list .set-row")).to_have_count(0)
+    expect(page.locator("#sets-message")).to_contain_text("已把 2 個項目移到「全部題組」。")
+    assert store.yaml_path("細胞").is_file() and store.yaml_path("Second").is_file()
+    steps.ok("tick two sets, Move to… the top: the list offers every other folder, both leave 生物")
+
+    page.locator('#sets-path button[data-path=""]').click()
+    expect(page.locator("#sets-path")).to_have_text("全部題組")
+    row = page.locator('.folder-row[data-folder="生物"]')
+    row.locator('[data-act="rename"]').click()
+    row.locator('[data-key="new-name"]').fill("生物科")
+    row.locator('[data-act="name-save"]').click()
+    expect(page.locator('.folder-row[data-folder="生物科"]')).to_be_visible()
+    assert (data / "sets" / "生物科").is_dir() and not (data / "sets" / "生物").exists()
+    steps.ok("rename a folder")
+
+    inside = store.create("In the folder", "en", "生物科")
+    row = page.locator('.folder-row[data-folder="生物科"]')
+    expect(row).to_contain_text("1 個題組", timeout=20000)
+    row.locator('[data-act="delete"]').click()
+    expect(row.locator(".confirm")).to_contain_text("要把「生物科」和裡面的 1 個題組移到")
+    steps.shot_of(row, "sets-folder-delete-zh-TW")
+    trashed.clear()
+    row.locator(".confirm button.danger").click()
+    expect(page.locator('.folder-row[data-folder="生物科"]')).to_have_count(0)
+    assert [p.name for p in trashed] == ["生物科"], trashed
+    assert inside.startswith("生物科/")
+    steps.ok("delete a folder with one set in it: asks with the count, then the folder goes to the (fake) trash")
+
+    row = page.locator('.set-row[data-stem="細胞"]')
+    row.locator('[data-act="rename-file"]').click()
+    row.locator('[data-key="new-name"]').fill("細胞 第一週")
+    row.locator('[data-act="name-save"]').click()
+    expect(page.locator('.set-row[data-stem="細胞 第一週"]')).to_be_visible()
+    expect(page.locator('.set-row[data-stem="細胞 第一週"] [data-key="file-name"]')).to_have_text("細胞 第一週")
+    assert store.yaml_path("細胞 第一週").is_file() and not (data / "sets" / "細胞.yaml").exists()
+    row = page.locator('.set-row[data-stem="細胞 第一週"]')
+    row.locator('[data-act="rename-file"]').click()
+    row.locator('[data-key="new-name"]').fill("a/b")
+    row.locator('[data-act="name-save"]').click()
+    expect(page.locator("#sets-message")).to_contain_text("無法使用這個名稱。")
+    row.locator('[data-act="name-cancel"]').click()
+    steps.ok("rename a set's file; a name with / is refused with the reason")
+
+    lang("en")
+    page.locator('.set-row[data-stem="細胞 第一週"] [data-act="tick"]').check()
+    page.locator('.set-row[data-stem="Second"] [data-act="tick"]').check()
+    page.click("#sets-delete")
+    expect(page.locator("#sets-bar .confirm")).to_contain_text("Move 2 items to the")
+    steps.shot(page, "sets-bar-en")
+    page.locator("#sets-bar .confirm button.danger").click()
+    expect(page.locator('.set-row[data-stem="Second"]')).to_have_count(0)
+    expect(page.locator("#sets-message")).to_contain_text("2 items moved to the")
+    expect(page.locator('[data-act="change-ai"]')).to_have_count(4)
+    steps.ok("tick two sets and Delete: asks with the count, both go to the trash")
+
+    page.click("#folder-new")
+    page.fill("#folder-new-name", "Biology")
+    page.locator('#folder-new-form [data-act="name-save"]').click()
+    page.locator('.folder-row[data-folder="Biology"] [data-act="open"]').click()
+    expect(page.locator("#sets-path")).to_contain_text("All sets › Biology")
+    steps.shot(page, "sets-folder-en")
+    shutil.rmtree(data / "sets" / "Biology")
+    page.click("#folder-new")
+    page.fill("#folder-new-name", "Inside")
+    page.locator('#folder-new-form [data-act="name-save"]').click()
+    expect(page.locator("#sets-message")).to_contain_text("That set or folder is not there any more.")
+    expect(page.locator("#sets-path")).to_have_text("All sets")
+    steps.ok("a folder that went away meanwhile: not found, and the list is read again (back at the top)")
+
+    # -- the editor: the file changed on disk since it was opened -----------------------------------------------
+    page.locator(f'.set-row[data-stem="{stem}"] [data-act="edit"]').click()
+    expect(page.locator("#editor-save")).to_be_visible()
+    page.locator('#set-fields [data-key="subtitle"]').fill("Typed here")
+    on_disk = store.get(stem)
+    on_disk["subtitle"] = "From the cloud"
+    time.sleep(0.05)
+    store.save(stem, on_disk)
+    page.click("#editor-save")
+    expect(page.locator("#editor-message")).to_contain_text(
+        "This file was changed after you opened it (for example by cloud sync).")
+    expect(page.locator("#editor-reload")).to_be_visible()
+    expect(page.locator("#editor-reload-hint")).to_have_text("Reload drops the changes you made here.")
+    expect(page.locator("#editor-save-anyway")).to_be_visible()
+    assert store.get(stem)["subtitle"] == "From the cloud"
+    steps.shot(page, "editor-changed-en")
+    lang("zh-TW")
+    expect(page.locator("#editor-message")).to_contain_text("這個檔案在你開啟之後被改過（例如雲端同步）。")
+    expect(page.locator("#editor-reload")).to_have_text("重新載入")
+    expect(page.locator("#editor-reload-hint")).to_have_text("重新載入會放棄你在這裡的修改。")
+    steps.shot(page, "editor-changed-zh-TW")
+    lang("en")
+    page.click("#editor-reload")
+    expect(page.locator('#set-fields [data-key="subtitle"]')).to_have_value("From the cloud")
+    page.locator('#set-fields [data-key="subtitle"]').fill("Typed again")
+    on_disk = store.get(stem)
+    on_disk["subtitle"] = "Cloud again"
+    time.sleep(0.05)
+    store.save(stem, on_disk)
+    page.click("#editor-save")
+    expect(page.locator("#editor-save-anyway")).to_be_visible()
+    page.click("#editor-save-anyway")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    assert store.get(stem)["subtitle"] == "Typed again"
+    page.locator('#set-fields [data-key="subtitle"]').fill("")
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    assert "subtitle" not in store.get(stem)
+    page.click("#editor-back")
+    steps.ok("editor: a file changed on disk stops Save with Reload and Save anyway; Reload reads it, "
+             "Save anyway saves over it, and the next Save uses the new stamp")
+
+    good = store.yaml_path(stem).read_text(encoding="utf-8")
+    store.yaml_path(stem).write_text("title: [broken\n", encoding="utf-8")
+    page.locator(f'.set-row[data-stem="{stem}"] [data-act="edit"]').click()
+    expect(page.locator("#sets-message")).to_contain_text("This file has a mistake (line 2), so the editor can't open it.")
+    expect(page.locator("#editor-save")).to_have_count(0)
+    store.yaml_path(stem).write_text(good, encoding="utf-8")
+    steps.ok("editor: a file with a mistake says so instead of opening (not \"not there any more\")")
 
     # -- convert a quiz sheet (PDF) with pictures cut out ---------------------------------------------------
     sheet = scratch / "quiz-sheet.pdf"
@@ -798,7 +977,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
              "and the info page's picture")
     page.click("#ai-accept")
     expect(page.locator("#ai-proposal")).to_contain_text('Saved as "Circuits sheet"')
-    stem = next(s.stem for s in store.list() if s.title == "Circuits sheet")
+    stem = titled(store, "Circuits sheet")
     saved = store.get(stem)
     folder = store.yaml_path(stem).parent
     q1 = Image.open(folder / saved["questions"][0]["image"])
@@ -855,7 +1034,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(page.locator("#ai-in-use")).to_have_text("AI is off.")
     expect(page.locator("#no-ai")).to_contain_text("AI is off. Choose an AI in Settings")
     area("sets")
-    expect(page.locator("#sets-list table")).to_be_visible()
+    expect(page.locator("#sets-list .item-list")).to_be_visible()
     expect(page.locator('[data-act="change-ai"]')).to_have_count(0)
     steps.ok("settings: No AI saved; the AI area shows the no-AI note and Question sets has no Change with AI")
 
@@ -1111,6 +1290,87 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
             steps.shot(page, f"area-{name}-{code}")
     steps.ok("screenshots of every area in English and Traditional Chinese")
 
+    # -- Settings: the question sets folder ----------------------------------------------------------------------
+    lang("en")
+    default_dir = data / "sets"
+    synced = scratch / "Dropbox" / "ARS sets"
+    synced.mkdir(parents=True)
+    (synced / "From Dropbox.yaml").write_text(
+        "title: Shared quiz\nlanguage: en\nquestions:\n  - id: q1\n    type: choice\n    title: Yes?\n"
+        "    options: [\"Yes\", \"No\"]\n", encoding="utf-8")
+    area("sets")
+    page.locator(f'.set-row[data-stem="{stem}"] [data-act="edit"]').click()
+    page.locator('#set-fields [data-key="subtitle"]').fill("Not saved yet")
+    area("settings")
+    card = page.locator("#settings-sets-dir")
+    expect(card.locator("#sets-dir-path")).to_have_text(str(default_dir))
+    expect(card.locator("#sets-dir-default")).to_have_count(0)
+    DIALOG["folder"] = str(synced)
+    card.locator("#sets-dir-choose").click()
+    expect(card.locator("#sets-dir-message")).to_contain_text("The editor has unsaved changes.")
+    expect(card.locator("#sets-dir-question")).to_have_count(0)
+    steps.ok("settings: the folder can't change while the editor has unsaved changes")
+    area("sets")
+    page.click("#editor-back")
+    page.locator(".toolbar .confirm button.danger").click()
+    page.locator(f'.set-row[data-stem="{stem}"] [data-act="edit"]').click()  # open, nothing changed
+    expect(page.locator("#editor-save")).to_be_visible()
+    area("settings")
+    card = page.locator("#settings-sets-dir")
+    card.locator("#sets-dir-choose").click()
+    expect(card.locator("#sets-dir-question")).to_contain_text(str(synced))
+    expect(card.locator("#sets-dir-move")).to_be_visible()
+    steps.shot_of(card, "settings-sets-dir-en")
+    lang("zh-TW")
+    area("settings")
+    card = page.locator("#settings-sets-dir")
+    expect(card.locator("#sets-dir-use")).to_have_text("直接使用這個資料夾")
+    steps.shot_of(card, "settings-sets-dir-zh-TW")
+    lang("en")
+    area("settings")
+    card = page.locator("#settings-sets-dir")
+    card.locator("#sets-dir-use").click()
+    expect(card.locator("#sets-dir-message")).to_contain_text("The question sets folder was changed.")
+    expect(card.locator("#sets-dir-path")).to_have_text(str(synced))
+    saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
+    assert saved["sets_dir"] == str(synced) and saved["open_folder"] == "", saved
+    assert (default_dir / f"{stem}.yaml").is_file()  # "as it is": the sets stay in the old folder
+    card.locator("#sets-dir-open").click()
+    page.wait_for_timeout(300)
+    assert OPENED_DIRS and str(synced.resolve()) in " ".join(OPENED_DIRS[-1]), OPENED_DIRS
+    area("sets")
+    expect(page.locator("#editor-save")).to_have_count(0)  # the editor closed with the old folder
+    expect(page.locator('.set-row[data-stem="From Dropbox"]')).to_contain_text("Shared quiz")
+    expect(page.locator(f'.set-row[data-stem="{stem}"]')).to_have_count(0)
+    steps.ok("settings: Choose folder… (fake dialog) and Use this folder as it is: the tab lists that folder; "
+             "Open folder opens it; an open editor closes")
+
+    gone = scratch / "Dropbox" / "ARS sets (offline)"
+    synced.rename(gone)
+    expect(page.locator("#sets-missing")).to_be_visible(timeout=20000)
+    expect(page.locator("#sets-missing #sets-dir-choose")).to_be_visible()
+    steps.shot(page, "sets-missing-en")
+    other = scratch / "Other sets"
+    other.mkdir()
+    DIALOG["folder"] = str(other)
+    page.locator("#sets-missing #sets-dir-choose").click()
+    expect(page.locator("#sets-missing #sets-dir-move")).to_have_count(0)
+    page.locator("#sets-missing #sets-dir-use").click()
+    expect(page.locator("#sets-missing")).to_have_count(0, timeout=20000)
+    expect(page.locator("#sets-empty")).to_be_visible()
+    steps.ok("a missing question sets folder: the tab says so and offers Choose folder… (no Move my sets there)")
+
+    area("settings")
+    card = page.locator("#settings-sets-dir")
+    card.locator("#sets-dir-default").click()
+    card.locator("#sets-dir-use").click()
+    expect(card.locator("#sets-dir-path")).to_have_text(str(default_dir))
+    expect(card.locator("#sets-dir-default")).to_have_count(0)
+    area("sets")
+    expect(page.locator(f'.set-row[data-stem="{stem}"]')).to_be_visible()
+    assert json.loads((data / "settings.json").read_text(encoding="utf-8"))["sets_dir"] == ""
+    steps.ok("settings: Use the default folder brings the console's own folder back")
+
     # -- Results: past classes, Make report, the message about a lost class -----------------------------------
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tests"))
     from test_runs import make_run
@@ -1208,9 +1468,8 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
         page.click("#welcome-add")
         expect(page.locator("#welcome .welcome")).to_have_count(0)
         expect(page.locator("#page-message")).to_contain_text(f"Added {len(wanted)} sample sets.")
-        listed = page.locator("#sets-list").inner_text()
         for title in wanted:
-            assert title in listed, (title, listed)
+            expect(page.locator("#sets-list")).to_contain_text(title)
         steps.shot(page, "welcome-added-en")
     finally:
         stop2()
@@ -1243,7 +1502,7 @@ def main() -> int:
     base = f"http://127.0.0.1:{port}"
     store = SetStore(data)
     app = create_app(data, detect=fake_detect, proposals=Proposals(store, fake_call_ai), port=port,
-                     choose_file=fake_choose_file)
+                     choose_file=fake_choose_file, choose_folder=fake_choose_folder, open_runner=OPENED_DIRS.append)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()

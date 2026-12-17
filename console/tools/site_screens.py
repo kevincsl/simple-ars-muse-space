@@ -29,6 +29,7 @@ from playwright.sync_api import expect, sync_playwright
 from simple_ars_console.aidetect import AiStatus
 from simple_ars_console.aiq import Proposals
 from simple_ars_console.app import create_app
+from simple_ars_console import setmoves
 from simple_ars_console.sets import SetStore
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -112,6 +113,7 @@ questions:
         "class_set": "Solar system quiz",
         "editor_set": "Solar system quiz",
         "change_set": "Week 3 review: plants",
+        "folders": {"Biology": ["Cells", "Plants and animals"], "Earth science": ["Rocks and minerals"]},
     },
     "zh-TW": {
         "sets": [
@@ -184,6 +186,7 @@ questions:
         "class_set": "太陽系小測驗",
         "editor_set": "太陽系小測驗",
         "change_set": "第三週複習：植物",
+        "folders": {"生物": ["細胞", "植物和動物"], "地球科學": ["岩石和礦物"]},
     },
 }
 
@@ -339,6 +342,10 @@ def seed(store: SetStore, lang: str) -> dict[str, str]:
         assert store.check(stem).ok, (stem, store.check(stem))
         stems[data["title"]] = stem
         time.sleep(0.05)
+    for name, titles in TEXT[lang]["folders"].items():
+        folder = setmoves.create_folder(store, "", name)
+        for title in titles:
+            store.create(title, lang, folder)
     return stems
 
 
@@ -428,6 +435,7 @@ def run_lang(lang: str, p) -> None:
     data.mkdir()
     port = free_port()
     base = f"http://127.0.0.1:{port}"
+    (data / "sets").mkdir()
     store = SetStore(data)
     stems = seed(store, lang)
     seed_runs(data, lang)
@@ -487,7 +495,7 @@ def run_lang(lang: str, p) -> None:
     try:
         page.goto(base + "/")
         expect(page.locator("html")).to_have_attribute("lang", lang)
-        expect(page.locator("#sets-list table")).to_be_visible()
+        expect(page.locator("#area .folder-row").first).to_be_visible()
 
         # Question sets
         shot_page("sets", height=760)
@@ -511,7 +519,7 @@ def run_lang(lang: str, p) -> None:
 
         # Set editor: a select-all question with its ticked answers, and an info page
         area("sets")
-        page.locator(f'tr[data-stem="{stems[T["editor_set"]]}"] [data-act="edit"]').click()
+        page.locator(f'.set-row[data-stem="{stems[T["editor_set"]]}"] [data-act="edit"]').click()
         expect(page.locator("#editor-save")).to_be_visible()
         cards = page.locator(".question")
         expect(cards.nth(2).locator('input[data-key="multiple"]')).to_be_checked()

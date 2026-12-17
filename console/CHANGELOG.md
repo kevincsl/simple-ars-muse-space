@@ -8,9 +8,13 @@
 
 - **Results** tab: every past class with **Open report**, **Open folder** and **Make report** (**Make report again** when a report exists), and **Delete**, which moves the class to the Trash (Recycle Bin on Windows). A class that did not stop, for example because the computer shut down, can be finished and get its report from here. The message about a lost class at start has a **Go to Results** button.
 - Question editor: **Show answers as a list** and **Several answers per person** for free text questions, **Opens at once, no time limit**, and an answer time of 0 in quick-fire questions.
+- **Question sets** has folders: open a folder, go back up with the line at the top, **New folder**, **Rename**, and tick sets and folders to **Move to…** another folder or **Delete** them. A set row also has **Rename file**. New sets, imports and sets written with AI go into the open folder.
+- Settings: **Question sets folder** chooses where your sets are kept, for example in Dropbox, Google Drive or iCloud, with **Move my sets there** or **Use this folder as it is**. A `.yaml` question file you put in that folder yourself shows up in the list.
 
 ### Changed
 - Deleting a question set moves it to the Trash (Recycle Bin on Windows), so you can put it back from there. Before, it went into the console's own backups folder.
+- Each question set is now one `.yaml` file with its pictures in `figures/<file name>/` next to it, the same layout as simple-ars's `questions` folder. Your existing sets are moved into this layout once, at the first start. A new set's file is named after its title.
+- Saving in the editor stops when the file was changed after you opened it (for example by cloud sync), and offers **Reload** or **Save anyway**.
 - Question editor: select-all questions are saved as `multiple: true` and the **AI check (names and answers)** box as `ai_moderation`. Older sets with `select` or `name_check` are not converted: the check names the new key to write. This needs the next simple-ars core release.
 
 ### Fixed

@@ -107,6 +107,35 @@ Muse; never edit those files here.
       Recycle Bin's Restore put it back and `/api/runs` listed it again with its title.)
 - [ ] Console Question sets tab: **Delete** on a set moves its folder to the Recycle Bin; Restore puts it back
       and it shows again in the tab (the class part of this item was checked, see below).
+- [ ] Console question sets folder (console with question set folders, 2026-12-17): in Settings → **Question sets folder**,
+      press **Choose folder…**. The folder dialog (`windialog.py`, `SHBrowseForFolderW`) opens in front of
+      Edge and Chrome within a few seconds, starts in the current question sets folder, and returns a folder
+      with a Chinese name and spaces (for example `D:\教學 資料\題組`): the page shows that path exactly.
+      Cancel changes nothing. Text sharp on a scaled (125 %/150 %) screen; no black console window flashes.
+- [ ] Choose a question sets folder on another drive (a USB stick or `D:`), with a few sets (one with a
+      picture) and a subfolder in the old folder. Press **Move my sets there**: everything appears in the new
+      folder, the sets open and pass the check, and the originals are in the Recycle Bin (not deleted for
+      good). **Open folder** opens the new folder in File Explorer.
+- [ ] The same with a folder inside OneDrive and inside Google Drive for desktop (streaming mode, `G:\My
+      Drive\…`): **Move my sets there** copies the sets and puts the originals in the Recycle Bin. Then put a
+      file there from another computer (or the web) and check it shows up in the Question sets tab after
+      opening the tab again.
+- [ ] With the question sets folder in a Google Drive streaming folder, delete a set and a folder in the
+      Question sets tab. If Windows can't move them to the Recycle Bin there, the page shows the trash
+      message and nothing is deleted (the files are still in the folder).
+- [ ] Choose a question sets folder, quit the console, then rename or remove that folder in File Explorer.
+      Start the console: the Question sets tab says the folder is not there and offers **Choose folder…**;
+      the folder dialog still opens (in a folder that exists) and choosing a folder works.
+- [ ] Choose **Documents** as the question sets folder. Its hidden `My Music`, `My Pictures` and `My Videos`
+      junctions must not break the Question sets tab: the tab lists the sets and folders, and the junctions are
+      not shown as folders.
+- [ ] In folders with Chinese names on an NTFS drive (for example `D:\教學\生物`), move, rename and delete a set
+      that has pictures: the pictures follow (or go to the Recycle Bin with the set), and the set still passes
+      the check.
+- [ ] A deep OneDrive path longer than 260 characters (folders inside folders): the sets there are listed,
+      open, save, move and delete without errors.
+- [ ] **Open folder** on a question sets folder whose path has a comma (for example `C:\Users\me\Sets, 2026`)
+      opens that folder in File Explorer, not another one.
 
 ### Windows: test of --ai codex
 

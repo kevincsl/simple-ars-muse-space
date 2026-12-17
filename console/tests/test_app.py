@@ -191,7 +191,8 @@ def test_state_shape(client):
     assert j["class"]["state"] == "idle"
     assert j["proposal"]["state"] == "idle"
     assert j["settings"] == {"ui_language": None, "ai": None, "tunnel": "quick", "public_url": "",
-                             "tunnel_config": "", "public_port": 8000, "update_check": True, "ask_samples": True}
+                             "tunnel_config": "", "public_port": 8000, "update_check": True, "ask_samples": True,
+                             "sets_dir": "", "open_folder": ""}
     assert j["ai_env"]["key_set"] is False
     assert j["update"] is None and j["recovery"] is None
     assert set(j["cloudflared"]) >= {"found", "state", "done", "total", "error"}
@@ -300,14 +301,15 @@ PNG = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001
 
 def test_set_crud_through_api(client, data):
     stem = post(client, "/api/sets/create", {"title": "Week 1", "language": "en"}).json()["stem"]
-    assert stem == "week-1"
-    one = client.get(f"/api/sets/{stem}").json()
+    assert stem == "Week 1"
+    one = client.get("/api/sets/get", params={"stem": stem}).json()
     assert one["data"]["title"] == "Week 1" and one["check"]["ok"] is True and one["locked"] is False
+    assert isinstance(one["stamp"], str) and isinstance(one["modified"], float)
     data_ = one["data"]
     data_["questions"][0]["title"] = "How are you?"
-    r = post(client, "/api/sets/save", {"stem": stem, "data": data_})
-    assert r.status_code == 200 and r.json()["check"]["ok"] is True
-    assert client.get(f"/api/sets/{stem}").json()["data"]["questions"][0]["title"] == "How are you?"
+    r = post(client, "/api/sets/save", {"stem": stem, "data": data_, "expected": one["stamp"]})
+    assert r.status_code == 200 and r.json()["check"]["ok"] is True and r.json()["stamp"] != one["stamp"]
+    assert client.get("/api/sets/get", params={"stem": stem}).json()["data"]["questions"][0]["title"] == "How are you?"
     assert len(list((data / "backups" / stem).glob("*.yaml"))) == 1
 
     broken = {**data_, "questions": []}
@@ -317,15 +319,17 @@ def test_set_crud_through_api(client, data):
 
     path = post(client, "/api/sets/picture", {"stem": stem, "name": "cat.png", "data": b64(PNG)}).json()["path"]
     assert path == f"figures/{stem}/cat.png"
-    r = client.get(f"/api/sets/{stem}/picture", params={"path": path})
+    r = client.get("/api/sets/picture", params={"stem": stem, "path": path})
     assert r.status_code == 200 and r.content == PNG
-    assert client.get(f"/api/sets/{stem}/picture", params={"path": "../../settings.json"}).status_code == 404
+    assert client.get("/api/sets/picture", params={"stem": stem, "path": "../../settings.json"}).status_code == 404
     r = post(client, "/api/sets/picture", {"stem": stem, "name": "x.png", "data": b64(b"not a picture")})
     assert r.status_code == 400 and r.json()["error"] == "bad_picture"
 
     copy = post(client, "/api/sets/duplicate", {"stem": stem}).json()["stem"]
-    assert copy != stem
-    assert {s["stem"] for s in client.get("/api/state").json()["sets"]} == {stem, copy}
+    assert copy == "Week 1 copy"
+    assert client.get("/api/state").json()["sets"] == [
+        {"stem": stem, "name": stem, "folder": "", "locked": False},
+        {"stem": copy, "name": copy, "folder": "", "locked": False}]
     assert post(client, "/api/sets/delete", {"stem": copy}).status_code == 200
     assert [s["stem"] for s in client.get("/api/state").json()["sets"]] == [stem]
 
@@ -335,7 +339,144 @@ def test_set_crud_through_api(client, data):
         assert r.status_code == 404 and r.json()["error"] == "set_not_found", route
     r = post(client, "/api/sets/delete", {"stem": "../sets"})
     assert r.status_code == 404 and r.json()["error"] == "set_not_found"
-    assert client.get("/api/sets/no-such-set").json()["error"] == "set_not_found"
+    assert client.get("/api/sets/get", params={"stem": "no-such-set"}).json()["error"] == "set_not_found"
+
+
+def test_save_with_an_old_stamp_is_refused(client, data):
+    stem = post(client, "/api/sets/create", {"title": "T", "language": "en"}).json()["stem"]
+    one = client.get("/api/sets/get", params={"stem": stem}).json()
+    path = data / "sets" / "T.yaml"
+    path.write_text(path.read_text(encoding="utf-8") + "# changed by the sync\n", encoding="utf-8")
+    r = post(client, "/api/sets/save", {"stem": stem, "data": one["data"], "expected": one["stamp"]})
+    assert r.status_code == 409 and r.json()["error"] == "set_changed"
+    assert path.read_text(encoding="utf-8").endswith("# changed by the sync\n")
+    r = post(client, "/api/sets/save", {"stem": stem, "data": one["data"]})  # Save anyway
+    assert r.status_code == 200
+
+
+def _real_png() -> bytes:
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (4, 4), "red").save(buf, "PNG")
+    return buf.getvalue()
+
+
+def test_a_set_in_a_folder_round_trips(client, data):
+    sets = data / "sets"
+    PNG = _real_png()
+    assert post(client, "/api/folders/create", {"parent": "", "name": "生物"}).json() == {"path": "生物"}
+    assert post(client, "/api/folders/create", {"parent": "生物", "name": "2026 秋"}).json() == {"path": "生物/2026 秋"}
+    stem = post(client, "/api/sets/create", {"title": "T", "language": "en", "folder": "生物/2026 秋"}).json()["stem"]
+    assert stem == "生物/2026 秋/T" and (sets / "生物" / "2026 秋" / "T.yaml").is_file()
+    one = client.get("/api/sets/get", params={"stem": stem}).json()
+    path = post(client, "/api/sets/picture", {"stem": stem, "name": "cat.png", "data": b64(PNG)}).json()["path"]
+    assert path == "figures/T/cat.png"
+    one["data"]["questions"][0]["image"] = path
+    r = post(client, "/api/sets/save", {"stem": stem, "data": one["data"], "expected": one["stamp"]})
+    assert r.status_code == 200 and r.json()["check"]["ok"] is True, r.json()["check"]
+    assert client.get("/api/sets/picture", params={"stem": stem, "path": path}).content == PNG
+
+    r = client.get("/api/export", params={"stem": stem})
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    assert "filename*=UTF-8''T.zip" in r.headers["content-disposition"]
+    assert sorted(zipfile.ZipFile(io.BytesIO(r.content)).namelist()) == ["T.yaml", "figures/T/cat.png"]
+
+    post(client, "/api/folders/create", {"parent": "", "name": "x"})
+    post(client, "/api/sets/create", {"title": "T", "language": "en", "folder": "x"})
+    r = post(client, "/api/import", {"filename": "T.zip", "data": b64(r.content), "folder": "x"})
+    assert r.status_code == 200 and r.json()["stem"] == "x/T-2" and r.json()["check"]["ok"] is True
+    assert (sets / "x" / "figures" / "T-2" / "cat.png").read_bytes() == PNG
+    assert client.get("/api/sets/get", params={"stem": "x/T-2"}).json()["data"]["questions"][0]["image"] == \
+        "figures/T-2/cat.png"
+
+    listing = client.get("/api/folder", params={"path": "生物"}).json()
+    assert listing["path"] == "生物" and listing["sets"] == []
+    assert listing["folders"] == [{"name": "2026 秋", "path": "生物/2026 秋", "sets": 1, "sets_total": 1, "locked": False}]
+    listing = client.get("/api/folder", params={"path": "生物/2026 秋"}).json()
+    [one] = listing["sets"]
+    assert one["stem"] == stem and one["name"] == "T" and one["folder"] == "生物/2026 秋" and one["title"] == "T"
+    assert one["questions"] == 1 and one["locked"] is False and one["problem"] is None
+    assert set(one) == {"stem", "name", "folder", "title", "questions", "language", "audience", "modified",
+                        "scoreboards", "pages", "problem", "locked"}
+    top = client.get("/api/folder").json()
+    assert [f["name"] for f in top["folders"]] == ["x", "生物"] and top["sets"] == []
+    assert client.get("/api/folder", params={"path": "no/such"}).json()["error"] == "not_found"
+    assert client.get("/api/folder", params={"path": "../.."}).json()["error"] == "not_found"
+    assert {s["stem"] for s in client.get("/api/state").json()["sets"]} == {stem, "x/T", "x/T-2"}
+
+
+def test_rename_move_and_delete_through_api(client, data, monkeypatch):
+    from simple_ars_console import trash
+    monkeypatch.setattr(trash, "move", lambda p: shutil.rmtree(p) if Path(p).is_dir() else Path(p).unlink())
+    sets = data / "sets"
+    post(client, "/api/folders/create", {"name": "a"})
+    stem = post(client, "/api/sets/create", {"title": "T", "language": "en"}).json()["stem"]
+    r = post(client, "/api/sets/rename", {"stem": stem, "name": "Week/1"})
+    assert r.status_code == 400 and r.json()["error"] == "name_refused" and '"/"' in r.json()["detail"]
+    assert post(client, "/api/sets/rename", {"stem": stem, "name": "a"}).json()["error"] == "name_refused"
+    assert post(client, "/api/sets/rename", {"stem": "nope", "name": "b"}).json()["error"] == "not_found"
+    assert post(client, "/api/sets/rename", {"stem": stem, "name": "Week 1"}).json() == {"stem": "Week 1"}
+    assert post(client, "/api/folders/create", {"parent": "", "name": "figures"}).json()["error"] == "name_refused"
+    assert post(client, "/api/folders/create", {"parent": "nope", "name": "b"}).json()["error"] == "not_found"
+    assert post(client, "/api/folders/rename", {"path": "a", "name": "b"}).json() == {"path": "b"}
+    assert post(client, "/api/folders/rename", {"path": "a", "name": "c"}).json()["error"] == "not_found"
+
+    other = post(client, "/api/sets/create", {"title": "Other", "language": "en", "folder": "b"}).json()["stem"]
+    post(client, "/api/sets/create", {"title": "Other", "language": "en"})
+    r = post(client, "/api/items/move", {"items": ["set:Week 1", "set:Other", "set:nope"], "dest": "b"})
+    assert r.status_code == 200
+    assert r.json() == {"done": ["set:Week 1"], "refused": [{"item": "set:Other", "reason": "a set with that name is already there"},
+                                                          {"item": "set:nope", "reason": "not found"}]}
+    assert (sets / "b" / "Week 1.yaml").is_file()
+    assert post(client, "/api/items/move", {"items": ["set:Other"], "dest": "nope"}).json()["error"] == "not_found"
+
+    client.app.state.console.store.lock(other)
+    r = post(client, "/api/folders/rename", {"path": "b", "name": "c"})
+    assert r.status_code == 409 and r.json()["error"] == "set_locked"
+    r = post(client, "/api/items/delete", {"items": ["folder:b", "set:Other"]})
+    assert r.json() == {"done": ["set:Other"], "refused": [{"item": "folder:b", "reason": "in use in class"}]}
+    client.app.state.console.store.unlock(other)
+    assert post(client, "/api/items/delete", {"items": ["folder:b"]}).json() == {"done": ["folder:b"], "refused": []}
+    assert client.get("/api/state").json()["sets"] == []
+
+
+def test_folders_list_and_folder_lock(client, data):
+    assert client.get("/api/folders").json() == {"folders": [""]}
+    post(client, "/api/folders/create", {"name": "b"})
+    post(client, "/api/folders/create", {"parent": "b", "name": "c"})
+    post(client, "/api/folders/create", {"name": "a"})
+    assert client.get("/api/folders").json() == {"folders": ["", "a", "b", "b/c"]}
+    stem = post(client, "/api/sets/create", {"title": "T", "language": "en", "folder": "b/c"}).json()["stem"]
+    client.app.state.console.store.lock(stem)
+    rows = {f["path"]: f["locked"] for f in client.get("/api/folder").json()["folders"]}
+    assert rows == {"a": False, "b": True}
+
+
+def test_open_folder_is_saved(client, data):
+    post(client, "/api/folders/create", {"name": "生物"})
+    assert post(client, "/api/sets/open_folder", {"path": "生物"}).json() == {"ok": True}
+    assert client.get("/api/state").json()["settings"]["open_folder"] == "生物"
+    assert json.loads((data / "settings.json").read_text(encoding="utf-8"))["open_folder"] == "生物"
+    assert post(client, "/api/sets/open_folder", {"path": ""}).json() == {"ok": True}
+    assert client.get("/api/state").json()["settings"]["open_folder"] == ""
+    r = post(client, "/api/sets/open_folder", {"path": "x" * 5000})
+    assert r.status_code == 400
+
+
+def test_chosen_folder_missing_answers_sets_dir_missing(data, tmp_path):
+    chosen = tmp_path / "Dropbox" / "sets"
+    chosen.mkdir(parents=True)
+    c = TestClient(app_module.create_app(data, detect=no_ai), base_url=BASE)
+    assert post(c, "/api/sets_dir/set", {"path": str(chosen), "mode": "use"}).status_code == 200
+    chosen.rmdir()
+    for path, body in (("/api/sets/create", {"title": "T", "language": "en"}),
+                       ("/api/folders/create", {"name": "x"}),
+                       ("/api/import", {"filename": "a.yaml", "data": b64(b"title: x\n")}),
+                       ("/api/items/move", {"items": [], "dest": ""})):
+        r = post(c, path, body)
+        assert r.status_code == 409 and r.json()["error"] == "sets_dir_missing", path
+    assert c.get("/api/folder").json()["error"] == "sets_dir_missing"
+    assert c.get("/api/state").json()["sets"] == []
 
 
 def test_import_export_through_api(client, data):
@@ -345,7 +486,7 @@ def test_import_export_through_api(client, data):
     j = r.json()
     assert j["stem"] == "my-set" and j["check"]["ok"] is True and j["had_comments"] is True
 
-    r = client.get("/api/export/my-set")
+    r = client.get("/api/export", params={"stem": "my-set"})
     assert r.status_code == 200 and r.content.decode() == yaml_text
     assert 'filename="my-set.yaml"' in r.headers["content-disposition"]
 
@@ -361,7 +502,9 @@ def test_import_export_through_api(client, data):
     assert r.status_code == 400 and r.json()["error"] == "import_refused" and "unsafe path" in r.json()["detail"]
     r = post(client, "/api/import", {"filename": "a.yaml", "data": "%%% not base64"})
     assert r.status_code == 400 and r.json()["error"] == "bad_request"
-    assert client.get("/api/export/no-such-set").json()["error"] == "set_not_found"
+    r = post(client, "/api/import", {"filename": "a.yaml", "data": b64(b"title: x\n"), "folder": "nope"})
+    assert r.status_code == 404 and r.json()["error"] == "not_found"
+    assert client.get("/api/export", params={"stem": "no-such-set"}).json()["error"] == "set_not_found"
 
 
 # ---- AI proposals ------------------------------------------------------------------------------------------
@@ -380,7 +523,8 @@ class FakeProposals:
     def revise(self, prompt, attachments=None):
         self.calls.append(("revise", prompt, attachments))
 
-    def accept(self):
+    def accept(self, folder=""):
+        self.calls.append(("accept", folder))
         return "new-set"
 
     def discard(self):
@@ -405,8 +549,10 @@ def test_proposals_through_api(data):
     assert (mode, prompt, target) == ("create", "a quiz", None) and atts[0].raw == PNG and atts[0].mime == "image/png"
     assert post(c, "/api/ai/revise", {"prompt": "shorter"}).status_code == 200
     assert post(c, "/api/ai/accept").json() == {"stem": "new-set"}
+    assert post(c, "/api/ai/accept", {"folder": "a/b"}).json() == {"stem": "new-set"}
     assert post(c, "/api/ai/discard").status_code == 200
-    assert [x[0] for x in fake.calls] == ["start", "revise", "discard"]
+    assert [x[0] for x in fake.calls] == ["start", "revise", "accept", "accept", "discard"]
+    assert fake.calls[2][1] == "" and fake.calls[3][1] == "a/b"
 
 
 def test_change_proposal_cannot_be_accepted_once_a_class_uses_the_set(data):
@@ -762,7 +908,7 @@ def test_unexpected_error_answers_internal(data):
     def broken_save(stem, data):
         raise KeyError("inside save")
 
-    con.store.list = broken_list
+    con.store.all_sets = broken_list
     con.store.save = broken_save
     r = c.get("/api/state")
     assert r.status_code == 500 and r.json()["error"] == "internal"
@@ -830,8 +976,8 @@ def test_add_samples_route(data, folder):
     c = samples_client(data, folder)
     r = post(c, "/api/samples/add", {"language": "zh-TW"})
     assert r.status_code == 200
-    assert len(r.json()["added"]) == 3
-    assert len(c.get("/api/state").json()["sets"]) == 3
+    assert sorted(r.json()["added"]) == ["sample-party.zh-TW", "sample-pictures.zh-TW", "sample.zh-TW"]
+    assert [s["folder"] for s in c.get("/api/state").json()["sets"]] == ["", "", ""]
     assert welcome(c)["ask_samples"] is False
 
 
@@ -1252,3 +1398,78 @@ def test_leaving_named_tunnel_drops_the_waiting_replace(tmp_path, data, monkeypa
     r = post(c, IMPORT + "/replace", {"token": tok, "replace": True})
     assert r.status_code == 409 and r.json()["error"] == "nothing_to_replace"
     assert (dest / f"{HOST}.yml").read_bytes() == YML
+
+
+def test_links_in_the_sets_folder_do_not_break_state(client, data, tmp_path):
+    post(client, "/api/sets/create", {"title": "Real", "language": "en"})
+    sets = data / "sets"
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "x.yaml").write_text("title: X\nquestions: []\n", encoding="utf-8")
+    import os
+    os.symlink(outside, sets / "away", target_is_directory=True)
+    os.symlink(sets, sets / "loop1", target_is_directory=True)
+    os.symlink(sets, sets / "loop2", target_is_directory=True)
+    r = client.get("/api/state")
+    assert r.status_code == 200 and [s["stem"] for s in r.json()["sets"]] == ["Real"]
+    assert client.get("/api/folders").json() == {"folders": [""]}
+    assert [f["name"] for f in client.get("/api/folder").json()["folders"]] == []
+
+
+def test_state_reads_the_sets_tree_once_in_a_while(client, data, monkeypatch):
+    con = client.app.state.console
+    walks = []
+    real = SetStore.all_sets
+    monkeypatch.setattr(SetStore, "all_sets", lambda self: (walks.append(1), real(self))[1])
+    con.forget_sets()
+    client.get("/api/state"); client.get("/api/state")
+    assert len(walks) == 1
+    stem = post(client, "/api/sets/create", {"title": "New", "language": "en"}).json()["stem"]
+    assert [s["stem"] for s in client.get("/api/state").json()["sets"]] == [stem] and len(walks) == 2
+    post(client, "/api/folders/create", {"name": "f"})
+    post(client, "/api/items/move", {"items": ["set:" + stem], "dest": "f"})
+    assert [s["stem"] for s in client.get("/api/state").json()["sets"]] == ["f/New"]
+    monkeypatch.setattr(app_module, "SETS_CACHE_SECONDS", 0.0)
+    n = len(walks)
+    client.get("/api/state")
+    assert len(walks) == n + 1  # old: read again
+    real_status = con.classrun.status
+    monkeypatch.setattr(con.classrun, "status", lambda: {**real_status(), "state": "running"})
+    client.get("/api/state"); client.get("/api/state")
+    assert len(walks) == n + 1  # in class: the list is not read again
+
+
+def test_a_set_that_cannot_be_opened_says_why(client, data, monkeypatch):
+    sets = data / "sets"
+    sets.mkdir(exist_ok=True)
+    (sets / "bad.yaml").write_text("title: [broken\nquestions: []\n", encoding="utf-8")
+    r = client.get("/api/sets/get", params={"stem": "bad"})
+    assert r.status_code == 409 and r.json()["error"] == "set_unreadable" and r.json()["reason"] == "mistake"
+    assert r.json()["detail"].startswith("This file has a mistake") and r.json()["line"] == 2
+    post(client, "/api/sets/create", {"title": "T", "language": "en"})
+    real = Path.read_text
+
+    def read_text(self, *a, **k):
+        if self.name == "T.yaml":
+            raise OSError(5, "Input/output error")
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(Path, "read_text", read_text)
+    r = client.get("/api/sets/get", params={"stem": "T"})
+    assert r.status_code == 409 and r.json()["error"] == "set_unreadable" and r.json()["reason"] == "read"
+    assert "Input/output error" in r.json()["detail"] and "available offline" in r.json()["detail"]
+
+
+def test_folder_rows_count_every_set_inside(client, data, tmp_path):
+    import os
+    post(client, "/api/folders/create", {"name": "a"})
+    post(client, "/api/folders/create", {"parent": "a", "name": "b"})
+    post(client, "/api/sets/create", {"title": "One", "language": "en", "folder": "a"})
+    for title in ("Two", "Three"):
+        post(client, "/api/sets/create", {"title": title, "language": "en", "folder": "a/b"})
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "x.yaml").write_text("title: X\nquestions: []\n", encoding="utf-8")
+    os.symlink(outside, data / "sets" / "a" / "away", target_is_directory=True)
+    [row] = client.get("/api/folder").json()["folders"]
+    assert row["name"] == "a" and row["sets"] == 1 and row["sets_total"] == 3

@@ -136,7 +136,7 @@ agy       # choose Google OAuth, sign in, then quit</code></pre>
 # Windows: close PowerShell and open a new one first
 codex login    # sign in with your ChatGPT account</code></pre>
         <p>Then press <b>Check again</b> in <b>Settings</b> → <b>AI</b>.</p>
-        <figure><img class="shot narrow" src="img/en/console-settings-ai.png" width="1052" height="381" loading="lazy"
+        <figure><img class="shot narrow" src="img/en/console-settings-ai.png" width="1052" height="435" loading="lazy"
              alt="Settings, AI: Claude Code (recommended) is ready; Gemini (Antigravity), ChatGPT (Codex, experimental), API key and No AI are the other choices."></figure></li>
       <li><b>Choose how the audience joins.</b> Open <b>Settings</b> → <b>How the audience joins</b>, choose one and press <b>Save</b>:
         <ul>
@@ -154,7 +154,7 @@ codex login    # sign in with your ChatGPT account</code></pre>
           <li><b>My own address</b>: a fixed address from a tunnel you run yourself. Enter the address and the <b>Port on this computer</b> (default 8000). Keep your tunnel running during class and point it at <code>http://127.0.0.1</code> and that port.</li>
           <li><b>Same Wi-Fi only</b>: the audience's phones must be on the same Wi-Fi as your computer. Needs no internet.</li>
         </ul>
-        <figure><img class="shot narrow" src="img/en/console-settings-join.png" width="1052" height="608" loading="lazy"
+        <figure><img class="shot narrow" src="img/en/console-settings-join.png" width="1052" height="643" loading="lazy"
              alt="Settings, How the audience joins: Quick Tunnel (internet) is chosen; My Cloudflare named tunnel, My own address and Same Wi-Fi only are the other choices."></figure></li>
     </ol>
   </section>
@@ -184,6 +184,11 @@ codex login    # sign in with your ChatGPT account</code></pre>
              alt="Write with AI: Claude Code is in use, the request reads Convert this quiz sheet into a question set, and a PDF is attached."></figure></li>
       <li><b>Change a set with AI.</b> In <b>Question sets</b>, press <b>Change with AI</b> next to the set, write what should change, and accept the proposal. The earlier version is kept in the backups folder.</li>
     </ol>
+    <h3>Folders</h3>
+    <p>The line at the top of <b>Question sets</b> shows the open folder (<b>All sets</b> is the top). Click a folder to open it, and a part of that line to go back up. <b>New folder</b> makes a folder in the open folder, and <b>New set</b>, <b>Import a set</b> and <b>Write with AI</b> put new sets there. Folder rows have <b>Rename</b> and <b>Delete</b>, set rows have <b>Rename file</b>. Tick sets and folders, then press <b>Move to…</b> or <b>Delete</b>; deleted items go to the Trash (the Recycle Bin on Windows). A set moves with its pictures.</p>
+    <figure><img class="shot" src="img/en/console-sets.png" width="1280" height="760" loading="lazy"
+         alt="The Question sets tab at All sets: the folders Biology and Earth science, then three question sets with their buttons."></figure>
+    <p>Each set is a <code>.yaml</code> file in the question sets folder, and the folders are real folders there: a question file you put there yourself shows up in the list. To keep your sets in Dropbox, Google Drive or iCloud, open <b>Settings</b> → <b>Question sets folder</b>, press <b>Choose folder…</b>, pick a folder, then press <b>Move my sets there</b> or <b>Use this folder as it is</b>. <b>Open folder</b> shows the folder on your computer.</p>
   </section>
 
   <section id="run">
@@ -227,7 +232,7 @@ codex login    # sign in with your ChatGPT account</code></pre>
     <h2>Remove</h2>
     <p>To remove everything the console put on your computer:</p>
     <ol class="steps">
-      <li>To keep your sets or results, copy them first: open <b>Settings</b> → <b>Other</b> → <b>Open data folder</b>, and copy the <code>sets</code> and <code>runs</code> folders somewhere else.</li>
+      <li>To keep your sets or results, copy them first: open <b>Settings</b> → <b>Other</b> → <b>Open data folder</b>, and copy the <code>sets</code> and <code>runs</code> folders somewhere else. If you chose another question sets folder in <b>Settings</b>, your sets are there instead.</li>
       <li>Quit the console (close its window).</li>
       <li>Delete the <code>simple-ars-console</code> folder you unzipped, and the downloaded zip.</li>
       <li>Delete the data folder (your sets, results and settings): <code>%APPDATA%\simple-ars-console</code> on Windows, <code>~/Library/Application Support/simple-ars-console</code> on macOS.</li>

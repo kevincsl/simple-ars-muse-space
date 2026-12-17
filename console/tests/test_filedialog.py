@@ -221,3 +221,86 @@ def test_windialog_runs_isolated_as_a_child():
     from simple_ars_console import windialog
     r = subprocess.run([sys.executable, "-I", windialog.__file__], capture_output=True, text=True)
     assert r.returncode == 2 and "usage" in r.stderr
+
+
+# ---- folder dialog -------------------------------------------------------------------------------------------
+
+def test_choose_folder_mac():
+    from simple_ars_console.filedialog import choose_folder
+    run = Runner(stdout="/Users/me/Dropbox/題組/\n")
+    got = choose_folder("Pick a folder", PurePosixPath("/Users/me"), platform="darwin", run=run, which=both)
+    assert got == "/Users/me/Dropbox/題組"  # no trailing slash
+    argv, kw = run.calls[0]
+    assert argv[0] == "osascript"
+    script = " ".join(argv)
+    for part in ("choose folder", "Pick a folder", "default location", "/Users/me", "POSIX path of"):
+        assert part in script
+    assert "choose file" not in script
+    assert kw["encoding"] == "utf-8"
+
+
+def test_choose_folder_mac_automation_refused_retries():
+    from simple_ars_console.filedialog import choose_folder
+    run = SeqRunner([(1, "", "(-1743)"), (0, "/a/b/\n", "")])
+    assert choose_folder("t", Path("/x"), platform="darwin", run=run, which=both) == "/a/b"
+    assert "tell application" not in run.calls[1][2] and "choose folder" in run.calls[1][2]
+
+
+def test_choose_folder_windows():
+    from simple_ars_console.filedialog import choose_folder
+    run = Runner(stdout="\ufeffC:\\Users\\me\\Dropbox\r\n")
+    assert choose_folder("Pick", Path("C:/Users/me"), platform="win32", run=run, which=both) == \
+        "C:\\Users\\me\\Dropbox"
+    argv, kw = run.calls[0]
+    assert win_args(argv) == ["Pick", str(Path("C:/Users/me")), "", "folder"]
+    assert "creationflags" in kw
+
+
+def test_choose_folder_linux():
+    from simple_ars_console.filedialog import choose_folder
+    run = Runner(stdout="/home/me/sets\n")
+    assert choose_folder("T", PurePosixPath("/home/me"), platform="linux", run=run, which=both) == "/home/me/sets"
+    assert run.calls[0][0] == ["zenity", "--file-selection", "--directory", "--title=T", "--filename=/home/me/"]
+    run = Runner(stdout="/home/me/sets\n")
+    choose_folder("T", PurePosixPath("/home/me"), platform="linux", run=run,
+                  which=lambda n: "/usr/bin/kdialog" if n == "kdialog" else None)
+    assert run.calls[0][0] == ["kdialog", "--getexistingdirectory", "/home/me", "--title", "T"]
+
+
+@pytest.mark.parametrize("platform,rc,out,err", [
+    ("darwin", 1, "", "execution error: User canceled. (-128)"),
+    ("win32", 0, "", ""),
+    ("linux", 1, "", ""),
+])
+def test_choose_folder_cancel(platform, rc, out, err):
+    from simple_ars_console.filedialog import choose_folder
+    assert choose_folder("t", Path("/x"), platform=platform, run=Runner(rc, out, err), which=both) is None
+
+
+def test_choose_folder_no_dialog():
+    from simple_ars_console.filedialog import choose_folder
+    with pytest.raises(NoDialog):
+        choose_folder("T", Path("/x"), platform="linux", run=Runner(), which=lambda n: None)
+    with pytest.raises(NoDialog):
+        choose_folder("T", Path("/x"), platform="darwin", run=Runner(exc=FileNotFoundError()), which=both)
+
+
+def test_windialog_folder_mode(monkeypatch, capsysbinary):
+    from simple_ars_console import windialog
+    calls = []
+    monkeypatch.setattr(windialog, "choose_folder", lambda *a: calls.append(a) or "D:\\雲端\\題組")
+    monkeypatch.setattr(windialog, "choose", lambda *a: pytest.fail("file dialog used"))
+    assert windialog.main(["Pick", "C:\\", "", "folder"]) == 0
+    assert calls == [("Pick", "C:\\")]
+    assert capsysbinary.readouterr().out == "D:\\雲端\\題組".encode("utf-8")
+    monkeypatch.setattr(windialog, "choose_folder", lambda *a: None)
+    assert windialog.main(["Pick", "C:\\", "", "folder"]) == 0 and capsysbinary.readouterr().out == b""
+    assert windialog.main(["Pick", "C:\\", "", "other"]) == 2
+
+
+def test_windialog_folder_struct():
+    import ctypes
+    from simple_ars_console import windialog
+    assert windialog.BIF_FLAGS == 0x41
+    if sys.platform == "win32" and ctypes.sizeof(ctypes.c_void_p) == 8:
+        assert ctypes.sizeof(windialog.BROWSEINFOW) == 64

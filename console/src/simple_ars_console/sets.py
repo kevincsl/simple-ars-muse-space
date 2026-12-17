@@ -1,6 +1,7 @@
 """Question sets kept as simple-ars YAML folders in the data folder, checked with the core's own rules."""
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import time
@@ -12,14 +13,19 @@ import yaml
 from simple_ars.pictures import PagePictures, PictureStore, sniff
 from simple_ars.questions import QuestionFileError, parse_questions
 
-from . import trash
+from . import setpaths, trash
 
 KEEP_BACKUPS = 20
-_STEM = re.compile(r"[a-z0-9][a-z0-9-]*")  # a set's folder name, and its YAML file's name without .yaml
+SET_ENDINGS = (".yaml", ".yml")  # in this order: name.yaml wins over name.yml; matched without case
+SAME_NAME = "same name as another set"
 
 
 class SetLocked(Exception):
     """The set is being used by a running class."""
+
+
+class SetChanged(Exception):
+    """The set's file was changed on disk since the editor loaded it."""
 
 
 @dataclass
@@ -32,7 +38,7 @@ class CheckResult:
 
 @dataclass
 class SetSummary:
-    stem: str
+    stem: str  # the set's id (the API keeps the field name)
     title: str
     questions: int  # choice and text items only, as the core counts them
     language: str
@@ -40,6 +46,24 @@ class SetSummary:
     modified: float
     scoreboards: int = 0
     pages: int = 0
+    name: str = ""  # file name without the ending (`stem` holds the id)
+    folder: str = ""
+    problem: str | None = None  # why the file cannot be used as it is (unreadable, invalid, same name)
+
+
+@dataclass
+class FolderEntry:
+    name: str
+    path: str
+    sets: int  # set files directly inside, from the folder listing alone
+    sets_total: int = 0  # set files at any depth inside, from folder listings alone (links skipped)
+
+
+@dataclass
+class FolderListing:
+    path: str
+    folders: list[FolderEntry]
+    sets: list[SetSummary]
 
 
 def item_counts(questions) -> tuple[int, int, int]:
@@ -47,15 +71,6 @@ def item_counts(questions) -> tuple[int, int, int]:
     only choice and text items are questions."""
     types = [q.get("type") for q in questions if isinstance(q, dict)] if isinstance(questions, list) else []
     return (sum(t in ("choice", "text") for t in types), types.count("scoreboard"), types.count("page"))
-
-
-def slugify(title: str, taken: set[str]) -> str:
-    base = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40].strip("-") or "set"
-    stem, n = base, 2
-    while stem in taken:
-        stem = f"{base}-{n}"
-        n += 1
-    return stem
 
 
 def has_comments(text: str) -> bool:
@@ -148,133 +163,301 @@ def _safe_name(name: str, ext: str) -> str:
 
 
 class SetStore:
-    def __init__(self, root: Path):
+    """Question sets are `.yaml`/`.yml` files in a folder tree below `sets_dir` (the core's `questions/` layout:
+    pictures in `figures/<file name>/`, logos in `logos/`, next to the set file). A set's id is its path below
+    `sets_dir` without the ending, with `/` between parts, for example `生物/2026 秋/midterm`."""
+
+    def __init__(self, root: Path, sets_dir: Path | None = None):
         self.root = Path(root)
+        self.sets_dir = Path(sets_dir) if sets_dir is not None else self.root / "sets"
         self._locked: set[str] = set()
 
-    @property
-    def _sets(self) -> Path:
-        return self.root / "sets"
+    def available(self) -> bool:
+        return self.sets_dir.is_dir()
 
-    def _dir(self, stem: str) -> Path:
-        if not _STEM.fullmatch(stem):
-            raise KeyError(stem)
-        return self._sets / stem
+    # --- paths -------------------------------------------------------------------------------------------
 
-    def yaml_path(self, stem: str) -> Path:
-        return self._dir(stem) / f"{stem}.yaml"
+    def _folder(self, folder: str) -> Path:
+        return setpaths.resolve(self.sets_dir, folder)
 
-    def _stems(self) -> set[str]:
-        """Folders that can be sets: other folders a teacher puts in sets/ (any other name) are left alone."""
-        if not self._sets.is_dir():
-            return set()
-        return {p.name for p in self._sets.iterdir() if p.is_dir() and _STEM.fullmatch(p.name)}
-
-    def _taken(self) -> set[str]:
-        """Every name already in sets/, in lower case (a new set must not land in a stray `Quiz` folder)."""
-        return {p.name.lower() for p in self._sets.iterdir()} if self._sets.is_dir() else set()
-
-    def list(self) -> list[SetSummary]:
-        out = []
-        for stem in sorted(self._stems()):
-            path = self.yaml_path(stem)
-            if not path.is_file():
+    @staticmethod
+    def _entry(folder: Path, name: str, is_dir: bool) -> str | None:
+        """The real spelling of `name` in `folder`, matched without case (as macOS and Windows do); the exact
+        spelling wins when both exist (case-sensitive file systems)."""
+        try:
+            names = os.listdir(folder)
+        except OSError:
+            return None
+        hits = sorted((n for n in names if n.casefold() == name.casefold()), key=lambda n: n != name)
+        for n in hits:
+            p = folder / n
+            if setpaths.is_link(p):
                 continue
-            try:
-                data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-            except (yaml.YAMLError, UnicodeDecodeError):
-                data = {}
-            if not isinstance(data, dict):
-                data = {}
-            n_questions, n_scoreboards, n_pages = item_counts(data.get("questions"))
-            out.append(SetSummary(stem, str(data.get("title") or stem), n_questions,
-                                  str(data.get("language", "bilingual")), str(data.get("audience", "anonymous")),
-                                  path.stat().st_mtime, n_scoreboards, n_pages))
-        return out
+            if p.is_dir() if is_dir else p.is_file():
+                return n
+        return None
 
-    def get(self, stem: str) -> dict:
-        data = yaml.safe_load(self.yaml_path(stem).read_text(encoding="utf-8"))
+    def _open_folder(self, folder: str) -> tuple[Path, str]:
+        """An existing folder by its path, with its real spelling; KeyError when unsafe or missing."""
+        setpaths.resolve(self.sets_dir, folder)
+        path, parts = self.sets_dir, []
+        for part in folder.split("/") if folder else []:
+            n = self._entry(path, part, True)
+            if n is None:
+                raise KeyError(folder)
+            path, parts = path / n, [*parts, n]
+        if not path.is_dir():
+            raise KeyError(folder)
+        return path, "/".join(parts)
+
+    def _locate(self, set_id: str) -> tuple[Path, str, bool]:
+        """(file, id as spelled on disk, exact) for a set id. `name` finds name.yaml, else name.yml; an id whose
+        last part ends in .yaml/.yml (the second of two same-named files) names that exact file (exact=True).
+        KeyError when the id is unsafe or no such set exists."""
+        if not set_id:
+            raise KeyError(set_id)
+        setpaths.resolve(self.sets_dir, set_id)
+        folder, last = setpaths.split_id(set_id)
+        try:
+            path, canon = self._open_folder(folder)
+        except KeyError:
+            raise KeyError(set_id) from None
+        for ext in SET_ENDINGS:  # endings match without case (`Quiz.YAML`); the id keeps the name as on disk
+            n = self._entry(path, last + ext, False)
+            if n is not None and n.casefold().endswith(ext):
+                return path / n, setpaths.join(canon, n[: -len(ext)]), False
+        if last.casefold().endswith(SET_ENDINGS):
+            n = self._entry(path, last, False)
+            if n is not None and n.casefold().endswith(SET_ENDINGS):
+                return path / n, setpaths.join(canon, n), True
+        raise KeyError(set_id)
+
+    def yaml_path(self, set_id: str) -> Path:
+        return self._locate(set_id)[0]
+
+    @staticmethod
+    def _scan(folder: Path) -> tuple[list[str], list[str]]:
+        """One directory listing: (set file names, subfolder names). Names starting with ".", `figures`,
+        `logos`, links (symlinks and junctions: never listed or followed) and names the console never follows (":"
+        or control characters) are left out; a name the console would not give (trailing space, CON, ...) is kept
+        and listed with a note."""
+        files: list[str] = []
+        dirs: list[str] = []
+        try:
+            entries = os.scandir(folder)
+        except OSError:
+            return files, dirs
+        with entries:
+            for e in entries:
+                if e.name.startswith("."):
+                    continue
+                try:
+                    if setpaths.is_link(e):
+                        continue
+                    if e.is_dir():
+                        if not setpaths.unsafe_part(e.name):
+                            dirs.append(e.name)
+                    elif e.is_file():
+                        stem, ext = os.path.splitext(e.name)
+                        if ext.casefold() in SET_ENDINGS and not setpaths.unsafe_part(stem):
+                            files.append(e.name)
+                except OSError:
+                    continue
+        files.sort(key=lambda n: (os.path.splitext(n)[0].casefold(), os.path.splitext(n)[0],
+                                  SET_ENDINGS.index(os.path.splitext(n)[1].casefold()), n))
+        dirs.sort(key=lambda n: (n.casefold(), n))
+        return files, dirs
+
+    def _taken(self, folder: Path) -> set[str]:
+        """Names a new set file in this folder must not take: other sets and existing picture folders."""
+        files, _ = self._scan(folder)
+        taken = {os.path.splitext(n)[0] for n in files}
+        figures = folder / "figures"
+        if figures.is_dir():
+            taken |= {p.name for p in figures.iterdir()}
+        return taken
+
+    def all_sets(self) -> list[str]:
+        """Every set id in the tree, from directory listings only (no file is read)."""
+        out: list[str] = []
+
+        def walk(folder: str) -> None:
+            files, dirs = self._scan(self._folder(folder))
+            seen: set[str] = set()
+            for n in files:
+                stem = os.path.splitext(n)[0]
+                if stem.casefold() not in seen:
+                    seen.add(stem.casefold())
+                    out.append(setpaths.join(folder, stem))
+            for d in dirs:
+                walk(setpaths.join(folder, d))
+
+        walk("")
+        return sorted(out)
+
+    @classmethod
+    def count_sets(cls, folder: Path) -> int:
+        """How many set files are in `folder` at any depth, from directory listings only (no file is read)."""
+        files, dirs = cls._scan(folder)
+        return len(files) + sum(cls.count_sets(folder / d) for d in dirs)
+
+    def folders(self) -> list[str]:
+        """Every folder path in the tree, sorted, "" (the question sets folder itself) first."""
+        out: list[str] = []
+
+        def walk(folder: str) -> None:
+            for d in self._scan(self._folder(folder))[1]:
+                path = setpaths.join(folder, d)
+                out.append(path)
+                walk(path)
+
+        walk("")
+        return ["", *sorted(out)]
+
+    # --- reading -----------------------------------------------------------------------------------------
+
+    @staticmethod
+    def _summary(path: Path, set_id: str, problem: str | None = None) -> SetSummary:
+        folder = setpaths.split_id(set_id)[0]
+        name = path.name[: -len(path.suffix)]
+        data: dict = {}
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as e:
+            text = None
+            problem = problem or f"cannot read {path.name}: {e}"
+        if text is not None:
+            try:
+                loaded = yaml.safe_load(text)
+                data = loaded if isinstance(loaded, dict) else {}
+            except yaml.YAMLError:
+                pass
+            problem = problem or setpaths.name_problem(name)
+            if problem is None:
+                try:
+                    parse_questions(text, None)  # no picture or logo files are opened
+                except QuestionFileError as e:
+                    problem = e.errors[0] if e.errors else "not a valid question file"
+        try:
+            mtime = path.stat().st_mtime
+        except OSError:
+            mtime = 0.0
+        n_questions, n_scoreboards, n_pages = item_counts(data.get("questions"))
+        return SetSummary(set_id, str(data.get("title") or name), n_questions,
+                          str(data.get("language", "bilingual")), str(data.get("audience", "anonymous")),
+                          mtime, n_scoreboards, n_pages, name=name, folder=folder, problem=problem)
+
+    def listing(self, folder: str) -> FolderListing:
+        """One folder: its subfolders (with how many sets are directly inside each and at any depth, from
+        listings alone) and its sets. Only this folder's set files are read."""
+        path, folder = self._open_folder(folder)
+        files, dirs = self._scan(path)
+        folders = [FolderEntry(d, setpaths.join(folder, d), len(self._scan(path / d)[0]), self.count_sets(path / d))
+                   for d in dirs]
+        sets: list[SetSummary] = []
+        seen: set[str] = set()
+        for n in files:
+            stem = os.path.splitext(n)[0]
+            if stem.casefold() in seen:  # the second of two same-named files: addressed by its file name
+                sets.append(self._summary(path / n, setpaths.join(folder, n), SAME_NAME))
+            else:
+                seen.add(stem.casefold())
+                sets.append(self._summary(path / n, setpaths.join(folder, stem)))
+        return FolderListing(folder, folders, sets)
+
+    def get(self, set_id: str) -> dict:
+        data = yaml.safe_load(self.yaml_path(set_id).read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
 
-    def _write(self, stem: str, data: dict) -> None:
-        text = set_yaml(data)
-        path = self.yaml_path(stem)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".yaml.tmp")
-        tmp.write_text(text, encoding="utf-8", newline="")  # LF on Windows too
+    def modified(self, set_id: str) -> float:
+        """For display. Change detection uses stamp()."""
+        return self.yaml_path(set_id).stat().st_mtime
+
+    def stamp(self, set_id: str) -> str:
+        """Modified time and size: a file changed on disk has another stamp."""
+        st = self.yaml_path(set_id).stat()
+        return f"{st.st_mtime_ns}:{st.st_size}"
+
+    # --- writing -----------------------------------------------------------------------------------------
+
+    @staticmethod
+    def _write(path: Path, data: dict) -> None:
+        """Write atomically with LF line endings."""
+        tmp = path.parent / f".{path.name}.tmp"  # starts with "." so it is never listed as a set
+        tmp.write_text(set_yaml(data), encoding="utf-8", newline="")  # LF on Windows too
         tmp.replace(path)
 
-    def create(self, title: str, language: str) -> str:
-        stem = slugify(title, self._taken())
-        self._write(stem, {
+    def create(self, title: str, language: str, folder: str = "") -> str:
+        path, folder = self._open_folder(folder)
+        name = setpaths.unique(setpaths.title_name(title), self._taken(path))
+        self._write(path / f"{name}.yaml", {
             "title": title, "language": language,
             "questions": [{"id": "q1", "type": "choice", "title": "Question 1", "options": ["Yes", "No"]}],
         })
-        return stem
+        return setpaths.join(folder, name)
 
-    def _refuse_if_locked(self, stem: str) -> None:
-        if self.locked(stem):
-            raise SetLocked(stem)
+    def _refuse_if_locked(self, set_id: str) -> None:
+        if self.locked(set_id):
+            raise SetLocked(set_id)
 
-    def _backup(self, stem: str) -> None:
-        path = self.yaml_path(stem)
-        if not path.is_file():
-            return
-        folder = self.root / "backups" / stem
+    def _backup(self, path: Path, set_id: str) -> None:
+        """Copy the file to backups/<id>/ (set_id as spelled on disk)."""
+        folder = self.root.joinpath("backups", *set_id.split("/"))
         folder.mkdir(parents=True, exist_ok=True)
         ts = time.strftime("%Y%m%d-%H%M%S") + f"-{time.time_ns() % 1_000_000_000:09d}"
         shutil.copy2(path, folder / f"{ts}.yaml")
-        for old in sorted(folder.glob("*.yaml"))[:-KEEP_BACKUPS]:
+        for old in sorted(p for p in folder.glob("*.yaml") if p.is_file())[:-KEEP_BACKUPS]:
             old.unlink()
 
-    def save(self, stem: str, data: dict) -> CheckResult:
-        self._refuse_if_locked(stem)
-        self._backup(stem)
-        self._write(stem, data)
-        return self.check(stem)
+    def save(self, set_id: str, data: dict, expected: str | None = None) -> CheckResult:
+        """Save an existing set (KeyError when there is none). With `expected` (the stamp() the editor loaded),
+        refuse with SetChanged when the file was changed on disk since then; without it, save anyway."""
+        path, canon, _ = self._locate(set_id)
+        self._refuse_if_locked(canon)
+        if expected is not None and self.stamp(canon) != expected:
+            raise SetChanged(canon)
+        self._backup(path, canon)
+        self._write(path, data)
+        return self.check(canon)
 
-    def duplicate(self, stem: str) -> str:
-        title = f"{self.get(stem).get('title', stem)} copy"
-        new = slugify(title, self._taken())
-        shutil.copytree(self._dir(stem), self._dir(new))
-        (self._dir(new) / f"{stem}.yaml").rename(self.yaml_path(new))
-        figures = self._dir(new) / "figures" / stem
-        if figures.is_dir():
-            figures.rename(figures.with_name(new))
-        data = self.get(new)
-        data["title"] = title
-        self._rewrite_figure_paths(data, stem, new)
-        self._write(new, data)
-        return new
+    def duplicate(self, set_id: str) -> str:
+        """A copy in the same folder, titled "<title> copy" and named after that title, with its own pictures."""
+        from . import setmoves
+        return setmoves.duplicate(self, set_id)
 
-    @staticmethod
-    def _rewrite_figure_paths(node, old: str, new: str):
-        if isinstance(node, dict):
-            for k, v in node.items():
-                node[k] = SetStore._rewrite_figure_paths(v, old, new)
-        elif isinstance(node, list):
-            for i, v in enumerate(node):
-                node[i] = SetStore._rewrite_figure_paths(v, old, new)
-        elif isinstance(node, str) and node.startswith(f"figures/{old}/"):
-            return f"figures/{new}/" + node[len(f"figures/{old}/"):]
-        return node
+    def delete(self, set_id: str) -> None:
+        """Move the set's file to the system's trash, with each picture and logo no other set in its folder uses.
+        Raises SetLocked in class, KeyError when missing, ValueError with the reason when refused otherwise."""
+        from . import setmoves
+        out = setmoves.delete(self, ["set:" + set_id])
+        if out.refused:
+            reason = out.refused[0][1]
+            if reason == setmoves.IN_CLASS:
+                raise SetLocked(set_id)
+            if reason == setmoves.NOT_FOUND:
+                raise KeyError(set_id)
+            raise ValueError(reason)
 
-    def delete(self, stem: str) -> None:
-        """Move the set's folder to the system's trash, so it can be put back from there."""
-        self._refuse_if_locked(stem)
-        trash.move(self._dir(stem))
-
-    def discard(self, stem: str) -> None:
+    def discard(self, set_id: str) -> None:
         """Remove a set the console has just made and never shown (a failed AI accept). Not the teacher's delete."""
-        shutil.rmtree(self._dir(stem), ignore_errors=True)
+        try:
+            path, _, exact = self._locate(set_id)
+        except KeyError:
+            return
+        path.unlink(missing_ok=True)
+        if not exact:
+            shutil.rmtree(path.parent / "figures" / path.name[: -len(path.suffix)], ignore_errors=True)
 
-    def add_picture(self, stem: str, name: str, raw: bytes) -> str:
-        self._refuse_if_locked(stem)
+    def add_picture(self, set_id: str, name: str, raw: bytes) -> str:
+        """Write a picture into `figures/<file name>/` next to the set file; returns its path as written in the file."""
+        path, canon, _ = self._locate(set_id)
+        self._refuse_if_locked(canon)
         seen = sniff(raw)
         if seen is None:
             raise ValueError("only PNG and JPEG pictures are accepted")
         ext = "png" if seen[0] == "png" else "jpg"
-        folder = self._dir(stem) / "figures" / stem
+        set_name = path.name[: -len(path.suffix)]
+        folder = path.parent / "figures" / set_name
         folder.mkdir(parents=True, exist_ok=True)
         safe = _safe_name(name, ext)
         base, n = safe[: -len(ext) - 1], 2
@@ -282,24 +465,35 @@ class SetStore:
             safe = f"{base}-{n}.{ext}"
             n += 1
         (folder / safe).write_bytes(raw)
-        return f"figures/{stem}/{safe}"
+        return f"figures/{set_name}/{safe}"
 
-    def check(self, stem: str) -> CheckResult:
-        path = self.yaml_path(stem)
+    def check(self, set_id: str) -> CheckResult:
+        path = self.yaml_path(set_id)
         try:
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as e:
             return CheckResult(False, errors=[f"cannot read {path.name}: {e}"])
         return check_text(text, path.parent)
 
-    def lock(self, stem: str) -> None:
-        self._locked.add(stem)
+    # --- class locks -------------------------------------------------------------------------------------
 
-    def unlock(self, stem: str) -> None:
-        self._locked.discard(stem)
+    def lock(self, set_id: str) -> None:
+        self._locked.add(set_id)
 
-    def locked(self, stem: str) -> bool:
-        return stem in self._locked
+    def unlock(self, set_id: str) -> None:
+        self._locked.discard(set_id)
+
+    def locked(self, set_id: str) -> bool:
+        """Ids are compared without case, as macOS and Windows compare file names."""
+        key = set_id.casefold()
+        return any(sid.casefold() == key for sid in self._locked)
+
+    def folder_locked(self, folder: str) -> bool:
+        """A set inside this folder (at any depth) is in use in class. The question sets folder itself never is."""
+        if not folder:
+            return False
+        prefix = folder.casefold() + "/"
+        return any(sid.casefold().startswith(prefix) for sid in self._locked)
 
 
 class _Quoted(str):

@@ -41,6 +41,8 @@ class Settings:
     public_port: int = 8000
     update_check: bool = True
     ask_samples: bool = True
+    sets_dir: str = ""  # the question sets folder's full path; "" for <data>/sets
+    open_folder: str = ""  # the folder last open in the Question sets tab
 
     @classmethod
     def load(cls, dir: Path) -> "Settings":
@@ -68,6 +70,10 @@ class Settings:
             s.update_check = data["update_check"]
         if isinstance(data.get("ask_samples"), bool):
             s.ask_samples = data["ask_samples"]
+        if isinstance(data.get("sets_dir"), str) and (not data["sets_dir"] or Path(data["sets_dir"]).is_absolute()):
+            s.sets_dir = data["sets_dir"]
+        if isinstance(data.get("open_folder"), str):
+            s.open_folder = data["open_folder"]
         return s
 
     def save(self, dir: Path) -> None:

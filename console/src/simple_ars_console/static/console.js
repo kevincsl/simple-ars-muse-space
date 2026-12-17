@@ -148,6 +148,8 @@ async function refresh() {
     if (r.ok) {
       const first = S.state === null;
       S.state = r.data;
+      if (S.folder === null) S.folder = r.data.settings.open_folder || "";
+      if (r.data.sets_notice && r.data.sets_notice.length) S.setsNotice = r.data.sets_notice;
       if (first) {
         useLanguage(S.state.settings.ui_language || browserLanguage());
         rebuild();

@@ -117,16 +117,21 @@ The core wheel still contains only `src/simple_ars`.
 
 ### 6.1 Set store
 
-- Each set is a folder in the data folder (§6.7): `sets/<stem>/<stem>.yaml` plus `figures/<stem>/` and
-  `logos/`, the same layout the engine and the Muse zip bundles use. The YAML file is the source of truth;
-  import and export are copying that folder (zip when it has pictures or a logo, else the YAML alone).
+- Sets live in the question sets folder, chosen in Settings (default `sets/` in the data folder, §6.7; decision
+  C16). A set is one `.yaml`/`.yml` file in the core's `questions/` layout: pictures in `figures/<file name>/`
+  and logos in `logos/` next to the file. Subfolders (not `figures`, `logos` or names starting with `.`) are the
+  folders shown in the Question sets tab, one folder at a time. A set's id is its path without the ending, for
+  example `Biology/2026 fall/midterm` (`sets.py`, `setpaths.py`); moves, renames and deletes, with the pictures a set
+  uses, are in `setmoves.py`, the folder change in `setsdir.py`. The YAML file is the source of truth; export is
+  the file alone, or a zip with the pictures and logos it uses.
 - Every check goes through the core's own loader (`simple_ars.questions.parse_questions` and the picture
   check `--check` uses). The console keeps no copy of the rules. Errors and warnings are shown as the engine
   gives them, in English; the common ones get a Traditional Chinese line from the console's message table
   (data, not regexes in code, keyed by a stable part of the engine message; unknown messages shown as is).
 - The editor works on a form model and writes YAML. Comments in an imported, hand-written file are not kept
   once the set is edited in the console; the console says so on import when the file has comments.
-- Before every change the previous YAML goes to `backups/<stem>/<timestamp>.yaml`; keep the newest 20 per set.
+- Before every change the previous YAML goes to `backups/<id>/<timestamp>.yaml` in the data folder; keep the newest
+  20 per set. Backups follow a set that is moved or renamed.
 - Every question-file key the core supports is editable (the list: choice/text/scoreboard/info page,
   select-all, subtitles, code, language, audience, name check, theme, logo, hide results, sort answers, answers,
   time limits and quick-fire, math, pictures). A key the editor doesn't know yet is kept as is and shown as
@@ -281,7 +286,8 @@ page; no icons or emoji.
 ### 6.7 Data folder
 
 `%APPDATA%\simple-ars-console` (Windows), `~/Library/Application Support/simple-ars-console` (macOS),
-`~/.local/share/simple-ars-console` (Linux); `--data-dir` overrides. Holds `sets/`, `backups/`, `runs/`,
+`~/.local/share/simple-ars-console` (Linux); `--data-dir` overrides. Holds `sets/` (the default question sets
+folder; a folder chosen in Settings is used instead, and only the sets move there), `backups/`, `runs/`,
 `exports/`, `bin/` (downloaded `cloudflared`), `.env` (AI API settings, never logged), `settings.json`,
 `console.log` (presenter key and join code masked), and, since the Mac app (C12), `app/<version-commit>/` (the
 console's files for that version, copied from the Mac app) and `python/` (the uv environment the Mac start script

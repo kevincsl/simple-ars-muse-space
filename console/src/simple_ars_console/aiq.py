@@ -10,6 +10,7 @@ import base64
 import copy
 import json
 import os
+import posixpath
 import shutil
 import subprocess
 import tempfile
@@ -23,7 +24,7 @@ import yaml
 
 import simple_ars
 
-from . import sources
+from . import setmoves, sources
 from .aidetect import AiStatus
 from .sets import CheckResult, SetStore, check_text, picture_values
 from .sources import SourceError, SourcePage
@@ -393,8 +394,9 @@ class Proposals:
         with self._lock:
             return self._pictures.get(path) if isinstance(path, str) else None
 
-    def accept(self) -> str:
-        """Create the set, or save over the target (with a backup). Raises SetLocked while a class uses it."""
+    def accept(self, folder: str = "") -> str:
+        """Create the set in `folder` (named after its title; KeyError when the folder is missing), or save over
+        the target (with a backup). Raises SetLocked while a class uses it. Returns the set's id."""
         with self._lock:
             if self._state != "ready" or self._set is None or self._check is None or not self._check.ok:
                 raise NoProposal("there is no proposal to accept")
@@ -406,7 +408,8 @@ class Proposals:
                     from .sets import SetLocked
                     raise SetLocked(stem)
             else:
-                stem = self.store.create(str(data.get("title") or "Untitled"), str(data.get("language") or "bilingual"))
+                stem = self.store.create(str(data.get("title") or "Untitled"), str(data.get("language") or "bilingual"),
+                                         folder)
             used = {v for _, v in picture_values(data) if isinstance(v, str)}
             try:
                 for path, raw in pictures.items():
@@ -529,8 +532,14 @@ class Proposals:
         """Check in a scratch copy, so nothing touches the set store before Accept."""
         with tempfile.TemporaryDirectory(prefix="simple-ars-console-check-", ignore_cleanup_errors=True) as tmp:
             base = Path(tmp)
-            if self._mode == "modify" and self._target:
-                shutil.copytree(self.store.yaml_path(self._target).parent, base, dirs_exist_ok=True)
+            if self._mode == "modify" and self._target:  # only the files the set uses, not its whole folder
+                folder = self.store.yaml_path(self._target).parent
+                for rel in setmoves.assets(self.store, self._target):
+                    src = folder / rel
+                    if src.is_file():
+                        dest = base / posixpath.normpath(rel)
+                        dest.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copyfile(src, dest)
             for path, raw in pictures.items():
                 dest = base / path
                 dest.parent.mkdir(parents=True, exist_ok=True)

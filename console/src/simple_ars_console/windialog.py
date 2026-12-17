@@ -1,8 +1,10 @@
-"""The Windows file dialog, run as its own short Python process by filedialog.choose_file:
+"""The Windows file and folder dialogs, run as their own short Python process by filedialog.choose_file and
+filedialog.choose_folder:
 
     python -I windialog.py TITLE START_DIR FILTER
+    python -I windialog.py TITLE START_DIR "" folder
 
-FILTER is "Name|pattern|Name|pattern". It prints the chosen path (UTF-8) and exits 0; prints nothing and exits 0
+FILTER is "Name|pattern|Name|pattern"; the folder dialog has none. It prints the chosen path (UTF-8) and exits 0; prints nothing and exits 0
 when the teacher cancels; exits 2 with a message on stderr when the dialog cannot be shown.
 
 It calls GetOpenFileNameW through ctypes, so no PowerShell has to start (that took about 20 s on some Windows
@@ -35,6 +37,13 @@ LWA_ALPHA = 0x2
 SW_SHOW = 5
 SM_CXSCREEN, SM_CYSCREEN = 0, 1
 
+BIF_RETURNONLYFSDIRS = 0x00000001
+BIF_NEWDIALOGSTYLE = 0x00000040
+BIF_FLAGS = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE
+BFFM_INITIALIZED = 1
+BFFM_SETSELECTIONW = 0x0400 + 103
+FOLDER_PATH_CHARS = 1024  # SHGetPathFromIDListW writes at most MAX_PATH (260) characters
+
 
 class OPENFILENAMEW(ctypes.Structure):
     _fields_ = [
@@ -46,6 +55,14 @@ class OPENFILENAMEW(ctypes.Structure):
         ("lpstrDefExt", w.LPCWSTR), ("lCustData", w.LPARAM), ("lpfnHook", ctypes.c_void_p),
         ("lpTemplateName", w.LPCWSTR), ("pvReserved", ctypes.c_void_p), ("dwReserved", w.DWORD),
         ("FlagsEx", w.DWORD),
+    ]
+
+
+class BROWSEINFOW(ctypes.Structure):
+    _fields_ = [
+        ("hwndOwner", w.HWND), ("pidlRoot", ctypes.c_void_p), ("pszDisplayName", w.LPWSTR),
+        ("lpszTitle", w.LPCWSTR), ("ulFlags", w.UINT), ("lpfn", ctypes.c_void_p), ("lParam", w.LPARAM),
+        ("iImage", ctypes.c_int),
     ]
 
 
@@ -89,22 +106,26 @@ def _owner(user32, title: str):
     return hwnd
 
 
-def choose(title: str, start: str, spec: str) -> str | None:
-    """The chosen path, or None on Cancel. Raises OSError when the dialog fails."""
-    user32 = ctypes.windll.user32
-    comdlg32 = ctypes.windll.comdlg32
+def _prepare(user32, title: str):
+    """Sharp text on scaled screens, and the owner window in front (None if that fails)."""
     try:
-        ctypes.windll.shcore.SetProcessDpiAwareness(2)  # sharp text on scaled screens
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
     except (AttributeError, OSError):
         try:
             user32.SetProcessDPIAware()
         except (AttributeError, OSError):
             pass
-    owner = None
     try:
-        owner = _owner(user32, title)
+        return _owner(user32, title)
     except OSError:
-        owner = None  # the dialog still opens, perhaps behind the browser
+        return None  # the dialog still opens, perhaps behind the browser
+
+
+def choose(title: str, start: str, spec: str) -> str | None:
+    """The chosen path, or None on Cancel. Raises OSError when the dialog fails."""
+    user32 = ctypes.windll.user32
+    comdlg32 = ctypes.windll.comdlg32
+    owner = _prepare(user32, title)
     buf = ctypes.create_unicode_buffer(MAX_PATH_CHARS)
     filt = ctypes.create_unicode_buffer(win_filter(spec))
     ofn = OPENFILENAMEW()
@@ -133,12 +154,70 @@ def choose(title: str, start: str, spec: str) -> str | None:
             user32.DestroyWindow(owner)
 
 
+def choose_folder(title: str, start: str) -> str | None:
+    """The chosen folder, or None on Cancel. Raises OSError when the dialog fails."""
+    user32 = ctypes.windll.user32
+    shell32 = ctypes.windll.shell32
+    ole32 = ctypes.windll.ole32
+    owner = _prepare(user32, title)
+    callback_type = ctypes.WINFUNCTYPE(ctypes.c_int, w.HWND, w.UINT, w.LPARAM, w.LPARAM)
+    user32.SendMessageW.restype = w.LPARAM
+    user32.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+    start_buf = ctypes.create_unicode_buffer(start)
+
+    def on_event(hwnd, msg, lparam, data):
+        if msg == BFFM_INITIALIZED and start:  # open at the current folder
+            user32.SendMessageW(hwnd, BFFM_SETSELECTIONW, 1, ctypes.addressof(start_buf))
+        return 0
+
+    callback = callback_type(on_event)  # kept alive until the dialog closes
+    name = ctypes.create_unicode_buffer(FOLDER_PATH_CHARS)
+    info = BROWSEINFOW()
+    info.hwndOwner = owner
+    info.pszDisplayName = ctypes.cast(name, w.LPWSTR)
+    info.lpszTitle = title
+    info.ulFlags = BIF_FLAGS
+    info.lpfn = ctypes.cast(callback, ctypes.c_void_p)
+    shell32.SHBrowseForFolderW.restype = ctypes.c_void_p
+    shell32.SHBrowseForFolderW.argtypes = [ctypes.POINTER(BROWSEINFOW)]
+    shell32.SHGetPathFromIDListW.restype = w.BOOL
+    shell32.SHGetPathFromIDListW.argtypes = [ctypes.c_void_p, w.LPWSTR]
+    ole32.CoTaskMemFree.argtypes = [ctypes.c_void_p]
+    ole32.CoInitialize.restype = ctypes.c_long
+    ole32.CoInitialize.argtypes = [ctypes.c_void_p]
+    com = ole32.CoInitialize(None) >= 0  # the new dialog style needs COM (apartment-threaded)
+    try:
+        pidl = shell32.SHBrowseForFolderW(ctypes.byref(info))
+        if not pidl:
+            return None
+        try:
+            buf = ctypes.create_unicode_buffer(FOLDER_PATH_CHARS)
+            if not shell32.SHGetPathFromIDListW(pidl, buf):
+                raise OSError("the chosen item is not a folder on this computer")
+            return buf.value
+        finally:
+            ole32.CoTaskMemFree(pidl)
+    finally:
+        if com:
+            ole32.CoUninitialize()
+        if owner:
+            user32.DestroyWindow.argtypes = [w.HWND]
+            user32.DestroyWindow(owner)
+
+
+USAGE = "usage: windialog.py TITLE START_DIR FILTER | windialog.py TITLE START_DIR \"\" folder"
+
+
 def main(argv: list[str]) -> int:
-    if len(argv) != 3:
-        print("usage: windialog.py TITLE START_DIR FILTER", file=sys.stderr)
+    if len(argv) == 4 and argv[3] == "folder":
+        pick = lambda: choose_folder(argv[0], argv[1])
+    elif len(argv) == 3:
+        pick = lambda: choose(*argv)
+    else:
+        print(USAGE, file=sys.stderr)
         return 2
     try:
-        path = choose(*argv)
+        path = pick()
     except OSError as e:
         print(str(e), file=sys.stderr)
         return 2

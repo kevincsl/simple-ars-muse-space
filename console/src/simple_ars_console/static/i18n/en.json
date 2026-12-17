@@ -404,7 +404,7 @@
   "error.no_class": "No class is running.",
   "error.report_busy": "The report is already being made.",
   "error.no_run": "That class is not in the results folder any more.",
-  "error.trash_failed": "The class could not be moved to the trash. Nothing was deleted.",
+  "error.trash_failed": "It could not be moved to the trash. Nothing was deleted.",
   "error.trash_failed.no_recycle_bin": "This drive has no Recycle Bin (a USB stick, a network or virtual drive). Delete it in File Explorer if you are sure.",
   "error.download_busy": "cloudflared is already being downloaded.",
   "error.no_samples": "The sample sets were not found in this copy of simple-ars.",

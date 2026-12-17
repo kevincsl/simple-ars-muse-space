@@ -10,9 +10,11 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
+import hmac
 import os
 import platform
 import re
+import secrets
 import subprocess
 import shutil
 import sys
@@ -44,6 +46,7 @@ from .classrun import BUSY, ClassRun, ClassRunError
 from .sets import SetLocked, SetStore, check_text, set_yaml
 from . import filedialog, samples, support
 from .tunnelcfg import named_tunnel_info
+from .tunnelzip import TunnelZip, TunnelZipError, differing, install, read_zip
 from .settings import ENV_KEYS, LANGUAGES, TUNNELS, Settings, log, mask, read_env, write_env
 
 MAX_BODY = 120 * 1024 * 1024
@@ -62,7 +65,7 @@ ERROR_CODES = (
     "proposal_error",
     "class_running", "set_has_errors", "no_public_url", "nothing_to_reconnect", "no_pending_report", "no_class",
     "report_busy", "download_busy", "no_samples", "internal",
-    "dialog_open", "no_file_dialog", "no_tunnel_config", "tunnel_config_bad", "port_busy",
+    "dialog_open", "no_file_dialog", "no_tunnel_config", "tunnel_config_bad", "port_busy", "bad_tunnel_zip", "nothing_to_replace",
 )
 
 # The AI settings form's fields, and the .env keys they are kept under.
@@ -142,6 +145,11 @@ def _inside(path: Path, folder: Path) -> bool:
 
 class _Body(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+class ReplaceImportBody(_Body):
+    token: str
+    replace: StrictBool
 
 
 class CreateBody(_Body):
@@ -324,6 +332,7 @@ class Console:
     def __init__(self, data: Path, detect, classrun: ClassRun | None, proposals,
                  update_notice: Callable[[], str | None], samples_dir: Path | None = None):
         self.dialog_open = False
+        self.pending_import: tuple[str, TunnelZip] | None = None
         self.data = Path(data)
         self.samples_dir = samples_dir
         self.samples_dismissed = False  # "Not now": lasts until this process ends
@@ -625,6 +634,60 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
             con.tunnel_check = con.compute_tunnel_check()
             log(data, f"settings: changed tunnel=named, tunnel_config={Path(path).name}")
             return {"chosen": True, "path": path, "check": dict(con.tunnel_check)}
+
+    def _installed(z: TunnelZip, replaced: bool):
+        """Put the zip's two files in ~/.cloudflared and choose the config. Caller holds con.lock."""
+        try:
+            yml = install(z, Path.home() / ".cloudflared")
+        except TunnelZipError as e:
+            raise ApiError(400, "bad_tunnel_zip", str(e)) from None
+        con.settings.tunnel_config = str(yml)
+        con.settings.tunnel = "named"
+        con.settings.save(data)
+        con.tunnel_check = con.compute_tunnel_check()
+        log(data, f"settings: imported tunnel {z.yml_name}" + (", replaced" if replaced else ""))
+        return {"imported": True, "path": str(yml), "check": dict(con.tunnel_check)}
+
+    @api.post("/api/settings/tunnel-config/import")
+    def import_tunnel_zip(body: _Body):
+        with con.lock:
+            if con.dialog_open:
+                raise ApiError(409, "dialog_open", "A file dialog is already open.")
+            con.dialog_open = True
+            con.pending_import = None
+        try:
+            try:
+                path = choose_file("Choose the tunnel file (.zip)", filedialog.default_zip_start(), "zip")
+            except filedialog.NoDialog as e:
+                raise ApiError(409, "no_file_dialog", str(e)) from None
+        finally:
+            with con.lock:
+                con.dialog_open = False
+        if path is None:
+            return {"chosen": False}
+        try:
+            z = read_zip(Path(path))
+        except TunnelZipError as e:
+            raise ApiError(400, "bad_tunnel_zip", str(e)) from None
+        with con.lock:
+            dest = Path.home() / ".cloudflared"
+            clash = differing(z, dest)
+            if clash:
+                token = secrets.token_urlsafe(16)
+                con.pending_import = (token, z)
+                return {"replace": clash, "token": token}
+            return _installed(z, False)
+
+    @api.post("/api/settings/tunnel-config/import/replace")
+    def import_tunnel_zip_replace(body: ReplaceImportBody):
+        with con.lock:
+            pending = con.pending_import
+            if pending is None or not hmac.compare_digest(pending[0], body.token):
+                raise ApiError(409, "nothing_to_replace", "There is no tunnel file waiting to be replaced.")
+            con.pending_import = None
+            if not body.replace:
+                return {"imported": False}
+            return _installed(pending[1], True)
 
     @api.post("/api/samples/add")
     def add_samples(body: SamplesAddBody):

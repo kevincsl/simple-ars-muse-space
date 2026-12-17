@@ -17,6 +17,7 @@ from simple_ars_console.paths import data_dir
 from simple_ars_console.sets import SetStore
 from test_classrun import FAST, FakePopen
 from test_samples import make_samples
+from tunnelzip_util import HOST, ID, JSON, YML, good_zip, make_zip
 
 BASE = "http://127.0.0.1:8300"
 H = {"X-Console": "1"}
@@ -920,3 +921,144 @@ def test_class_start_binary_config_is_409(tmp_path, data):
     c.app.state.console.settings.tunnel_config = str(b)
     r = post(c, "/api/class/start", {"stem": stem})
     assert r.status_code == 409 and r.json()["error"] == "tunnel_config_bad"
+
+
+# ---- import a named tunnel from its zip ---------------------------------------------------------------------
+
+IMPORT = "/api/settings/tunnel-config/import"
+
+
+def import_client(tmp_path, data, monkeypatch, zip_path, seen=None, home=True):
+    h = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(h))
+    monkeypatch.setenv("USERPROFILE", str(h))
+
+    def chooser(title, start, kind="config"):
+        if seen is not None:
+            seen.append((title, kind))
+        return None if zip_path is None else str(zip_path)
+    return dialog_client(data, chooser), h / ".cloudflared"
+
+
+def test_import_into_missing_cloudflared(tmp_path, data, monkeypatch):
+    seen = []
+    c, dest = import_client(tmp_path, data, monkeypatch, good_zip(tmp_path), seen)
+    r = post(c, IMPORT)
+    assert r.status_code == 200
+    j = r.json()
+    assert j["imported"] is True and j["path"] == str(dest / f"{HOST}.yml")
+    assert j["check"]["ok"] is True and j["check"]["url"] == f"https://{HOST}"
+    assert (dest / f"{HOST}.yml").read_bytes() == YML
+    s = c.get("/api/state").json()["settings"]
+    assert s["tunnel"] == "named" and s["tunnel_config"] == j["path"]
+    assert seen == [("Choose the tunnel file (.zip)", "zip")]
+    log = (data / "console.log").read_text(encoding="utf-8")
+    assert f"imported tunnel {HOST}.yml" in log
+    assert "s3cret" not in log and str(tmp_path) not in log
+    assert "s3cret" not in r.text
+
+
+def test_import_same_zip_twice_does_not_ask(tmp_path, data, monkeypatch):
+    c, dest = import_client(tmp_path, data, monkeypatch, good_zip(tmp_path))
+    assert post(c, IMPORT).json()["imported"] is True
+    j = post(c, IMPORT).json()
+    assert j["imported"] is True and "replace" not in j
+    assert c.get("/api/state").json()["settings"]["tunnel"] == "named"
+
+
+def _different(tmp_path, data, monkeypatch):
+    c, dest = import_client(tmp_path, data, monkeypatch, good_zip(tmp_path))
+    assert post(c, IMPORT).json()["imported"] is True
+    new = YML + b"# changed\n"
+    c2z = make_zip(tmp_path, {f"{HOST}.yml": new, f"{ID}.json": JSON}, "new.zip")
+    c.app.state.console  # same app
+    return c, dest, c2z, new
+
+
+def test_import_different_file_asks_then_replace(tmp_path, data, monkeypatch):
+    c, dest, newzip, new = _different(tmp_path, data, monkeypatch)
+    # point the chooser at the new zip
+    import shutil
+    shutil.copy(newzip, tmp_path / "tunnel.zip")
+    j = post(c, IMPORT).json()
+    assert j["replace"] == [f"{HOST}.yml"] and j["token"]
+    assert (dest / f"{HOST}.yml").read_bytes() == YML
+    r = post(c, IMPORT + "/replace", {"token": j["token"], "replace": True})
+    assert r.status_code == 200 and r.json()["imported"] is True
+    assert (dest / f"{HOST}.yml").read_bytes() == new
+    assert ", replaced" in (data / "console.log").read_text(encoding="utf-8")
+
+
+def test_import_cancel_replace_writes_nothing(tmp_path, data, monkeypatch):
+    c, dest, newzip, new = _different(tmp_path, data, monkeypatch)
+    import shutil
+    shutil.copy(newzip, tmp_path / "tunnel.zip")
+    before = c.get("/api/state").json()["settings"]
+    j = post(c, IMPORT).json()
+    r = post(c, IMPORT + "/replace", {"token": j["token"], "replace": False})
+    assert r.json() == {"imported": False}
+    assert (dest / f"{HOST}.yml").read_bytes() == YML
+    assert c.get("/api/state").json()["settings"] == before
+
+
+def test_replace_token_works_once(tmp_path, data, monkeypatch):
+    c, dest, newzip, new = _different(tmp_path, data, monkeypatch)
+    import shutil
+    shutil.copy(newzip, tmp_path / "tunnel.zip")
+    tok = post(c, IMPORT).json()["token"]
+    bad = post(c, IMPORT + "/replace", {"token": "nope", "replace": True})
+    assert bad.status_code == 409 and bad.json()["error"] == "nothing_to_replace"
+    assert post(c, IMPORT + "/replace", {"token": tok, "replace": True}).status_code == 200
+    again = post(c, IMPORT + "/replace", {"token": tok, "replace": True})
+    assert again.status_code == 409 and again.json()["error"] == "nothing_to_replace"
+
+
+def test_new_import_clears_pending_token(tmp_path, data, monkeypatch):
+    c, dest, newzip, new = _different(tmp_path, data, monkeypatch)
+    import shutil
+    shutil.copy(newzip, tmp_path / "tunnel.zip")
+    tok = post(c, IMPORT).json()["token"]
+    tok2 = post(c, IMPORT).json()["token"]
+    assert tok != tok2
+    r = post(c, IMPORT + "/replace", {"token": tok, "replace": True})
+    assert r.status_code == 409 and r.json()["error"] == "nothing_to_replace"
+    assert (dest / f"{HOST}.yml").read_bytes() == YML
+
+
+def test_import_bad_zip(tmp_path, data, monkeypatch):
+    bad = make_zip(tmp_path, {"a.txt": b"x"}, "bad.zip")
+    c, dest = import_client(tmp_path, data, monkeypatch, bad)
+    before = c.get("/api/state").json()["settings"]
+    r = post(c, IMPORT)
+    assert r.status_code == 400 and r.json()["error"] == "bad_tunnel_zip"
+    assert "exactly one .yml" in r.json()["detail"]
+    assert c.get("/api/state").json()["settings"] == before
+    assert not dest.exists()
+
+
+def test_import_cancel_dialog(tmp_path, data, monkeypatch):
+    c, dest = import_client(tmp_path, data, monkeypatch, None)
+    assert post(c, IMPORT).json() == {"chosen": False}
+
+
+def test_import_when_cloudflared_is_a_file(tmp_path, data, monkeypatch):
+    c, dest = import_client(tmp_path, data, monkeypatch, good_zip(tmp_path))
+    dest.parent.mkdir()
+    dest.write_text("x")
+    before = c.get("/api/state").json()["settings"]
+    r = post(c, IMPORT)
+    assert r.status_code == 400 and r.json()["error"] == "bad_tunnel_zip"
+    assert "Can't write to" in r.json()["detail"]
+    assert c.get("/api/state").json()["settings"] == before
+
+
+def test_import_no_dialog_and_busy(tmp_path, data, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path)); monkeypatch.setenv("USERPROFILE", str(tmp_path))
+
+    def nodialog(title, start, kind="config"):
+        raise NoDialog("none")
+    c = dialog_client(data, nodialog)
+    r = post(c, IMPORT)
+    assert r.status_code == 409 and r.json()["error"] == "no_file_dialog"
+    c.app.state.console.dialog_open = True
+    assert post(c, IMPORT).json()["error"] == "dialog_open"

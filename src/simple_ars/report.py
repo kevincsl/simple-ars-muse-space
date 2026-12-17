@@ -888,8 +888,11 @@ def write_report(run: Run, summary: dict | None, ai_label: str, out: Path | None
 def make_runner(ai: str, model: str | None = None):
     from .antigravity import AgyRunner
     from .apirunners import make_api_runner
+    from .codex import CodexRunner
     from .grouping import ClaudeRunner
 
+    if ai == "codex":
+        return CodexRunner(model=model)
     if ai in ("openai", "anthropic"):
         return make_api_runner(ai, model)
     return AgyRunner(model=model) if ai == "antigravity" else ClaudeRunner()
@@ -898,10 +901,11 @@ def make_runner(ai: str, model: str | None = None):
 async def ready_runner(runner) -> tuple[bool, str]:
     """The same checks as at simple-ars start: the CLI answers, and agy's tools are really locked."""
     from .antigravity import AgyRunner, tools_locked
+    from .codex import CodexRunner
     from .grouping import check_available
 
     ok, why = await check_available(runner)
-    if ok and isinstance(runner, AgyRunner):
+    if ok and isinstance(runner, (AgyRunner, CodexRunner)):
         ok, why = await tools_locked(runner)
         why = f"safety test failed: {why}" if not ok else ""
     return ok, why
@@ -909,7 +913,7 @@ async def ready_runner(runner) -> tuple[bool, str]:
 
 def runner_label(runner) -> str:
     model = getattr(runner, "sort_model", None)
-    name = {"claude": "Claude", "antigravity": "Antigravity", "openai": "OpenAI-compatible API",
+    name = {"claude": "Claude", "antigravity": "Antigravity", "codex": "Codex", "openai": "OpenAI-compatible API",
             "anthropic": "Anthropic API"}.get(getattr(runner, "name", "claude"), "AI")
     return f"{name} ({model})" if model else name
 
@@ -965,15 +969,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                                 description="Make a PDF report of a simple-ars run (results, AI themes, AI summary).")
     p.add_argument("run_dir", nargs="?", help="the run folder, e.g. runs/20261204-140544 (default: the newest under runs/)")
     p.add_argument("--runs-dir", default="runs", help="where to look for the newest run (default: runs/)")
-    p.add_argument("--ai", choices=("claude", "antigravity", "openai", "anthropic"),
-                   help="AI for the summary (default: the one the run used, else claude); openai and anthropic "
-                        "read SIMPLE_ARS_AI_BASE_URL, SIMPLE_ARS_AI_API_KEY and SIMPLE_ARS_AI_MODEL")
-    p.add_argument("--ai-model", help="model for --ai antigravity, openai or anthropic (default: the model used to sort answers)")
+    p.add_argument("--ai", choices=("claude", "antigravity", "codex", "openai", "anthropic"),
+                   help="AI for the summary (default: the one the run used, else claude); codex uses the Codex CLI login; "
+                        "openai and anthropic read SIMPLE_ARS_AI_BASE_URL, SIMPLE_ARS_AI_API_KEY and SIMPLE_ARS_AI_MODEL")
+    p.add_argument("--ai-model", help="model for --ai antigravity, codex, openai or anthropic (default: the model used to sort answers)")
     p.add_argument("--no-ai", action="store_true", help="no AI summary; only the results")
     p.add_argument("--out", help="where to write the PDF (default: <run>/ars_report_<run>.pdf)")
     a = p.parse_args(argv)
     if a.ai_model and a.ai in (None, "claude"):
-        p.error("--ai-model only applies to --ai antigravity, openai or anthropic")
+        p.error("--ai-model only applies to --ai antigravity, codex, openai or anthropic")
     return a
 
 

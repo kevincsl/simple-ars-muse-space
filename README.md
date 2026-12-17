@@ -29,9 +29,10 @@ It runs on your laptop. Phones reach it through a free Cloudflare Quick Tunnel: 
 - An AI CLI for grouping text answers (optional; polls work without it). Either:
   - [Claude Code](https://claude.com/claude-code) (default), **logged in**: run `claude` once and log in, then check `claude -p "Reply with the word OK."` prints `OK`. Used only for grouping text answers; polls work without it. Folder trust is not needed (`-p` mode doesn't ask, and the app runs it from a temporary folder).
   - or Google's [Antigravity CLI](https://antigravity.google/docs/cli/headless/) (`agy`), logged in with Google; start with `--ai antigravity`. simple-ars locks its tools (it can't switch them off itself) and tests the lock at startup. Setup: [user manual §1](docs/user-manual.md#or-google-antigravity-cli-instead-of-claude).
+  - or OpenAI's [Codex CLI](https://developers.openai.com/codex/cli) (`codex`), logged in with a ChatGPT account (a free one works); start with `--ai codex`. **Experimental:** tested on macOS with a free account, not yet confirmed with paid accounts, on Windows or on Linux. simple-ars switches its tools off and tests that at startup. Setup: [user manual §1](docs/user-manual.md#or-openai-codex-cli-instead-of-claude).
   - or an AI API instead of a CLI, for a machine with no CLI login, such as a VM or a local model: `--ai openai` for any OpenAI-compatible API (OpenAI, Gemini's OpenAI-compatible endpoint, OpenRouter, Ollama, vLLM…), or `--ai anthropic` for the Anthropic API. Settings come from environment variables or a `.env` file (copy [`.env.example`](.env.example)), never from the question file or the command line. Setup: [user manual §1](docs/user-manual.md#or-an-ai-api-openai-compatible-or-anthropic).
 
-With Claude Code or Antigravity, simple-ars uses the login the CLI already has. Only `--ai openai` and `--ai anthropic` use an API key, and only from the `SIMPLE_ARS_AI_API_KEY` environment variable.
+With Claude Code, Antigravity or Codex, simple-ars uses the login the CLI already has. Only `--ai openai` and `--ai anthropic` use an API key, and only from the `SIMPLE_ARS_AI_API_KEY` environment variable.
 
 Running simple-ars in Muse? You don't need any of these: Muse Spark, Muse's own AI, is set up for you automatically. See [No computer? Run it in Muse](#no-computer-run-it-in-muse).
 
@@ -39,7 +40,7 @@ Runs on macOS, Windows 10/11 and Linux. Step-by-step install for each: [docs/use
 
 ### Without an AI CLI
 
-Claude Code (or Antigravity) is optional. It runs only on the presenter's laptop; the audience never needs it. Without one, the app starts with a warning and:
+Claude Code (or Antigravity or Codex) is optional. It runs only on the presenter's laptop; the audience never needs it. Without one, the app starts with a warning and:
 
 - **Multiple-choice polls work exactly the same.**
 - **Text questions still work**, with a plain word cloud. What you don't get:
@@ -71,6 +72,7 @@ Run it:
 ```bash
 uv run simple-ars questions/sample.yaml                    # text answers grouped by Claude Code (default)
 uv run simple-ars questions/sample.yaml --ai antigravity   # or by Google Antigravity (agy)
+uv run simple-ars questions/sample.yaml --ai codex         # or by OpenAI Codex (experimental)
 uv run simple-ars questions/sample-party.yaml              # the party game
 uv run simple-ars questions/sample-quiz.yaml               # the quiz
 uv run simple-ars questions/sample-pop-culture.yaml        # the fast quiz night
@@ -111,8 +113,8 @@ Options:
 | `--resume RUN_DIR` | continue an earlier run, e.g. `--resume runs/20261204-140512` (see [If it stops by accident](#if-it-stops-by-accident)) |
 | `--resume-last` | continue the last run of the same question file without asking, as if you pressed Enter (for scripts; a new session if there is none) |
 | `--new-session` | always start a new session and never ask about an earlier run (for scripts) |
-| `--ai claude\|antigravity\|openai\|anthropic\|none` | which AI groups text answers (default `claude`): one of the two CLIs, or an OpenAI-compatible or Anthropic API (set up with `SIMPLE_ARS_AI_*` environment variables, see [user manual §1](docs/user-manual.md#or-an-ai-api-openai-compatible-or-anthropic)), or `none` to run with no AI at all: raw word clouds, names shown as typed, no answer sorting, no AI calls and no AI warnings. `--ai-model` is an error with `none` |
-| `--ai-model NAME` | model for `--ai antigravity`, `openai` or `anthropic`, used for grouping and `sort_answers` (Antigravity defaults `gemini-4-hydrogen-low` for grouping, `gemini-4-hydrogen-medium` for sorting, list with `agy models`; for the APIs it takes the place of `SIMPLE_ARS_AI_MODEL`) |
+| `--ai claude\|antigravity\|codex\|openai\|anthropic\|none` | which AI groups text answers (default `claude`): one of the three CLIs (`codex` is experimental), or an OpenAI-compatible or Anthropic API (set up with `SIMPLE_ARS_AI_*` environment variables, see [user manual §1](docs/user-manual.md#or-an-ai-api-openai-compatible-or-anthropic)), or `none` to run with no AI at all: raw word clouds, names shown as typed, no answer sorting, no AI calls and no AI warnings. `--ai-model` is an error with `none` |
+| `--ai-model NAME` | model for `--ai antigravity`, `codex`, `openai` or `anthropic`, used for grouping and `sort_answers` (Antigravity defaults `gemini-4-hydrogen-low` for grouping, `gemini-4-hydrogen-medium` for sorting, list with `agy models`; Codex defaults to your account's model; for the APIs it takes the place of `SIMPLE_ARS_AI_MODEL`) |
 
 Tunnel modes and a pre-talk checklist: [docs/tunnel-setup.md](docs/tunnel-setup.md).
 
@@ -243,6 +245,7 @@ uv run simple-ars-report runs/20261204-140544             # summary by the AI th
 uv run simple-ars-report                                  # the newest run under runs/
 uv run simple-ars-report runs/20261204-140544 --no-ai     # results only, no AI call
 uv run simple-ars-report runs/20261204-140544 --ai antigravity
+uv run simple-ars-report runs/20261204-140544 --ai codex
 ```
 
 The PDF is printed by Chrome, Edge, Chromium or Brave, without opening a window. If none is installed, the report is saved as HTML to open and print to PDF yourself; set `SIMPLE_ARS_BROWSER` to a browser's path to pick one.
@@ -281,6 +284,8 @@ Text questions call `claude -p` with Haiku on your own Claude login, at most onc
 
 With `--ai antigravity`, grouping calls `agy -p` with `gemini-4-hydrogen-low` on your Google login instead. Calls take about 5–10 seconds, and `ai_calls.jsonl` records token usage instead of a cost; usage counts against your Google plan's limits.
 
+With `--ai codex`, grouping calls `codex exec` with low reasoning effort on your ChatGPT login instead. Calls take about 4–6 seconds, and `ai_calls.jsonl` records token usage instead of a cost; usage counts against your ChatGPT plan's limits.
+
 With `--ai openai` or `--ai anthropic`, the same calls go to the API you set up, and `ai_calls.jsonl` records the tokens each call used. Hosted APIs bill your account for them; a local model costs nothing per call but is often slower. In testing, a local `gpt-oss-120b` on vLLM took about 20 seconds per grouping call with `SIMPLE_ARS_AI_REASONING_EFFORT=low`.
 
 ## AI sorting cost
@@ -289,6 +294,7 @@ A text question with `sort_answers` makes one more AI call per round, after Stop
 
 - **Claude:** `claude -p` with Sonnet instead of Haiku. In testing it took 3–10 seconds; it counts against your Claude plan's usage like any other call.
 - **Antigravity:** `agy -p` with `gemini-4-hydrogen-medium` instead of `-low`. In testing it took about 17 seconds; usage counts against your Google plan's limits. If you start with `--ai-model`, that model is used for both grouping and sorting.
+- **Codex:** `codex exec` with medium reasoning effort instead of low. In testing it took about 4–6 seconds; usage counts against your ChatGPT plan's limits.
 - **OpenAI-compatible or Anthropic API:** `SIMPLE_ARS_AI_SORT_MODEL` if set, else the grouping model. With `--ai anthropic` and no model set, grouping uses `claude-haiku-5-5` and sorting `claude-sonnet-5-5`.
 
 If the call fails, it is tried once more; after that the list keeps the original order and says "Couldn't sort". Questions without `sort_answers` make no sorting calls.

@@ -32,7 +32,7 @@ You need a Mac, Windows or Linux laptop with these tools:
 |---|---|
 | [uv](https://docs.astral.sh/uv/) | runs the app (installs Python for you) |
 | cloudflared | gives phones a public address to your laptop |
-| [Claude Code](https://claude.com/claude-code) | groups text answers; polls work without it. Or use Google's Antigravity CLI, or an AI API such as a model on your own server (both below) |
+| [Claude Code](https://claude.com/claude-code) | groups text answers; polls work without it. Or use Google's Antigravity CLI, OpenAI's Codex CLI, or an AI API such as a model on your own server (all below) |
 | git | gets the code |
 
 **macOS** (with [Homebrew](https://brew.sh/)):
@@ -108,6 +108,25 @@ The default model is `gemini-4-hydrogen-low` (fast) for grouping, and `gemini-4-
 simple-ars always runs `agy` with its tools locked and tests the lock at startup. The terminal says `tools locked` when all is well; if the test fails, Antigravity isn't used and text questions show plain word clouds. Each call's `agy` conversation is deleted right after it.
 
 simple-ars never asks for an API key for either CLI; it only uses the login the CLI already has.
+
+<a id="or-openai-codex-cli-instead-of-claude"></a>
+### Or: OpenAI Codex CLI instead of Claude (experimental)
+
+If you have a ChatGPT account (a free one works) and no Claude, text answers can be grouped by OpenAI's Codex CLI (`codex`). Claude stays the default; choose Codex with `--ai codex`. This is experimental: it has been tested on macOS with a free account, and not yet with paid accounts, on Windows or on Linux.
+
+1. Install it: `npm install -g @openai/codex` (this needs Node.js), or on macOS `brew install codex`.
+2. Run `codex login` and log in with your ChatGPT account. `codex login status` prints `Logged in using ChatGPT` when you are logged in.
+3. Start simple-ars with `--ai codex`:
+
+   ```bash
+   uv run simple-ars questions/sample.yaml --ai codex
+   ```
+
+Codex uses your account's default model; pick another with `--ai-model <name>`, which is then used for both grouping and `sort_answers`. Grouping and name checks use low reasoning effort; sorting and the report summary use medium.
+
+simple-ars always runs `codex` with its tools switched off, read-only, from an empty temporary folder, with the prompt sent on stdin, and saves nothing (`--ephemeral`). At startup it tests that `codex` can't read or write files. The terminal says `tools locked` when all is well; if the test fails, Codex isn't used and text questions show plain word clouds.
+
+simple-ars never asks for an API key for the CLIs; it only uses the login the CLI already has.
 
 ### Or: an AI API (OpenAI-compatible or Anthropic)
 
@@ -503,7 +522,7 @@ questions:
 ```
 
 - **Names.** A phone asks for a name before anything else. It must be 1 to 20 characters. Two audience members can have the same name; the second shows as "Amy (2)". An audience member can tap "change" on the phone and pick another name while you are on the title page, and it changes everywhere at once. Once you move to the questions, names stay put. Audience members who join late still type their name once, and one whose name was turned down can always pick another one. A phone with no name can't answer.
-- **Name check.** The same AI as the word cloud (Claude Code, Antigravity or the AI API you set up) checks new names in batches, with the same standard as answers: abusive, hateful, sexual or person-targeting names are refused. Until a name is checked, and if it is refused, the projector shows "Audience 7" instead; someone whose name is refused sees "Please choose another name" on their phone. There is no button to hide a name by hand. If the AI fails three times in a row or isn't installed, names are shown unchecked and the status line says "Names are not being checked".
+- **Name check.** The same AI as the word cloud (Claude Code, Antigravity, Codex or the AI API you set up) checks new names in batches, with the same standard as answers: abusive, hateful, sexual or person-targeting names are refused. Until a name is checked, and if it is refused, the projector shows "Audience 7" instead; someone whose name is refused sees "Please choose another name" on their phone. There is no button to hide a name by hand. If the AI fails three times in a row or isn't installed, names are shown unchecked and the status line says "Names are not being checked".
 - **No name check.** The check is on by default (`ai_moderation: true`). Add `ai_moderation: false` under `audience: named` to skip the check: each name shows on the projector as soon as it is typed, with no wait and no warning. The AI then also hides no text answers. Use it for a class you know, where speed matters more than screening.
 - **Title page.** It lists the audience members who have joined ("12 in the audience", up to 30 names, the newest fading in).
 - **After Stop Vote.** A "Fastest" panel shows the 5 fastest audience members, from 5th to 1st, with 1st larger; the QR code gets smaller but stays. Time is measured by the server from Start Vote to the answer. [Show answers] on a text question shows the name beside each answer.
@@ -577,7 +596,7 @@ In a run with audience names, the report ends with a table for each question: ev
 
 The report is written in the question file's `language`: `en` in English, `zh-TW` in Traditional Chinese, `bilingual` in both (headings as "English / 中文", sentences in English with the Chinese below). The AI summary follows the same setting, also in a report made later.
 
-The summary is one more AI call over all the answers, with Sonnet (Antigravity, or an AI API: its sort model). It usually takes 10–30 seconds, and with Antigravity up to a minute, including the safety test; a slow local model can take longer. If it fails, the report is made without it. The call is saved in `ai_calls.jsonl` like the others. If AI grouping was unavailable during the talk, the question says `Make a PDF report of this run?` and the report has no summary.
+The summary is one more AI call over all the answers, with Sonnet (the sort model for Antigravity, Codex and the AI APIs). It usually takes 10–30 seconds, and with Antigravity up to a minute, including the safety test; a slow local model can take longer. If it fails, the report is made without it. The call is saved in `ai_calls.jsonl` like the others. If AI grouping was unavailable during the talk, the question says `Make a PDF report of this run?` and the report has no summary.
 
 To make a report later, or again (for example after you have logged in to Claude):
 
@@ -586,6 +605,7 @@ uv run simple-ars-report runs/20261204-140544             # summary by the AI th
 uv run simple-ars-report                                  # the newest run under runs/
 uv run simple-ars-report runs/20261204-140544 --no-ai     # results only, no AI call
 uv run simple-ars-report runs/20261204-140544 --ai antigravity
+uv run simple-ars-report runs/20261204-140544 --ai codex
 uv run simple-ars-report runs/20261204-140544 --ai openai      # or anthropic; reads the same .env
 ```
 
@@ -597,9 +617,9 @@ It writes `runs/20261204-140544/ars_report_20261204-140544.pdf` (`--out FILE` to
 
 ## 7. AI grouping and cost
 
-Text questions call `claude -p` with the Haiku model, using your own Claude login (or `agy -p` with `--ai antigravity`, see §1). While answers arrive, it is called at most once every 5 seconds, plus once after Stop Vote if new answers came in. A busy question uses a few dozen calls; each counts against your Claude plan's usage.
+Text questions call `claude -p` with the Haiku model, using your own Claude login (or `agy -p` with `--ai antigravity`, `codex exec` with `--ai codex`, see §1). While answers arrive, it is called at most once every 5 seconds, plus once after Stop Vote if new answers came in. A busy question uses a few dozen calls; each counts against your Claude plan's usage.
 
-A question with `sort_answers` makes one more call after Stop Vote, with Sonnet instead of Haiku (Antigravity: `gemini-4-hydrogen-medium`). It takes about 5–20 seconds. On an answer list (`word_cloud: false`) it also runs while people answer, at most every 20 seconds.
+A question with `sort_answers` makes one more call after Stop Vote, with Sonnet instead of Haiku (Antigravity: `gemini-4-hydrogen-medium`; Codex: medium reasoning effort). It takes about 5–20 seconds. On an answer list (`word_cloud: false`) it also runs while people answer, at most every 20 seconds.
 
 The terminal prints one line per call, for example:
 
@@ -608,7 +628,7 @@ The terminal prints one line per call, for example:
 [14:40:21] AI round 1: done in 12.7s: 9 terms, 4 themes, 0 hidden
 ```
 
-With Antigravity, calls take about 5–10 seconds and `ai_calls.jsonl` records token usage instead of a cost; usage counts against your Google plan's limits.
+With Antigravity, calls take about 5–10 seconds and `ai_calls.jsonl` records token usage instead of a cost; usage counts against your Google plan's limits. With Codex, calls take about 4–6 seconds, `ai_calls.jsonl` records token usage, and usage counts against your ChatGPT plan's limits.
 
 With an AI API (`--ai openai` or `--ai anthropic`, see §1), `ai_calls.jsonl` records the tokens each call used. A hosted API bills your account for them; a local model costs nothing per call but is often slower. Anthropic's Haiku groups in 1–3 seconds; a large local model can take about 20 seconds, and the cloud shows raw answers until then.
 
@@ -620,9 +640,9 @@ If the AI is missing, not logged in, not reachable, or fails 3 times in a row on
 
 Allow 10 minutes:
 
-1. Check that `claude -p "Reply with the word OK."` prints `OK` (or `agy -p "Reply with the word OK."` if you use `--ai antigravity`; see §1). With an AI API, check that `.env` is in the folder you start from, and that a local model's server is running and reachable from this computer.
+1. Check that `claude -p "Reply with the word OK."` prints `OK` (or `agy -p "Reply with the word OK."` if you use `--ai antigravity`, or `codex exec --skip-git-repo-check "Reply with the word OK."` if you use `--ai codex`; see §1). With an AI API, check that `.env` is in the folder you start from, and that a local model's server is running and reachable from this computer.
 2. Start the app on the computer and network you will use: the laptop at the venue, or your home or office computer if you run it there (see "Running it on another computer" in §3).
-3. Wait for "Public URL ready" on the status line, and check the terminal shows `AI grouping ready` (with Antigravity: `… tools locked`; this takes 15–20 seconds; with an AI API it names the model and address).
+3. Wait for "Public URL ready" on the status line, and check the terminal shows `AI grouping ready` (with Antigravity: `… tools locked`; this takes 15–20 seconds; with Codex: `… tools locked`, about 10–15 seconds; with an AI API it names the model and address).
 4. Turn Wi-Fi off on your own phone and scan the title-page QR code over mobile data.
 5. Go to a question, Start Vote, send a vote from your phone, and check it appears.
 6. Do the same for one text question and check the cloud appears.
@@ -645,6 +665,7 @@ More on tunnels and venue networks: [tunnel-setup.md](tunnel-setup.md).
 | Presenter page says the key is missing or out of date | The app was restarted as a new run. Open the new Presenter address from the terminal, or restart again and resume (Enter at the question, or `--resume runs/<folder>`). |
 | "AI grouping unavailable. claude said: Not logged in" (or a message about `claude setup-token`) | Claude Code on this laptop is not logged in, or its login expired. Run `claude` in a terminal and log in, check that `claude -p "hi"` answers, then restart the app. Details of any failed call are in `ai_calls.jsonl`. |
 | "AI grouping unavailable. agy -p said: … authentication required" | Run `agy` in a terminal, log in with Google, check `agy -p "hi"` answers, then restart. |
+| "AI grouping unavailable. codex exec said: …" (not installed or not logged in) | Install Codex with `npm install -g @openai/codex` (this needs Node.js) or on macOS `brew install codex`, run `codex login`, check that `codex login status` prints `Logged in using ChatGPT`, then restart. |
 | "… invalid model selection … run `agy models`" | Your account doesn't have the default model. Run `agy models` and start with `--ai-model <name>`. |
 | "can't reach http://…" or "can't reach the Anthropic API" (AI API) | The address in `SIMPLE_ARS_AI_BASE_URL` is wrong, or the server isn't running or isn't reachable from this computer. Try `curl <address>/models` for an OpenAI-compatible server. |
 | "the server refused the API key" or "the API key was refused" (AI API) | Check `SIMPLE_ARS_AI_API_KEY` in `.env`, or in your terminal, which wins over `.env`. |
@@ -653,6 +674,7 @@ More on tunnels and venue networks: [tunnel-setup.md](tunnel-setup.md).
 | "--ai openai needs a model" | Set `SIMPLE_ARS_AI_MODEL` in `.env`, or start with `--ai-model <name>`. |
 | Grouping keeps failing with "timeout after 60s" (AI API) | The model is too slow for the limit. Raise `SIMPLE_ARS_AI_TIMEOUT`, or for a reasoning model set `SIMPLE_ARS_AI_REASONING_EFFORT=low`. |
 | "safety test failed" (Antigravity) | This `agy` version let a tool through despite the deny rules, so simple-ars won't use it. Use `--ai claude`, or update `agy` and try again. |
+| "safety test failed" (Codex) | This `codex` version could still read or write a file, so simple-ars won't use it. Use `--ai claude`, or update `codex` (`npm install -g @openai/codex`) and try again. |
 | A phone says "Please allow cookies in this browser to vote" | The browser is blocking cookies (e.g. some private modes). Use a normal browser tab. |
 | Question file error at start | Read the message; it names the question and line. Check that the code is quoted. |
 | "Address already in use" | Another copy is running, or use `--port 8001`. |

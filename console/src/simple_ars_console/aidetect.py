@@ -1,4 +1,4 @@
-"""Checks which AIs work on this computer: Claude Code, Antigravity and the API settings.
+"""Checks which AIs work on this computer: Claude Code, Antigravity, Codex and the API settings.
 
 The checks are the core's own (the same ones `simple-ars` runs at start); this module only decides the
 order and keeps a short reason for each AI that did not pass. The teacher chooses the AI in Settings; until
@@ -16,7 +16,7 @@ from simple_ars.antigravity import AgyRunner, tools_locked
 from simple_ars.apirunners import ENV_API_KEY, ENV_BASE_URL, ENV_MODEL, make_api_runner
 from simple_ars.grouping import ClaudeRunner, check_available
 
-ORDER = ("claude", "antigravity", "openai", "anthropic")
+ORDER = ("claude", "antigravity", "codex", "openai", "anthropic")
 CHECK_TIMEOUT_S = 120
 
 
@@ -52,6 +52,17 @@ async def _check_antigravity(env: Mapping[str, str], exe: str | None) -> tuple[b
     return ok, why
 
 
+async def _check_codex(env: Mapping[str, str], exe: str | None) -> tuple[bool, str]:
+    from simple_ars.codex import CodexRunner  # the newest core part: older cores lack it, and the console must still start
+    runner = CodexRunner(exe=exe)
+    ok, why = await check_available(runner)
+    if ok:
+        ok, why = await tools_locked(runner)
+        if not ok:
+            why = f"safety test failed: {why}"
+    return ok, why
+
+
 def _api_checker(name: str) -> Maker:
     async def check(env: Mapping[str, str], exe: str | None) -> tuple[bool, str]:
         try:
@@ -65,6 +76,7 @@ def _api_checker(name: str) -> Maker:
 DEFAULT_MAKERS: dict[str, Maker] = {
     "claude": _check_claude,
     "antigravity": _check_antigravity,
+    "codex": _check_codex,
     "openai": _api_checker("openai"),
     "anthropic": _api_checker("anthropic"),
 }
@@ -86,6 +98,20 @@ def find_claude(which=shutil.which, exists=os.path.isfile) -> str | None:
     if found:
         return found
     return next((p for p in claude_candidates() if exists(p)), None)
+
+
+def codex_candidates() -> list[str]:
+    out = ["/opt/homebrew/bin/codex", "/usr/local/bin/codex", str(Path.home() / ".npm-global" / "bin" / "codex")]
+    if os.environ.get("APPDATA"):
+        out.append(str(Path(os.environ["APPDATA"]) / "npm" / "codex.cmd"))
+    return out
+
+
+def find_codex(which=shutil.which, exists=os.path.isfile) -> str | None:
+    found = which("codex")
+    if found:
+        return found
+    return next((p for p in codex_candidates() if exists(p)), None)
 
 
 def api_kind(env: Mapping[str, str]) -> str:
@@ -127,6 +153,15 @@ async def detect(env: Mapping[str, str], which=shutil.which, makers: Mapping[str
     else:
         note("antigravity", "Antigravity (agy) not found")
         status.missing.append("antigravity")
+
+    codex = find_codex(which, exists)
+    if codex:
+        jobs.append(run("codex", codex))
+        if not which("codex"):
+            status.exe_dirs.append(Path(codex).parent)
+    else:
+        note("codex", "Codex not found")
+        status.missing.append("codex")
 
     api = api if api in ("openai", "anthropic") else api_kind(env)
     status.api = api
@@ -170,7 +205,7 @@ def pick(status: AiStatus, wanted: str | None) -> str:
 def describe(status: AiStatus) -> list[str]:
     """One plain line per AI that was looked for: ready, or why not (never a key; details are already masked)."""
     out = []
-    for name in ("claude", "antigravity", status.api):
+    for name in ("claude", "antigravity", "codex", status.api):
         if name in status.available:
             out.append(f"{name}: ready")
         else:

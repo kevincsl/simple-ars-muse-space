@@ -65,7 +65,7 @@ questions:
 
 async def fake_detect(env, api=None):
     available = list(AI["available"])
-    missing = [n for n in ("claude", "antigravity", "anthropic") if n not in available]
+    missing = [n for n in ("claude", "antigravity", "codex", "anthropic") if n not in available]
     return AiStatus(chosen=available[0] if available else "none", available=available, missing=missing)
 
 
@@ -806,15 +806,17 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     # -- Settings: choose the AI -------------------------------------------------------------------------
     area("settings")
     card = page.locator("#settings-ai")
-    for value in ("claude", "antigravity", "api", "none"):
+    for value in ("claude", "antigravity", "codex", "api", "none"):
         expect(card.locator(f'input[data-ai="{value}"]')).to_be_visible()
     expect(card.locator('input[data-ai="claude"]')).to_be_checked()
     expect(card).to_contain_text("Claude Code (recommended) (chosen automatically)")
     expect(card.locator('[data-ai-status="claude"]')).to_have_text("Ready")
     expect(card.locator('[data-ai-status="antigravity"]')).to_have_text("Not found on this computer")
+    expect(card.locator('[data-ai-status="codex"]')).to_have_text("Not found on this computer")
+    expect(card).to_contain_text("ChatGPT (Codex, experimental)")
     expect(card.locator('[data-ai-status="api"]')).to_have_text("Not set up")
     expect(card.locator('[data-env="api_key"]')).to_have_count(0)
-    steps.ok("settings: the four AI choices, Claude Code chosen automatically, a status for each")
+    steps.ok("settings: the five AI choices, Claude Code chosen automatically, a status for each")
     steps.shot_of(card, "settings-ai-en")
     lang("zh-TW")
     expect(card).to_contain_text("Claude Code（建議）（自動選擇）")

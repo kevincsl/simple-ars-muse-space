@@ -346,3 +346,9 @@ def test_start_prints_page_picture_line_and_warning(tmp_path, monkeypatch, capsy
     cap = capsys.readouterr()
     assert "\nInfo-page pictures: 1, " in cap.out and "pictures: 2 files" in cap.out
     assert "warning: question 3: info-page picture page.png is 5000×3000, " in cap.err
+
+
+def test_ai_codex_is_accepted_with_and_without_a_model():
+    from simple_ars.__main__ import parse_args
+    assert parse_args(["q.yaml", "--ai", "codex"]).ai == "codex"
+    assert parse_args(["q.yaml", "--ai", "codex", "--ai-model", "gpt-x"]).ai_model == "gpt-x"

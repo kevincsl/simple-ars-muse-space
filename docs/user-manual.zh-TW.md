@@ -33,7 +33,7 @@ simple-ars 可以在演講時進行即時投票和文字雲，適合大約 100 �
 |---|---|
 | [uv](https://docs.astral.sh/uv/) | 執行程式（會幫你安裝 Python） |
 | cloudflared | 讓手機能透過公開網址連到你的筆電 |
-| [Claude Code](https://claude.com/claude-code) | 把文字回答分組；投票不需要它。也可以改用 Google 的 Antigravity CLI，或 AI API，例如架在自己伺服器上的模型（見下方） |
+| [Claude Code](https://claude.com/claude-code) | 把文字回答分組；投票不需要它。也可以改用 Google 的 Antigravity CLI、OpenAI 的 Codex CLI，或 AI API，例如架在自己伺服器上的模型（都在下方） |
 | git | 下載程式碼 |
 
 **macOS**（使用 [Homebrew](https://brew.sh/)）：
@@ -111,6 +111,25 @@ simple-ars 啟動時會檢查一次。成功時終端機顯示 `AI grouping read
 simple-ars 執行 `agy` 時一律鎖住它的工具，並在啟動時測試這個鎖。一切正常時終端機會顯示 `tools locked`；如果測試失敗，就不會使用 Antigravity，文字題只顯示一般的文字雲。每次呼叫的 `agy` 對話紀錄，呼叫完立刻刪除。
 
 這兩種 CLI，simple-ars 都不會要你提供 API key；它只使用 CLI 已經有的登入。
+
+<a id="or-openai-codex-cli-instead-of-claude"></a>
+### 或者：用 OpenAI Codex CLI 取代 Claude（實驗性）
+
+如果你有 ChatGPT 帳號（免費的也可以）但沒有 Claude，可以讓 OpenAI 的 Codex CLI（`codex`）來分組文字回答。預設仍是 Claude；要用 Codex 請加上 `--ai codex`。這是實驗性功能：目前只在 macOS、免費帳號上測試過，還沒在付費帳號、Windows 或 Linux 上確認過。
+
+1. 安裝：`npm install -g @openai/codex`（這需要 Node.js），在 macOS 也可以用 `brew install codex`。
+2. 執行 `codex login`，用你的 ChatGPT 帳號登入。登入後，`codex login status` 會印出 `Logged in using ChatGPT`。
+3. 啟動 simple-ars 時加上 `--ai codex`：
+
+   ```bash
+   uv run simple-ars questions/sample.zh-TW.yaml --ai codex
+   ```
+
+Codex 使用你帳號的預設模型；要換成別的，加上 `--ai-model <名稱>`，分組和 `sort_answers` 都會用它。分組和名字檢查用低推理強度；排序和報告摘要用中等推理強度。
+
+simple-ars 執行 `codex` 時一律關閉它的工具、唯讀、在空的暫存資料夾裡執行，提示內容從 stdin 送入，而且不留下任何紀錄（`--ephemeral`）。啟動時會測試 `codex` 是否無法讀取或寫入檔案。一切正常時終端機會顯示 `tools locked`；如果測試失敗，就不會使用 Codex，文字題只顯示一般的文字雲。
+
+simple-ars 從不要求 CLI 的 API key；它只使用 CLI 已經有的登入。
 
 <a id="or-an-ai-api-openai-compatible-or-anthropic"></a>
 ### 或者：用 AI API（OpenAI 相容或 Anthropic）
@@ -521,7 +540,7 @@ questions:
 ```
 
 - **名字。** 手機會先要求輸入名字。名字要 1 到 20 個字。兩位聽眾可以同名；第二位會顯示成「小美 (2)」。你還在標題頁時，聽眾可以在手機上點「修改」換一個名字，各處會同時更新。你一進入題目，名字就固定了。晚到的聽眾仍然要輸入一次名字，名字被退回的聽眾隨時都能再選一個。沒有名字的手機不能作答。
-- **名字檢查。** 和文字雲同一個 AI（Claude Code、Antigravity 或你設定的 AI API）會分批檢查新名字，標準和回答一樣：辱罵、仇恨、色情或針對個人的名字會被拒絕。名字還沒檢查完，或被拒絕時，投影畫面會改顯示「聽眾 7」；被拒絕的聽眾會在手機上看到「請換一個名字」。沒有手動隱藏名字的按鈕。如果 AI 連續失敗三次或沒有安裝，名字會不經檢查直接顯示，狀態列會顯示「名字未經檢查」。
+- **名字檢查。** 和文字雲同一個 AI（Claude Code、Antigravity、Codex 或你設定的 AI API）會分批檢查新名字，標準和回答一樣：辱罵、仇恨、色情或針對個人的名字會被拒絕。名字還沒檢查完，或被拒絕時，投影畫面會改顯示「聽眾 7」；被拒絕的聽眾會在手機上看到「請換一個名字」。沒有手動隱藏名字的按鈕。如果 AI 連續失敗三次或沒有安裝，名字會不經檢查直接顯示，狀態列會顯示「名字未經檢查」。
 - **不檢查名字。** 預設會檢查名字（`ai_moderation: true`）。在 `audience: named` 下面加上 `ai_moderation: false` 就會跳過檢查：聽眾一輸入，名字就馬上出現在投影畫面，不用等待，也不會有警告。這時 AI 也不會隱藏任何文字回答。適合你認識的班級，想讓名字快點出現、不需要過濾的時候。
 - **標題頁。** 列出已經加入的聽眾（「12 位聽眾」，最多 30 個名字，最新的會淡入）。
 - **停止投票後。** 「最快」面板顯示最快的 5 位聽眾，從第 5 名到第 1 名，第 1 名比較大；QR code 會變小，但仍然在。時間由伺服器計算，從按「開始投票」到聽眾作答。文字題的「顯示回答」會在每則回答旁顯示名字。
@@ -598,7 +617,7 @@ Make a PDF report of this run with an AI summary? [y/N]
 
 報告使用題目檔的 `language`：`en` 是英文，`zh-TW` 是繁體中文，`bilingual` 是兩種都有（標題寫成「English / 中文」，句子是英文在上、中文在下）。AI 摘要也照同樣的設定，之後才產生的報告也一樣。
 
-摘要是針對所有回答再多一次 AI 呼叫，用 Sonnet（Antigravity 或 AI API：用它的排序模型）。通常要 10 到 30 秒，用 Antigravity 包括安全測試可能要一分鐘；慢的本機模型可能更久。如果失敗，報告就不含摘要。這次呼叫和其他呼叫一樣存在 `ai_calls.jsonl`。如果演講時 AI 分組無法使用，問題會變成 `Make a PDF report of this run?`，報告也不會有摘要。
+摘要是針對所有回答再多一次 AI 呼叫，用 Sonnet（Antigravity、Codex 和 AI API 用它們的排序模型）。通常要 10 到 30 秒，用 Antigravity 包括安全測試可能要一分鐘；慢的本機模型可能更久。如果失敗，報告就不含摘要。這次呼叫和其他呼叫一樣存在 `ai_calls.jsonl`。如果演講時 AI 分組無法使用，問題會變成 `Make a PDF report of this run?`，報告也不會有摘要。
 
 要之後再產生報告，或重新產生（例如登入 Claude 之後）：
 
@@ -607,6 +626,7 @@ uv run simple-ars-report runs/20261204-140544             # 用這次執行所�
 uv run simple-ars-report                                  # runs/ 底下最新的一次執行
 uv run simple-ars-report runs/20261204-140544 --no-ai     # 只有結果，不呼叫 AI
 uv run simple-ars-report runs/20261204-140544 --ai antigravity
+uv run simple-ars-report runs/20261204-140544 --ai codex
 uv run simple-ars-report runs/20261204-140544 --ai openai      # 或 anthropic；讀同一個 .env
 ```
 
@@ -619,9 +639,9 @@ uv run simple-ars-report runs/20261204-140544 --ai openai      # 或 anthropic�
 <a id="7-ai-grouping-and-cost"></a>
 ## 7. AI 分組和費用
 
-文字題會用你自己的 Claude 登入，以 Haiku 模型呼叫 `claude -p`（用 `--ai antigravity` 時是 `agy -p`，見第 1 節）。回答陸續進來時，最多每 5 秒呼叫一次，按「停止投票」後如果有新回答，再呼叫一次。回答很多的題目會用到幾十次呼叫；每一次都算進你 Claude 方案的用量。
+文字題會用你自己的 Claude 登入，以 Haiku 模型呼叫 `claude -p`（用 `--ai antigravity` 時是 `agy -p`，用 `--ai codex` 時是 `codex exec`，見第 1 節）。回答陸續進來時，最多每 5 秒呼叫一次，按「停止投票」後如果有新回答，再呼叫一次。回答很多的題目會用到幾十次呼叫；每一次都算進你 Claude 方案的用量。
 
-有 `sort_answers` 的題目在按「停止投票」後多一次呼叫，用 Sonnet 而不是 Haiku（Antigravity：`gemini-4-hydrogen-medium`）。大約要 5 到 20 秒。回答清單（`word_cloud: false`）在作答期間也會排序，最多每 20 秒一次。
+有 `sort_answers` 的題目在按「停止投票」後多一次呼叫，用 Sonnet 而不是 Haiku（Antigravity：`gemini-4-hydrogen-medium`；Codex：中等推理強度）。大約要 5 到 20 秒。回答清單（`word_cloud: false`）在作答期間也會排序，最多每 20 秒一次。
 
 終端機每次呼叫印一行，例如：
 
@@ -630,7 +650,7 @@ uv run simple-ars-report runs/20261204-140544 --ai openai      # 或 anthropic�
 [14:40:21] AI round 1: done in 12.7s: 9 terms, 4 themes, 0 hidden
 ```
 
-用 Antigravity 時，每次呼叫大約 5 到 10 秒，`ai_calls.jsonl` 記錄的是 token 用量而不是費用；用量算進你 Google 方案的額度。
+用 Antigravity 時，每次呼叫大約 5 到 10 秒，`ai_calls.jsonl` 記錄的是 token 用量而不是費用；用量算進你 Google 方案的額度。用 Codex 時，每次呼叫大約 4 到 6 秒，`ai_calls.jsonl` 記錄的是 token 用量，用量算進你 ChatGPT 方案的額度。
 
 用 AI API（`--ai openai` 或 `--ai anthropic`，見第 1 節）時，`ai_calls.jsonl` 會記錄每次呼叫用了多少 token。雲端 API 會向你的帳號收費；本機模型每次呼叫不用錢，但通常比較慢。Anthropic 的 Haiku 分組要 1 到 3 秒；大型本機模型可能要 20 秒左右，在那之前文字雲顯示原始回答。
 
@@ -643,9 +663,9 @@ uv run simple-ars-report runs/20261204-140544 --ai openai      # 或 anthropic�
 
 預留 10 分鐘：
 
-1. 確認 `claude -p "Reply with the word OK."` 會印出 `OK`（用 `--ai antigravity` 時是 `agy -p "Reply with the word OK."`；見第 1 節）。用 AI API 時，確認 `.env` 在你啟動程式的資料夾裡，而且本機模型的伺服器正在執行，這台電腦也連得到。
+1. 確認 `claude -p "Reply with the word OK."` 會印出 `OK`（用 `--ai antigravity` 時是 `agy -p "Reply with the word OK."`，用 `--ai codex` 時是 `codex exec --skip-git-repo-check "Reply with the word OK."`；見第 1 節）。用 AI API 時，確認 `.env` 在你啟動程式的資料夾裡，而且本機模型的伺服器正在執行，這台電腦也連得到。
 2. 在你要用的電腦和網路上啟動程式：會場的筆電，或你在家裡或辦公室執行時就用那台電腦（見第 3 節的「在另一台電腦上執行」）。
-3. 等狀態列出現「Public URL ready」，並確認終端機顯示 `AI grouping ready`（用 Antigravity 時是 `… tools locked`，要 15 到 20 秒；用 AI API 時會寫出模型和位址）。
+3. 等狀態列出現「Public URL ready」，並確認終端機顯示 `AI grouping ready`（用 Antigravity 時是 `… tools locked`，要 15 到 20 秒；用 Codex 時是 `… tools locked`，約 10 到 15 秒；用 AI API 時會寫出模型和位址）。
 4. 關掉你自己手機的 Wi-Fi，用行動網路掃標題頁的 QR code。
 5. 切到一題，按「開始投票」，用手機送出一票，確認有出現。
 6. 對一個文字題做同樣的事，確認文字雲有出現。
@@ -669,6 +689,7 @@ uv run simple-ars-report runs/20261204-140544 --ai openai      # 或 anthropic�
 | 講者畫面說 key 不見了或過期了 | 程式以新的執行重新啟動了。打開終端機裡新的 Presenter 網址，或再重新啟動一次並接續（在詢問時按 Enter，或用 `--resume runs/<資料夾>`）。 |
 | 「AI grouping unavailable. claude said: Not logged in」（或關於 `claude setup-token` 的訊息） | 這台筆電上的 Claude Code 沒有登入，或登入已經過期。在終端機執行 `claude` 並登入，確認 `claude -p "hi"` 會回答，然後重新啟動程式。每次失敗呼叫的詳細內容都在 `ai_calls.jsonl`。 |
 | 「AI grouping unavailable. agy -p said: … authentication required」 | 在終端機執行 `agy`，用 Google 登入，確認 `agy -p "hi"` 會回答，然後重新啟動。 |
+| 「AI grouping unavailable. codex exec said: …」（沒有安裝或沒有登入） | 用 `npm install -g @openai/codex` 安裝 Codex（這需要 Node.js；在 macOS 也可以用 `brew install codex`），執行 `codex login`，確認 `codex login status` 會印出 `Logged in using ChatGPT`，然後重新啟動。 |
 | 「… invalid model selection … run `agy models`」 | 你的帳號沒有預設的模型。執行 `agy models`，再用 `--ai-model <name>` 啟動。 |
 | 「can't reach http://…」或「can't reach the Anthropic API」（AI API） | `SIMPLE_ARS_AI_BASE_URL` 的位址錯了，或伺服器沒有在執行，或這台電腦連不到。OpenAI 相容的伺服器可以試試 `curl <address>/models`。 |
 | 「the server refused the API key」或「the API key was refused」（AI API） | 檢查 `.env` 裡的 `SIMPLE_ARS_AI_API_KEY`，或終端機裡的設定（它優先於 `.env`）。 |
@@ -677,6 +698,7 @@ uv run simple-ars-report runs/20261204-140544 --ai openai      # 或 anthropic�
 | 「--ai openai needs a model」 | 在 `.env` 設定 `SIMPLE_ARS_AI_MODEL`，或用 `--ai-model <name>` 啟動。 |
 | 分組一直失敗，顯示「timeout after 60s」（AI API） | 模型太慢，超過時間限制。調高 `SIMPLE_ARS_AI_TIMEOUT`，推理模型則可以設定 `SIMPLE_ARS_AI_REASONING_EFFORT=low`。 |
 | 「safety test failed」（Antigravity） | 這個版本的 `agy` 在禁止規則下仍放行了某個工具，所以 simple-ars 不會使用它。改用 `--ai claude`，或更新 `agy` 後再試。 |
+| 「safety test failed」（Codex） | 這個版本的 `codex` 仍能讀取或寫入檔案，所以 simple-ars 不會使用它。改用 `--ai claude`，或更新 `codex`（`npm install -g @openai/codex`）後再試。 |
 | 手機顯示「請允許這個瀏覽器使用 Cookie 才能投票」 | 瀏覽器擋掉了 Cookie（例如某些無痕模式）。請用一般的瀏覽器分頁。 |
 | 啟動時題目檔錯誤 | 看錯誤訊息；它會指出是哪一題、哪一行。確認代碼有加引號。 |
 | 「Address already in use」 | 已經有另一份在執行，或改用 `--port 8001`。 |

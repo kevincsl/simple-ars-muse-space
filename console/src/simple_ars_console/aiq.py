@@ -223,14 +223,16 @@ def make_claude_call(exe: str, timeout: float = CLAUDE_TIMEOUT_S) -> Callable[[s
     return call
 
 
-def make_runner_call(runner, timeout: float = API_TIMEOUT_S) -> Callable[[str, list[Attachment]], dict]:
+def make_runner_call(runner, timeout: float = API_TIMEOUT_S, model: str | None = None) -> Callable[[str, list[Attachment]], dict]:
     """Text only, through a core runner object (API or Antigravity): `await runner(prompt, schema, timeout)`."""
     def call(prompt: str, attachments: list[Attachment]) -> dict:
         if attachments:
             raise AttachmentsNeedClaude("attachments_need_claude")
 
+        extra = {"model": model} if model else {}
+
         async def go():
-            return runner.parse(await runner(prompt, schema=SCHEMA, timeout=timeout))
+            return runner.parse(await runner(prompt, schema=SCHEMA, timeout=timeout, **extra))
         try:
             out = asyncio.run(go())
         except Exception as e:
@@ -242,7 +244,7 @@ def make_runner_call(runner, timeout: float = API_TIMEOUT_S) -> Callable[[str, l
     return call
 
 
-def make_call_ai(status: AiStatus, env: Mapping[str, str] | None = None, find_claude=None):
+def make_call_ai(status: AiStatus, env: Mapping[str, str] | None = None, find_claude=None, find_codex=None):
     """The `call_ai` for the AI the console chose; None when there is none."""
     env = os.environ if env is None else env
     if status.chosen == "claude":
@@ -252,6 +254,14 @@ def make_call_ai(status: AiStatus, env: Mapping[str, str] | None = None, find_cl
     if status.chosen == "antigravity":
         from simple_ars.antigravity import AgyRunner
         return make_runner_call(AgyRunner())
+    if status.chosen == "codex":
+        from simple_ars.codex import CodexRunner
+        from .aidetect import find_codex as default_find_codex
+        exe = (find_codex or default_find_codex)()
+        if not exe:
+            return None
+        runner = CodexRunner(exe=exe)
+        return make_runner_call(runner, model=runner.sort_model)  # writing questions: medium effort
     if status.chosen in ("openai", "anthropic"):
         from simple_ars.apirunners import make_api_runner
         return make_runner_call(make_api_runner(status.chosen, env=env))

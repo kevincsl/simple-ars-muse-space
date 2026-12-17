@@ -676,6 +676,31 @@ def test_report_keeps_responses_line_on_one_answer_questions(multi_run_dir):
     assert "3 responses" in report.render_html(run)
 
 
+def test_report_codex_runner_label_and_model():
+    from simple_ars.codex import CodexRunner
+    r = report.make_runner("codex", "gpt-x")
+    assert isinstance(r, CodexRunner) and r.model == "gpt-x"
+    assert report.runner_label(CodexRunner()) == "Codex (default model, medium effort)"
+    a = report.parse_args(["runs/x", "--ai", "codex", "--ai-model", "gpt-x"])
+    assert (a.ai, a.ai_model) == ("codex", "gpt-x")
+
+
+def test_report_ready_runner_runs_the_codex_tool_lock(monkeypatch):
+    import asyncio
+    from simple_ars import antigravity, grouping
+    from simple_ars.codex import CodexRunner
+
+    async def fake_available(runner):
+        return True, ""
+
+    async def fake_locked(runner):
+        return False, "x"
+
+    monkeypatch.setattr(grouping, "check_available", fake_available)
+    monkeypatch.setattr(antigravity, "tools_locked", fake_locked)
+    assert asyncio.run(report.ready_runner(CodexRunner(exe="codex"))) == (False, "safety test failed: x")
+
+
 def test_report_reads_copy_when_original_is_gone(run_dir, tmp_path):
     from simple_ars.storage import QUESTION_COPY, copy_questions
     assert copy_questions(tmp_path / "talk.yaml", [], run_dir) is None

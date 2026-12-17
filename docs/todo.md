@@ -63,16 +63,30 @@ Muse; never edit those files here.
 - [ ] Core: two simple-ars on the same run folder (`--resume` the same run twice): the second says the run is
       already open; and `simple-ars-report` on a running run says it is still going.
 
+### Windows: test of --ai codex
+
+- [ ] Install Codex with npm (`codex.cmd`), run `codex login`, then start with `--ai codex`: check the
+      startup safety test says `tools locked`, a grouping call works, a call that times out stops the whole
+      process tree (no leftover `codex` process), and `simple-ars-report --ai codex` works.
+
+### Codex: confirm with users
+
+- [ ] Confirm `--ai codex` with a paid ChatGPT account and on Linux (tested only on macOS with a free
+      account, Codex CLI 0.178.0). Check the startup safety test, the default model, and that grouping,
+      sorting and name checks work. Then remove "experimental" from the README, manual and website.
+- [ ] Try the console's AI question writing with Codex (not tested live).
+
 ### Console follow-up (needs a core release first)
 
 - [ ] After the core release, raise the console's lowest core version to it.
 - [ ] Release the console only after the core release that has the copy/finishing/renamed keys, together with
-      raising `MIN_CORE_VERSION`: the console rewrites older sets to `multiple`/`ai_moderation`, which core
-      1.8.x rejects, and its Results tab needs the core's `run_summary`.
+      raising `MIN_CORE_VERSION`: the console writes `multiple`/`ai_moderation`, which core 1.8.x rejects,
+      and its Results tab needs the core's `run_summary`.
 - [x] The console's question editor switched to `multiple` and `ai_moderation`, shows the new keys
       (`word_cloud`, `multiple` on text, `[R, 0]`), and its two failing tests and the browser check's
       select-all step are fixed (2026-12-17, branch results-tab). Still open: raise the lowest core
       version it needs after the core release (first item above).
+- [ ] Retake the console screenshots (tools/site_screens.py in the console project) once its demo sets no longer write the retired `select` key: Settings now has the "ChatGPT (Codex, experimental)" choice; then put it in the Settings screenshot's alt text on the console quick-start pages (en, zh-tw).
 - [ ] Small polish left from the tunnel import review: the reason a zip is rejected is English only;
       the Replace question can outlive a change of join option; CHANGELOG "Fixed" line says "has" (should
       be "have"). (The CHANGELOG "have" slip is fixed, 2026-12-17.)

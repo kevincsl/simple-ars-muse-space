@@ -279,7 +279,7 @@ AI = {"available": ["claude"]}
 
 async def fake_detect(env, api=None):
     available = list(AI["available"])
-    missing = [n for n in ("claude", "antigravity", "anthropic") if n not in available]
+    missing = [n for n in ("claude", "antigravity", "codex", "anthropic") if n not in available]
     return AiStatus(chosen=available[0] if available else "none", available=available, missing=missing)
 
 

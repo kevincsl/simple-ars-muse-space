@@ -7,7 +7,7 @@ with a picture, see a check error in both languages, export, import, write a new
 (fake) AI and accept it, preview a proposal with a select-all question and an info page, convert an attached quiz sheet PDF (the preview shows the cut-out pictures) and accept it, change a set with AI from Question sets (and from the editor) and accept it, choose the AI in Settings (API fields, No AI, an AI that is not ready), see the no-AI
 note, choose the tunnel in Settings (my Cloudflare named tunnel with a fake file dialog: good and bad config file;
 my own address with a port), start a class on the same Wi-Fi (no tunnel, no AI) and stop it,
-and take a screenshot of each area in both languages. It also checks the welcome card on a first start (language, then the sample question sets: Not now, Add the samples, Don't ask again).
+and take a screenshot of each area in both languages. It also checks the welcome card on a first start (language, then the sample question sets, shown while there are no sets: Add the samples, Don't ask again).
 Prints OK per step and the screenshot folder at the end.
 
     uv run --directory console --with playwright python tools/ui_check.py
@@ -278,21 +278,17 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
     assert saved["ui_language"] == "zh-TW", saved
     expect(page.locator("#welcome-add")).to_have_text("加入範例")
-    expect(page.locator("#welcome-not-now")).to_have_text("現在不要")
     expect(page.locator("#welcome-never")).to_have_text("不要再問")
+    expect(page.locator("#welcome button")).to_have_count(2)
     steps.shot(page, "welcome-samples-zh-TW")
     steps.ok("中文 saved from the card; the card now offers the samples in Chinese")
     options = page.locator("#language option").all_text_contents()
     assert options == ["English", "中文"], options
     steps.ok("language menu says English and 中文")
-    page.click("#welcome-not-now")
-    expect(page.locator("#welcome .welcome")).to_have_count(0)
     page.reload()
     expect(page.locator("h1")).to_have_text("simple-ars 主控台")
-    expect(page.locator("#welcome .welcome")).to_have_count(0)
-    saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
-    assert saved.get("ask_samples", True) is not False, saved
-    steps.ok("Not now: the card is gone, also after a reload, and nothing is saved")
+    expect(page.locator("#welcome-add")).to_be_visible()
+    steps.ok("the samples offer stays while there are no sets, also after a reload")
 
     # -- language -------------------------------------------------------------------------------------------
     expect(page.locator("html")).to_have_attribute("lang", "zh-TW")
@@ -316,7 +312,8 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(page.locator("#editor-save")).to_be_visible()
     stem = "Week 1 review"  # a set the console makes is named after its title
     assert store.yaml_path(stem).is_file()
-    steps.ok("create a set: the editor opens")
+    expect(page.locator("#welcome .welcome")).to_have_count(0)
+    steps.ok("create a set: the editor opens, and the samples offer is gone")
 
     picture = scratch / "planet.png"
     Image.new("RGB", (120, 80), (40, 90, 160)).save(picture)

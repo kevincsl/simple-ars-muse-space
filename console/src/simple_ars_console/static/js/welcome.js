@@ -1,4 +1,5 @@
-// The welcome card shown at the first start: the language step, then the offer of the sample question sets.
+// The welcome card: the language step at the first start, then, whenever Question sets is empty, the offer of
+// the sample question sets.
 import {S, t, el, clear, put, post, errorText} from "./core.js";
 
 // st is the GET /api/state answer; onLanguage(lang) saves the language; notify(text, kind) shows a page notice.
@@ -45,9 +46,9 @@ function samplesStep(notify) {
            + (failed ? " " + t("welcome.not_added", {count: failed}) : ""), "ok");
   }
 
-  async function dismiss(never) {
+  async function never() {
     buttons().forEach((b) => { b.disabled = true; });
-    const r = await post("/api/samples/dismiss", {never});
+    const r = await post("/api/samples/dismiss", {});
     if (!r.ok) {
       notify(errorText(r.data), "error");
       buttons().forEach((b) => { b.disabled = false; });
@@ -61,7 +62,6 @@ function samplesStep(notify) {
     el("p", {}, t("welcome.samples")),
     el("div", {class: "welcome-buttons"},
       el("button", {class: "primary", id: "welcome-add", onclick: add}, t("welcome.add")),
-      el("button", {id: "welcome-not-now", onclick: () => dismiss(false)}, t("welcome.not_now")),
-      el("button", {id: "welcome-never", onclick: () => dismiss(true)}, t("welcome.never"))));
+      el("button", {id: "welcome-never", onclick: never}, t("welcome.never"))));
   return box;
 }

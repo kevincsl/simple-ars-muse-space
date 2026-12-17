@@ -28,7 +28,6 @@
   "welcome.language": "Which language do you want for the console?",
   "welcome.samples": "Add the sample question sets? They show what the console can do: a talk, a quiz, party games, a class, pictures and math. You can change or delete them later.",
   "welcome.add": "Add the samples",
-  "welcome.not_now": "Not now",
   "welcome.never": "Don't ask again",
   "welcome.adding": "Adding the samples…",
   "welcome.added": "Added {count} sample sets.",

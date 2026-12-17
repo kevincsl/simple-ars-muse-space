@@ -28,7 +28,6 @@
   "welcome.language": "主控台要用哪種語言？",
   "welcome.samples": "要加入範例題組嗎？範例示範主控台能做的事：演講、測驗、派對遊戲、課堂、圖片和數學式。之後可以修改或刪除。",
   "welcome.add": "加入範例",
-  "welcome.not_now": "現在不要",
   "welcome.never": "不要再問",
   "welcome.adding": "正在加入範例…",
   "welcome.added": "已加入 {count} 個範例題組。",

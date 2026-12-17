@@ -991,18 +991,10 @@ def test_add_samples_without_folder(data):
     assert r.status_code == 409 and r.json()["error"] == "no_samples"
 
 
-def test_dismiss_not_now(data, folder):
-    c = samples_client(data, folder)
-    assert post(c, "/api/samples/dismiss", {"never": False}).json() == {"ok": True}
-    assert welcome(c)["ask_samples"] is False
-    saved = data / "settings.json"
-    assert not saved.exists() or json.loads(saved.read_text()).get("ask_samples") is not False
-    assert welcome(samples_client(data, folder))["ask_samples"] is True
-
-
 def test_dismiss_never(data, folder):
     c = samples_client(data, folder)
-    post(c, "/api/samples/dismiss", {"never": True})
+    assert post(c, "/api/samples/dismiss", {}).json() == {"ok": True}
+    assert welcome(c)["ask_samples"] is False
     assert json.loads((data / "settings.json").read_text())["ask_samples"] is False
     assert welcome(samples_client(data, folder))["ask_samples"] is False
 
@@ -1010,16 +1002,17 @@ def test_dismiss_never(data, folder):
 def test_samples_routes_need_header(data, folder):
     c = samples_client(data, folder)
     assert c.post("/api/samples/add", json={"language": "en"}).status_code == 403
-    assert c.post("/api/samples/dismiss", json={"never": False}).status_code == 403
+    assert c.post("/api/samples/dismiss", json={}).status_code == 403
 
 
-def test_samples_card_stays_away_after_add_and_delete_all(data, folder):
+def test_samples_offer_comes_back_when_every_set_is_deleted(data, folder):
     c = samples_client(data, folder)
     stems = post(c, "/api/samples/add", {"language": "en"}).json()["added"]
+    assert welcome(c)["ask_samples"] is False
     for stem in stems:
         assert post(c, "/api/sets/delete", {"stem": stem}).status_code == 200
     assert c.get("/api/state").json()["sets"] == []
-    assert welcome(c)["ask_samples"] is False
+    assert welcome(c)["ask_samples"] is True  # no restart needed
 
 
 # ---- named tunnel and fixed port ------------------------------------------------------------------------

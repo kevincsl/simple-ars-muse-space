@@ -279,7 +279,7 @@ class SamplesAddBody(_Body):
 
 
 class SamplesDismissBody(_Body):
-    never: StrictBool
+    pass
 
 
 class AiEnvBody(_Body):
@@ -403,7 +403,6 @@ class Console:
         self.pending_import: tuple[str, TunnelZip] | None = None
         self.data = Path(data)
         self.samples_dir = samples_dir
-        self.samples_dismissed = False  # "Not now": lasts until this process ends
         self.samples_lock = threading.Lock()  # one sample import at a time
         self.detect = detect
         self.update_notice = update_notice
@@ -731,7 +730,7 @@ class Console:
                         "default": not self.settings.sets_dir}
             welcome = {"ask_language": self.settings.ui_language is None,
                        "ask_samples": self.samples_dir is not None and self.settings.ask_samples
-                       and not self.samples_dismissed and not sets}
+                       and not sets}
         return {"welcome": welcome, "sets": sets, "class": self.classrun.status(), "ai": self._ai_block(), "proposal": proposal,
                 "settings": settings, "ai_env": ai_env, "update": self.update_notice(), "recovery": recovery,
                 "cloudflared": cf, "report": report, "versions": _versions(), "tunnel_check": tunnel_check,
@@ -967,7 +966,6 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         con.need_sets_dir()
         with con.samples_lock:
             result = samples.add(con.store, con.samples_dir, body.language)
-        con.samples_dismissed = True  # the card stays away for this run, even if every set is deleted later
         note = f"sets: added {len(result.added)} samples ({body.language})"
         if result.failed:
             note += "; could not add: " + ", ".join(result.failed)
@@ -976,13 +974,11 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.post("/api/samples/dismiss")
     def dismiss_samples(body: SamplesDismissBody):
+        """Don't ask again: the offer of the samples, shown whenever Question sets is empty, stops for good."""
         with con.lock:
-            if body.never:
-                con.settings.ask_samples = False
-                con.settings.save(data)
-                log(data, "settings: changed ask_samples=False")
-            else:
-                con.samples_dismissed = True
+            con.settings.ask_samples = False
+            con.settings.save(data)
+            log(data, "settings: changed ask_samples=False")
         return {"ok": True}
 
     @api.post("/api/settings/ai-env")

@@ -59,6 +59,18 @@ Muse; never edit those files here.
       `tests/test_theme.py::test_logo_checks`. Not looked into yet; probably test-only (shell scripts and
       POSIX paths), but check.
 
+### Windows: test of --ai codex
+
+- [ ] Install Codex with npm (`codex.cmd`), run `codex login`, then start with `--ai codex`: check the
+      startup safety test says `tools locked`, a grouping call works, a call that times out stops the whole
+      process tree (no leftover `codex` process), and `simple-ars-report --ai codex` works.
+
+### Codex: confirm with users
+
+- [ ] Confirm `--ai codex` with a paid ChatGPT account and on Linux (tested only on macOS with a free
+      account, Codex CLI 0.178.0). Check the startup safety test, the default model, and that grouping,
+      sorting and name checks work. Then remove "experimental" from the README, manual and website.
+
 ### Console follow-up (needs a core release first)
 
 - [ ] The console's question editor still writes `select` and `name_check`; switch to `multiple` and

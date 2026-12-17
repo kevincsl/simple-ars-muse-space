@@ -945,8 +945,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("run_dir", nargs="?", help="the run folder, e.g. runs/20261204-140544 (default: the newest under runs/)")
     p.add_argument("--runs-dir", default="runs", help="where to look for the newest run (default: runs/)")
     p.add_argument("--ai", choices=("claude", "antigravity", "codex", "openai", "anthropic"),
-                   help="AI for the summary (default: the one the run used, else claude); openai and anthropic "
-                        "read SIMPLE_ARS_AI_BASE_URL, SIMPLE_ARS_AI_API_KEY and SIMPLE_ARS_AI_MODEL")
+                   help="AI for the summary (default: the one the run used, else claude); codex uses the Codex CLI login; "
+                        "openai and anthropic read SIMPLE_ARS_AI_BASE_URL, SIMPLE_ARS_AI_API_KEY and SIMPLE_ARS_AI_MODEL")
     p.add_argument("--ai-model", help="model for --ai antigravity, codex, openai or anthropic (default: the model used to sort answers)")
     p.add_argument("--no-ai", action="store_true", help="no AI summary; only the results")
     p.add_argument("--out", help="where to write the PDF (default: <run>/ars_report_<run>.pdf)")

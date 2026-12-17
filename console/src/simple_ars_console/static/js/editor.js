@@ -4,6 +4,7 @@ import {S, t, el, clear, put, api, post, errorText, message, note, failed, fileT
         field, itemCounts, countText, rememberTitle} from "./core.js";
 import {openChange, openEditor} from "./sets.js";
 import {usable, correctIndexes, isSelectAll} from "./proposal.js";
+import {btn, icon} from "./ui.js";
 
 const TOP_KEYS = ["title", "subtitle", "code", "language", "audience", "ai_moderation", "math", "theme", "questions"];
 const THEME_KEYS = ["accent", "background", "text", "font", "logo"];
@@ -36,6 +37,7 @@ const E = {
   ai: false,       // an AI is ready: the Change with AI button is shown
   stamp: null,     // the file's stamp when it was read; a save with another stamp on disk is refused
   conflict: false, // the last save was refused because the file changed on disk: Reload / Save anyway
+  lookOpen: null,  // the Look section is open (null: open when the set has a theme)
 };
 
 export function isOpen() {
@@ -55,7 +57,7 @@ export async function open(stem) {
     return r.data || {};
   }
   Object.assign(E, {stem: r.data.stem, model: r.data.data || {}, locked: r.data.locked, dirty: false, check: r.data.check,
-                    msg: null, stamp: r.data.stamp ?? null, conflict: false});
+                    msg: null, stamp: r.data.stamp ?? null, conflict: false, lookOpen: null});
   rememberTitle(E.stem, E.model.title ?? null);
   return null;
 }
@@ -122,23 +124,28 @@ function draw() {
   const scroll = window.scrollY;
   clear(main);
   const m = E.model;
-  const backSlot = el("span", {class: "confirm-slot"});
-  const toolbar = el("div", {class: "toolbar sticky"},
-    el("button", {id: "editor-back", onclick: () => (E.dirty
-      ? confirmInline(backSlot, t("editor.leave_q"), close) : close())}, t("editor.back")),
-    backSlot,
+  const backSlot = el("span", {class: "confirm-slot editor-confirm"});
+  const aiSlot = el("span", {class: "confirm-slot editor-confirm end"});
+  const toolbar = el("div", {class: "toolbar sticky editor-bar"},
+    btn(t("editor.back"), {class: "ghost small", icon: "chevron-left", id: "editor-back", onclick: () => (E.dirty
+      ? confirmInline(backSlot, t("editor.leave_q"), close) : close())}),
+    el("span", {class: "editor-bar-sep", "aria-hidden": "true"}),
     el("h2", {class: "grow"}, String(m.title ?? E.stem)),
-    el("span", {id: "editor-status", class: "hint"}, statusText()),
-    E.ai && !E.locked ? el("button", {id: "editor-change-ai", onclick: () => (E.dirty
-      ? confirmInline(backSlot, t("editor.leave_q"), changeWithAi) : changeWithAi())}, t("sets.change_ai")) : null,
-    el("button", {class: "primary", id: "editor-save", disabled: E.locked || !E.dirty, onclick: save}, t("btn.save")));
-  const body = el("fieldset", {class: "plain", disabled: E.locked},
+    el("span", {id: "editor-status", class: "editor-status"}),
+    E.ai && !E.locked ? btn(t("sets.change_ai"), {class: "small", icon: "ai", id: "editor-change-ai", onclick: () => (E.dirty
+      ? confirmInline(aiSlot, t("editor.leave_q"), changeWithAi) : changeWithAi())}) : null,
+    btn(t("btn.save"), {class: "primary small", icon: "check", id: "editor-save", disabled: E.locked || !E.dirty,
+                        onclick: save}),
+    backSlot, aiSlot);
+  const body = el("fieldset", {class: "plain editor-form", disabled: E.locked},
     setCard(m), themeCard(m), questionsCard(m), unknownCard(m, TOP_KEYS, t("editor.set_in_file_top")));
-  put(main, toolbar,
-    E.locked ? el("p", {class: "message info"}, t("editor.locked")) : null,
+  put(main, el("div", {class: "editor"}, toolbar,
+    E.locked ? el("div", {class: "notice info editor-locked"}, icon("info"),
+                  el("div", {class: "grow"}, t("editor.locked"))) : null,
     el("div", {id: "editor-message"}),
-    el("section", {class: "card check-card"}, el("h3", {}, t("editor.check_title")), el("div", {id: "editor-check"})),
-    body);
+    el("div", {id: "editor-check"}),
+    body));
+  showStatus();
   showMessage();
   showCheck();
   window.scrollTo(0, scroll);
@@ -149,15 +156,25 @@ function statusText() {
   return E.dirty ? t("editor.status_unsaved") : t("editor.status_saved");
 }
 
+// The save state in the toolbar: a small dot and the words (the dot carries no text).
+function showStatus() {
+  const node = document.getElementById("editor-status");
+  if (!node) return;
+  clear(node);
+  node.className = `editor-status ${E.locked ? "locked" : E.dirty ? "unsaved" : "saved"}`;
+  put(node, el("span", {class: "dot", "aria-hidden": "true"}), statusText());
+}
+
 function showMessage() {
   const slot = document.getElementById("editor-message");
   if (!slot) return;
   message(slot, E.msg?.text, E.msg?.kind);
   if (E.conflict) {
-    put(slot, el("p", {class: "hint", id: "editor-reload-hint"}, t("editor.reload_drops")),
-      el("div", {class: "row", id: "editor-conflict"},
-      el("button", {id: "editor-reload", onclick: reload}, t("editor.reload")),
-      el("button", {class: "danger", id: "editor-save-anyway", onclick: () => save(true)}, t("editor.save_anyway"))));
+    put(slot, el("div", {class: "editor-conflict"},
+      el("p", {class: "hint", id: "editor-reload-hint"}, t("editor.reload_drops")),
+      el("div", {class: "actions", id: "editor-conflict"},
+        btn(t("editor.reload"), {class: "small", icon: "refresh", id: "editor-reload", onclick: reload}),
+        btn(t("editor.save_anyway"), {class: "small danger", id: "editor-save-anyway", onclick: () => save(true)}))));
   }
 }
 
@@ -174,11 +191,25 @@ async function reload() {
   draw();
 }
 
+// The check result as one notice: a single line when the set is fine, the full lists when it has errors or
+// warnings. The pictures summary folds under a "Pictures" line.
 function showCheck() {
   const slot = document.getElementById("editor-check");
   if (!slot) return;
   clear(slot);
-  put(slot, checkBox(E.check));
+  if (!E.check) return;
+  const c = E.check;
+  const kind = !c.ok ? "error" : c.warnings && c.warnings.length ? "warn" : "ok";
+  const box = checkBox(c);
+  const pictures = box.querySelector(".check-pictures");
+  if (pictures) {
+    const more = el("details", {class: "check-more"}, el("summary", {}, icon("chevron-right", 14), t("check.pictures")));
+    pictures.replaceWith(more);
+    more.append(pictures);
+  }
+  put(slot, el("div", {class: `notice ${kind} editor-check`, role: kind === "error" ? "alert" : null},
+    icon(kind === "ok" ? "check-circle" : "alert"),
+    el("div", {class: "grow"}, el("h3", {class: "sr-only"}, t("editor.check_title")), box)));
 }
 
 // After every change: mark unsaved and check again after a short pause.
@@ -188,8 +219,7 @@ function changed(redraw) {
   E.conflict = false;
   if (redraw) draw();
   else {
-    const status = document.getElementById("editor-status");
-    if (status) status.textContent = statusText();
+    showStatus();
     const saveButton = document.getElementById("editor-save");
     if (saveButton) saveButton.disabled = E.locked;
   }
@@ -253,7 +283,9 @@ function textInput(obj, key, opts = {}) {
 function toggle(label, checked, onchange, key, hint) {
   const box = el("input", {type: "checkbox", checked, "data-key": key});
   box.addEventListener("change", () => onchange(box.checked));
-  return el("label", {class: "toggle"}, box, el("span", {}, label), hint ? el("span", {class: "hint"}, hint) : null);
+  return el("label", {class: "toggle"}, box,
+    el("span", {class: "toggle-text"}, el("span", {class: "toggle-label"}, label),
+       hint ? el("span", {class: "hint"}, hint) : null));
 }
 
 function shown(value) {
@@ -271,25 +303,42 @@ function unknownList(obj, known) {
   return el("div", {class: "in-file"},
     el("p", {class: "hint"}, t("editor.set_in_file")),
     el("ul", {}, extra.map((k) => el("li", {"data-unknown": k},
-      el("code", {}, `${k}: ${shown(obj[k])}`), " ",
-      el("button", {class: "small", onclick: () => { delete obj[k]; changed(true); }}, t("btn.remove"))))));
+      el("code", {}, `${k}: ${shown(obj[k])}`),
+      btn(t("btn.remove"), {class: "ghost small", onclick: () => { delete obj[k]; changed(true); }})))));
+}
+
+// One part of the editor: a heading line, then its body.
+function part(attrs, title, hint, ...body) {
+  return el("section", {...attrs, class: ["ed-part", attrs.class || ""].join(" ").trim()},
+    el("div", {class: "ed-head"}, el("h3", {}, title), hint ? el("p", {class: "hint"}, hint) : null),
+    body);
 }
 
 function unknownCard(obj, known, title) {
   const list = unknownList(obj, known);
-  return list ? el("section", {class: "card"}, el("h3", {}, title), list) : null;
+  return list ? part({}, title, null, el("div", {class: "ed-panel"}, list)) : null;
 }
 
 function pictureUrl(path) {
   return `/api/sets/picture?stem=${encodeURIComponent(E.stem)}&path=${encodeURIComponent(path)}`;
 }
 
-// A picture: preview, the path in the set's folder, Choose picture, Remove.
-// compact (options): no label and no "No picture" line, only the buttons until a picture is chosen.
-function pictureField(obj, key, label, onset, compact) {
+// A picture: preview, the path in the set's folder, Choose picture, Remove. The file input stays hidden and is
+// opened from our own button, so every word is in the page's language.
+// opts.compact (options): only a small picture button, or the thumbnail and a remove button; opts.status is where
+// upload messages go; opts.hint is a line under the field.
+function pictureField(obj, key, label, onset, opts = {}) {
+  const {compact, hint} = opts;
   const value = obj[key];
-  const file = el("input", {type: "file", accept: "image/png,image/jpeg", class: "hidden", "data-key": key + "-file"});
-  const slot = el("span");
+  const file = el("input", {type: "file", accept: "image/png,image/jpeg", class: "hidden", "data-key": key + "-file",
+                            tabindex: "-1", "aria-hidden": "true"});
+  const slot = opts.status || el("div", {class: "picture-status"});
+  const choose = () => file.click();
+  const remove = () => {
+    if (onset) onset(undefined);
+    else delete obj[key];
+    changed(true);
+  };
   file.addEventListener("change", async () => {
     const f = file.files[0];
     if (!f) return;
@@ -301,22 +350,36 @@ function pictureField(obj, key, label, onset, compact) {
     changed(true);
   });
   const isString = typeof value === "string" && value;
-  const preview = isString && /\.(png|jpe?g)$/i.test(value)
-    ? el("img", {class: "thumb", src: pictureUrl(value), alt: ""}) : null;
-  return el("div", {class: compact ? "picture compact" : "picture", "data-picture": key},
-    compact ? null : el("span", {class: "field-label"}, label),
-    el("div", {class: "picture-row"},
-      preview,
-      isString ? el("code", {class: "path"}, value) : value !== undefined ? el("code", {}, shown(value))
-        : compact ? null : el("span", {class: "hint"}, t("editor.no_picture")),
-      el("button", {class: "small", type: "button", onclick: () => file.click()},
-         value !== undefined ? t("editor.change_picture") : compact ? label : t("editor.add_picture")),
-      value !== undefined ? el("button", {class: "small", type: "button", onclick: () => {
-        if (onset) onset(undefined);
-        else delete obj[key];
-        changed(true);
-      }}, t("btn.remove")) : null,
-      file, slot));
+  const canShow = isString && /\.(png|jpe?g)$/i.test(value);
+  if (compact) {
+    let parts;
+    if (value === undefined) {
+      parts = [btn(label, {icon: "image", iconOnly: true, class: "ghost small", onclick: choose})];
+    } else {
+      parts = [
+        canShow
+          ? el("button", {type: "button", class: "thumb-button", title: value, "aria-label": t("editor.change_picture"),
+                          onclick: choose}, el("img", {class: "thumb", src: pictureUrl(value), alt: ""}))
+          : el("code", {class: "path", title: isString ? value : null}, isString ? value : shown(value)),
+        canShow ? null : btn(t("editor.change_picture"), {icon: "image", iconOnly: true, class: "ghost small", onclick: choose}),
+        btn(t("editor.remove_picture"), {icon: "x", iconOnly: true, class: "ghost small", onclick: remove})];
+    }
+    return el("div", {class: "picture compact", "data-picture": key}, parts, file, opts.status ? null : slot);
+  }
+  return el("div", {class: "picture", "data-picture": key},
+    el("span", {class: "field-label"}, label),
+    value === undefined
+      ? el("div", {class: "picture-row"}, el("span", {class: "hint"}, t("editor.no_picture")),
+          btn(t("editor.add_picture"), {class: "small", icon: "upload", onclick: choose}))
+      : el("div", {class: "picture-row"},
+          canShow ? el("img", {class: "thumb", src: pictureUrl(value), alt: ""}) : null,
+          el("div", {class: "picture-main"},
+            el("code", {class: "path"}, isString ? value : shown(value)),
+            el("div", {class: "actions"},
+              btn(t("editor.change_picture"), {class: "small", icon: "upload", onclick: choose}),
+              btn(t("btn.remove"), {class: "small ghost", onclick: remove})))),
+    hint ? el("p", {class: "hint"}, hint) : null,
+    file, slot);
 }
 
 // ---- the set's own fields ------------------------------------------------------------------------------------
@@ -330,36 +393,52 @@ function setCard(m) {
   const audience = m.audience === "named" ? "named" : "anonymous";
   const langChoices = ["bilingual", "en", "zh-TW"].map((l) => [l, t("lang." + l)]);
   if (!["bilingual", "en", "zh-TW"].includes(language)) langChoices.push([language, language]);
-  return el("section", {class: "card", id: "set-fields"},
-    el("h3", {}, t("editor.set_title")),
-    el("div", {class: "grid2"},
-      field(t("set.title"), textInput(m, "title", {required: true, max: 200,
-        after: () => { const h = E.root.querySelector(".toolbar h2"); if (h) h.textContent = m.title; }})),
-      field(t("set.subtitle"), textInput(m, "subtitle", {max: 200})),
-      field(t("set.code"), textInput(m, "code", {max: 4, inputmode: "numeric", placeholder: "0520"}), t("set.code_hint")),
-      field(t("set.language"), select(langChoices, language, (v) => { m.language = v; changed(false); },
-                                      {"data-key": "language"}), t("set.language_hint")),
-      field(t("set.audience"), select([["anonymous", t("audience.anonymous")], ["named", t("audience.named")]], audience,
-        (v) => { m.audience = v; changed(true); }, {"data-key": "audience"}), t("set.audience_hint"))),
-    audience === "named" || hasTextQuestion(m) ? toggle(t("set.ai_check"), m.ai_moderation !== false, (on) => {
-      if (on) delete m.ai_moderation;
-      else m.ai_moderation = false;
-      changed(false);
-    }, "ai_moderation", t("set.ai_check_hint")) : null,
-    toggle(t("set.math"), m.math === true, (on) => {
-      if (on) m.math = true;
-      else delete m.math;
-      changed(false);
-    }, "math", t("set.math_hint")));
+  const wide = (node) => { node.classList.add("span-3"); return node; };
+  const third = (node) => { node.classList.add("span-2"); return node; };
+  return part({id: "set-fields"}, t("editor.set_title"), null,
+    el("div", {class: "ed-panel"},
+      el("div", {class: "ed-grid six"},
+        wide(field(t("set.title"), textInput(m, "title", {required: true, max: 200,
+          after: () => { const h = E.root.querySelector(".toolbar h2"); if (h) h.textContent = m.title; }}))),
+        wide(field(t("set.subtitle"), textInput(m, "subtitle", {max: 200}))),
+        third(field(t("set.code"), textInput(m, "code", {max: 4, inputmode: "numeric", placeholder: "0520"}),
+                    t("set.code_hint"))),
+        third(field(t("set.language"), select(langChoices, language, (v) => { m.language = v; changed(false); },
+                                              {"data-key": "language"}), t("set.language_hint"))),
+        third(field(t("set.audience"), select([["anonymous", t("audience.anonymous")], ["named", t("audience.named")]],
+          audience, (v) => { m.audience = v; changed(true); }, {"data-key": "audience"}), t("set.audience_hint")))),
+      el("div", {class: "ed-toggles"},
+        audience === "named" || hasTextQuestion(m) ? toggle(t("set.ai_check"), m.ai_moderation !== false, (on) => {
+          if (on) delete m.ai_moderation;
+          else m.ai_moderation = false;
+          changed(false);
+        }, "ai_moderation", t("set.ai_check_hint")) : null,
+        toggle(t("set.math"), m.math === true, (on) => {
+          if (on) m.math = true;
+          else delete m.math;
+          changed(false);
+        }, "math", t("set.math_hint")))));
 }
 
 // ---- theme ---------------------------------------------------------------------------------------------------
 
+// Look: a section that opens and closes (open at first when the set has a theme), every field inside it.
+function lookPart(m, ...body) {
+  const hasTheme = m.theme !== undefined && m.theme !== null &&
+    !(typeof m.theme === "object" && !Array.isArray(m.theme) && !Object.keys(m.theme).length);
+  const open = E.lookOpen ?? hasTheme;
+  const box = el("details", {class: "ed-part look", id: "theme-fields", open},
+    el("summary", {class: "ed-head"}, icon("chevron-right"),
+      el("h3", {}, t("editor.theme_title")), el("p", {class: "hint"}, t("theme.hint"))),
+    el("div", {class: "ed-panel"}, body));
+  box.addEventListener("toggle", () => { E.lookOpen = box.open; });
+  return box;
+}
+
 function themeCard(m) {
   if (m.theme !== undefined && m.theme !== null && (typeof m.theme !== "object" || Array.isArray(m.theme))) {
-    return el("section", {class: "card", id: "theme-fields"}, el("h3", {}, t("editor.theme_title")),
-      el("div", {class: "in-file"}, el("p", {class: "hint"}, t("editor.set_in_file")),
-         el("code", {}, `theme: ${shown(m.theme)}`)));
+    return lookPart(m, el("div", {class: "in-file"}, el("p", {class: "hint"}, t("editor.set_in_file")),
+       el("code", {}, `theme: ${shown(m.theme)}`)));
   }
   const theme = m.theme || {};
   const commit = (redraw) => {
@@ -372,10 +451,8 @@ function themeCard(m) {
   if (typeof theme.font === "string" && !["sans", "serif", "rounded"].includes(theme.font)) {
     fontChoices.push([theme.font, theme.font]);
   }
-  return el("section", {class: "card", id: "theme-fields"},
-    el("h3", {}, t("editor.theme_title")),
-    el("p", {class: "hint"}, t("theme.hint")),
-    el("div", {class: "grid3"},
+  return lookPart(m,
+    el("div", {class: "ed-grid four"},
       colorField(theme, "accent", t("theme.accent"), "#2c5ea8", commit),
       colorField(theme, "background", t("theme.background"), "#f7f6f3", commit),
       colorField(theme, "text", t("theme.text"), "#111111", commit),
@@ -389,8 +466,7 @@ function themeCard(m) {
       else theme.logo = path;
       if (Object.keys(theme).length) m.theme = theme;
       else delete m.theme;
-    }),
-    el("p", {class: "hint"}, t("theme.logo_hint")),
+    }, {hint: t("theme.logo_hint")}),
     unknownList(theme, THEME_KEYS));
 }
 
@@ -425,20 +501,21 @@ function colorField(theme, key, label, standard, commit) {
 
 function questionsCard(m) {
   if (m.questions !== undefined && !Array.isArray(m.questions)) {
-    return el("section", {class: "card"}, el("h3", {}, t("editor.questions_title")),
+    return part({}, t("editor.questions_title"), null,
       el("div", {class: "in-file"}, el("code", {}, `questions: ${shown(m.questions)}`)));
   }
   const list = m.questions || (m.questions = []);
-  return el("section", {class: "card", id: "questions"},
-    el("h3", {}, t("editor.questions_title"), " ", el("span", {class: "hint"}, countText(itemCounts(list)))),
-    list.map((q, i) => questionCard(list, q, i)),
-    el("div", {class: "row"},
-      el("button", {type: "button", id: "add-choice", onclick: () => addQuestion(list, "choice")}, t("editor.add_choice")),
-      el("button", {type: "button", id: "add-text", onclick: () => addQuestion(list, "text")}, t("editor.add_text")),
-      el("button", {type: "button", id: "add-scoreboard", onclick: () => addQuestion(list, "scoreboard")},
-         t("editor.add_scoreboard")),
-      el("button", {type: "button", id: "add-page", onclick: () => addQuestion(list, "page")}, t("editor.add_page"))),
-    m.audience !== "named" ? el("p", {class: "hint"}, t("editor.scoreboard_hint")) : null);
+  const add = (id, type, label) => btn(label, {icon: "plus", class: "small", id, onclick: () => addQuestion(list, type)});
+  return el("section", {class: "ed-part", id: "questions"},
+    el("div", {class: "ed-head"},
+      el("h3", {}, t("editor.questions_title"), " ", el("span", {class: "hint"}, countText(itemCounts(list))))),
+    el("div", {class: "q-list"}, list.map((q, i) => questionCard(list, q, i))),
+    el("div", {class: "add-row"},
+      add("add-choice", "choice", t("editor.add_choice")),
+      add("add-text", "text", t("editor.add_text")),
+      add("add-scoreboard", "scoreboard", t("editor.add_scoreboard")),
+      add("add-page", "page", t("editor.add_page")),
+      m.audience !== "named" ? el("p", {class: "hint"}, t("editor.scoreboard_hint")) : null));
 }
 
 function newId(list) {
@@ -484,19 +561,25 @@ function changeType(q, type) {
   changed(true);
 }
 
-function questionCard(list, q, i) {
+// The head line of a question: its number, the type menu, then Up, Down and Remove as small icon buttons.
+function questionHead(list, q, i, typeMenu) {
   const removeSlot = el("span", {class: "confirm-slot"});
-  const head = el("div", {class: "question-head"},
+  return el("div", {class: "question-head"},
     el("h4", {}, t("editor.question_n", {n: i + 1})),
+    typeMenu,
     el("span", {class: "grow"}),
-    el("button", {type: "button", class: "small", disabled: i === 0, onclick: () => move(list, i, -1)}, t("btn.up")),
-    el("button", {type: "button", class: "small", disabled: i === list.length - 1, onclick: () => move(list, i, 1)},
-       t("btn.down")),
-    el("button", {type: "button", class: "small danger", onclick: () => confirmInline(removeSlot,
-      t("editor.remove_question_q"), () => { list.splice(i, 1); changed(true); })}, t("btn.remove")),
+    btn(t("btn.up"), {icon: "arrow-up", iconOnly: true, class: "ghost small", "data-act": "question-up",
+                      disabled: i === 0, onclick: () => move(list, i, -1)}),
+    btn(t("btn.down"), {icon: "arrow-down", iconOnly: true, class: "ghost small", "data-act": "question-down",
+                        disabled: i === list.length - 1, onclick: () => move(list, i, 1)}),
+    btn(t("btn.remove"), {icon: "trash", iconOnly: true, class: "ghost small danger", "data-act": "remove-question",
+      onclick: () => confirmInline(removeSlot, t("editor.remove_question_q"), () => { list.splice(i, 1); changed(true); })}),
     removeSlot);
+}
+
+function questionCard(list, q, i) {
   if (!q || typeof q !== "object" || Array.isArray(q)) {
-    return el("div", {class: "question", "data-q": String(i)}, head,
+    return el("div", {class: "question", "data-q": String(i)}, questionHead(list, q, i, null),
       el("div", {class: "in-file"}, el("p", {class: "hint"}, t("editor.set_in_file")), el("code", {}, shown(q))));
   }
   const type = typeof q.type === "string" ? q.type : "";
@@ -504,37 +587,50 @@ function questionCard(list, q, i) {
                        ["page", t("qtype.page")]];
   if (!QUESTION_KEYS[type]) typeChoices.unshift([type, type || t("editor.no_type")]);
   const known = QUESTION_KEYS[type] || ANY_QUESTION_KEYS;
-  const typeMenu = select(typeChoices, type, (v) => changeType(q, v), {"data-key": "type"});
-  if (type === "page") return pageCard(q, i, head, typeMenu, known);
-  return el("div", {class: "question", "data-q": String(i)}, head,
-    el("div", {class: "grid2"},
-      field(t("q.type"), typeMenu, type === "scoreboard" ? t("q.scoreboard_hint") : null),
-      field(t("q.id"), textInput(q, "id", {required: true, max: 40}), t("q.id_hint")),
-      field(t("q.title"), textInput(q, "title", {required: true, max: 200, multiline: true})),
-      field(t("q.subtitle"), textInput(q, "subtitle", {max: 200}), t("q.subtitle_hint"))),
-    type === "choice" || type === "text" ? pictureField(q, "image", t("q.image")) : null,
+  const typeMenu = select(typeChoices, type, (v) => changeType(q, v),
+                          {"data-key": "type", class: "q-type", "aria-label": t("q.type"), title: t("q.type")});
+  const head = questionHead(list, q, i, typeMenu);
+  if (type === "page") return pageCard(q, i, head, known);
+  const votes = type === "choice" || type === "text";
+  return el("div", {class: `question ${type || "unknown"}`, "data-q": String(i)}, head,
+    type === "scoreboard" ? el("p", {class: "hint q-type-hint"}, t("q.scoreboard_hint")) : null,
+    el("div", {class: "ed-grid two"},
+      span2(field(t("q.title"), textInput(q, "title", {required: true, max: 200, multiline: true}))),
+      field(t("q.subtitle"), textInput(q, "subtitle", {max: 200}), t("q.subtitle_hint")),
+      field(t("q.id"), textInput(q, "id", {required: true, max: 40}), t("q.id_hint"))),
+    votes ? pictureField(q, "image", t("q.image")) : null,
     type === "choice" ? optionsPart(q) : null,
-    type === "choice" ? selectAllPart(q) : null,
-    type === "choice" ? answerPart(q) : null,
-    type === "text" ? toggle(t("q.answer_list"), q.word_cloud === false, (on) => {
-      if (on) q.word_cloud = false;
-      else delete q.word_cloud;
-      changed(false);
-    }, "word_cloud", t("q.answer_list_hint")) : null,
-    type === "text" ? toggle(t("q.several_answers"), q.multiple === true, (on) => {
-      if (on) q.multiple = true;
-      else delete q.multiple;
-      changed(false);
-    }, "multiple", t("q.several_answers_hint")) : null,
-    type === "text" ? field(t("q.sort_answers"), textInput(q, "sort_answers", {max: 200,
-                              placeholder: t("q.sort_answers_placeholder")}), t("q.sort_answers_hint")) : null,
-    type === "choice" ? toggle(t("q.hide_results"), q.hide_results === true, (on) => {
-      if (on) q.hide_results = true;
-      else delete q.hide_results;
-      changed(false);
-    }, "hide_results", t("q.hide_results_hint")) : null,
-    type === "choice" || type === "text" ? timePart(q) : null,
+    type === "choice" ? el("div", {class: "q-settings"},
+      el("div", {class: "ed-toggles"},
+        selectAllPart(q),
+        toggle(t("q.hide_results"), q.hide_results === true, (on) => {
+          if (on) q.hide_results = true;
+          else delete q.hide_results;
+          changed(false);
+        }, "hide_results", t("q.hide_results_hint"))),
+      answerPart(q),
+      timePart(q)) : null,
+    type === "text" ? el("div", {class: "q-settings"},
+      el("div", {class: "ed-toggles"},
+        toggle(t("q.answer_list"), q.word_cloud === false, (on) => {
+          if (on) q.word_cloud = false;
+          else delete q.word_cloud;
+          changed(false);
+        }, "word_cloud", t("q.answer_list_hint")),
+        toggle(t("q.several_answers"), q.multiple === true, (on) => {
+          if (on) q.multiple = true;
+          else delete q.multiple;
+          changed(false);
+        }, "multiple", t("q.several_answers_hint"))),
+      field(t("q.sort_answers"), textInput(q, "sort_answers", {max: 200,
+            placeholder: t("q.sort_answers_placeholder")}), t("q.sort_answers_hint")),
+      timePart(q)) : null,
     unknownList(q, known));
+}
+
+function span2(node) {
+  node.classList.add("span-2");
+  return node;
 }
 
 // ---- info pages ----------------------------------------------------------------------------------------------
@@ -547,7 +643,7 @@ function pageKind(q) {
   return pageMode.get(q);
 }
 
-function pageCard(q, i, head, typeMenu, known) {
+function pageCard(q, i, head, known) {
   const kind = pageKind(q);
   const kindMenu = select([["text", t("page.kind_text")], ["picture", t("page.kind_picture")]], kind, (v) => {
     pageMode.set(q, v);
@@ -557,14 +653,15 @@ function pageCard(q, i, head, typeMenu, known) {
   }, {"data-key": "page_kind"});
   const showText = kind === "text" || "text" in q;
   const showPicture = kind === "picture" || "image" in q;
+  const showSubtitle = kind === "text" || "subtitle" in q;
   return el("div", {class: "question page", "data-q": String(i)}, head,
-    el("div", {class: "grid2"},
-      field(t("q.type"), typeMenu, t("q.page_hint")),
+    el("p", {class: "hint q-type-hint"}, t("q.page_hint")),
+    el("div", {class: "ed-grid two"},
+      span2(field(t("q.page_title"), textInput(q, "title", {required: true, max: 200, multiline: true}))),
+      field(t("page.kind"), kindMenu),
       field(t("q.id"), textInput(q, "id", {required: true, max: 40}), t("q.id_hint")),
-      field(t("q.page_title"), textInput(q, "title", {required: true, max: 200, multiline: true})),
-      kind === "text" || "subtitle" in q
-        ? field(t("q.subtitle"), textInput(q, "subtitle", {max: 200}), t("q.subtitle_hint")) : null,
-      field(t("page.kind"), kindMenu)),
+      showSubtitle ? span2(field(t("q.subtitle"), textInput(q, "subtitle", {max: 200}), t("q.subtitle_hint"))) : null,
+      kind === "picture" ? el("p", {class: "hint span-2", "data-hint": "no-subtitle"}, t("page.no_subtitle_hint")) : null),
     showText ? field(t("page.text"), textInput(q, "text", {multiline: true, rows: 6, max: MAX_PAGE_TEXT}),
                      t("page.text_hint")) : null,
     showPicture ? pictureField(q, "image", t("page.picture"), (path) => {
@@ -573,9 +670,7 @@ function pageCard(q, i, head, typeMenu, known) {
         q.image = path;
         delete q.subtitle;  // picture pages have no subtitle
       }
-    }) : null,
-    showPicture ? el("p", {class: "hint"}, t("page.picture_hint")) : null,
-    kind === "picture" ? el("p", {class: "hint", "data-hint": "no-subtitle"}, t("page.no_subtitle_hint")) : null,
+    }, {hint: t("page.picture_hint")}) : null,
     unknownList(q, known));
 }
 
@@ -590,17 +685,17 @@ function optionsPart(q) {
   if (!Array.isArray(q.options)) {
     return el("div", {class: "in-file"}, el("p", {class: "hint"}, t("editor.set_in_file")),
       el("code", {}, `options: ${shown(q.options)}`), " ",
-      el("button", {type: "button", class: "small", onclick: () => { q.options = ["", ""]; changed(true); }},
-         t("q.options_reset")));
+      btn(t("q.options_reset"), {class: "small", onclick: () => { q.options = ["", ""]; changed(true); }}));
   }
   const opts = q.options;
   const letters = opts.some((o) => o && typeof o === "object" && o.image !== undefined);
   return el("div", {class: "options"},
-    el("span", {class: "field-label"}, t("q.options")),
-    el("p", {class: "hint"}, letters ? t("q.options_letters_hint") : t("q.options_hint")),
-    opts.map((opt, j) => optionRow(q, opts, opt, j, letters)),
-    el("button", {type: "button", class: "small", "data-act": "add-option", disabled: opts.length >= MAX_OPTIONS,
-                  onclick: () => { opts.push(""); changed(true); }}, t("q.add_option")));
+    el("div", {class: "options-head"},
+      el("span", {class: "field-label"}, t("q.options")),
+      el("span", {class: "hint"}, letters ? t("q.options_letters_hint") : t("q.options_hint"))),
+    el("div", {class: "option-list"}, opts.map((opt, j) => optionRow(q, opts, opt, j, letters))),
+    btn(t("q.add_option"), {icon: "plus", class: "ghost small add-option", "data-act": "add-option",
+                            disabled: opts.length >= MAX_OPTIONS, onclick: () => { opts.push(""); changed(true); }}));
 }
 
 function optionRow(q, opts, opt, j, letters) {
@@ -624,7 +719,9 @@ function optionRow(q, opts, opt, j, letters) {
       opts[j] = next;
     }
   };
+  const label = letters ? String.fromCharCode(65 + j) : String(j + 1);
   const input = el("input", {type: "text", "data-key": "option", maxlength: "80", value: optionText(opt),
+                             "aria-label": t("editor.option_n", {n: label}),
                              placeholder: holder.image !== undefined ? t("q.option_picture_only") : ""});
   input.addEventListener("input", () => {
     write(input.value, isObject ? opt.image : undefined);
@@ -632,22 +729,26 @@ function optionRow(q, opts, opt, j, letters) {
     opt = opts[j];
     changed(false);
   });
-  const label = letters ? String.fromCharCode(65 + j) : String(j + 1);
+  const status = el("div", {class: "option-status"});
   return el("div", {class: "option", "data-option": String(j)},
-    el("span", {class: "option-label"}, label),
-    el("div", {class: "grow"}, input,
-      pictureField(holder, "image", t("q.option_picture"), (path) => write(optionText(opts[j]), path), true)),
-    el("button", {type: "button", class: "small", "data-act": "option-up", disabled: j === 0, onclick: () => {
-      // the correct answers move with their options
-      moveAnswers(q, opts, (k) => (k === j ? j - 1 : k === j - 1 ? j : k));
-      [opts[j - 1], opts[j]] = [opts[j], opts[j - 1]];
-      changed(true);
-    }}, t("btn.up")),
-    el("button", {type: "button", class: "small", "data-act": "option-remove", disabled: opts.length <= 2, onclick: () => {
-      moveAnswers(q, opts, (k) => (k === j ? -1 : k > j ? k - 1 : k));
-      opts.splice(j, 1);
-      changed(true);
-    }}, t("btn.remove")));
+    el("span", {class: "option-label", "aria-hidden": "true"}, label),
+    input,
+    pictureField(holder, "image", t("q.option_picture"), (path) => write(optionText(opts[j]), path),
+                 {compact: true, status}),
+    btn(t("btn.up"), {icon: "arrow-up", iconOnly: true, class: "ghost small", "data-act": "option-up", disabled: j === 0,
+      onclick: () => {
+        // the correct answers move with their options
+        moveAnswers(q, opts, (k) => (k === j ? j - 1 : k === j - 1 ? j : k));
+        [opts[j - 1], opts[j]] = [opts[j], opts[j - 1]];
+        changed(true);
+      }}),
+    btn(t("btn.remove"), {icon: "trash", iconOnly: true, class: "ghost small", "data-act": "option-remove",
+      disabled: opts.length <= 2, onclick: () => {
+        moveAnswers(q, opts, (k) => (k === j ? -1 : k > j ? k - 1 : k));
+        opts.splice(j, 1);
+        changed(true);
+      }}),
+    status);
 }
 
 // Before options move or one is removed: where each correct answer goes. map(old 0-based index) is the new
@@ -702,7 +803,7 @@ function selectAllPart(q) {
       }
       changed(true);
     }, "multiple", t("q.select_all_hint")),
-    !on && answersDropped.has(q) ? el("p", {class: "message info", "data-note": "answers-dropped"},
+    !on && answersDropped.has(q) ? el("p", {class: "message info answers-dropped", "data-note": "answers-dropped"},
                                       t("q.answers_dropped")) : null);
 }
 
@@ -724,12 +825,12 @@ function answerPart(q) {
   }
   const choices = [["", t("q.answer_none")], ...opts.map((o, j) => [String(j + 1), optionName(opts, j)])];
   if (current === "file") choices.push(["file", `${t("editor.set_in_file")} ${shown(q.answer)}`]);
-  return field(t("q.answer"), select(choices, current, (v) => {
+  return el("div", {class: "ed-grid two"}, field(t("q.answer"), select(choices, current, (v) => {
     if (v === "") delete q.answer;
     else if (v !== "file") q.answer = Number(v);
     answersDropped.delete(q);
     changed(true);
-  }, {"data-key": "answer"}), t("q.answer_hint"));
+  }, {"data-key": "answer"}), t("q.answer_hint")));
 }
 
 // Select-all: a tick box per option. One ticked is written as a number, two or more as a list, none removes
@@ -749,7 +850,7 @@ function answerTicks(q, opts) {
       else q.answer = list.length === 1 ? list[0] : list;
       changed(false);
     });
-    return el("label", {}, box, el("span", {}, optionName(opts, j)));
+    return el("label", {class: "answer-tick"}, box, el("span", {}, optionName(opts, j)));
   });
   return el("div", {class: "field", "data-answers": ""},
     el("span", {class: "field-label"}, t("q.answers")),
@@ -806,7 +907,7 @@ function timePart(q) {
                field(t("time.answer"), numberInput(pair[1], "time_answer", (v) => { pair[1] = v; }),
                      t("time.answer_hint")));
   }
-  return el("div", {class: "time"}, el("div", {class: "grid3"}, parts),
+  return el("div", {class: "time"}, el("div", {class: "ed-grid time-grid"}, parts),
             mode === "quick" ? el("p", {class: "hint"}, t("time.quick_hint")) : null,
             mode === "open" ? el("p", {class: "hint"}, t("time.open_hint")) : null);
 }

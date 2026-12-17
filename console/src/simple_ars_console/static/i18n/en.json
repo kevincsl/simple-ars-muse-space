@@ -554,6 +554,8 @@
   "sets.open_folder": "Open",
   "sets.file_name": "File name",
   "sets.goes_into": "It goes into {folder}.",
+  "editor.remove_picture": "Remove picture",
+  "editor.option_n": "Option {n}",
   "class.no_sets_title": "No question sets yet",
   "class.go_sets": "Go to Question sets",
   "class.change_join": "Change how the audience joins",

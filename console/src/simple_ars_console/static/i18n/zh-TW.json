@@ -554,6 +554,8 @@
   "sets.open_folder": "打開",
   "sets.file_name": "檔名",
   "sets.goes_into": "會放在「{folder}」。",
+  "editor.remove_picture": "移除圖片",
+  "editor.option_n": "選項 {n}",
   "class.no_sets_title": "還沒有題組",
   "class.go_sets": "前往題組",
   "class.change_join": "變更聽眾加入的方式",

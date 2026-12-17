@@ -460,7 +460,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.click("#editor-save")
     expect(page.locator("#editor-status")).to_have_text("All changes saved")
     assert "word_cloud" not in store.get(stem)["questions"][-1]
-    card.locator(".question-head button.danger", has_text="Remove").click()
+    card.locator('.question-head [data-act="remove-question"]').click()
     card.locator(".confirm button.danger").click()
     page.click("#editor-save")
     expect(page.locator("#editor-status")).to_have_text("All changes saved")
@@ -478,7 +478,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     card.locator('select[data-key="type"]').select_option("text")
     card = page.locator(".question").last
     expect(card.locator('input[data-key="multiple"]')).not_to_be_checked()
-    card.locator(".question-head button.danger", has_text="Remove").click()
+    card.locator('.question-head [data-act="remove-question"]').click()
     card.locator(".confirm button.danger").click()
     steps.ok("multiple is dropped when a question changes between text and choice, both ways")
 

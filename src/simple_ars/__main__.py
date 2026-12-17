@@ -30,7 +30,7 @@ from .questions import QuestionFileError, load_questions
 from .report import offer_report
 from .state import Engine
 from . import updatecheck
-from .storage import QUESTION_COPY, RunStorage, copy_questions, latest_run, read_state
+from .storage import QUESTION_COPY, RunLock, RunStorage, copy_questions, latest_run, read_state
 from .tunnel import NamedTunnel, QuickTunnel, TunnelSetupError, preflight, read_named_config, self_test, NO_POST_WARNING
 
 QUICK_TUNNEL_STARTUP_S = 720  # fits 5 tunnels with their back-off, registration wait and echo test
@@ -206,6 +206,17 @@ def main(argv: list[str] | None = None) -> None:
                   file=sys.stderr)
     else:
         run_dir = Path(args.runs_dir) / datetime.now().strftime("%Y%m%d-%H%M%S")
+    lock = RunLock(run_dir)
+    if not lock.acquire():
+        print("This run is already open in another simple-ars.", file=sys.stderr)
+        sys.exit(2)
+    try:
+        run_locked(args, qfile, pictures, page_pictures, question_file, snap, run_dir)
+    finally:
+        lock.release()
+
+
+def run_locked(args, qfile, pictures, page_pictures, question_file, snap, run_dir) -> None:
     storage = RunStorage(run_dir)
     question_copy = keep_question_copy(question_file, qfile, run_dir)
     engine = Engine(

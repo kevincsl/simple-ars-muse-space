@@ -55,6 +55,79 @@ def copy_questions(question_file: Path, pictures: Iterable[Path], run_dir: Path)
     return None
 
 
+class RunLocked(Exception):
+    """The run folder is held by another running simple-ars."""
+
+
+class RunLock:
+    """An operating-system lock on `<run>/run.lock`, held while simple-ars runs on that folder. The system
+    drops it when the process ends, however it ends, so a crash never leaves a stale lock."""
+
+    def __init__(self, run_dir: str | Path):
+        self.path = Path(run_dir) / "run.lock"
+        self._fh = None
+
+    def acquire(self) -> bool:
+        if self._fh is not None:
+            return True
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fh = open(self.path, "a+b")
+        try:
+            _lock_file(fh)
+        except OSError:
+            fh.close()
+            return False
+        self._fh = fh
+        return True
+
+    def release(self) -> None:
+        fh, self._fh = self._fh, None
+        if fh is None:
+            return
+        try:
+            _unlock_file(fh)
+        except OSError:
+            pass
+        fh.close()
+
+    def __enter__(self) -> "RunLock":
+        if not self.acquire():
+            raise RunLocked(str(self.path.parent))
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.release()
+
+
+def _lock_file(fh) -> None:
+    if os.name == "nt":
+        import msvcrt
+        msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def _unlock_file(fh) -> None:
+    if os.name == "nt":
+        import msvcrt
+        msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+
+
+def is_running(run_dir: str | Path) -> bool:
+    """Whether a simple-ars holds this run folder now. Tries the lock and lets go at once; never creates it."""
+    if not (Path(run_dir) / "run.lock").is_file():
+        return False
+    lock = RunLock(run_dir)
+    if lock.acquire():
+        lock.release()
+        return False
+    return True
+
+
 class RunStorage:
     def __init__(self, run_dir: str | Path):
         self.dir = Path(run_dir)

@@ -250,7 +250,8 @@ def test_kill_on_windows_ends_the_whole_tree(monkeypatch):
     r.kill()
     assert calls == [["taskkill", "/T", "/F", "/PID", "42"]] and not r.proc.killed
     monkeypatch.setattr(codex.sys, "platform", "linux")
-    monkeypatch.setattr(codex.os, "killpg", lambda *a: (_ for _ in ()).throw(ProcessLookupError()))
+    monkeypatch.setattr(codex.os, "killpg", lambda *a: (_ for _ in ()).throw(ProcessLookupError()), raising=False)
+    monkeypatch.setattr(codex.signal, "SIGKILL", getattr(codex.signal, "SIGKILL", 9), raising=False)  # not on Windows
     r.kill()
     assert r.proc.killed
 
@@ -336,6 +337,7 @@ def test_schema_file_is_the_strict_form(fake, monkeypatch):
 def test_kill_on_posix_ends_the_process_group(monkeypatch, plat):
     calls = []
     monkeypatch.setattr(codex.os, "killpg", lambda pid, sig: calls.append((pid, sig)), raising=False)
+    monkeypatch.setattr(codex.signal, "SIGKILL", getattr(codex.signal, "SIGKILL", 9), raising=False)  # not on Windows
     monkeypatch.setattr(codex.sys, "platform", plat)
     r = CodexRunner(exe="codex")
     r.proc = _P()
@@ -348,6 +350,7 @@ def test_kill_on_posix_falls_back_to_the_process(monkeypatch, exc):
     def boom(pid, sig):
         raise exc()
     monkeypatch.setattr(codex.os, "killpg", boom, raising=False)
+    monkeypatch.setattr(codex.signal, "SIGKILL", getattr(codex.signal, "SIGKILL", 9), raising=False)  # not on Windows
     monkeypatch.setattr(codex.sys, "platform", "linux")
     r = CodexRunner(exe="codex")
     r.proc = _P()

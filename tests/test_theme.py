@@ -84,7 +84,7 @@ def test_logo_checks(tmp_path):
     sub = tmp_path / "talk"
     sub.mkdir()
     f = sub / "q.yaml"
-    f.write_text(_file(f'logo: "{other / "y.png"}"'), encoding="utf-8")
+    f.write_text(_file(f'logo: "{(other / "y.png").as_posix()}"'), encoding="utf-8")  # no YAML escapes on Windows
     assert load_questions(f)[0].theme.logo == (other / "y.png").resolve()
     f.write_text(_file('logo: "../elsewhere/y.png"'), encoding="utf-8")
     assert load_questions(f)[0].theme.logo == (other / "y.png").resolve()

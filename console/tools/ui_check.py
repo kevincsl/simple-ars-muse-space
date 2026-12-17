@@ -21,6 +21,7 @@ import sys
 import tempfile
 import threading
 import time
+import os
 import zipfile
 from pathlib import Path
 
@@ -160,11 +161,11 @@ def fake_call_ai(text, attachments):
 fake_call_ai.supports_attachments = True
 
 
-DIALOG = {"path": None}
+DIALOG = {"path": None, "zip": None}
 
 
-def fake_choose_file(title, start_dir):
-    return DIALOG["path"]
+def fake_choose_file(title, start_dir, kind="config"):
+    return DIALOG["zip"] if kind == "zip" else DIALOG["path"]
 
 
 def write_tunnel_config(folder: Path, name: str, good: bool) -> str:
@@ -868,6 +869,58 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     steps.shot_of(page.locator("#settings-tunnel"), "settings-tunnel-named-zh-TW")
     lang("en")
     area("settings")
+    # -- import a named tunnel from its zip (HOME is a scratch folder, see main) --------------------------
+    uid = "0a1b2c3d-1111-2222-3333-444455556666"
+    yml = f"tunnel: {uid}\ningress:\n  - hostname: room7.example.site\n    service: http://127.0.0.1:8000\n  - service: http_status:404\n"
+    cred = '{"AccountTag":"a","TunnelSecret":"s3cret","TunnelID":"%s"}' % uid
+
+    def tzip(name: str, files: dict) -> str:
+        path = scratch / name
+        with zipfile.ZipFile(path, "w") as zf:
+            for n, d in files.items():
+                zf.writestr(n, d)
+        return str(path)
+    good_zip = tzip("tunnel-good.zip", {"room7.example.site.yml": yml, f"{uid}.json": cred})
+    changed_zip = tzip("tunnel-changed.zip", {"room7.example.site.yml": yml + "# changed\n", f"{uid}.json": cred})
+    bad_zip = tzip("tunnel-bad.zip", {"notes.txt": "hello"})
+    cf = Path(os.environ["HOME"]) / ".cloudflared"
+    assert not cf.exists()
+    expect(page.locator("#tunnel-config-import")).to_have_text("Import tunnel file (.zip)…")
+    expect(page.locator("#tunnel-import-replace")).to_have_count(0)
+    DIALOG["zip"] = good_zip
+    page.click("#tunnel-config-import")
+    expect(page.locator("#tunnel-config-path")).to_have_text(str(cf / "room7.example.site.yml"))
+    expect(page.locator("#tunnel-config-check")).to_have_text("Address: https://room7.example.site (port 8000)")
+    expect(page.locator("#tunnel-message")).to_have_text("Imported room7.example.site.yml.")
+    assert (cf / f"{uid}.json").read_text() == cred
+    steps.shot_of(page.locator("#settings-tunnel"), "settings-tunnel-imported-en")
+    DIALOG["zip"] = changed_zip
+    page.click("#tunnel-config-import")
+    expect(page.locator("#tunnel-import-replace")).to_be_visible()
+    expect(page.locator("#tunnel-import-replace")).to_contain_text("room7.example.site.yml is already in the .cloudflared folder and is different. Replace it?")
+    steps.shot_of(page.locator("#settings-tunnel"), "settings-tunnel-replace-en")
+    page.click("#tunnel-import-replace-no")
+    expect(page.locator("#tunnel-import-replace")).to_have_count(0)
+    assert (cf / "room7.example.site.yml").read_text() == yml
+    page.click("#tunnel-config-import")
+    expect(page.locator("#tunnel-import-replace")).to_be_visible()
+    lang("zh-TW")
+    area("settings")
+    expect(page.locator("#tunnel-import-replace")).to_contain_text("已經在 .cloudflared 資料夾裡，而且內容不同。要取代嗎？")
+    steps.shot_of(page.locator("#settings-tunnel"), "settings-tunnel-replace-zh-TW")
+    lang("en")
+    area("settings")
+    page.click("#tunnel-import-replace-yes")
+    expect(page.locator("#tunnel-import-replace")).to_have_count(0)
+    expect(page.locator("#tunnel-message")).to_have_text("Imported room7.example.site.yml.")
+    assert (cf / "room7.example.site.yml").read_text() == yml + "# changed\n"
+    DIALOG["zip"] = bad_zip
+    page.click("#tunnel-config-import")
+    expect(page.locator("#tunnel-message")).to_contain_text("This zip is not a tunnel file.")
+    DIALOG["zip"] = None  # Cancel keeps everything
+    page.click("#tunnel-config-import")
+    expect(page.locator("#tunnel-config-path")).to_have_text(str(cf / "room7.example.site.yml"))
+    steps.ok("settings: import a tunnel zip: good, changed (Cancel keeps, Replace writes), bad zip message, zh-TW question")
     page.check('input[data-tunnel="public_url"]')
     page.fill("#public-url", "https://ars.example.org")
     page.fill("#public-port", "80")
@@ -1003,6 +1056,9 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
 
 def main() -> int:
     scratch = Path(tempfile.mkdtemp(prefix="console-ui-check-"))
+    if sys.platform == "darwin":  # Playwright looks for its browsers under HOME
+        os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(Path.home() / "Library/Caches/ms-playwright"))
+    os.environ["HOME"] = os.environ["USERPROFILE"] = str(scratch / "home")  # the tunnel import writes ~/.cloudflared
     data = scratch / "data"
     data.mkdir()
     shots = scratch / "shots"

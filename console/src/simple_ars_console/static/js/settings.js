@@ -3,7 +3,7 @@
 import {S, t, el, clear, put, post, errorText, message, field, aiName} from "./core.js";
 
 const ENV_FIELDS = ["base_url", "model", "sort_model", "timeout", "reasoning_effort"];
-const G = {sig: "", aiSig: "", checkSig: "", tunnel: null, ai: null, logs: null, key: "", aiMsg: null, help: false};
+const G = {sig: "", aiSig: "", checkSig: "", tunnel: null, replace: null, ai: null, logs: null, key: "", aiMsg: null, help: false};
 
 export function build(main, st) {
   G.sig = G.aiSig = "";
@@ -69,13 +69,47 @@ function drawTunnel(box, st) {
     const now = document.getElementById("tunnel-config-choose");
     if (now) now.disabled = draft.tunnel !== "named";
   });
+  const doImport = async (token, replace) => {
+    const r = token === undefined
+      ? await post("/api/settings/tunnel-config/import", {})
+      : await post("/api/settings/tunnel-config/import/replace", {token, replace});
+    G.replace = null;
+    let message = null;
+    if (!r.ok) message = {text: errorText(r.data), kind: "error"};
+    else if (r.data.replace) G.replace = {names: r.data.replace, token: r.data.token};
+    else if (r.data.imported) {
+      G.tunnel = null;
+      message = {text: t("settings.tunnel_imported", {file: r.data.path.split(/[\\/]/).pop()}), kind: "ok"};
+    }
+    await S.refresh();
+    drawTunnel(document.getElementById("settings-tunnel"), S.state);
+    slotSay("tunnel-message", message ? message.text : "", message ? message.kind : "");
+  };
+  const importBtn = el("button", {type: "button", id: "tunnel-config-import", disabled: draft.tunnel !== "named"}, t("settings.tunnel_import"));
+  importBtn.addEventListener("click", async () => {
+    importBtn.disabled = choose.disabled = true;
+    G.tunnel = draft;
+    G.replace = null;
+    await doImport();
+  });
+  const question = !G.replace ? null : el("div", {class: "field", id: "tunnel-import-replace"},
+    el("p", {}, t("settings.tunnel_import_replace", {files: G.replace.names.join(t("settings.and"))})),
+    el("div", {class: "row"},
+      el("button", {type: "button", id: "tunnel-import-replace-yes", onclick: async (e) => {
+        e.target.disabled = true;
+        await doImport(G.replace.token, true);
+      }}, t("settings.tunnel_import_replace_yes")),
+      el("button", {type: "button", id: "tunnel-import-replace-no", onclick: async (e) => {
+        e.target.disabled = true;
+        await doImport(G.replace.token, false);
+      }}, t("settings.tunnel_import_replace_no"))));
   const radio = (value, label, hint) => {
     const input = el("input", {type: "radio", name: "tunnel", value, checked: draft.tunnel === value, "data-tunnel": value});
     input.addEventListener("change", () => {
       draft.tunnel = value;
       G.tunnel = draft;
       url.disabled = port.disabled = value !== "public_url";
-      choose.disabled = value !== "named";
+      choose.disabled = importBtn.disabled = value !== "named";
     });
     return el("label", {class: "radio"}, input, el("span", {}, el("strong", {}, label), el("span", {class: "hint"}, hint)));
   };
@@ -103,7 +137,9 @@ function drawTunnel(box, st) {
       el("div", {class: "field"},
         el("span", {class: "field-label"}, t("settings.tunnel_config")),
         el("div", {class: "row"},
-          el("span", {class: "mono", id: "tunnel-config-path"}, chosen || t("settings.tunnel_config_none")), choose),
+          el("span", {class: "mono", id: "tunnel-config-path"}, chosen || t("settings.tunnel_config_none")), choose, importBtn),
+        el("p", {class: "hint"}, t("settings.tunnel_import_hint")),
+        question,
         checkLine),
       radio("public_url", t("settings.tunnel_public"), t("settings.tunnel_public_hint")),
       field(t("settings.public_url"), url),

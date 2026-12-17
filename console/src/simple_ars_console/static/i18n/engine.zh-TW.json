@@ -100,12 +100,12 @@
   "正確答案必須是選項編號，或和某個選項的文字完全相同。"
  ],
  [
-  ": select is only for choice questions",
-  "複選只能用在選擇題。"
+  ": multiple is only for choice and text questions",
+  "複選只能用在選擇題和文字題。"
  ],
  [
-  ": select must be 'many'",
-  "複選的設定必須是 many。"
+  ": multiple must be true or false",
+  "multiple 只能設為 true 或 false。"
  ],
  [
   ": answer list must not be empty",
@@ -150,10 +150,6 @@
  [
   "Info-page pictures:",
   "資訊頁圖片只在簡報畫面顯示，不會縮小，也不會傳到手機。"
- ],
- [
-  "name_check only matters with `audience: named`",
-  "只有記名時才會檢查名字，這裡的設定不會用到。"
  ],
  [
   "has $; add `math: true`",
@@ -230,5 +226,9 @@
  [
   "after shrinking; phones will be slow to load it",
   "這張圖片縮小後還是很大，手機載入會比較慢。"
+ ],
+ [
+  "ai_moderation: must be true or false",
+  "ai_moderation 只能設為 true 或 false。"
  ]
 ]

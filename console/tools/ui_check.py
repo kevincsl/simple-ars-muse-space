@@ -337,7 +337,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     card = page.locator(".question").last
     card.locator('[data-key="option"]').nth(2).fill("5")
     expect(card.locator('[data-key="answer-tick"]')).to_have_count(0)
-    card.locator('input[data-key="select"]').check()
+    card.locator('input[data-key="multiple"]').check()
     card = page.locator(".question").last
     expect(card.locator('select[data-key="answer"]')).to_have_count(0)
     ticks = card.locator('[data-key="answer-tick"]')
@@ -347,11 +347,11 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.click("#editor-save")
     expect(page.locator("#editor-status")).to_have_text("All changes saved")
     q = store.get(stem)["questions"][-1]
-    assert q["select"] == "many" and q["answer"] == [1, 3] and q["options"] == ["2", "4", "5"], q
+    assert q["multiple"] is True and q["answer"] == [1, 3] and q["options"] == ["2", "4", "5"], q
     expect(page.locator("#editor-check .check-title.ok")).to_be_visible()
     assert store.check(stem).ok, store.check(stem).errors
     steps.shot_of(page.locator(".question").last, "editor-select-all-en")
-    steps.ok("select all that apply with two correct answers ticked: saved as select: many and answer: [1, 3]; check OK")
+    steps.ok("select all that apply with two correct answers ticked: saved as multiple: true and answer: [1, 3]; check OK")
 
     page.locator(".question").last.locator('[data-option="2"] [data-act="option-up"]').click()
     card = page.locator(".question").last
@@ -371,20 +371,20 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     assert store.get(stem)["questions"][-1]["answer"] == [1, 3]
     steps.ok("moving or removing an option keeps the ticked correct answers on their options")
 
-    page.locator(".question").last.locator('input[data-key="select"]').uncheck()
+    page.locator(".question").last.locator('input[data-key="multiple"]').uncheck()
     card = page.locator(".question").last
     expect(card.locator('[data-note="answers-dropped"]')).to_contain_text("only the first correct answer is kept")
     expect(card.locator('select[data-key="answer"]')).to_have_value("1")
     page.click("#editor-save")
     expect(page.locator("#editor-status")).to_have_text("All changes saved")
     q = store.get(stem)["questions"][-1]
-    assert "select" not in q and q["answer"] == 1, q
-    page.locator(".question").last.locator('input[data-key="select"]').check()
+    assert "multiple" not in q and q["answer"] == 1, q
+    page.locator(".question").last.locator('input[data-key="multiple"]').check()
     page.locator(".question").last.locator('[data-key="answer-tick"]').nth(2).check()
     page.click("#editor-save")
     expect(page.locator("#editor-status")).to_have_text("All changes saved")
     q = store.get(stem)["questions"][-1]
-    assert q["select"] == "many" and q["answer"] == [1, 3], q
+    assert q["multiple"] is True and q["answer"] == [1, 3], q
     steps.ok("select-all off keeps the first correct answer and says so; on again ticks two")
 
     # -- info pages: text and picture ------------------------------------------------------------------------
@@ -469,7 +469,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     hand["questions"] = [
         {"id": "q1", "type": "choice", "title": "Untick one", "options": ["A", "B", "C"], "answer": [1, 3]},
         {"id": "q2", "type": "choice", "title": "Remove one", "options": ["A", "B", "C"], "answer": [1, 3]},
-        {"id": "q3", "type": "choice", "title": "Becomes a page", "options": ["A", "B"], "select": "many",
+        {"id": "q3", "type": "choice", "title": "Becomes a page", "options": ["A", "B"], "multiple": True,
          "answer": [1, 2], "time_limit": 20},
         {"id": "q4", "type": "page", "title": "Becomes a question", "text": "Some text"},
         {"id": "q5", "type": "page", "title": "Picture page", "image": slide_rel},
@@ -481,22 +481,22 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     row.locator('[data-act="edit"]').click()
     expect(page.locator("#editor-save")).to_be_visible()
     cards = page.locator(".question")
-    expect(cards.nth(0).locator('input[data-key="select"]')).to_be_checked()
-    expect(cards.nth(1).locator('input[data-key="select"]')).to_be_checked()
+    expect(cards.nth(0).locator('input[data-key="multiple"]')).to_be_checked()
+    expect(cards.nth(1).locator('input[data-key="multiple"]')).to_be_checked()
     cards.nth(0).locator('[data-key="answer-tick"]').nth(2).uncheck()
     cards.nth(1).locator('[data-option="0"] [data-act="option-remove"]').click()
     page.click("#editor-save")
     expect(page.locator("#editor-status")).to_have_text("All changes saved")
     saved_qs = store.get(hand_stem)["questions"]
-    assert saved_qs[0]["select"] == "many" and saved_qs[0]["answer"] == 1, saved_qs[0]
-    assert saved_qs[1]["select"] == "many" and saved_qs[1]["answer"] == [2], saved_qs[1]
+    assert saved_qs[0]["multiple"] is True and saved_qs[0]["answer"] == 1, saved_qs[0]
+    assert saved_qs[1]["multiple"] is True and saved_qs[1]["answer"] == [2], saved_qs[1]
     assert saved_qs[1]["options"] == ["B", "C"], saved_qs[1]
-    expect(cards.nth(0).locator('input[data-key="select"]')).to_be_checked()
-    expect(cards.nth(1).locator('input[data-key="select"]')).to_be_checked()
+    expect(cards.nth(0).locator('input[data-key="multiple"]')).to_be_checked()
+    expect(cards.nth(1).locator('input[data-key="multiple"]')).to_be_checked()
     steps.ok("an answer list from a file stays select-all when a tick or an option is removed")
 
     cards.nth(1).locator('[data-key="answer-tick"]').nth(0).check()
-    cards.nth(1).locator('input[data-key="select"]').uncheck()
+    cards.nth(1).locator('input[data-key="multiple"]').uncheck()
     expect(cards.nth(1).locator('[data-note="answers-dropped"]')).to_be_visible()
     expect(cards.nth(1).locator('select[data-key="answer"]')).to_have_value("1")
     steps.ok("select-all off keeps the correct answer with the lowest option number")
@@ -511,6 +511,21 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     assert saved_qs[3]["type"] == "choice" and "text" not in saved_qs[3] and saved_qs[3]["options"] == ["", ""], saved_qs[3]
     assert saved_qs[4] == {"id": "q5", "type": "text", "title": "Picture page"}, saved_qs[4]
     steps.ok("changing the type to or from an info page drops the keys the new type does not have")
+
+    # the AI check box: an anonymous set shows it once it has a text question; off writes ai_moderation: false
+    box = page.locator('#set-fields input[data-key="ai_moderation"]')
+    expect(box).to_be_visible()
+    expect(box).to_be_checked()
+    box.uncheck()
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    saved = store.get(hand_stem)
+    assert saved["ai_moderation"] is False and "name_check" not in saved, saved
+    box.check()
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    assert "ai_moderation" not in store.get(hand_stem)
+    steps.ok("the AI check (names and answers) box shows for an anonymous set with a text question and saves ai_moderation")
 
     cards.nth(4).locator('select[data-key="type"]').select_option("page")
     card = page.locator(".question").nth(4)

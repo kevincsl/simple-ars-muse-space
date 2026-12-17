@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 from simple_ars_console.sets import SetLocked, SetStore, has_comments, slugify
 
@@ -209,7 +210,7 @@ def test_check_select_all_and_info_pages(store):
     data = store.get(stem)
     data["questions"] = [
         {"id": "q1", "type": "choice", "title": "Which are prime?", "options": ["2", "4", "5"], "answer": [1, 3]},
-        {"id": "q2", "type": "choice", "title": "Pick all you like", "options": ["A", "B"], "select": "many",
+        {"id": "q2", "type": "choice", "title": "Pick all you like", "options": ["A", "B"], "multiple": True,
          "answer": 1},
         {"id": "p1", "type": "page", "title": "Break", "text": "- coffee\n- tea"},
         {"id": "p2", "type": "page", "title": "Photo", "image": rel},
@@ -238,3 +239,19 @@ def test_check_reports_an_unreadable_page_picture(store):
     data["questions"].append({"id": "p1", "type": "page", "title": "Photo", "image": "figures/fake.png"})
     res = store.save(stem, data)
     assert not res.ok and res.errors, res
+
+
+def test_old_keys_saved_as_new(store):
+    stem = store.create("Old", "en")
+    path = store.yaml_path(stem)
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["name_check"] = False
+    data["audience"] = "named"
+    data["questions"] = [{"id": "q1", "type": "choice", "title": "Pick", "options": ["A", "B", "C"],
+                          "select": "many", "answer": [1, 2]}]
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    res = store.save(stem, store.get(stem))
+    assert res.ok, res.errors
+    saved = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert saved["ai_moderation"] is False and "name_check" not in saved
+    assert saved["questions"][0]["multiple"] is True and "select" not in saved["questions"][0]

@@ -132,6 +132,19 @@ def check_text(text: str, base_dir: Path) -> CheckResult:
                        pictures=lines or None)
 
 
+def _new_keys(data: dict) -> dict:
+    """Sets saved before the core renamed its keys still open: `select: many` is `multiple: true` and
+    `name_check` is `ai_moderation`. Saving then writes only the new keys."""
+    if "name_check" in data:
+        value = data.pop("name_check")
+        data.setdefault("ai_moderation", value)
+    for q in data.get("questions") or []:
+        if isinstance(q, dict) and "select" in q:
+            if q.pop("select") == "many":
+                q["multiple"] = True
+    return data
+
+
 def set_yaml(data: dict) -> str:
     """The YAML text the store writes for a set (the session code always stays a string)."""
     data = dict(data)
@@ -192,7 +205,7 @@ class SetStore:
 
     def get(self, stem: str) -> dict:
         data = yaml.safe_load(self.yaml_path(stem).read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
+        return _new_keys(data) if isinstance(data, dict) else {}
 
     def _write(self, stem: str, data: dict) -> None:
         text = set_yaml(data)

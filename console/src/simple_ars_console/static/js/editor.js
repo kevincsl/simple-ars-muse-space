@@ -5,10 +5,10 @@ import {S, t, el, clear, put, api, post, errorText, message, note, failed, fileT
 import {openChange} from "./sets.js";
 import {usable, correctIndexes, isSelectAll} from "./proposal.js";
 
-const TOP_KEYS = ["title", "subtitle", "code", "language", "audience", "name_check", "math", "theme", "questions"];
+const TOP_KEYS = ["title", "subtitle", "code", "language", "audience", "ai_moderation", "math", "theme", "questions"];
 const THEME_KEYS = ["accent", "background", "text", "font", "logo"];
 const QUESTION_KEYS = {
-  choice: ["id", "type", "title", "subtitle", "image", "options", "answer", "select", "hide_results", "time_limit"],
+  choice: ["id", "type", "title", "subtitle", "image", "options", "answer", "multiple", "hide_results", "time_limit"],
   text: ["id", "type", "title", "subtitle", "image", "sort_answers", "time_limit"],
   scoreboard: ["id", "type", "title", "subtitle"],
   page: ["id", "type", "title", "subtitle", "text", "image"],
@@ -267,6 +267,10 @@ function pictureField(obj, key, label, onset, compact) {
 
 // ---- the set's own fields ------------------------------------------------------------------------------------
 
+function hasTextQuestion(m) {
+  return Array.isArray(m.questions) && m.questions.some((q) => q && q.type === "text");
+}
+
 function setCard(m) {
   const language = typeof m.language === "string" ? m.language : "bilingual";
   const audience = m.audience === "named" ? "named" : "anonymous";
@@ -283,11 +287,11 @@ function setCard(m) {
                                       {"data-key": "language"}), t("set.language_hint")),
       field(t("set.audience"), select([["anonymous", t("audience.anonymous")], ["named", t("audience.named")]], audience,
         (v) => { m.audience = v; changed(true); }, {"data-key": "audience"}), t("set.audience_hint"))),
-    audience === "named" ? toggle(t("set.name_check"), m.name_check !== false, (on) => {
-      if (on) delete m.name_check;
-      else m.name_check = false;
+    audience === "named" || hasTextQuestion(m) ? toggle(t("set.ai_check"), m.ai_moderation !== false, (on) => {
+      if (on) delete m.ai_moderation;
+      else m.ai_moderation = false;
       changed(false);
-    }, "name_check", t("set.name_check_hint")) : null,
+    }, "ai_moderation", t("set.ai_check_hint")) : null,
     toggle(t("set.math"), m.math === true, (on) => {
       if (on) m.math = true;
       else delete m.math;
@@ -600,27 +604,27 @@ function moveAnswers(q, opts, map) {
     }
   }
   if (!out.length) delete q.answer;
-  else if (!Array.isArray(q.answer) || (out.length === 1 && q.select !== "many")) q.answer = out[0];
+  else if (!Array.isArray(q.answer) || (out.length === 1 && q.multiple !== true)) q.answer = out[0];
   else q.answer = out;
 }
 
-// A question shown as select-all only because its answer is a list (no `select` in the file) stays select-all
+// A question shown as select-all only because its answer is a list (no `multiple` in the file) stays select-all
 // when its answers are edited down to one.
 function keepSelectAll(q) {
-  if (isSelectAll(q)) q.select = "many";
+  if (isSelectAll(q)) q.multiple = true;
 }
 
-// Select all that apply: guests may tick several options (`select: many`). Turning it off keeps one correct
+// Select all that apply: guests may tick several options (`multiple: true`). Turning it off keeps one correct
 // answer, the first.
 function selectAllPart(q) {
   const on = isSelectAll(q);
   return el("div", {},
     toggle(t("q.select_all"), on, (yes) => {
       if (yes) {
-        q.select = "many";
+        q.multiple = true;
         answersDropped.delete(q);
       } else {
-        delete q.select;
+        delete q.multiple;
         if (Array.isArray(q.answer)) {
           // keep the correct answer with the lowest option number (an entry naming no option only if none does)
           const found = correctIndexes(q, Array.isArray(q.options) ? q.options : []);
@@ -631,7 +635,7 @@ function selectAllPart(q) {
         }
       }
       changed(true);
-    }, "select", t("q.select_all_hint")),
+    }, "multiple", t("q.select_all_hint")),
     !on && answersDropped.has(q) ? el("p", {class: "message info", "data-note": "answers-dropped"},
                                       t("q.answers_dropped")) : null);
 }

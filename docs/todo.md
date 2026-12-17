@@ -93,8 +93,12 @@ Muse; never edit those files here.
       `.cloudflared` folder was listed although Explorer hides hidden files here (`Hidden = 2`). No new
       console window appeared. The dialog is per-monitor DPI aware. Still for a person: text sharp at
       125 %/150 % (this screen is 100 %), and a look at the screen to confirm what the measurements say.
-- [ ] Console Results tab: **Delete** on a class moves its folder to the Recycle Bin (Restore puts it back in
+- [x] Console Results tab: **Delete** on a class moves its folder to the Recycle Bin (Restore puts it back in
       the results folder and the class shows again); Delete is refused while that class is running.
+      (2026-12-17, Windows 11, console at 2e69744, through the console's API with a test class started with
+      join option "none": while it ran, Delete gave 409 "This class is still running. Stop it first." and
+      left the folder; after Stop, Delete moved it to the Recycle Bin with its original location; the
+      Recycle Bin's Restore put it back and `/api/runs` listed it again with its title.)
 
 ### Windows: test of --ai codex
 

@@ -69,6 +69,18 @@ Muse; never edit those files here.
       the Replace question can outlive a change of join option; CHANGELOG "Fixed" line says "has" (should
       be "have").
 
+### Main builder (macOS): left from the Windows test on 2026-12-17
+
+- [ ] Run the console tests on macOS once after 1d7257a: it changed `tests/test_filedialog.py` (macOS and
+      Linux dialog tests now use `PurePosixPath`), `tests/test_release.py`, `tests/test_macapp.py`,
+      `tests/test_bundle.py`, `tests/test_sets.py`, and how `sets.py`/`bundle.py` write set files
+      (`newline=""`). It was only run on Windows.
+- [ ] Decide how to fix the slow Windows file dialog (about 25 s, see the first Windows item above):
+      a dialog without PowerShell, or an "Opening the file dialog…" note in the page. Can be written on
+      macOS; its speed must be checked on Windows.
+- [ ] Look into the 11 core test failures on Windows (see the Windows items above). Most of the fixing
+      can be done on macOS; confirm with one run on Windows.
+
 ### Next design: past runs and making the report again
 
 - [ ] Agreed scope (2026-12-17): a list of past runs in the console, open each one's results, and make its

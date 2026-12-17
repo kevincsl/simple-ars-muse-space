@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A new look. A sidebar on the left replaces the tabs, and the console opens on Class. Question sets has one row per set with Use in class and Edit, and the other actions in a ⋯ menu. In the editor, each question is one line until you open it. Settings shows only the chosen option's fields. Nothing was taken away: `docs/redesign/moved.md` lists where everything is now.
+
 ## 1.4.1 (2026-12-18)
 
 ### New

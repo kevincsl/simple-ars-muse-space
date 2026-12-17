@@ -34,20 +34,20 @@ A window with text opens. The first start installs uv, Python and the packages f
 
 When it is ready, the console page opens in your browser. If you close the browser tab, start the app (or the start file) again: it opens the page of the console that is already running.
 
-The first time, the console asks which language you want (**English** or **中文**), then offers to add the sample question sets in that language. Press **Add the samples** to get them. The offer is there whenever you have no question sets. The **Language** menu at the top right changes the language later.
+The first time, the console asks which language you want (**English** or **中文**), then offers to add the sample question sets in that language. Press **Add the samples** to get them. The offer is there whenever you have no question sets. The language menu (globe icon) at the bottom of the sidebar changes the language later.
 
 Keep the window open during class. Close the window to quit the console.
 
-To run the class from your phone, click **Run the class from my phone** in the **Class** tab, scan the QR code with your phone, and hold the phone sideways.
+To run the class from your phone, open **Class** in the sidebar, click **Run the class from my phone**, scan the QR code with your phone, and hold the phone sideways.
 
 ## 4. Joining over the internet
 
-The audience joins through Cloudflare's `cloudflared`. The console downloads it by itself at the first start (the window shows "Downloading cloudflared"). If that download fails, for example on a network that blocks GitHub, the **Class** tab shows a **Download cloudflared** button: click it to try again. You can also install it yourself:
+The audience joins through Cloudflare's `cloudflared`. The console downloads it by itself at the first start (the window shows "Downloading cloudflared"). If that download fails, for example on a network that blocks GitHub, the **Class** page shows a **Download cloudflared** button: click it to try again. You can also install it yourself:
 
 - Windows (PowerShell): `winget install --id Cloudflare.cloudflared -e`
 - macOS (Terminal, with [Homebrew](https://brew.sh/)): `brew install cloudflared`
 
-Under **Settings** → **How the audience joins** you can choose another way instead:
+Under **Settings** → **How the audience joins** you can choose another way instead (an option's own fields show once you choose it):
 
 - **My Cloudflare named tunnel**: a fixed address from your own Cloudflare tunnel. Press **Choose file…** and pick the tunnel's config file in the file dialog; the console shows the address it found, or says why the file can't be used. If you were given a tunnel zip, press **Import tunnel file (.zip)…** and choose it; the console puts its files in the `.cloudflared` folder (it makes the folder if needed) and chooses the config file. Importing again asks before replacing a different file. The console starts the tunnel when a class starts and stops it when the class ends. To set one up, see the [tunnel guide](https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md). On a Mac, press ⌘⇧. in the file dialog to show hidden folders such as `.cloudflared`.
 - **My own address**: a fixed address from a tunnel you run yourself. Enter the address and the **Port on this computer** (default 8000). Keep your tunnel running during class and point it at `http://127.0.0.1` and that port.
@@ -113,9 +113,9 @@ Your sets, results and settings are kept in your user folder, not in the console
 
 Each question set is a `.yaml` file in the question sets folder, at first the `sets` folder in the data folder. To keep your sets in Dropbox, Google Drive or iCloud, open **Settings** → **Question sets folder**, press **Choose folder…**, pick a folder, then press **Move my sets there** or **Use this folder as it is**. **Open folder** shows the folder on your computer; **Use the default folder** goes back to the console's own folder.
 
-**Folders.** The line at the top of **Question sets** shows the open folder (**All sets** is the top). Click a folder to open it, and a part of that line to go back up. **New folder** makes a folder in the open folder, and **New set**, **Import a set** and **Write with AI** put new sets there. Folder rows have **Rename** and **Delete**, set rows have **Rename file**. Tick sets and folders, then press **Move to…** or **Delete**; deleted items go to the Trash (the Recycle Bin on Windows). A deleted set's pictures go there too, as separate files: put them back with the set. A set moves with its pictures. The folders are real folders in the question sets folder: a `.yaml` question file you put there yourself shows up in the list.
+**Folders.** Inside a folder, a line above the list shows the open folder (**All sets** is the top). Click a folder to open it, and a part of that line to go back up. **New folder**, **Import a set** and **New set** are at the top right of the page. **New folder** makes a folder in the open folder, and **New set**, **Import a set** and **Write with AI** put new sets there. Each set row has **Use in class** and **Edit**, and a **⋯** menu with **Change with AI**, **Export**, **Duplicate**, **Rename file** and **Delete**. Folder rows have a **⋯** menu with **Rename** and **Delete**. Tick sets and folders, then press **Move to…** or **Delete**; deleted items go to the Trash (the Recycle Bin on Windows). A deleted set's pictures go there too, as separate files: put them back with the set. A set moves with its pictures. The folders are real folders in the question sets folder: a `.yaml` question file you put there yourself shows up in the list.
 
-Past classes are listed in the **Results** tab, newest first. Each row has **Open report**, **Open folder** and **Make report** (**Make report again** when a report exists). If a class shows **Did not stop**, for example because the computer shut down during class, press **Make report**: the console finishes the class and makes its report. **Delete** moves a class to the Trash (the Recycle Bin on Windows); to get it back, put it back from there.
+Past classes are listed in **Results**, newest first. Each row has **Open folder** and a main button, **Open report** (or **Make report** when there is no report yet); the **⋯** menu has **Make report again** and **Delete**. If a class shows **Did not stop**, for example because the computer shut down during class, press **Make report**: the console finishes the class and makes its report. **Delete** (in the **⋯** menu) moves a class to the Trash (the Recycle Bin on Windows); to get it back, put it back from there.
 
 ## 7. Updating
 

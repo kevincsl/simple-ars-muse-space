@@ -315,3 +315,88 @@ def test_is_running_false_when_the_lock_cannot_be_opened(tmp_path, monkeypatch):
 
     monkeypatch.setattr("simple_ars.storage.RunLock.acquire", no_lock)
     assert not is_running(tmp_path)
+
+
+def test_finish_keeps_votes_when_the_question_was_renamed_since(tmp_path, monkeypatch, capsys):
+    """A run from before run copies: the original was edited after the talk (q1 renamed). Nothing is lost."""
+    e, storage, d, qpath = make_run(tmp_path)
+    e.action("next", None)
+    sid = e.session.id
+    e.action("start", sid)
+    e.vote(e.current, device_id="d1", session_id=sid, option=1)
+    e.vote(e.current, device_id="d2", session_id=sid, option=2)
+    crash(storage)
+    state_before = (d / "state.json").read_bytes()
+    qpath.write_text(SAMPLE.replace("id: q1", "id: first"), encoding="utf-8")
+    lines = []
+
+    assert finish_run(d, log=lines.append) == 1
+    assert (d / "state.json").read_bytes() == state_before
+    assert lines[0] == f"This run has no copy of its question file; used {qpath} as it is now."
+    assert "'q1'" in lines[1] and "written as recorded" in lines[1]
+    session = rows(d, "sessions.csv")[1]
+    assert session[:4] == [str(sid), "q1", "", ""] and session[7] == "2"
+    answers = rows(d, "answers.csv")
+    assert [(r[1], r[3], r[11]) for r in answers[1:]] == [("q1", "d1", "2"), ("q1", "d2", "3")]
+
+    monkeypatch.setenv("SIMPLE_ARS_BROWSER", str(tmp_path / "no-such-browser"))
+    report.main([str(d), "--no-ai"])
+    out = capsys.readouterr().out
+    assert "Report:" in out and f"used {qpath} as it is now" in out
+
+
+def test_finish_keeps_votes_when_an_option_was_removed_since(tmp_path):
+    e, storage, d, qpath = make_run(tmp_path)
+    e.action("next", None)
+    sid = e.session.id
+    e.action("start", sid)
+    e.vote(e.current, device_id="d1", session_id=sid, option=2)  # "C"
+    crash(storage)
+    state_before = (d / "state.json").read_bytes()
+    qpath.write_text(SAMPLE.replace("options: [A, B, C]", "options: [A, B]"), encoding="utf-8")
+
+    assert finish_run(d, log=lambda line: None) == 1
+    assert (d / "state.json").read_bytes() == state_before
+    session = rows(d, "sessions.csv")[1]
+    assert session[:4] == [str(sid), "q1", "choice", "First?"]  # the question is still there by id
+    assert [(r[3], r[11]) for r in rows(d, "answers.csv")[1:]] == [("d1", "3")]
+
+
+def test_finish_never_rewrites_state_json_even_when_kept_rounds_no_longer_fit(tmp_path):
+    e, storage, d, qpath = make_run(tmp_path)
+    two_rounds(e)  # q1 kept with 2 votes (rows written when left), q2 live
+    crash(storage)
+    state_before = (d / "state.json").read_bytes()
+    qpath.write_text(SAMPLE.replace("id: q1", "id: first"), encoding="utf-8")
+    assert finish_run(d, log=lambda line: None) == 2
+    assert (d / "state.json").read_bytes() == state_before
+    assert [r[0] for r in rows(d, "sessions.csv")[1:]] == ["1", "2"]
+    assert len(rows(d, "answers.csv")) == 1 + 5
+
+
+def test_cannot_read_names_the_parse_error(tmp_path):
+    e, storage, d, qpath = make_run(tmp_path)
+    crash(storage)
+    qpath.write_text("questions: [unclosed\n", encoding="utf-8")
+    with pytest.raises(FinishError) as err:
+        finish_run(d, log=lambda line: None)
+    assert "YAML syntax error" in str(err.value)
+
+
+def test_a_copy_that_does_not_load_falls_back_to_the_original(tmp_path):
+    from simple_ars.finish import load_run_questions
+
+    e, storage, d, qpath = make_run(tmp_path, copy=True)
+    crash(storage)
+    (d / QUESTION_COPY).write_text("questions: [unclosed\n", encoding="utf-8")
+    qfile, why = load_run_questions(d, read_state(d))
+    assert why is None and qfile.title == "Test talk"
+
+
+def test_report_on_a_stopped_run_without_copy_says_which_file_it_used(tmp_path, monkeypatch, capsys):
+    e, storage, d, qpath = make_run(tmp_path)
+    two_rounds(e)
+    stop(e, storage)
+    monkeypatch.setenv("SIMPLE_ARS_BROWSER", str(tmp_path / "no-such-browser"))
+    report.main([str(d), "--no-ai"])
+    assert f"This run has no copy of its question file; used {qpath} as it is now." in capsys.readouterr().out

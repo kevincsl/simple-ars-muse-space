@@ -28,13 +28,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
-from .finish import FinishError, _events, did_not_stop, finish_run
+from .finish import FinishError, did_not_stop, finish_run, load_run_questions, no_copy_note
 from .grouping import GroupingError, clean_label, parse_output
 from .mathtext import MathError, _split, formula, to_mathml
-from .storage import QUESTION_COPY, RunLocked, is_running
+from .storage import QUESTION_COPY, RunLocked, is_running, now_iso, read_events
 from .pictures import data_url, letter
-from .questions import QuestionFileError, load_questions, parse_questions
-from .storage import now_iso
 
 SUMMARY_TIMEOUT = 240.0  # one call over every answer of the talk, with a better model than grouping's
 OVERALL_MAX = 1200
@@ -269,27 +267,10 @@ def _by_name(rows: list[dict]) -> list[dict]:
     return out
 
 
-def question_file_of(run_dir: Path, state: dict) -> Path:
-    """The run's own copy of the question file if it has one, else the file it was started from."""
-    copy = Path(run_dir) / QUESTION_COPY
-    return copy if copy.is_file() else Path(state.get("question_file") or "")
-
-
 def load_run(run_dir: str | Path) -> Run:
     d = Path(run_dir)
     state = json.loads((d / "state.json").read_text(encoding="utf-8"))
-    qfile = None
-    qpath = question_file_of(d, state)
-    try:
-        qfile, _ = load_questions(qpath)
-    except QuestionFileError:
-        # e.g. a picture file was moved away: still read the text, without checking the pictures
-        try:
-            qfile, _ = parse_questions(qpath.read_text(encoding="utf-8"))
-        except (QuestionFileError, OSError):
-            pass
-    except OSError:
-        pass
+    qfile, _ = load_run_questions(d, state)
     qs = {q.id: (i, q) for i, q in enumerate(qfile.questions)} if qfile else {}
 
     events = _read_jsonl(d / "events.jsonl")
@@ -848,7 +829,7 @@ def run_summary(run_dir: str | Path) -> dict:
         raise ValueError(f"{d} is not a simple-ars run folder (no readable state.json)") from e
     if not isinstance(state, dict):
         raise ValueError(f"{d} is not a simple-ars run folder (no readable state.json)")
-    started = next((e.get("at") for e in _events(d) if e.get("type") == "run_started"), None)
+    started = next((e.get("at") for e in read_events(d) if e.get("type") == "run_started"), None)
     stopped = not did_not_stop(d)
     if stopped:
         answered = {r["question_id"] for r in _read_csv(d / "sessions.csv")
@@ -858,14 +839,8 @@ def run_summary(run_dir: str | Path) -> dict:
         if state.get("session"):
             rounds.append(state["session"])
         answered = {r.get("question_id") for r in rounds if r.get("votes")}
-    title = ""
-    try:
-        title = load_questions(question_file_of(d, state))[0].title
-    except (QuestionFileError, OSError, UnicodeDecodeError):
-        try:
-            title = parse_questions(question_file_of(d, state).read_text(encoding="utf-8"))[0].title
-        except (QuestionFileError, OSError, UnicodeDecodeError):
-            title = ""
+    qfile, _ = load_run_questions(d, state)
+    title = qfile.title if qfile else ""
     found = None
     for pattern in ("ars_report_*.pdf", "ars_report_*.html"):
         files = sorted(d.glob(pattern), key=lambda f: f.stat().st_mtime, reverse=True)
@@ -1028,6 +1003,13 @@ def main(argv: list[str] | None = None) -> None:
             sys.exit(2)
         print(f"This run did not stop (the computer may have shut down). Finished it from state.json: "
               f"{n} questions with answers.", flush=True)
+    else:
+        try:
+            note = no_copy_note(run_dir, json.loads((run_dir / "state.json").read_text(encoding="utf-8")))
+        except (OSError, ValueError, AttributeError):
+            note = None
+        if note:
+            print(note, flush=True)
     if not has_results(run_dir):
         print(f"{run_dir} has no finished questions yet (sessions.csv is written when simple-ars stops).",
               file=sys.stderr)

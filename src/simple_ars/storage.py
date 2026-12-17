@@ -102,6 +102,7 @@ class RunLock:
 def _lock_file(fh) -> None:
     if os.name == "nt":
         import msvcrt
+        fh.seek(0)  # msvcrt locks bytes from the current position: always the first byte
         msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
     else:
         import fcntl
@@ -111,6 +112,7 @@ def _lock_file(fh) -> None:
 def _unlock_file(fh) -> None:
     if os.name == "nt":
         import msvcrt
+        fh.seek(0)
         msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
     else:
         import fcntl
@@ -214,6 +216,23 @@ def latest_run(runs_dir: str | Path, question_file: str) -> Path | None:
         if snap.get("question_file") == question_file:
             return d
     return None
+
+
+def read_events(run_dir: str | Path) -> list[dict]:
+    """The run's events.jsonl as records; a torn last line (power cut) is skipped, a missing file is empty."""
+    out = []
+    try:
+        lines = (Path(run_dir) / "events.jsonl").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(rec, dict):
+            out.append(rec)
+    return out
 
 
 def read_state(run_dir: str | Path) -> dict:

@@ -1,6 +1,7 @@
 import asyncio
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -778,3 +779,18 @@ def test_run_summary_title_only_and_old_run(tmp_path):
 def test_run_summary_not_a_run(tmp_path):
     with pytest.raises(ValueError):
         report.run_summary(tmp_path)
+
+
+def test_print_pdf_never_uses_the_system_keychain(monkeypatch, tmp_path):
+    seen = {}
+
+    def fake_run(args, **kw):
+        seen["args"] = args
+        Path(args[-2].split("=", 1)[1]).write_bytes(b"%PDF")
+        return subprocess.CompletedProcess(args, 0, b"", b"")
+
+    monkeypatch.setattr(report.subprocess, "run", fake_run)
+    html = tmp_path / "r.html"
+    html.write_text("x", encoding="utf-8")
+    report.print_pdf("chrome", html, tmp_path / "r.pdf")
+    assert "--use-mock-keychain" in seen["args"] and "--password-store=basic" in seen["args"]

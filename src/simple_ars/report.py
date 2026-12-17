@@ -805,10 +805,12 @@ def find_browser(platform: str = sys.platform) -> str | None:
 
 
 def print_pdf(browser: str, html_path: Path, pdf_path: Path, timeout: float = 120) -> None:
-    """Print an HTML file to PDF with a headless Chromium-family browser (its own throwaway profile)."""
+    """Print an HTML file to PDF with a headless Chromium-family browser (its own throwaway profile). The profile
+    keeps no passwords, so the browser is told not to use the system keychain: run where the keychain can't be
+    reached (an AI agent's sandbox, a remote login), macOS would otherwise ask about a missing keychain."""
     with tempfile.TemporaryDirectory(prefix="simple-ars-pdf-", ignore_cleanup_errors=True) as profile:
         args = [browser, "--headless", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
-                f"--user-data-dir={profile}", "--no-pdf-header-footer", "--print-to-pdf-no-header",
+                "--use-mock-keychain", "--password-store=basic", f"--user-data-dir={profile}", "--no-pdf-header-footer", "--print-to-pdf-no-header",
                 f"--print-to-pdf={pdf_path}", html_path.resolve().as_uri()]
         if pdf_path.exists():
             pdf_path.unlink()

@@ -95,7 +95,10 @@ function drawRecovery(box, st) {
     put(box, el("p", {class: "message error", id: "class-lost"}, t("class.recover_lost", {folder: rec.run_dir})),
       el("div", {class: "row"},
         el("button", {id: "class-lost-open", onclick: () => openPath("results", rec.run_dir)}, t("class.open_folder")),
-        el("button", {id: "class-lost-ok", onclick: () => act("/api/report/discard")}, t("class.lost_ok"))));
+        el("button", {class: "primary", id: "class-lost-results", onclick: async () => {
+          await act("/api/report/discard");  // the message shows only once
+          S.show("results");
+        }}, t("class.lost_results"))));
   } else if (report.state === "done") {
     box.hidden = true;
   }

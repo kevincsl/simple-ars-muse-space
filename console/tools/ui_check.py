@@ -1079,10 +1079,77 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     # -- every area in both languages ----------------------------------------------------------------------
     for code in ("en", "zh-TW"):
         lang(code)
-        for name in ("sets", "ai", "class", "settings", "about"):
+        for name in ("sets", "ai", "class", "results", "settings", "about"):
             area(name)
             steps.shot(page, f"area-{name}-{code}")
     steps.ok("screenshots of every area in English and Traditional Chinese")
+
+    # -- Results: past classes, Make report, the message about a lost class -----------------------------------
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tests"))
+    from test_runs import make_run
+    from simple_ars_console import app as app_module
+    rdata = scratch / "data-results"
+    (rdata / "runs").mkdir(parents=True)
+    (rdata / "settings.json").write_text(json.dumps({"ui_language": "en", "ask_samples": False, "ai": "none"}),
+                                         encoding="utf-8")
+    make_run(rdata / "runs", "20261217-140500", report=True)             # stopped, with a report
+    lost_run = make_run(rdata / "runs", "20261217-101200", stop=False)  # the computer shut down in class
+    make_run(rdata / "runs", "20261216-093000", votes=False)            # opened, nobody answered
+    (rdata / "class.json").write_text(json.dumps({
+        "pid": None, "port": 1, "set": "week-1", "run_dir": str(lost_run), "presenter_url": None,
+        "started_at": "x", "report_pending": False}), encoding="utf-8")
+    opened: list[Path] = []
+    real_open = app_module.open_path
+    app_module.open_path = lambda p: opened.append(Path(p))
+    base4, stop4 = start_console(rdata)
+    try:
+        page.goto(base4 + "/")
+        lang("en")
+        area("class")
+        expect(page.locator("#class-lost")).to_contain_text("Results")
+        steps.shot(page, "class-lost-en")
+        page.click("#class-lost-results")
+        expect(page.locator("#area")).to_have_attribute("data-area", "results")
+        rows = page.locator(".run-row")
+        expect(rows).to_have_count(3)
+        statuses = [rows.nth(i).locator(".status-line").inner_text() for i in range(3)]
+        assert statuses == ["Report ready", "Did not stop", "No answers"], statuses
+        expect(page.locator("#results .hint").first).to_contain_text("Your classes, newest first.")
+        expect(rows.nth(0)).to_contain_text("1 question answered")
+        expect(rows.nth(1)).to_contain_text("The computer may have shut down during class.")
+        expect(rows.nth(0).locator("button")).to_have_text(["Open report", "Open folder", "Make report again"])
+        expect(rows.nth(1).locator("button")).to_have_text(["Open folder", "Make report"])
+        expect(rows.nth(2).locator("button")).to_have_text(["Open folder"])
+        steps.shot(page, "results-en")
+        lang("zh-TW")
+        expect(page.locator("nav.tabs button[data-area=results]")).to_have_text("結果")
+        statuses = [rows.nth(i).locator(".status-line").inner_text() for i in range(3)]
+        assert statuses == ["報告已完成", "沒有正常結束", "沒有作答"], statuses
+        steps.shot(page, "results-zh-TW")
+        lang("en")
+        steps.ok("lost class message: Go to Results opens the tab; three rows with their statuses and buttons")
+        page.goto(base4 + "/")
+        expect(page.locator("#class-lost")).to_have_count(0)
+        area("class")
+        expect(page.locator("#class-lost")).to_have_count(0)
+        steps.ok("the lost class message shows only once")
+        area("results")
+        rows = page.locator(".run-row")
+        rows.nth(0).get_by_role("button", name="Open folder").click()
+        rows.nth(0).get_by_role("button", name="Open report").click()
+        page.wait_for_timeout(300)
+        assert [p.name for p in opened] == ["20261217-140500", "ars_report_20261217-140500.pdf"], opened
+        steps.ok("Open folder and Open report open the class's folder and its report")
+        rows.nth(1).get_by_role("button", name="Make report").click()
+        expect(rows.nth(1).locator(".status-line")).to_have_text("Report ready", timeout=90000)
+        expect(rows.nth(1).locator("button")).to_have_text(["Open report", "Open folder", "Make report again"])
+        assert list(lost_run.glob("ars_report_*")), list(lost_run.iterdir())
+        assert (lost_run / "sessions.csv").is_file()
+        steps.shot(page, "results-made-en")
+        steps.ok("Make report on the class that did not stop finishes it: Report ready, Open report")
+    finally:
+        app_module.open_path = real_open
+        stop4()
 
     # -- the samples: Add the samples, and Don't ask again (each on a new data folder) ------------------------
     from simple_ars_console import samples as samples_mod

@@ -1,15 +1,16 @@
-// The console page: header (language menu, notices), the five areas, and polling GET /api/state.
+// The console page: header (language menu, notices), the six areas, and polling GET /api/state.
 // Every setting, the page language included, is saved through POST /api/settings; the page keeps nothing in
 // the browser.
 import {S, t, el, clear, put, api, post, errorText, select} from "./js/core.js";
 import * as sets from "./js/sets.js";
 import * as ai from "./js/ai.js";
 import * as classArea from "./js/classarea.js";
+import * as results from "./js/results.js";
 import * as settings from "./js/settings.js";
 import * as about from "./js/about.js";
 import * as welcome from "./js/welcome.js";
 
-const AREAS = {sets, ai, class: classArea, settings, about};
+const AREAS = {sets, ai, class: classArea, results, settings, about};
 const BUSY_CLASS = ["starting", "checking", "running", "stopping"];
 const FAST_MS = 1000;
 const SLOW_MS = 5000;

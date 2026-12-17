@@ -21,6 +21,8 @@ Muse; never edit those files here.
       once, no time limit; `[R, 0]` reads first), `word_cloud: false` (an answer list instead of a word cloud),
       `multiple: true` on text questions (several answers per person; the projector shows "12 answers ·
       8 people"). See `docs/decisions.md` Q57–Q62 and the question-file pages on the website.
+- [ ] Check whether the Muse build reads run folders or makes reports; run folders now have `questions/` and
+      `run.lock`, and the report tool finishes runs that did not stop.
 - [ ] `build-procedure.md` (around line 309) says the question creator has "four settings"; the
       `/make-ars-questions` skill now asks five (timing was added, and the AI check is also asked for
       anonymous files that have a text question).
@@ -58,6 +60,10 @@ Muse; never edit those files here.
       cloudflared cannot start: `WinError 193`, and timeouts), 2 in `tests/test_pictures.py`, 1 in
       `tests/test_theme.py::test_logo_checks`. Not looked into yet; probably test-only (shell scripts and
       POSIX paths), but check.
+- [ ] Core: two simple-ars on the same run folder (`--resume` the same run twice): the second says the run is
+      already open; and `simple-ars-report` on a running run says it is still going.
+- [ ] Console Results tab: **Delete** on a class moves its folder to the Recycle Bin (Restore puts it back in
+      the results folder and the class shows again); Delete is refused while that class is running.
 
 ### Windows: test of --ai codex
 
@@ -74,14 +80,18 @@ Muse; never edit those files here.
 
 ### Console follow-up (needs a core release first)
 
-- [ ] The console's question editor still writes `select` and `name_check`; switch to `multiple` and
-      `ai_moderation`, show the new keys (`word_cloud`, `multiple` on text, `[R, 0]`), fix its two failing
-      tests (engine message table, select-all set check) and its browser check's select-all step, and raise
-      the lowest core version it needs after the core release.
-- [ ] Retake the console screenshots (tools/site_screens.py in the console project) once its demo sets no longer write the retired `select` key: Settings now has the "ChatGPT (Codex, experimental)" choice; then put it in the Settings screenshot's alt text on the console quick-start pages (en, zh-tw).
+- [ ] After the core release, raise the console's lowest core version to it.
+- [ ] Release the console only after the core release that has the copy/finishing/renamed keys, together with
+      raising `MIN_CORE_VERSION`: the console writes `multiple`/`ai_moderation`, which core 1.8.x rejects,
+      and its Results tab needs the core's `run_summary`.
+- [x] The console's question editor switched to `multiple` and `ai_moderation`, shows the new keys
+      (`word_cloud`, `multiple` on text, `[R, 0]`), and its two failing tests and the browser check's
+      select-all step are fixed (2026-12-17, branch results-tab). Still open: raise the lowest core
+      version it needs after the core release (first item above).
+- [x] Retake the console screenshots (tools/site_screens.py in the console project) once its demo sets no longer write the retired `select` key: Settings now has the "ChatGPT (Codex, experimental)" choice; then put it in the Settings screenshot's alt text on the console quick-start pages (en, zh-tw). (2026-12-17, branch results-tab.)
 - [ ] Small polish left from the tunnel import review: the reason a zip is rejected is English only;
       the Replace question can outlive a change of join option; CHANGELOG "Fixed" line says "has" (should
-      be "have").
+      be "have"). (The CHANGELOG "have" slip is fixed, 2026-12-17.)
 
 ### Main builder (macOS): left from the Windows test on 2026-12-17
 
@@ -97,7 +107,7 @@ Muse; never edit those files here.
 
 ### Next design: past runs and making the report again
 
-- [ ] Agreed scope (2026-12-17): a list of past runs in the console, open each one's results, and make its
+- [x] Built on branch results-tab (2026-12-17). Agreed scope (2026-12-17): a list of past runs in the console, open each one's results, and make its
       report again, also for a run that ended without Stop (laptop shut down). No continuing an interrupted
       class. First a core change that any launcher can use: finish an unfinished run from `state.json`
       (write the missing `sessions.csv`/`answers.csv` rows), then the console screens.

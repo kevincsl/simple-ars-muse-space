@@ -59,6 +59,16 @@ votes, or can't be made.
   extra event `run_finished_later` before `run_stopped`. No server, tunnel, AI call or terminal prompt.
 - The rows written are exactly those Ctrl-C would have written: the live round as `shutdown`; kept rounds
   already have their rows. Named runs also get `names.csv` and `scores.csv`.
+- Finishing never rewrites `state.json` and never loses a vote. If the question file changed since the talk
+  (a run from before the copy existed, original edited) so that the live round no longer fits it (its
+  question renamed or removed, or an option a vote used is gone), that round's rows are written as recorded:
+  question id, the votes' option numbers or text, and type and title only if the question still exists by
+  id. The terminal says so in one line (`The answers to question 'q1' were written as recorded, because the
+  question changed since the talk.`).
+- When the run has no copy of its question file, finishing and the report say once which file they used:
+  `This run has no copy of its question file; used <path> as it is now.`
+- Questions are loaded from the copy, then the original; each in full first, then as text alone (a moved
+  logo). The "can't be read" message names the real error (for example the YAML syntax error).
 - If the questions can't be loaded (no copy, original gone or broken), finishing stops with a plain message
   ("This run did not stop, and its question file can't be read: …") and no report; nothing is written.
 - Terminal line when it finished a run: `This run did not stop (the computer may have shut down). Finished

@@ -28,11 +28,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
+from .finish import FinishError, did_not_stop, finish_run, load_run_questions, no_copy_note
 from .grouping import GroupingError, clean_label, parse_output
 from .mathtext import MathError, _split, formula, to_mathml
+from .storage import QUESTION_COPY, RunLocked, is_running, now_iso, read_events
 from .pictures import data_url, letter
-from .questions import QuestionFileError, load_questions, parse_questions
-from .storage import now_iso
 
 SUMMARY_TIMEOUT = 240.0  # one call over every answer of the talk, with a better model than grouping's
 OVERALL_MAX = 1200
@@ -270,17 +270,7 @@ def _by_name(rows: list[dict]) -> list[dict]:
 def load_run(run_dir: str | Path) -> Run:
     d = Path(run_dir)
     state = json.loads((d / "state.json").read_text(encoding="utf-8"))
-    qfile = None
-    try:
-        qfile, _ = load_questions(state.get("question_file") or "")
-    except QuestionFileError:
-        # e.g. a picture file was moved away: still read the text, without checking the pictures
-        try:
-            qfile, _ = parse_questions(Path(state.get("question_file") or "").read_text(encoding="utf-8"))
-        except (QuestionFileError, OSError):
-            pass
-    except OSError:
-        pass
+    qfile, _ = load_run_questions(d, state)
     qs = {q.id: (i, q) for i, q in enumerate(qfile.questions)} if qfile else {}
 
     events = _read_jsonl(d / "events.jsonl")
@@ -815,10 +805,12 @@ def find_browser(platform: str = sys.platform) -> str | None:
 
 
 def print_pdf(browser: str, html_path: Path, pdf_path: Path, timeout: float = 120) -> None:
-    """Print an HTML file to PDF with a headless Chromium-family browser (its own throwaway profile)."""
+    """Print an HTML file to PDF with a headless Chromium-family browser (its own throwaway profile). The profile
+    keeps no passwords, so the browser is told not to use the system keychain: run where the keychain can't be
+    reached (an AI agent's sandbox, a remote login), macOS would otherwise ask about a missing keychain."""
     with tempfile.TemporaryDirectory(prefix="simple-ars-pdf-", ignore_cleanup_errors=True) as profile:
         args = [browser, "--headless", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
-                f"--user-data-dir={profile}", "--no-pdf-header-footer", "--print-to-pdf-no-header",
+                "--use-mock-keychain", "--password-store=basic", f"--user-data-dir={profile}", "--no-pdf-header-footer", "--print-to-pdf-no-header",
                 f"--print-to-pdf={pdf_path}", html_path.resolve().as_uri()]
         if pdf_path.exists():
             pdf_path.unlink()
@@ -828,6 +820,41 @@ def print_pdf(browser: str, html_path: Path, pdf_path: Path, timeout: float = 12
             msg = proc.stderr.decode(errors="replace").strip().splitlines()
             raise RuntimeError(f"{Path(browser).name} did not write the PDF (exit {proc.returncode})"
                                + (f": {msg[-1]}" if msg else ""))
+
+
+def run_summary(run_dir: str | Path) -> dict:
+    """What a launcher shows about one run folder: cheap, no AI, no PDF. ValueError when it is not a run folder."""
+    d = Path(run_dir)
+    try:
+        state = json.loads((d / "state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise ValueError(f"{d} is not a simple-ars run folder (no readable state.json)") from e
+    if not isinstance(state, dict):
+        raise ValueError(f"{d} is not a simple-ars run folder (no readable state.json)")
+    started = next((e.get("at") for e in read_events(d) if e.get("type") == "run_started"), None)
+    stopped = not did_not_stop(d)
+    if stopped:
+        answered = {r["question_id"] for r in _read_csv(d / "sessions.csv")
+                    if (r.get("total") or "0").isdigit() and int(r["total"]) > 0}
+    else:
+        rounds = list(state.get("kept") or [])
+        if state.get("session"):
+            rounds.append(state["session"])
+        answered = {r.get("question_id") for r in rounds if r.get("votes")}
+    qfile, _ = load_run_questions(d, state)
+    title = qfile.title if qfile else ""
+    found = None
+    for pattern in ("ars_report_*.pdf", "ars_report_*.html"):
+        files = sorted(d.glob(pattern), key=lambda f: f.stat().st_mtime, reverse=True)
+        if files:
+            found = str(files[0])
+            break
+    return {
+        "run_dir": str(d), "started_at": started, "title": title or "",
+        "question_file": str(state.get("question_file") or ""),
+        "answered": len(answered), "stopped": stopped, "running": is_running(d),
+        "report": found, "has_copy": (d / QUESTION_COPY).is_file(),
+    }
 
 
 def report_name(run_dir: Path) -> str:
@@ -965,9 +992,30 @@ def main(argv: list[str] | None = None) -> None:
     if run_dir is None:
         print(f"No run folder found under {args.runs_dir}/; give one, e.g. runs/20261204-140544", file=sys.stderr)
         sys.exit(2)
+    if is_running(run_dir):
+        print("This run is still going. Stop simple-ars first, then make the report.", file=sys.stderr)
+        sys.exit(3)
     if not (run_dir / "state.json").exists():
         print(f"{run_dir} is not a simple-ars run folder (no state.json)", file=sys.stderr)
         sys.exit(2)
+    if did_not_stop(run_dir):
+        try:
+            n = finish_run(run_dir)
+        except RunLocked:  # it started in the meantime
+            print("This run is still going. Stop simple-ars first, then make the report.", file=sys.stderr)
+            sys.exit(3)
+        except FinishError as e:
+            print(str(e), file=sys.stderr)
+            sys.exit(2)
+        print(f"This run did not stop (the computer may have shut down). Finished it from state.json: "
+              f"{n} questions with answers.", flush=True)
+    else:
+        try:
+            note = no_copy_note(run_dir, json.loads((run_dir / "state.json").read_text(encoding="utf-8")))
+        except (OSError, ValueError, AttributeError):
+            note = None
+        if note:
+            print(note, flush=True)
     if not has_results(run_dir):
         print(f"{run_dir} has no finished questions yet (sessions.csv is written when simple-ars stops).",
               file=sys.stderr)

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import socket
 import sys
 import tempfile
@@ -337,7 +338,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     card = page.locator(".question").last
     card.locator('[data-key="option"]').nth(2).fill("5")
     expect(card.locator('[data-key="answer-tick"]')).to_have_count(0)
-    card.locator('input[data-key="select"]').check()
+    card.locator('input[data-key="multiple"]').check()
     card = page.locator(".question").last
     expect(card.locator('select[data-key="answer"]')).to_have_count(0)
     ticks = card.locator('[data-key="answer-tick"]')
@@ -347,11 +348,11 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.click("#editor-save")
     expect(page.locator("#editor-status")).to_have_text("All changes saved")
     q = store.get(stem)["questions"][-1]
-    assert q["select"] == "many" and q["answer"] == [1, 3] and q["options"] == ["2", "4", "5"], q
+    assert q["multiple"] is True and q["answer"] == [1, 3] and q["options"] == ["2", "4", "5"], q
     expect(page.locator("#editor-check .check-title.ok")).to_be_visible()
     assert store.check(stem).ok, store.check(stem).errors
     steps.shot_of(page.locator(".question").last, "editor-select-all-en")
-    steps.ok("select all that apply with two correct answers ticked: saved as select: many and answer: [1, 3]; check OK")
+    steps.ok("select all that apply with two correct answers ticked: saved as multiple: true and answer: [1, 3]; check OK")
 
     page.locator(".question").last.locator('[data-option="2"] [data-act="option-up"]').click()
     card = page.locator(".question").last
@@ -371,21 +372,71 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     assert store.get(stem)["questions"][-1]["answer"] == [1, 3]
     steps.ok("moving or removing an option keeps the ticked correct answers on their options")
 
-    page.locator(".question").last.locator('input[data-key="select"]').uncheck()
+    page.locator(".question").last.locator('input[data-key="multiple"]').uncheck()
     card = page.locator(".question").last
     expect(card.locator('[data-note="answers-dropped"]')).to_contain_text("only the first correct answer is kept")
     expect(card.locator('select[data-key="answer"]')).to_have_value("1")
     page.click("#editor-save")
     expect(page.locator("#editor-status")).to_have_text("All changes saved")
     q = store.get(stem)["questions"][-1]
-    assert "select" not in q and q["answer"] == 1, q
-    page.locator(".question").last.locator('input[data-key="select"]').check()
+    assert "multiple" not in q and q["answer"] == 1, q
+    page.locator(".question").last.locator('input[data-key="multiple"]').check()
     page.locator(".question").last.locator('[data-key="answer-tick"]').nth(2).check()
     page.click("#editor-save")
     expect(page.locator("#editor-status")).to_have_text("All changes saved")
     q = store.get(stem)["questions"][-1]
-    assert q["select"] == "many" and q["answer"] == [1, 3], q
+    assert q["multiple"] is True and q["answer"] == [1, 3], q
     steps.ok("select-all off keeps the first correct answer and says so; on again ticks two")
+
+    # -- new text options: answer list, several answers, opens at once ---------------------------------------
+    page.click("#add-text")
+    card = page.locator(".question").last
+    card.locator('[data-key="title"]').fill("Open question")
+    card.locator('input[data-key="word_cloud"]').check()
+    card.locator('input[data-key="multiple"]').check()
+    card.locator('select[data-key="time_mode"]').select_option("open")
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    q = store.get(stem)["questions"][-1]
+    assert q["word_cloud"] is False and q["multiple"] is True and q["time_limit"] == [0, 0], q
+    assert store.check(stem).ok
+    page.click("#editor-back")
+    page.locator(f'tr[data-stem="{stem}"] [data-act="edit"]').click()
+    card = page.locator(".question").last
+    expect(card.locator('input[data-key="word_cloud"]')).to_be_checked()
+    expect(card.locator('input[data-key="multiple"]')).to_be_checked()
+    expect(card.locator('select[data-key="time_mode"]')).to_have_value("open")
+    expect(card.locator(".in-file")).to_have_count(0)
+    card.locator('select[data-key="time_mode"]').select_option("quick")
+    card.locator('input[data-key="time_answer"]').fill("0")
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    assert store.get(stem)["questions"][-1]["time_limit"] == [5, 0]
+    card.locator('input[data-key="word_cloud"]').uncheck()
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    assert "word_cloud" not in store.get(stem)["questions"][-1]
+    card.locator(".question-head button.danger", has_text="Remove").click()
+    card.locator(".confirm button.danger").click()
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    steps.ok("text question: answer list, several answers, opens at once saved and still set after reopening; "
+             "quick-fire with answer time 0 saved as [5, 0]; unticking the list removes the key")
+
+    # -- `multiple` is not carried over when the type changes ---------------------------------------------------
+    page.click("#add-text")
+    card = page.locator(".question").last
+    card.locator('input[data-key="multiple"]').check()
+    card.locator('select[data-key="type"]').select_option("choice")
+    card = page.locator(".question").last
+    expect(card.locator('input[data-key="multiple"]')).not_to_be_checked()
+    card.locator('input[data-key="multiple"]').check()
+    card.locator('select[data-key="type"]').select_option("text")
+    card = page.locator(".question").last
+    expect(card.locator('input[data-key="multiple"]')).not_to_be_checked()
+    card.locator(".question-head button.danger", has_text="Remove").click()
+    card.locator(".confirm button.danger").click()
+    steps.ok("multiple is dropped when a question changes between text and choice, both ways")
 
     # -- info pages: text and picture ------------------------------------------------------------------------
     page.click("#add-page")
@@ -469,7 +520,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     hand["questions"] = [
         {"id": "q1", "type": "choice", "title": "Untick one", "options": ["A", "B", "C"], "answer": [1, 3]},
         {"id": "q2", "type": "choice", "title": "Remove one", "options": ["A", "B", "C"], "answer": [1, 3]},
-        {"id": "q3", "type": "choice", "title": "Becomes a page", "options": ["A", "B"], "select": "many",
+        {"id": "q3", "type": "choice", "title": "Becomes a page", "options": ["A", "B"], "multiple": True,
          "answer": [1, 2], "time_limit": 20},
         {"id": "q4", "type": "page", "title": "Becomes a question", "text": "Some text"},
         {"id": "q5", "type": "page", "title": "Picture page", "image": slide_rel},
@@ -481,22 +532,22 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     row.locator('[data-act="edit"]').click()
     expect(page.locator("#editor-save")).to_be_visible()
     cards = page.locator(".question")
-    expect(cards.nth(0).locator('input[data-key="select"]')).to_be_checked()
-    expect(cards.nth(1).locator('input[data-key="select"]')).to_be_checked()
+    expect(cards.nth(0).locator('input[data-key="multiple"]')).to_be_checked()
+    expect(cards.nth(1).locator('input[data-key="multiple"]')).to_be_checked()
     cards.nth(0).locator('[data-key="answer-tick"]').nth(2).uncheck()
     cards.nth(1).locator('[data-option="0"] [data-act="option-remove"]').click()
     page.click("#editor-save")
     expect(page.locator("#editor-status")).to_have_text("All changes saved")
     saved_qs = store.get(hand_stem)["questions"]
-    assert saved_qs[0]["select"] == "many" and saved_qs[0]["answer"] == 1, saved_qs[0]
-    assert saved_qs[1]["select"] == "many" and saved_qs[1]["answer"] == [2], saved_qs[1]
+    assert saved_qs[0]["multiple"] is True and saved_qs[0]["answer"] == 1, saved_qs[0]
+    assert saved_qs[1]["multiple"] is True and saved_qs[1]["answer"] == [2], saved_qs[1]
     assert saved_qs[1]["options"] == ["B", "C"], saved_qs[1]
-    expect(cards.nth(0).locator('input[data-key="select"]')).to_be_checked()
-    expect(cards.nth(1).locator('input[data-key="select"]')).to_be_checked()
+    expect(cards.nth(0).locator('input[data-key="multiple"]')).to_be_checked()
+    expect(cards.nth(1).locator('input[data-key="multiple"]')).to_be_checked()
     steps.ok("an answer list from a file stays select-all when a tick or an option is removed")
 
     cards.nth(1).locator('[data-key="answer-tick"]').nth(0).check()
-    cards.nth(1).locator('input[data-key="select"]').uncheck()
+    cards.nth(1).locator('input[data-key="multiple"]').uncheck()
     expect(cards.nth(1).locator('[data-note="answers-dropped"]')).to_be_visible()
     expect(cards.nth(1).locator('select[data-key="answer"]')).to_have_value("1")
     steps.ok("select-all off keeps the correct answer with the lowest option number")
@@ -511,6 +562,21 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     assert saved_qs[3]["type"] == "choice" and "text" not in saved_qs[3] and saved_qs[3]["options"] == ["", ""], saved_qs[3]
     assert saved_qs[4] == {"id": "q5", "type": "text", "title": "Picture page"}, saved_qs[4]
     steps.ok("changing the type to or from an info page drops the keys the new type does not have")
+
+    # the AI check box: an anonymous set shows it once it has a text question; off writes ai_moderation: false
+    box = page.locator('#set-fields input[data-key="ai_moderation"]')
+    expect(box).to_be_visible()
+    expect(box).to_be_checked()
+    box.uncheck()
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    saved = store.get(hand_stem)
+    assert saved["ai_moderation"] is False and "name_check" not in saved, saved
+    box.check()
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    assert "ai_moderation" not in store.get(hand_stem)
+    steps.ok("the AI check (names and answers) box shows for an anonymous set with a text question and saves ai_moderation")
 
     cards.nth(4).locator('select[data-key="type"]').select_option("page")
     card = page.locator(".question").nth(4)
@@ -1016,10 +1082,95 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     # -- every area in both languages ----------------------------------------------------------------------
     for code in ("en", "zh-TW"):
         lang(code)
-        for name in ("sets", "ai", "class", "settings", "about"):
+        for name in ("sets", "ai", "class", "results", "settings", "about"):
             area(name)
             steps.shot(page, f"area-{name}-{code}")
     steps.ok("screenshots of every area in English and Traditional Chinese")
+
+    # -- Results: past classes, Make report, the message about a lost class -----------------------------------
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tests"))
+    from test_runs import make_run
+    from simple_ars_console import app as app_module
+    rdata = scratch / "data-results"
+    (rdata / "runs").mkdir(parents=True)
+    (rdata / "settings.json").write_text(json.dumps({"ui_language": "en", "ask_samples": False, "ai": "none"}),
+                                         encoding="utf-8")
+    make_run(rdata / "runs", "20261217-140500", report=True)             # stopped, with a report
+    lost_run = make_run(rdata / "runs", "20261217-101200", stop=False)  # the computer shut down in class
+    make_run(rdata / "runs", "20261216-093000", votes=False)            # opened, nobody answered
+    (rdata / "class.json").write_text(json.dumps({
+        "pid": None, "port": 1, "set": "week-1", "run_dir": str(lost_run), "presenter_url": None,
+        "started_at": "x", "report_pending": False}), encoding="utf-8")
+    opened: list[Path] = []
+    real_open = app_module.open_path
+    app_module.open_path = lambda p: opened.append(Path(p))
+    trashed: list[Path] = []  # never the real trash: the folder goes to the scratch folder instead
+    real_trash = app_module.runs.send2trash
+    app_module.runs.send2trash = lambda p: (trashed.append(Path(p)), shutil.move(p, scratch / ("trash-" + Path(p).name)))
+    base4, stop4 = start_console(rdata)
+    try:
+        page.goto(base4 + "/")
+        lang("en")
+        area("class")
+        expect(page.locator("#class-lost")).to_contain_text("Results")
+        steps.shot(page, "class-lost-en")
+        page.click("#class-lost-results")
+        expect(page.locator("#area")).to_have_attribute("data-area", "results")
+        rows = page.locator(".run-row")
+        expect(rows).to_have_count(3)
+        statuses = [rows.nth(i).locator(".status-line").inner_text() for i in range(3)]
+        assert statuses == ["Report ready", "Did not stop", "No answers"], statuses
+        expect(page.locator("#results .hint").first).to_contain_text("Your classes, newest first.")
+        expect(rows.nth(0)).to_contain_text("1 question answered")
+        expect(rows.nth(1)).to_contain_text("The computer may have shut down during class.")
+        expect(rows.nth(0).locator("button")).to_have_text(["Open report", "Open folder", "Make report again", "Delete"])
+        expect(rows.nth(1).locator("button")).to_have_text(["Open folder", "Make report", "Delete"])
+        expect(rows.nth(2).locator("button")).to_have_text(["Open folder", "Delete"])
+        steps.shot(page, "results-en")
+        lang("zh-TW")
+        expect(page.locator("nav.tabs button[data-area=results]")).to_have_text("結果")
+        statuses = [rows.nth(i).locator(".status-line").inner_text() for i in range(3)]
+        assert statuses == ["報告已完成", "沒有正常結束", "沒有作答"], statuses
+        steps.shot(page, "results-zh-TW")
+        lang("en")
+        steps.ok("lost class message: Go to Results opens the tab; three rows with their statuses and buttons")
+        page.goto(base4 + "/")
+        expect(page.locator("#class-lost")).to_have_count(0)
+        area("class")
+        expect(page.locator("#class-lost")).to_have_count(0)
+        steps.ok("the lost class message shows only once")
+        area("results")
+        rows = page.locator(".run-row")
+        rows.nth(0).get_by_role("button", name="Open folder").click()
+        rows.nth(0).get_by_role("button", name="Open report").click()
+        page.wait_for_timeout(300)
+        assert [p.name for p in opened] == ["20261217-140500", "ars_report_20261217-140500.pdf"], opened
+        steps.ok("Open folder and Open report open the class's folder and its report")
+        rows.nth(1).get_by_role("button", name="Make report").click()
+        expect(rows.nth(1).locator(".status-line")).to_have_text("Report ready", timeout=90000)
+        expect(rows.nth(1).locator("button")).to_have_text(["Open report", "Open folder", "Make report again", "Delete"])
+        assert list(lost_run.glob("ars_report_*")), list(lost_run.iterdir())
+        assert (lost_run / "sessions.csv").is_file()
+        steps.shot(page, "results-made-en")
+        steps.ok("Make report on the class that did not stop finishes it: Report ready, Open report")
+
+        empty_run = rdata / "runs" / "20261216-093000"
+        rows.nth(2).get_by_role("button", name="Delete").click()
+        expect(rows.nth(2).locator(".confirm")).to_contain_text("Move this class to the")
+        rows.nth(2).get_by_role("button", name="No").click()
+        expect(rows.nth(2).locator(".confirm")).to_have_count(0)
+        assert empty_run.is_dir()
+        rows.nth(2).get_by_role("button", name="Delete").click()
+        steps.shot(page, "results-delete-en")
+        rows.nth(2).get_by_role("button", name="Yes").click()
+        expect(rows).to_have_count(2)
+        expect(page.locator("#results-message")).to_contain_text("The class was moved to the")
+        assert trashed == [empty_run] and not empty_run.exists(), trashed
+        steps.ok("Delete asks first; No keeps the class, Yes moves it to the system trash and the row goes")
+    finally:
+        app_module.open_path = real_open
+        app_module.runs.send2trash = real_trash
+        stop4()
 
     # -- the samples: Add the samples, and Don't ask again (each on a new data folder) ------------------------
     from simple_ars_console import samples as samples_mod

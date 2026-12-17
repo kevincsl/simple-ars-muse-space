@@ -7,6 +7,9 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 ## Unreleased
 
 - New AI choice `--ai codex` (experimental): group text answers with OpenAI's Codex CLI logged in with a ChatGPT account (a free one works). Tested on macOS with a free account; not yet confirmed with paid accounts, on Windows or on Linux. Setup is in the user manual §1.
+- Each run folder now keeps a copy of the question file and its pictures in `questions/`, and the report is made from that copy, so editing or moving the question file afterwards no longer changes the report.
+- `simple-ars-report` now finishes a run that did not stop (for example after the computer shut down) from `state.json`, then makes the report. No AI call is needed for that step.
+- A running simple-ars locks its run folder: a second simple-ars on the same run (`--resume` twice) is refused, and `simple-ars-report` on a running run says it is still going.
 - **Two keys are renamed. A question file that still uses an old key no longer loads**, and the error says what to write instead:
   - `select: many` → `multiple: true`
   - `name_check: false` → `ai_moderation: false` (it now also stops the AI from hiding text answers)

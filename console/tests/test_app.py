@@ -1,6 +1,9 @@
 import base64
 import io
 import json
+import shutil
+import subprocess
+import sys
 import time
 import zipfile
 from pathlib import Path
@@ -513,7 +516,7 @@ def test_word_file_attachment_refused_with_its_code(data):
 def test_error_codes_listed():
     for code in ("forbidden", "too_large", "bad_request", "not_found", "set_not_found", "set_locked",
                  "import_refused", "no_ai", "busy", "attachments_need_claude", "class_running", "set_has_errors",
-                 "no_public_url", "nothing_to_reconnect", "no_pending_report", "outside_data", "needs_pdf",
+                 "no_public_url", "nothing_to_reconnect", "no_pending_report", "outside_data", "needs_pdf", "no_run",
                  "too_many_pages"):
         assert code in app_module.ERROR_CODES
 
@@ -557,6 +560,107 @@ def test_class_start_errors(client):
     assert r.status_code == 404 and r.json()["error"] == "set_not_found"
     assert post(client, "/api/class/reconnect").json()["error"] == "nothing_to_reconnect"
     assert post(client, "/api/report/make").json()["error"] == "no_pending_report"
+
+
+# ---- results ------------------------------------------------------------------------------------------------
+
+def test_runs_list_and_report_for_a_class_that_did_not_stop(data, tmp_path, monkeypatch):
+    from test_runs import HOLDER, make_run
+
+    runs = data / "runs"
+    make_run(runs, "20261201-090000", report=True)
+    lost = make_run(runs, "20261203-090000", stop=False)
+    held = make_run(runs, "20261204-090000", stop=False)
+    gate = tmp_path / "go"
+    monkeypatch.setenv("FAKE_REPORT_WAIT", str(gate))
+    fake = FakePopen()
+    cr = ClassRun(data, SetStore(data), popen=fake, **FAST)
+    c = TestClient(app_module.create_app(data, detect=no_ai, classrun=cr), base_url=BASE)
+    wait(lambda: c.get("/api/state").json()["ai"]["state"] == "done")
+    post(c, "/api/settings", {"ai": "none"})
+    holder = subprocess.Popen([sys.executable, "-c", HOLDER, str(held)], stdout=subprocess.PIPE, text=True)
+    try:
+        assert holder.stdout.readline().strip() == "held"
+        j = c.get("/api/runs").json()
+        assert j["busy"] is None and j["last"] is None
+        assert [(r["name"], r["status"]) for r in j["runs"]] == [
+            ("20261204-090000", "running"), ("20261203-090000", "did_not_stop"), ("20261201-090000", "report_ready")]
+
+        for name in ("20990101-000000", "../x", "20261203-090000/.."):
+            r = post(c, "/api/runs/report", {"name": name})
+            assert r.status_code == 404 and r.json()["error"] == "no_run"
+        r = post(c, "/api/runs/report", {"name": "20261204-090000"})
+        assert r.status_code == 409 and r.json()["error"] == "class_running"
+
+        assert post(c, "/api/runs/report", {"name": "20261203-090000"}).status_code == 200
+        assert c.get("/api/runs").json()["busy"] == "20261203-090000"
+        r = post(c, "/api/runs/report", {"name": "20261201-090000"})
+        assert r.status_code == 409 and r.json()["error"] == "report_busy"
+        assert post(c, "/api/report/make").json()["error"] == "report_busy"
+        gate.write_text("go")
+        j = wait(lambda: (x := c.get("/api/runs").json())["busy"] is None and x)
+        assert j["last"] == {"name": "20261203-090000", "ok": True, "error": None}
+        row = next(r for r in j["runs"] if r["name"] == "20261203-090000")
+        assert row["status"] == "report_ready" and Path(row["report"]).exists()
+        with zipfile.ZipFile(lost / "results_20261203-090000.zip") as z:
+            assert "sessions.csv" in z.namelist()
+        assert fake.report_calls()[0][0][-1] == "--no-ai"
+    finally:
+        holder.kill()
+        holder.wait()
+
+
+def test_run_report_failure_is_shown(data, monkeypatch):
+    from test_runs import make_run
+
+    make_run(data / "runs", "20261202-090000")
+    monkeypatch.setenv("FAKE_REPORT_FAIL", "1")
+    fake = FakePopen()
+    cr = ClassRun(data, SetStore(data), popen=fake, **FAST)
+    c = TestClient(app_module.create_app(data, detect=no_ai, classrun=cr), base_url=BASE)
+    wait(lambda: c.get("/api/state").json()["ai"]["state"] == "done")
+    assert post(c, "/api/runs/report", {"name": "20261202-090000"}).status_code == 200
+    j = wait(lambda: (x := c.get("/api/runs").json())["busy"] is None and x)
+    assert j["last"]["name"] == "20261202-090000" and j["last"]["ok"] is False
+    assert "no browser" in j["last"]["error"]
+    assert j["runs"][0]["status"] == "no_report"
+    assert fake.report_calls()[0][0][-1] == "--no-ai"  # automatic, and no AI found: as after Stop
+
+
+def test_run_report_busy_does_not_stick_when_picking_the_ai_fails(data, monkeypatch):
+    from test_runs import make_run
+
+    make_run(data / "runs", "20261202-090000")
+    c = TestClient(app_module.create_app(data, detect=no_ai, classrun=ClassRun(data, SetStore(data), popen=FakePopen(), **FAST)),
+                   base_url=BASE)
+    wait(lambda: c.get("/api/state").json()["ai"]["state"] == "done")
+
+    def boom(*a, **k):
+        raise RuntimeError("pick failed")
+
+    monkeypatch.setattr(app_module.aidetect, "pick", boom)
+    with pytest.raises(RuntimeError):
+        post(c, "/api/runs/report", {"name": "20261202-090000"})
+    assert c.get("/api/runs").json()["busy"] is None
+
+
+def test_run_report_for_the_pending_class_clears_the_class_tab_offer(data):
+    from test_runs import make_run
+
+    run = make_run(data / "runs", "20261202-090000")
+    (data / "class.json").write_text(json.dumps({
+        "pid": None, "port": 1, "set": "week-1", "run_dir": str(run), "presenter_url": None,
+        "started_at": "x", "report_pending": True}), encoding="utf-8")
+    fake = FakePopen()
+    c = TestClient(app_module.create_app(data, detect=no_ai, classrun=ClassRun(data, SetStore(data), popen=fake, **FAST)),
+                   base_url=BASE)
+    wait(lambda: c.get("/api/state").json()["ai"]["state"] == "done")
+    assert c.get("/api/state").json()["recovery"]["kind"] == "report_pending"
+    assert post(c, "/api/runs/report", {"name": "20261202-090000"}).status_code == 200
+    wait(lambda: c.get("/api/runs").json()["busy"] is None)
+    assert c.get("/api/runs").json()["last"]["ok"] is True
+    assert c.get("/api/state").json()["recovery"] is None
+    assert not (data / "class.json").exists()
 
 
 # ---- cloudflared -------------------------------------------------------------------------------------------
@@ -1069,3 +1173,50 @@ def test_import_no_dialog_and_busy(tmp_path, data, monkeypatch):
     assert r.status_code == 409 and r.json()["error"] == "no_file_dialog"
     c.app.state.console.dialog_open = True
     assert post(c, IMPORT).json()["error"] == "dialog_open"
+
+
+def test_delete_run_moves_it_to_the_trash(data, tmp_path, monkeypatch):
+    from test_runs import HOLDER, make_run
+
+    trashed = []
+    monkeypatch.setattr(app_module.runs, "send2trash", lambda p: (trashed.append(p), shutil.rmtree(p)))
+    runs = data / "runs"
+    old = make_run(runs, "20261201-090000", report=True)
+    held = make_run(runs, "20261204-090000", stop=False)
+    (data / "class.json").write_text(json.dumps({
+        "pid": None, "port": 1, "set": "week-1", "run_dir": str(old), "presenter_url": None,
+        "started_at": "x", "report_pending": True}), encoding="utf-8")
+    c = TestClient(app_module.create_app(data, detect=no_ai, classrun=ClassRun(data, SetStore(data), popen=FakePopen(), **FAST)),
+                   base_url=BASE)
+    holder = subprocess.Popen([sys.executable, "-c", HOLDER, str(held)], stdout=subprocess.PIPE, text=True)
+    try:
+        assert holder.stdout.readline().strip() == "held"
+        assert c.get("/api/runs").json()["trash"] in ("mac", "windows", "other")
+        for name in ("20990101-000000", "../x"):
+            r = post(c, "/api/runs/delete", {"name": name})
+            assert r.status_code == 404 and r.json()["error"] == "no_run"
+        r = post(c, "/api/runs/delete", {"name": "20261204-090000"})
+        assert r.status_code == 409 and r.json()["error"] == "class_running" and held.is_dir()
+        assert c.get("/api/state").json()["recovery"]["kind"] == "report_pending"
+        assert post(c, "/api/runs/delete", {"name": "20261201-090000"}).status_code == 200
+        assert trashed == [str(old)] and not old.exists()
+        assert [r["name"] for r in c.get("/api/runs").json()["runs"]] == ["20261204-090000"]
+        assert (c.get("/api/state").json()["recovery"] or {}).get("kind") != "report_pending"
+    finally:
+        holder.kill()
+        holder.wait()
+
+
+def test_delete_run_never_deletes_for_good_when_the_trash_fails(data, monkeypatch):
+    from test_runs import make_run
+
+    def no_trash(p):
+        raise OSError("no trash here")
+
+    monkeypatch.setattr(app_module.runs, "send2trash", no_trash)
+    run = make_run(data / "runs", "20261202-090000")
+    c = TestClient(app_module.create_app(data, detect=no_ai, classrun=ClassRun(data, SetStore(data), popen=FakePopen(), **FAST)),
+                   base_url=BASE)
+    r = post(c, "/api/runs/delete", {"name": "20261202-090000"})
+    assert r.status_code == 500 and r.json()["error"] == "trash_failed" and "no trash here" in r.json()["detail"]
+    assert run.is_dir()

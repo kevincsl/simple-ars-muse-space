@@ -241,3 +241,16 @@ dl.facts dd { margin: 0; font-weight: 600; color: var(--text-primary); }
 .api-part .row { align-items: center; }
 #welcome:empty { display: none; }
 .welcome-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* ---- results --------------------------------------------------------------------------------------------- */
+
+.run-list { list-style: none; margin: 0; padding: 0; }
+.run-row { padding: var(--space-3) 0; border-top: 1px solid var(--border-hairline); }
+.run-row:first-child { border-top: none; }
+.run-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-2); }
+.run-when { color: var(--text-secondary); font-size: 14px; min-width: 11em; }
+.run-title { font-weight: 600; color: var(--text-primary); }
+.run-count { color: var(--text-secondary); font-size: 14px; }
+.run-head .status-line { margin-left: auto; }
+.status-line.warn { color: var(--terracotta-600); }
+.run-row .row { margin-bottom: 0; }

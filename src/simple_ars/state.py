@@ -207,6 +207,7 @@ class Engine:
         # Each question's last round while the presenter is elsewhere (question id → round). Going back to
         # the question brings it back as it was; only Clear Vote starts a new one.
         self.kept: dict[str, Session] = {}
+        self.question_copy: str | None = None  # path of the question file's copy inside the run folder, once made
         self.clock: Callable[[], datetime] = lambda: datetime.now().astimezone()  # tests replace it
         self.v = 1
         # Shown on the presenter screen; set by tunnel / AI / reload code.
@@ -279,7 +280,8 @@ class Engine:
     def start(self) -> None:
         """Begin a fresh run on the title page."""
         self.sink.event("run_started", question_file=self.question_file, questions=len(self.qfile.questions),
-                        language=self.qfile.language)
+                        language=self.qfile.language,
+                        **({"question_copy": self.question_copy} if self.question_copy else {}))
         self._changed()
 
     def resume(self, snap: dict) -> str:
@@ -327,7 +329,8 @@ class Engine:
                      f"{'they start' if dropped != 1 else 'it starts'} again")
         s = self.session
         self.sink.event("run_resumed", question_file=self.question_file, question_id=self.current.id if self.current else None,
-                        session_id=s.id if s else None, votes=len(s.votes) if s else 0)
+                        session_id=s.id if s else None, votes=len(s.votes) if s else 0,
+                        **({"question_copy": self.question_copy} if self.question_copy else {}))
         self._changed()
         if s is None:
             where = "title page"

@@ -177,3 +177,23 @@ def test_write_failure_becomes_refusal(store, monkeypatch):
     with pytest.raises(ImportRefused):
         import_file(store, "a.zip", z)
     assert store.list() == []
+
+
+OLD = (b"title: T\naudience: named\nname_check: false\nquestions:\n"
+       b"  - {id: q1, type: choice, title: Q, options: [A, B, C], select: many, answer: [1, 2]}\n")
+
+
+def _assert_kept_as_is(store, stem, res):
+    """An old-key set is imported unchanged; the check shows the core's error, which names the new key."""
+    assert not res.check.ok
+    assert store.yaml_path(stem).read_bytes() == OLD
+
+
+def test_import_old_key_yaml(store):
+    res = import_file(store, "old.yaml", OLD)
+    _assert_kept_as_is(store, res.stem, res)
+
+
+def test_import_old_key_zip(store):
+    res = import_file(store, "x.zip", make_zip({"old.yaml": OLD}))
+    _assert_kept_as_is(store, res.stem, res)

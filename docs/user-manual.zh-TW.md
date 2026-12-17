@@ -597,6 +597,8 @@ questions:
 | `events.jsonl` | 每個操作和每一票，依先後順序。 |
 | `ai_calls.jsonl` | 每次 Claude 呼叫的完整內容：prompt、輸出、時間、費用、錯誤。 |
 | `state.json` | 執行進行到哪裡，每次變更後都會儲存。 |
+| `questions/` | 題目檔和圖片的副本，是執行開始時（以及每次接續執行時）的樣子。報告會用這份副本。 |
+| `run.lock` | simple-ars 開著這個資料夾時才有。 |
 | `ars_report_<日期-時間>.pdf` | PDF 報告，如果你有產生的話（見下方）。 |
 
 **PDF 報告。** 按下 Ctrl-C 時，simple-ars 會問：
@@ -627,6 +629,8 @@ uv run simple-ars-report runs/20261204-140544 --ai antigravity
 uv run simple-ars-report runs/20261204-140544 --ai codex
 uv run simple-ars-report runs/20261204-140544 --ai openai      # 或 anthropic；讀同一個 .env
 ```
+
+如果有一次執行沒有正常結束（例如演講途中電腦關機了），`simple-ars-report` 會先用 `state.json` 把它收尾，不會呼叫 AI，並顯示 `This run did not stop (the computer may have shut down). Finished it from state.json: N questions with answers.`，然後再產生報告。如果演講後修改過題目檔，使某一題的回答對不上，那些回答會照原本記錄的內容寫入，工具也會說明。舊版 simple-ars 的執行資料夾沒有題目檔的複本，工具會說明它用了哪一個檔案。simple-ars 還在這個資料夾上執行時，這個工具會顯示 `This run is still going. Stop simple-ars first, then make the report.`
 
 它會寫出 `runs/20261204-140544/ars_report_20261204-140544.pdf`（用 `--out FILE` 可以存到別的地方）。PDF 由 Chrome、Edge、Chromium 或 Brave 列印，不會開出視窗。如果都沒有安裝，會得到同樣內容的 HTML 檔：用瀏覽器打開，再列印成 PDF。要指定瀏覽器，請把 `SIMPLE_ARS_BROWSER` 設成它的路徑。Linux 通常只有 Firefox，它不能列印這份 PDF：請安裝 Chromium（`sudo apt install chromium-browser` 或 `sudo snap install chromium`）。Google Chrome 沒有 ARM64 Linux 版，所以 ARM 電腦請用 Chromium。
 

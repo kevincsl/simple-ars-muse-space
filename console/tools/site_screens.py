@@ -53,11 +53,11 @@ TEXT = {
                 {"id": "closest", "type": "choice", "title": "Which planet is closest to the Sun?",
                  "options": ["Venus", "Mercury", "Mars"], "answer": 2},
                 {"id": "rings", "type": "choice", "title": "Which of these planets have rings?",
-                 "options": ["Mercury", "Saturn", "Uranus", "Venus"], "select": "many", "answer": [2, 3]},
+                 "options": ["Mercury", "Saturn", "Uranus", "Venus"], "multiple": True, "answer": [2, 3]},
                 {"id": "outer", "type": "page", "title": "Next: the outer planets",
                  "text": "Jupiter, Saturn, Uranus and Neptune are made mostly of gas and ice."},
                 {"id": "visit", "type": "text", "title": "Which planet would you visit, and why?"}]},
-            {"title": "Class party warm-up", "language": "en", "audience": "named", "name_check": False,
+            {"title": "Class party warm-up", "language": "en", "audience": "named", "ai_moderation": False,
              "questions": [
                  {"id": "snack", "type": "choice", "title": "Best snack for a movie night?",
                   "options": ["Popcorn", "Chips", "Fruit", "Chocolate"]},
@@ -126,11 +126,11 @@ questions:
                 {"id": "closest", "type": "choice", "title": "哪一顆行星離太陽最近？",
                  "options": ["金星", "水星", "火星"], "answer": 2},
                 {"id": "rings", "type": "choice", "title": "下列哪些行星有環？",
-                 "options": ["水星", "土星", "天王星", "金星"], "select": "many", "answer": [2, 3]},
+                 "options": ["水星", "土星", "天王星", "金星"], "multiple": True, "answer": [2, 3]},
                 {"id": "outer", "type": "page", "title": "接下來：外行星",
                  "text": "木星、土星、天王星和海王星主要由氣體和冰組成。"},
                 {"id": "visit", "type": "text", "title": "你想去哪一顆行星？為什麼？"}]},
-            {"title": "班級同樂會暖身", "language": "zh-TW", "audience": "named", "name_check": False,
+            {"title": "班級同樂會暖身", "language": "zh-TW", "audience": "named", "ai_moderation": False,
              "questions": [
                  {"id": "snack", "type": "choice", "title": "看電影最適合配什麼點心？",
                   "options": ["爆米花", "洋芋片", "水果", "巧克力"]},
@@ -289,6 +289,42 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+def seed_runs(data: Path, lang: str) -> None:
+    """Two older classes in the results folder, written by the core's real engine: one with its report, one that
+    did not stop (as after a power cut)."""
+    from simple_ars.questions import load_questions
+    from simple_ars.state import Engine
+    from simple_ars.storage import RunStorage
+
+    title = list(stems_titles(lang))[0]
+    runs = data / "runs"
+    for name, stop in (("20261210-093000", True), ("20261203-140000", False)):
+        qpath = runs.parent / f"{name}.yaml"
+        qpath.write_text(f"title: {json.dumps(title, ensure_ascii=False)}\nlanguage: {'zh-TW' if lang == 'zh-TW' else 'en'}\nquestions:\n"
+                         f"  - id: q1\n    type: choice\n    title: {json.dumps(title, ensure_ascii=False)}\n    options: [A, B, C]\n",
+                         encoding="utf-8")
+        qfile, _ = load_questions(qpath)
+        storage = RunStorage(runs / name)
+        e = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=storage, question_file=str(qpath))
+        e.public_url = "http://test.local"
+        e.start()
+        e.action("next", None)
+        sid = e.session.id
+        e.action("start", sid)
+        e.vote(e.current, device_id="d1", session_id=sid, option=0)
+        e.vote(e.current, device_id="d2", session_id=sid, option=2)
+        e.action("stop", sid)
+        if stop:
+            e.shutdown()
+        storage.close()
+        if stop:
+            (runs / name / f"ars_report_{name}.html").write_text("<p>report</p>", encoding="utf-8")
+
+
+def stems_titles(lang: str):
+    return [d["title"] for d in TEXT[lang]["sets"]]
+
+
 def seed(store: SetStore, lang: str) -> dict[str, str]:
     """Make the sets; returns title -> stem."""
     stems = {}
@@ -394,6 +430,7 @@ def run_lang(lang: str, p) -> None:
     base = f"http://127.0.0.1:{port}"
     store = SetStore(data)
     stems = seed(store, lang)
+    seed_runs(data, lang)
     AI["available"] = ["claude"]
     app = create_app(data, detect=fake_detect, proposals=Proposals(store, fake_ai(lang)), port=port)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
@@ -477,7 +514,7 @@ def run_lang(lang: str, p) -> None:
         page.locator(f'tr[data-stem="{stems[T["editor_set"]]}"] [data-act="edit"]').click()
         expect(page.locator("#editor-save")).to_be_visible()
         cards = page.locator(".question")
-        expect(cards.nth(2).locator('input[data-key="select"]')).to_be_checked()
+        expect(cards.nth(2).locator('input[data-key="multiple"]')).to_be_checked()
         page.wait_for_timeout(300)
         shot_between(cards.nth(2), cards.nth(3), "editor")
         page.click("#editor-back")
@@ -520,6 +557,12 @@ def run_lang(lang: str, p) -> None:
         page.click("#class-stop")
         page.locator("#class-running .confirm button.danger").click()
         expect(page.locator("#class-results")).to_be_visible(timeout=180000)
+
+        # Results: the class just finished
+        area("results")
+        expect(page.locator("#area .run-row").first).to_be_visible(timeout=30000)
+        page.wait_for_timeout(300)
+        shot_page("results", height=520)
         if problems:
             raise AssertionError("errors in the page: " + "; ".join(problems))
     finally:

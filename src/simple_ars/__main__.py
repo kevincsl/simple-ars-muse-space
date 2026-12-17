@@ -31,7 +31,7 @@ from .questions import QuestionFileError, load_questions
 from .report import offer_report
 from .state import Engine
 from . import updatecheck
-from .storage import RunStorage, latest_run, read_state
+from .storage import QUESTION_COPY, RunLock, RunStorage, copy_questions, latest_run, read_state
 from .tunnel import NamedTunnel, QuickTunnel, TunnelSetupError, preflight, read_named_config, self_test, NO_POST_WARNING
 
 QUICK_TUNNEL_STARTUP_S = 720  # fits 5 tunnels with their back-off, registration wait and echo test
@@ -207,7 +207,19 @@ def main(argv: list[str] | None = None) -> None:
                   file=sys.stderr)
     else:
         run_dir = Path(args.runs_dir) / datetime.now().strftime("%Y%m%d-%H%M%S")
+    lock = RunLock(run_dir)
+    if not lock.acquire():
+        print("This run is already open in another simple-ars.", file=sys.stderr)
+        sys.exit(2)
+    try:
+        run_locked(args, qfile, pictures, page_pictures, question_file, snap, run_dir)
+    finally:
+        lock.release()
+
+
+def run_locked(args, qfile, pictures, page_pictures, question_file, snap, run_dir) -> None:
     storage = RunStorage(run_dir)
+    question_copy = keep_question_copy(question_file, qfile, run_dir)
     engine = Engine(
         qfile,
         run_secret=bytes.fromhex(snap["run_secret"]) if snap else secrets.token_bytes(32),
@@ -217,6 +229,7 @@ def main(argv: list[str] | None = None) -> None:
         generated_code=snap.get("generated_code") if snap else None,
     )
 
+    engine.question_copy = question_copy
     cloudflared = None
     if args.public_url:
         engine.public_url = args.public_url.rstrip("/")
@@ -332,6 +345,16 @@ def quick_tunnel_new_run_note(runs_dir: str, question_file: str) -> None:
     if found is not None:
         print(f"Starting a new session. To continue the earlier run instead, start with --resume {found} "
               "(the audience will need to scan the new QR code).", flush=True)
+
+
+def keep_question_copy(question_file: str | Path, qfile, run_dir: str | Path) -> str | None:
+    """Copy the question file and its pictures into the run folder. Returns the copy's path inside the run
+    folder, or None (after a warning on stderr) when it could not be made."""
+    reason = copy_questions(Path(question_file), qfile.picture_paths(), Path(run_dir))
+    if reason is None:
+        return QUESTION_COPY
+    print(f"warning: could not copy the question file into the run folder: {reason}", file=sys.stderr)
+    return None
 
 
 def forget_reopened_rows(storage, engine, snap: dict) -> None:

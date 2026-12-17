@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 from simple_ars_console.sets import SetLocked, SetStore, has_comments, slugify
 
@@ -209,7 +210,7 @@ def test_check_select_all_and_info_pages(store):
     data = store.get(stem)
     data["questions"] = [
         {"id": "q1", "type": "choice", "title": "Which are prime?", "options": ["2", "4", "5"], "answer": [1, 3]},
-        {"id": "q2", "type": "choice", "title": "Pick all you like", "options": ["A", "B"], "select": "many",
+        {"id": "q2", "type": "choice", "title": "Pick all you like", "options": ["A", "B"], "multiple": True,
          "answer": 1},
         {"id": "p1", "type": "page", "title": "Break", "text": "- coffee\n- tea"},
         {"id": "p2", "type": "page", "title": "Photo", "image": rel},
@@ -238,3 +239,31 @@ def test_check_reports_an_unreadable_page_picture(store):
     data["questions"].append({"id": "p1", "type": "page", "title": "Photo", "image": "figures/fake.png"})
     res = store.save(stem, data)
     assert not res.ok and res.errors, res
+
+
+OLD_KEYS = (
+    "title: T\naudience: named\nname_check: false\nquestions:\n"
+    "  - {id: q1, type: choice, title: Q, options: [A, B, C], select: many}\n")
+
+
+def test_old_keys_are_not_converted(store):
+    """A set with the retired keys is left as it is; the check shows the core's error naming the new key."""
+    stem = store.create("Old", "en")
+    path = store.yaml_path(stem)
+    path.write_text(OLD_KEYS, encoding="utf-8")
+    res = store.check(stem)
+    assert not res.ok
+    assert any("ai_moderation" in e for e in res.errors) or any("multiple: true" in e for e in res.errors), res.errors
+    store.get(stem)
+    assert path.read_text(encoding="utf-8") == OLD_KEYS
+
+
+def test_new_text_options_round_trip(store):
+    stem = store.create("T", "en")
+    data = store.get(stem)
+    data["questions"].append({"id": "q9", "type": "text", "title": "Ideas?", "word_cloud": False,
+                              "multiple": True, "time_limit": [0, 0]})
+    assert store.save(stem, data).ok
+    q = store.get(stem)["questions"][-1]
+    assert q["word_cloud"] is False and q["multiple"] is True and q["time_limit"] == [0, 0]
+    assert store.check(stem).ok

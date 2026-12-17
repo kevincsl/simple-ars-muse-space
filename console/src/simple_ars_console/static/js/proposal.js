@@ -177,7 +177,7 @@ export function correctIndexes(q, opts) {
 }
 
 export function isSelectAll(q) {
-  return q.select === "many" || (Array.isArray(q.answer) && q.answer.length >= 2);
+  return q.multiple === true || (Array.isArray(q.answer) && q.answer.length >= 2);
 }
 
 // An info page's text: lines that start with "- " are bullets, the others plain lines.

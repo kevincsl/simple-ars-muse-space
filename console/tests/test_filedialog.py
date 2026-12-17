@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from simple_ars_console.filedialog import NoDialog, choose_file, default_start
+from simple_ars_console.filedialog import NoDialog, choose_file, default_start, default_zip_start
 
 
 class Runner:
@@ -164,3 +164,30 @@ def test_powershell_single_low_quotes_doubled():
     run = Runner(stdout="")
     choose_file("a\u201ab\u201bc", Path("C:/"), platform="win32", run=run, which=both)
     assert "'a\u201a\u201ab\u201b\u201bc'" in run.calls[0][0][4]
+
+
+def test_windows_dialog_is_shown_in_front():
+    run = Runner(stdout="C:\\x.yml\r\n")
+    choose_file("Pick", Path("C:/Users/me"), platform="win32", run=run, which=both)
+    s = run.calls[0][0][4]
+    assert "$o.ShowInTaskbar = $true" in s and "ShowInTaskbar = $false" not in s
+    assert "$o.Show()" in s and "$o.Activate()" in s and "SetForegroundWindow" in s
+    assert s.index("$o.Activate()") < s.index("ShowDialog($o)")
+
+
+def test_zip_filters():
+    run = Runner(stdout="C:\\t.zip\r\n")
+    choose_file("Pick", Path("C:/x"), "zip", platform="win32", run=run, which=both)
+    assert "*.zip" in run.calls[0][0][4] and "*.yml" not in run.calls[0][0][4]
+    run = Runner(stdout="/home/me/t.zip\n")
+    choose_file("Pick", Path("/home/me"), "zip", platform="linux", run=run, which=lambda n: n == "zenity")
+    assert any("*.zip" in a for a in run.calls[0][0])
+    run = Runner(stdout="/home/me/t.zip\n")
+    choose_file("Pick", Path("/home/me"), "zip", platform="linux", run=run, which=lambda n: n == "kdialog")
+    assert "*.zip" in run.calls[0][0][-1]
+
+
+def test_default_zip_start(tmp_path):
+    assert default_zip_start(tmp_path) == tmp_path
+    (tmp_path / "Downloads").mkdir()
+    assert default_zip_start(tmp_path) == tmp_path / "Downloads"

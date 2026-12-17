@@ -17,6 +17,43 @@ def default_start(home: Path | None = None) -> Path:
     return cf if cf.is_dir() else home
 
 
+def default_zip_start(home: Path | None = None) -> Path:
+    home = home or Path.home()
+    dl = home / "Downloads"
+    return dl if dl.is_dir() else home
+
+
+# kind -> (Windows filter, zenity filters, kdialog filter)
+_FILTERS = {
+    "config": ("Cloudflare config (*.yml;*.yaml)|*.yml;*.yaml|All files (*.*)|*.*",
+               ["Cloudflare config | *.yml *.yaml", "All files | *"],
+               "*.yml *.yaml|Cloudflare config\n*|All files"),
+    "zip": ("Tunnel file (*.zip)|*.zip|All files (*.*)|*.*",
+            ["Tunnel file | *.zip", "All files | *"],
+            "*.zip|Tunnel file\n*|All files"),
+}
+
+# Windows only lets the foreground process bring windows forward; borrow the browser's input queue for a moment.
+_PS_FRONT = (
+    "try { "
+    "Add-Type -Namespace ArsFront -Name Win -MemberDefinition '"
+    '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); '
+    '[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr p); '
+    '[DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool f); '
+    '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); '
+    '[DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h); '
+    '[DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();'
+    "'; "
+    "$fg = [ArsFront.Win]::GetForegroundWindow(); "
+    "$a = [ArsFront.Win]::GetWindowThreadProcessId($fg, [IntPtr]::Zero); "
+    "$b = [ArsFront.Win]::GetCurrentThreadId(); "
+    "[void][ArsFront.Win]::AttachThreadInput($b, $a, $true); "
+    "[void][ArsFront.Win]::SetForegroundWindow($o.Handle); "
+    "[void][ArsFront.Win]::BringWindowToTop($o.Handle); "
+    "[void][ArsFront.Win]::AttachThreadInput($b, $a, $false) "
+    "} catch { }; ")
+
+
 def _applescript_quote(s: str) -> str:
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
@@ -27,9 +64,10 @@ def _ps_quote(s: str) -> str:
     return "'" + s + "'"
 
 
-def choose_file(title: str, start_dir: Path | None, *, platform: str = sys.platform,
+def choose_file(title: str, start_dir: Path | None, kind: str = "config", *, platform: str = sys.platform,
                 run=subprocess.run, which=shutil.which) -> str | None:
     """The chosen absolute path, or None when the teacher cancels. Raises NoDialog when no dialog can be shown."""
+    win_filter, zen_filters, kde_filter = _FILTERS[kind]
     start = str(start_dir or default_start())
     kw: dict = dict(capture_output=True, text=True, encoding="utf-8", errors="replace")
     if platform == "darwin":
@@ -42,19 +80,22 @@ def choose_file(title: str, start_dir: Path | None, *, platform: str = sys.platf
         script = (
             "[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
             "Add-Type -AssemblyName System.Windows.Forms; "
-            "$o = New-Object System.Windows.Forms.Form; $o.TopMost = $true; $o.ShowInTaskbar = $false; "
+            "$o = New-Object System.Windows.Forms.Form; $o.TopMost = $true; $o.ShowInTaskbar = $true; "
+            "$o.FormBorderStyle = 'None'; $o.Opacity = 0; $o.Size = New-Object System.Drawing.Size(1, 1); "
+            "$o.StartPosition = 'CenterScreen'; $o.Show(); $o.Activate(); "
+            + _PS_FRONT +
             "$d = New-Object System.Windows.Forms.OpenFileDialog; "
             f"$d.Title = {_ps_quote(title)}; $d.InitialDirectory = {_ps_quote(start)}; "
-            "$d.Filter = 'Cloudflare config (*.yml;*.yaml)|*.yml;*.yaml|All files (*.*)|*.*'; "
+            f"$d.Filter = {_ps_quote(win_filter)}; "
             "if ($d.ShowDialog($o) -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.FileName }; "
             "$o.Dispose()")
         argv = ["powershell", "-NoProfile", "-STA", "-Command", script]
         kw["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     elif which("zenity"):
         argv = ["zenity", "--file-selection", f"--title={title}", f"--filename={start.rstrip('/')}/",
-                "--file-filter=Cloudflare config | *.yml *.yaml", "--file-filter=All files | *"]
+                *[f"--file-filter={f}" for f in zen_filters]]
     elif which("kdialog"):
-        argv = ["kdialog", "--getopenfilename", start, "*.yml *.yaml|Cloudflare config\n*|All files"]
+        argv = ["kdialog", "--getopenfilename", start, kde_filter]
     else:
         raise NoDialog("no file dialog (zenity or kdialog) found")
     try:

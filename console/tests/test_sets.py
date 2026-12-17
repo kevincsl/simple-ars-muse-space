@@ -303,3 +303,14 @@ def test_migration_crlf_without_comments_and_flow():
     out = migrate_text(text)
     assert out == (text.replace("name_check", "ai_moderation").replace("select: many", "multiple: true")
                    .replace("select: 'many'", "multiple: true"))
+
+
+def test_new_text_options_round_trip(store):
+    stem = store.create("T", "en")
+    data = store.get(stem)
+    data["questions"].append({"id": "q9", "type": "text", "title": "Ideas?", "word_cloud": False,
+                              "multiple": True, "time_limit": [0, 0]})
+    assert store.save(stem, data).ok
+    q = store.get(stem)["questions"][-1]
+    assert q["word_cloud"] is False and q["multiple"] is True and q["time_limit"] == [0, 0]
+    assert store.check(stem).ok

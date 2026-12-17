@@ -387,6 +387,41 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     assert q["multiple"] is True and q["answer"] == [1, 3], q
     steps.ok("select-all off keeps the first correct answer and says so; on again ticks two")
 
+    # -- new text options: answer list, several answers, opens at once ---------------------------------------
+    page.click("#add-text")
+    card = page.locator(".question").last
+    card.locator('[data-key="title"]').fill("Open question")
+    card.locator('input[data-key="word_cloud"]').check()
+    card.locator('input[data-key="multiple"]').check()
+    card.locator('select[data-key="time_mode"]').select_option("open")
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    q = store.get(stem)["questions"][-1]
+    assert q["word_cloud"] is False and q["multiple"] is True and q["time_limit"] == [0, 0], q
+    assert store.check(stem).ok
+    page.click("#editor-back")
+    page.locator(f'tr[data-stem="{stem}"] [data-act="edit"]').click()
+    card = page.locator(".question").last
+    expect(card.locator('input[data-key="word_cloud"]')).to_be_checked()
+    expect(card.locator('input[data-key="multiple"]')).to_be_checked()
+    expect(card.locator('select[data-key="time_mode"]')).to_have_value("open")
+    expect(card.locator(".in-file")).to_have_count(0)
+    card.locator('select[data-key="time_mode"]').select_option("quick")
+    card.locator('input[data-key="time_answer"]').fill("0")
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    assert store.get(stem)["questions"][-1]["time_limit"] == [5, 0]
+    card.locator('input[data-key="word_cloud"]').uncheck()
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    assert "word_cloud" not in store.get(stem)["questions"][-1]
+    card.locator(".question-head button.danger", has_text="Remove").click()
+    card.locator(".confirm button.danger").click()
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    steps.ok("text question: answer list, several answers, opens at once saved and still set after reopening; "
+             "quick-fire with answer time 0 saved as [5, 0]; unticking the list removes the key")
+
     # -- info pages: text and picture ------------------------------------------------------------------------
     page.click("#add-page")
     card = page.locator(".question").last

@@ -9,7 +9,7 @@ const TOP_KEYS = ["title", "subtitle", "code", "language", "audience", "ai_moder
 const THEME_KEYS = ["accent", "background", "text", "font", "logo"];
 const QUESTION_KEYS = {
   choice: ["id", "type", "title", "subtitle", "image", "options", "answer", "multiple", "hide_results", "time_limit"],
-  text: ["id", "type", "title", "subtitle", "image", "sort_answers", "time_limit"],
+  text: ["id", "type", "title", "subtitle", "image", "word_cloud", "multiple", "sort_answers", "time_limit"],
   scoreboard: ["id", "type", "title", "subtitle"],
   page: ["id", "type", "title", "subtitle", "text", "image"],
 };
@@ -460,6 +460,16 @@ function questionCard(list, q, i) {
     type === "choice" ? optionsPart(q) : null,
     type === "choice" ? selectAllPart(q) : null,
     type === "choice" ? answerPart(q) : null,
+    type === "text" ? toggle(t("q.answer_list"), q.word_cloud === false, (on) => {
+      if (on) q.word_cloud = false;
+      else delete q.word_cloud;
+      changed(false);
+    }, "word_cloud", t("q.answer_list_hint")) : null,
+    type === "text" ? toggle(t("q.several_answers"), q.multiple === true, (on) => {
+      if (on) q.multiple = true;
+      else delete q.multiple;
+      changed(false);
+    }, "multiple", t("q.several_answers_hint")) : null,
     type === "text" ? field(t("q.sort_answers"), textInput(q, "sort_answers", {max: 200,
                               placeholder: t("q.sort_answers_placeholder")}), t("q.sort_answers_hint")) : null,
     type === "choice" ? toggle(t("q.hide_results"), q.hide_results === true, (on) => {
@@ -697,7 +707,7 @@ function answerTicks(q, opts) {
 function timeMode(value) {
   if (value === undefined) return "none";
   if (typeof value === "number") return "timed";
-  if (Array.isArray(value) && value.length === 2) return "quick";
+  if (Array.isArray(value) && value.length === 2) return value[0] === 0 && value[1] === 0 ? "open" : "quick";
   return "file";
 }
 
@@ -718,13 +728,16 @@ function numberInput(value, key, oninput) {
 
 function timePart(q) {
   const mode = timeMode(q.time_limit);
-  const choices = [["none", t("time.none")], ["timed", t("time.timed")], ["quick", t("time.quick")]];
+  const choices = [["none", t("time.none")], ["timed", t("time.timed")], ["quick", t("time.quick")],
+                   ["open", t("time.open")]];
   if (mode === "file") choices.push(["file", `${t("editor.set_in_file")} ${shown(q.time_limit)}`]);
   const menu = select(choices, mode, (v) => {
-    const answerSeconds = mode === "timed" ? q.time_limit : mode === "quick" ? q.time_limit[1] : 20;
+    let answerSeconds = mode === "timed" ? q.time_limit : mode === "quick" ? q.time_limit[1] : 20;
+    if (!answerSeconds) answerSeconds = 20;
     if (v === "none") delete q.time_limit;
     else if (v === "timed") q.time_limit = answerSeconds;
     else if (v === "quick") q.time_limit = [5, answerSeconds];
+    else if (v === "open") q.time_limit = [0, 0];
     changed(true);
   }, {"data-key": "time_mode"});
   const parts = [field(t("time.label"), menu)];
@@ -738,5 +751,6 @@ function timePart(q) {
                      t("time.answer_hint")));
   }
   return el("div", {class: "time"}, el("div", {class: "grid3"}, parts),
-            mode === "quick" ? el("p", {class: "hint"}, t("time.quick_hint")) : null);
+            mode === "quick" ? el("p", {class: "hint"}, t("time.quick_hint")) : null,
+            mode === "open" ? el("p", {class: "hint"}, t("time.open_hint")) : null);
 }

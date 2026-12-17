@@ -141,6 +141,7 @@ agy       # choose Google OAuth, sign in, then quit</code></pre>
           <li><b>My Cloudflare named tunnel</b>: a fixed address from your own Cloudflare tunnel, which was much faster than the Quick Tunnel in our tests. The console starts the tunnel when a class starts and stops it when the class ends. To set one up, see the <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel guide</a>.
             <ul>
               <li>Press <b>Choose file…</b> and pick the tunnel's config file in the file dialog. The console shows the address (and port) it found, or says why the file can't be used.</li>
+              <li>If you were given a tunnel zip, press <b>Import tunnel file (.zip)…</b> and choose it. The console puts its files in the <code>.cloudflared</code> folder (it makes the folder if needed) and chooses the config file. Importing again asks before replacing a different file.</li>
               <li>On a Mac, press <kbd>⌘</kbd><kbd>⇧</kbd><kbd>.</kbd> in the file dialog to show hidden folders such as <code>.cloudflared</code>.</li>
             </ul></li>
           <li><b>My own address</b>: a fixed address from a tunnel you run yourself. Enter the address and the <b>Port on this computer</b> (default 8000). Keep your tunnel running during class and point it at <code>http://127.0.0.1</code> and that port.</li>

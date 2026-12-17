@@ -49,7 +49,7 @@ The audience joins through Cloudflare's `cloudflared`. The console downloads it 
 
 Under **Settings** → **How the audience joins** you can choose another way instead:
 
-- **My Cloudflare named tunnel**: a fixed address from your own Cloudflare tunnel. Press **Choose file…** and pick the tunnel's config file in the file dialog; the console shows the address it found, or says why the file can't be used. The console starts the tunnel when a class starts and stops it when the class ends. To set one up, see the [tunnel guide](https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md). On a Mac, press ⌘⇧. in the file dialog to show hidden folders such as `.cloudflared`.
+- **My Cloudflare named tunnel**: a fixed address from your own Cloudflare tunnel. Press **Choose file…** and pick the tunnel's config file in the file dialog; the console shows the address it found, or says why the file can't be used. If you were given a tunnel zip, press **Import tunnel file (.zip)…** and choose it; the console puts its files in the `.cloudflared` folder (it makes the folder if needed) and chooses the config file. Importing again asks before replacing a different file. The console starts the tunnel when a class starts and stops it when the class ends. To set one up, see the [tunnel guide](https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md). On a Mac, press ⌘⇧. in the file dialog to show hidden folders such as `.cloudflared`.
 - **My own address**: a fixed address from a tunnel you run yourself. Enter the address and the **Port on this computer** (default 8000). Keep your tunnel running during class and point it at `http://127.0.0.1` and that port.
 - **Same Wi-Fi only**: for an audience on the same Wi-Fi as your computer.
 

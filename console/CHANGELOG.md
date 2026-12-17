@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+- Settings: **Import tunnel file (.zip)…** for a Cloudflare named tunnel. Choose the zip you were given and the console puts its files in the `.cloudflared` folder (making the folder if needed) and chooses the config file. Importing again asks before replacing a different file.
+
+### Fixed
+- Windows: the file dialog for **Choose file…** now opens in front of the browser and has a taskbar button, so it no longer looks as if the console has frozen.
+
 ## 1.3.3 (2026-12-16)
 
 ### Fixed

@@ -83,6 +83,16 @@ Muse; never edit those files here.
       file filter (yml / zip, and All files); Cancel; a file in a folder with a Chinese name and spaces;
       hidden `.cloudflared` shown; text sharp on a scaled (125 %/150 %) screen; no black console window
       flashes. If it fails, the page shows the dialog's error message.
+      Partly checked 2026-12-17 (Windows 11 VM at 100 % scale, console 1.3.3 at 2e69744, Chrome and Edge;
+      buttons pressed through the console's API with the browser in front, windows measured with Win32
+      calls): the dialog showed in 0.46–0.82 s (PowerShell: about 25 s), was the foreground window over
+      Chrome and over Edge for the whole 3 s watched, and its owner window has a taskbar button
+      (`WS_EX_APPWINDOW`) with the dialog's title. Filters: "Cloudflare config (*.yml;*.yaml)" / "Tunnel
+      file (*.zip)", then "All files (*.*)". Cancel → `{"chosen": false}`. A file in
+      `…\測試 資料夾 tunnel\.cloudflared\課堂 tunnel.yml` came back intact and passed the config check. A hidden
+      `.cloudflared` folder was listed although Explorer hides hidden files here (`Hidden = 2`). No new
+      console window appeared. The dialog is per-monitor DPI aware. Still for a person: text sharp at
+      125 %/150 % (this screen is 100 %), and a look at the screen to confirm what the measurements say.
 - [ ] Console Results tab: **Delete** on a class moves its folder to the Recycle Bin (Restore puts it back in
       the results folder and the class shows again); Delete is refused while that class is running.
 

@@ -8,6 +8,7 @@ A set moves as one unit: everything is copied first, then the originals are remo
 is undone and the set is refused."""
 from __future__ import annotations
 
+import copy
 import filecmp
 import json
 import os
@@ -89,16 +90,22 @@ def assets(store: SetStore, set_id: str) -> list[str]:
     return _used(data, path.parent)
 
 
-def _used_by_others(folder: Path, own_name: str) -> set[str]:
-    """Paths (as _key) that the other sets in this folder use. An unreadable set uses nothing."""
+def _used_by_others(folder: Path, own_name: str, candidates: list[str]) -> set[str]:
+    """Which of `candidates` (relative paths) the other sets in this folder use, as _key. A set that is not
+    valid YAML uses every candidate its text names; a set that can't be read uses every candidate (so nothing it
+    might need is moved or deleted, only copied)."""
     files, _ = SetStore._scan(folder)
     used: set[str] = set()
     for n in files:
         if n == own_name:
             continue
         try:
-            _, data = _load(folder / n)
+            text, data = _load(folder / n)
         except (OSError, UnicodeDecodeError):
+            return {_key(c) for c in candidates}
+        if data is None:
+            norm = text.replace("\\", "/")
+            used |= {_key(c) for c in candidates if c in text or posixpath.normpath(c) in norm}
             continue
         used |= {_key(v) for v in _used(data, folder)}
     return used
@@ -136,6 +143,32 @@ def _rewrite(text: str, mapping: dict[str, str]) -> str:
     alts = "|".join(re.escape(k) for k in sorted(mapping, key=len, reverse=True))
     pattern = re.compile(r"(?<![^\s\"'\[{,])(" + alts + r")(?![^\s\"',\]}])")
     return pattern.sub(lambda m: mapping[m.group(1)], text)
+
+
+def _mapped(data, mapping: dict[str, str]):
+    """A copy of the loaded set with each picture value (stripped) changed by `mapping`; everything else as it
+    is. What the file must read as after its path strings were rewritten."""
+    data = copy.deepcopy(data)
+
+    def fix(holder: dict, key: str) -> None:
+        v = holder.get(key)
+        if isinstance(v, str) and v.strip() in mapping:
+            start = len(v) - len(v.lstrip())
+            holder[key] = v[:start] + mapping[v.strip()] + v[start + len(v.strip()):]
+
+    if not isinstance(data, dict):
+        return data
+    if isinstance(data.get("theme"), dict) and "logo" in data["theme"]:
+        fix(data["theme"], "logo")
+    for q in data.get("questions") if isinstance(data.get("questions"), list) else []:
+        if not isinstance(q, dict):
+            continue
+        if "image" in q:
+            fix(q, "image")
+        for opt in q.get("options") if isinstance(q.get("options"), list) else []:
+            if isinstance(opt, dict) and "image" in opt:
+                fix(opt, "image")
+    return data
 
 
 def _set_title(text: str, title: str) -> str:
@@ -238,7 +271,7 @@ def _carry(src: Path, exact: bool, dest: Path, new: str, keep_source: bool, titl
     for r in rels:
         if (src_dir / r).is_file():
             spellings.setdefault(_key(r), []).append(r)
-    others = set() if keep_source else _used_by_others(src_dir, src.name)
+    others = set() if keep_source else _used_by_others(src_dir, src.name, rels)
 
     steps: list[_Step] = []
     mapping: dict[str, str] = {}
@@ -264,8 +297,7 @@ def _carry(src: Path, exact: bool, dest: Path, new: str, keep_source: bool, titl
             after = yaml.safe_load(new_text)
         except yaml.YAMLError:
             after = None
-        expected = [mapping.get(v, v) if isinstance(v, str) else v for v in _strings(data)]
-        if _strings(after) != expected:
+        if after != _mapped(data, mapping):  # only the picture values may change, nothing else
             raise _Refused(PATHS_NOT_CHANGED)
     if title is not None:
         new_text = _set_title(new_text, title)
@@ -537,7 +569,7 @@ def _delete_set(store: SetStore, ref: str) -> None:
     except (OSError, UnicodeDecodeError):
         data = None
     used = [v for v in _used(data, folder) if (folder / v).is_file()]
-    others = _used_by_others(folder, path.name)
+    others = _used_by_others(folder, path.name, used + ([] if exact else _own_files(folder, name)))
     _to_trash(path)  # first: if this fails, nothing is deleted
 
     own_dir = folder / "figures" / name

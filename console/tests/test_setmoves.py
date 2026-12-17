@@ -261,3 +261,44 @@ def test_a_link_in_own_pictures_is_not_carried(store, tmp_path):
     assert setmoves.move(store, ["set:" + sid], _mk(store, "b")).done == ["set:A"]
     assert (store.sets_dir / "b" / "figures" / "A" / "p.png").is_file()
     assert not os.path.lexists(store.sets_dir / "b" / "figures" / "A" / "linked.png")
+
+
+def test_a_broken_sibling_that_names_the_picture_keeps_it(store, fake_trash):
+    a = _set_with_picture(store, "", "a", "figures/shared/p.png")
+    (store.sets_dir / "b.yaml").write_text("title: [broken\nimage: figures/shared/p.png\n", encoding="utf-8")
+    out = setmoves.move(store, ["set:" + a], _mk(store, "x"))
+    assert out.done == ["set:a"]
+    assert (store.sets_dir / "figures" / "shared" / "p.png").is_file()  # copied, not moved
+    assert (store.sets_dir / "x" / "figures" / "shared" / "p.png").is_file()
+    c = _set_with_picture(store, "", "c", "figures/shared/p.png", make_file=False)
+    setmoves.delete(store, ["set:" + c])
+    assert (store.sets_dir / "figures" / "shared" / "p.png").is_file() and [p.name for p in fake_trash] == ["c.yaml"]
+
+
+def test_an_unreadable_sibling_keeps_every_picture(store, fake_trash, monkeypatch):
+    a = _set_with_picture(store, "", "a", "figures/a/p.png")
+    (store.sets_dir / "b.yaml").write_text("title: B\nquestions: []\n", encoding="utf-8")
+    real = setmoves._load
+
+    def load(path):
+        if path.name == "b.yaml":
+            raise PermissionError("no access")
+        return real(path)
+
+    monkeypatch.setattr(setmoves, "_load", load)
+    out = setmoves.move(store, ["set:" + a], _mk(store, "x"))
+    assert out.done == ["set:a"]
+    assert (store.sets_dir / "figures" / "a" / "p.png").is_file() and (store.sets_dir / "x" / "figures" / "a" / "p.png").is_file()
+    c = _set_with_picture(store, "", "c", "figures/c/p.png")
+    setmoves.delete(store, ["set:" + c])
+    assert [p.name for p in fake_trash] == ["c.yaml"] and (store.sets_dir / "figures" / "c" / "p.png").is_file()
+
+
+def test_a_title_that_spells_a_changed_path_is_refused(store):
+    a = _set_with_logo(store, "", "a", b"one"); _set_with_logo(store, "x", "b", b"two")
+    path = store.yaml_path(a)
+    path.write_text(path.read_text(encoding="utf-8").replace("title: a", "title: logos/logo.png"), encoding="utf-8")
+    before = path.read_text(encoding="utf-8")
+    out = setmoves.move(store, ["set:" + a], "x")
+    assert out.done == [] and out.refused == [("set:a", setmoves.PATHS_NOT_CHANGED)]
+    assert path.read_text(encoding="utf-8") == before and not (store.sets_dir / "x" / "logos" / "logo-2.png").exists()

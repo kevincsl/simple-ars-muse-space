@@ -415,7 +415,7 @@ class Proposals:
                 self.store.save(stem, data)
             except Exception:
                 if self._mode == "create":
-                    self.store.delete(stem)
+                    self.store.discard(stem)  # made a moment ago and never shown: not for the trash
                 raise
             self._reset()
             return stem

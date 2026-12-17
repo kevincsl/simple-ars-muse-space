@@ -509,3 +509,17 @@ def test_console_modules_load_without_the_core_codex_module():
     code = "import sys; sys.modules['simple_ars.codex'] = None; import simple_ars_console.aidetect, simple_ars_console.aiq"
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
+
+
+def test_failed_create_accept_leaves_nothing_and_nothing_in_the_trash(store, fake_trash, monkeypatch):
+    p = Proposals(store, Fake(ans()))
+    run(p, "create", "planets quiz", None, [])
+
+    def boom(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(store, "save", boom)
+    with pytest.raises(OSError):
+        p.accept()
+    assert store.list() == [] and list(store._sets.iterdir()) == []
+    assert fake_trash == []

@@ -264,6 +264,10 @@ class SetStore:
         self._refuse_if_locked(stem)
         trash.move(self._dir(stem))
 
+    def discard(self, stem: str) -> None:
+        """Remove a set the console has just made and never shown (a failed AI accept). Not the teacher's delete."""
+        shutil.rmtree(self._dir(stem), ignore_errors=True)
+
     def add_picture(self, stem: str, name: str, raw: bytes) -> str:
         self._refuse_if_locked(stem)
         seen = sniff(raw)

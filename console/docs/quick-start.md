@@ -53,6 +53,8 @@ Under **Settings** → **How the audience joins** you can choose another way ins
 - **My own address**: a fixed address from a tunnel you run yourself. Enter the address and the **Port on this computer** (default 8000). Keep your tunnel running during class and point it at `http://127.0.0.1` and that port.
 - **Same Wi-Fi only**: for an audience on the same Wi-Fi as your computer.
 
+Under **Settings** → **Presenter screen** you can set a **Presenter key** (at least 4 characters, no spaces; leave it empty for a new random key each class) and a **Port** (1024 to 65535, default 8000). With a key and a port that stay the same, the address of the presenter screen is the same in every class, so a slide that shows it keeps working. The port is used for classes with a Quick Tunnel or Same Wi-Fi only; with **My own address** or **My Cloudflare named tunnel** that choice's own port is used, and the section says which. If the port is taken by another program, the class does not start and the Class page names the port.
+
 ## 5. AI (optional)
 
 With an AI, the console can write question sets for you, group word cloud answers, and check audience names. Install one of these and sign in once:

@@ -53,12 +53,15 @@ def store(tmp_path):
     return s
 
 
-def summaries(store):
-    return store.listing("").sets
+EN_DIR, ZH_DIR = "Samples", "範例題組"
 
 
-STEMS = ["sample", "sample-party", "sample-pictures"]
-ZH_STEMS = ["sample-party.zh-TW", "sample-pictures.zh-TW", "sample.zh-TW"]
+def summaries(store, folder=EN_DIR):
+    return store.listing(folder).sets
+
+
+STEMS = [f"{EN_DIR}/{n}" for n in ("sample", "sample-party", "sample-pictures")]
+ZH_STEMS = [f"{ZH_DIR}/{n}" for n in ("sample-party.zh-TW", "sample-pictures.zh-TW", "sample.zh-TW")]
 
 
 def test_files_by_language(d):
@@ -71,31 +74,33 @@ def test_files_by_language(d):
 
 def test_add_english_only(d, store):
     r = add(store, d, "en")
-    assert sorted(r.added) == STEMS == store.all_sets()  # in the top folder
+    assert sorted(r.added) == STEMS == store.all_sets()  # in their own folder, not the top folder
+    assert r.folder == EN_DIR and store.listing("").sets == []
     assert {s.language for s in summaries(store)} == {"en"}
     assert r.skipped == r.failed == []
-    assert (store.sets_dir / "sample-party.yaml").is_file()
+    assert (store.sets_dir / EN_DIR / "sample-party.yaml").is_file()
 
 
 def test_add_chinese_keeps_the_core_file_names(d, store):
-    add(store, d, "zh-TW")
-    assert store.all_sets() == ZH_STEMS
-    assert (store.sets_dir / "sample-party.zh-TW.yaml").is_file()
-    assert all(s.title.endswith("ZH") for s in summaries(store))
+    r = add(store, d, "zh-TW")
+    assert r.folder == ZH_DIR and store.all_sets() == ZH_STEMS
+    assert (store.sets_dir / ZH_DIR / "sample-party.zh-TW.yaml").is_file()
+    assert all(s.title.endswith("ZH") for s in summaries(store, ZH_DIR))
 
 
 def test_add_both_languages_share_pictures(d, store):
     add(store, d, "zh-TW")
     add(store, d, "en")
     assert len(store.all_sets()) == 6
-    assert sorted(p.name for p in (store.sets_dir / "figures").iterdir()) == ["sample-pictures"]
+    for sub in (EN_DIR, ZH_DIR):
+        assert sorted(p.name for p in (store.sets_dir / sub / "figures").iterdir()) == ["sample-pictures"]
     assert all(store.check(sid).ok for sid in store.all_sets())
 
 
 def test_add_copies_pictures_and_logo(d, store):
     add(store, d, "zh-TW")
-    assert (store.sets_dir / "figures/sample-pictures/a.png").is_file()
-    assert (store.sets_dir / "logos/sample-party.zh-TW.svg").is_file()
+    assert (store.sets_dir / ZH_DIR / "figures/sample-pictures/a.png").is_file()
+    assert (store.sets_dir / ZH_DIR / "logos/sample-party.zh-TW.svg").is_file()
     assert all(store.check(stem).ok for stem in ZH_STEMS)
 
 
@@ -107,34 +112,49 @@ def test_add_twice_adds_nothing_new(d, store):
     assert len(store.all_sets()) == 3
 
 
-def test_add_skips_only_names_in_the_top_folder(d, store):
+def test_add_skips_only_names_in_the_samples_folder(d, store):
     (store.sets_dir / "old").mkdir()
     import_file(store, "sample.yaml", _q("Mine", "en").encode(), "old")
+    import_file(store, "sample.yaml", _q("Top", "en").encode())
     r = add(store, d, "en")
     assert sorted(r.added) == STEMS and r.skipped == []
 
 
 def test_add_skips_a_sample_whose_name_is_taken(d, store):
-    import_file(store, "sample-party.yml", _q("Other", "en").encode())
+    (store.sets_dir / EN_DIR).mkdir()
+    import_file(store, "sample-party.yml", _q("Other", "en").encode(), EN_DIR)
     r = add(store, d, "en")
-    assert r.skipped == ["sample-party.yaml"] and "sample-party-2" not in store.all_sets()
-    assert store.get("sample-party")["title"] == "Other"
+    assert r.skipped == ["sample-party.yaml"] and f"{EN_DIR}/sample-party-2" not in store.all_sets()
+    assert store.get(f"{EN_DIR}/sample-party")["title"] == "Other"
+
+
+def test_add_uses_an_existing_samples_folder_as_spelled(d, store):
+    (store.sets_dir / "samples").mkdir()
+    r = add(store, d, "en")
+    assert r.folder == "samples" and store.folders() == ["", "samples"]
+    assert sorted(r.added) == [s.replace(EN_DIR, "samples") for s in STEMS]
+
+
+def test_add_bad_language_makes_no_folder(d, store):
+    with pytest.raises(ValueError):
+        add(store, d, "fr")
+    assert store.folders() == [""]
 
 
 def test_add_logo_clash_gets_a_new_name(d, store):
-    (store.sets_dir / "logos").mkdir()
-    (store.sets_dir / "logos/sample-party.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'><g/></svg>",
-                                                          encoding="utf-8")
+    (store.sets_dir / EN_DIR / "logos").mkdir(parents=True)
+    (store.sets_dir / EN_DIR / "logos/sample-party.svg").write_text(
+        "<svg xmlns='http://www.w3.org/2000/svg'><g/></svg>", encoding="utf-8")
     add(store, d, "en")
-    assert store.get("sample-party")["theme"]["logo"] == "logos/sample-party-2.svg"
-    assert store.check("sample-party").ok
+    assert store.get(f"{EN_DIR}/sample-party")["theme"]["logo"] == "logos/sample-party-2.svg"
+    assert store.check(f"{EN_DIR}/sample-party").ok
 
 
 def test_add_reports_failed_sample(d, store):
     (d / "figures/sample-pictures/a.png").unlink()
     r = add(store, d, "en")
     assert r.failed == ["sample-pictures.yaml"]
-    assert sorted(r.added) == ["sample", "sample-party"]
+    assert sorted(r.added) == [f"{EN_DIR}/sample", f"{EN_DIR}/sample-party"]
 
 
 def test_default_dir_none_without_samples(tmp_path, monkeypatch):
@@ -153,7 +173,7 @@ def test_real_samples_check_ok(lang, store):
     assert r.failed == []
     assert len(r.added) == len(files(d, lang))
     assert all(store.check(stem).ok for stem in r.added)
-    assert sorted(r.added) == sorted(p.name[: -len(".yaml")] for p in files(d, lang))
+    assert sorted(r.added) == sorted(f"{samples.FOLDER[lang]}/" + p.name[: -len(".yaml")] for p in files(d, lang))
 
 
 def test_same_picture_twice_imports_without_warning(tmp_path):

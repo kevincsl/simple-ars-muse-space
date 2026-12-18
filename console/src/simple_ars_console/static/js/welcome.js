@@ -39,14 +39,13 @@ function samplesStep(notify) {
       return;
     }
     S.tab = "sets";
-    if (S.folder) {  // the samples go into the top folder: show it
-      S.folder = "";
-      post("/api/sets/open_folder", {path: ""});
-    }
+    // the samples go into their own folder in the top folder: open it
+    S.folder = r.data.folder || "";
+    post("/api/sets/open_folder", {path: S.folder});
     await S.refresh();
     S.rebuild();
     const failed = (r.data.failed || []).length;
-    notify(t("welcome.added", {count: r.data.added.length})
+    notify(t("welcome.added", {count: r.data.added.length, folder: r.data.folder || t("sets.all")})
            + (failed ? " " + t("welcome.not_added", {count: failed}) : ""), "ok");
   }
 

@@ -18,23 +18,32 @@ input.num { width: 96px; }
 
 /* ---- question sets --------------------------------------------------------------------------------------------- */
 
-#sets-forms:empty, #sets-message:empty { display: none; }
-#sets-forms, #sets-message { margin-bottom: var(--sp-4); }
+#sets-forms:empty { display: none; }
+#sets-forms { margin-bottom: var(--sp-4); }
 .sets-form .panel-head { margin-bottom: var(--sp-3); }
 .new-set-row { display: grid; grid-template-columns: minmax(0, 1fr) 200px auto; gap: var(--sp-3); align-items: end; }
 @media (max-width: 900px) { .new-set-row { grid-template-columns: 1fr; justify-items: start; } .new-set-row .field { width: 100%; } }
-#sets-message .notice { position: relative; padding-right: var(--sp-10); }
 .notice .notice-close { position: absolute; top: var(--sp-2); right: var(--sp-2); }
 .notice > .grow { display: flex; flex-direction: column; gap: var(--sp-2); }
 .notice .message-text { font-weight: var(--fw-label); }
 .notice .check { margin-top: var(--sp-1); }
 
-.path-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-3); }
+/* the path line and the search field: always there, so nothing below moves when typing starts */
+.path-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-3); }
 .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); flex: 1 1 auto; min-width: 0; }
 .crumb-sep { color: var(--text-3); display: inline-flex; }
 .crumb.current { color: var(--text-1); font-weight: var(--fw-label); }
 .crumbs button.link { color: var(--text-3); font-weight: var(--fw-text); }
 .crumbs button.link:hover { color: var(--accent); }
+.path-row .search { position: relative; flex: 0 1 280px; min-width: 200px; margin-left: auto; }
+.path-row .search-icon { position: absolute; left: var(--sp-3); top: 50%; transform: translateY(-50%); display: flex; color: var(--text-3); pointer-events: none; }
+.path-row .search input { width: 100%; padding-left: calc(var(--sp-3) + 16px + var(--sp-2)); padding-right: var(--sp-8); }
+.path-row .search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.path-row .search .search-clear { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); }
+.search-line { margin: 0 0 var(--sp-2); color: var(--text-3); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.search-more { margin-top: var(--sp-3); }
+.row-meta .row-where { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--text-2); }
+.row-meta .row-where .icon { color: var(--text-3); }
 
 .inline-form {
   display: flex; flex-direction: column; gap: var(--sp-2); margin-bottom: var(--sp-3);
@@ -44,22 +53,32 @@ input.num { width: 96px; }
 .name-form input { flex: 1 1 200px; max-width: 360px; }
 .row-main .name-form { margin: var(--sp-1) 0; }
 
-.tick-bar {
-  position: sticky; top: var(--sp-3); z-index: 10;
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1);
-  margin-bottom: var(--sp-3); padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
-  background: var(--accent-soft); border-radius: var(--r-lg);
-  animation: pop var(--dur) var(--ease);
+/* the selection bar floats at the bottom of the window, over the content column: rows never move for it */
+.float-bar {
+  position: fixed; z-index: 40; bottom: var(--sp-6); left: var(--sidebar-w); right: 0; margin: 0 auto;
+  width: max-content; max-width: calc(100vw - var(--sidebar-w) - var(--sp-12)); min-height: var(--float-bar-h);
+  display: flex; align-items: center; gap: var(--sp-1); padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4);
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-lg); box-shadow: var(--shadow-lg);
 }
-#sets-bar-count { font-weight: var(--fw-label); color: var(--accent-hover); margin-right: auto; }
-.tick-bar .confirm-slot { flex-basis: 100%; display: flex; justify-content: flex-end; }
-.tick-bar .confirm-slot:empty { display: none; }
+.float-bar.enter { animation: rise var(--dur) var(--ease); }
+.float-bar-sep { width: 1px; align-self: stretch; margin: var(--sp-2) var(--sp-2); background: var(--border); }
+#sets-bar-count { font-weight: var(--fw-label); color: var(--text-1); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.float-bar button { white-space: nowrap; }
+/* the delete question and the Move to… list open above the bar */
+.float-bar .confirm-slot { position: absolute; right: 0; bottom: calc(100% + var(--sp-2)); }
+.float-bar .confirm-slot:empty { display: none; }
+.float-bar .confirm { white-space: normal; max-width: 520px; }
+#sets-list.bar-space { padding-bottom: calc(var(--float-bar-h) + var(--sp-6) + var(--sp-4)); }
+@media (max-width: 860px) { .float-bar { left: 0; max-width: calc(100vw - var(--sp-8)); } }
 
 .move-list {
-  margin-bottom: var(--sp-3); padding: var(--sp-3) var(--sp-4);
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-md);
+  position: absolute; left: 0; bottom: calc(100% + var(--sp-2)); width: 360px; max-width: calc(100vw - var(--sp-8));
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-lg);
+  animation: rise var(--dur) var(--ease);
 }
-.move-list ul { list-style: none; margin: var(--sp-2) 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow-y: auto; }
+.move-list .field-label { margin: 0; }
+.move-list ul { list-style: none; margin: var(--sp-2) 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: min(320px, 50vh); overflow-y: auto; }
 .move-list li button { width: 100%; justify-content: flex-start; }
 
 ul.item-list { list-style: none; margin: 0; padding: 0; }

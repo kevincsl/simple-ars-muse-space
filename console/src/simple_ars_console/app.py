@@ -52,6 +52,7 @@ from .settings import ENV_KEYS, LANGUAGES, TUNNELS, Settings, log, mask, read_en
 
 MAX_BODY = 120 * 1024 * 1024
 MAX_PICTURE_BYTES = 20 * 1024 * 1024
+SEARCH_LIMIT = 200  # the most sets (and folders) one search answers with
 STATIC = Path(__file__).parent / "static"
 SAFE_METHODS = ("GET", "HEAD")
 RUN_FOLDER = re.compile(r"^\d{8}-\d{6}")  # the engine names each run folder %Y%m%d-%H%M%S
@@ -994,6 +995,18 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         if not con.store.available():
             return {"folders": [""]}
         return {"folders": con.store.folders()}
+
+    @api.get("/api/sets/search")
+    def search_sets(q: str = ""):
+        """Sets and folders in every folder that have all the words of `q`: titles, file names, folder names and
+        the sets' text. At most SEARCH_LIMIT of each; `more` says some were left out."""
+        folders, found, more = con.store.search(q, SEARCH_LIMIT)
+        out = {"query": q, "folders": [asdict(f) for f in folders], "sets": [asdict(s) for s in found], "more": more}
+        for one in out["sets"]:
+            one["locked"] = con.store.locked(one["stem"])
+        for one in out["folders"]:
+            one["locked"] = con.store.folder_locked(one["path"])
+        return out
 
     @api.post("/api/sets/open_folder")
     def save_open_folder(body: OpenFolderBody):

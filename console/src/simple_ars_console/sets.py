@@ -394,6 +394,52 @@ class SetStore:
                 sets.append(self._summary(path / n, setpaths.join(folder, stem)))
         return FolderListing(folder, folders, sets)
 
+    def search(self, query: str, limit: int = 200) -> tuple[list[FolderEntry], list[SetSummary], bool]:
+        """Every folder and set in the tree that has all the words of `query` (without case): in a folder's name,
+        or in a set's folder path, file name or file text (title, questions, options). No index: each set file
+        is read. At most `limit` sets and `limit` folders; the bool says some were left out."""
+        words = [w.casefold() for w in query.split()]
+        folders: list[FolderEntry] = []
+        sets: list[SetSummary] = []
+        more = False
+        if not words or not self.available():
+            return folders, sets, more
+
+        def hit(text: str) -> bool:
+            text = text.casefold()
+            return all(w in text for w in words)
+
+        def walk(path: Path, folder: str) -> None:
+            nonlocal more
+            files, dirs = self._scan(path)
+            seen: set[str] = set()
+            for n in files:
+                stem = os.path.splitext(n)[0]
+                same = stem.casefold() in seen
+                seen.add(stem.casefold())
+                set_id = setpaths.join(folder, n if same else stem)
+                try:
+                    text = (path / n).read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    text = ""
+                if not hit(set_id.replace("/", "\n") + "\n" + text):
+                    continue
+                if len(sets) >= limit:
+                    more = True
+                    continue
+                sets.append(self._summary(path / n, set_id, SAME_NAME if same else None))
+            for d in dirs:
+                sub = setpaths.join(folder, d)
+                if hit(d):
+                    if len(folders) >= limit:
+                        more = True
+                    else:
+                        folders.append(FolderEntry(d, sub, len(self._scan(path / d)[0]), self.count_sets(path / d)))
+                walk(path / d, sub)
+
+        walk(self.sets_dir, "")
+        return folders, sets, more
+
     def get(self, set_id: str) -> dict:
         data = yaml.safe_load(self.yaml_path(set_id).read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}

@@ -687,7 +687,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(row.locator(".confirm")).to_contain_text("to the Trash? You can put it back from there.")
     row.locator(".confirm button.danger").click()
     expect(page.locator(f'.set-row[data-stem="{hand_stem}"]')).to_have_count(0)
-    expect(page.locator("#sets-message")).to_contain_text("The set was moved to the Trash.")
+    expect(page.locator("#page-message")).to_contain_text("The set was moved to the Trash.")
     assert f"{hand_stem}.yaml" in [p.name for p in trashed], trashed
     steps.ok("Delete a set: asks first, then moves it to the system trash")
 
@@ -707,16 +707,16 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     hand = scratch / "hand-made.yaml"
     hand.write_text(COMMENTED, encoding="utf-8")
     import_file(hand)
-    expect(page.locator("#sets-message")).to_contain_text('Imported "Hand made"')
-    expect(page.locator("#sets-message")).to_contain_text("not kept once you edit")
+    expect(page.locator("#page-message")).to_contain_text('Imported "Hand made"')
+    expect(page.locator("#page-message")).to_contain_text("not kept once you edit")
     lang("zh-TW")
-    expect(page.locator("#sets-message")).to_contain_text("已匯入「Hand made」")
-    expect(page.locator("#sets-message")).to_contain_text("註解不會保留")
+    expect(page.locator("#page-message")).to_contain_text("已匯入「Hand made」")
+    expect(page.locator("#page-message")).to_contain_text("註解不會保留")
     lang("en")
-    expect(page.locator("#sets-message")).to_contain_text('Imported "Hand made"')
+    expect(page.locator("#page-message")).to_contain_text('Imported "Hand made"')
     steps.ok("the import notice follows the language menu")
     import_file(exported)
-    expect(page.locator("#sets-message")).to_contain_text('Imported "Week 1 review"')
+    expect(page.locator("#page-message")).to_contain_text('Imported "Week 1 review"')
     expect(page.locator("#sets-list .set-row")).to_have_count(3)
     steps.ok("import a hand-written file (comments note shown) and the exported zip")
     steps.shot(page, "sets-en")
@@ -806,7 +806,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
 
     before = store.yaml_path(plants).read_text(encoding="utf-8")
     page.click("#ai-accept")
-    expect(page.locator("#sets-message")).to_contain_text('"Plants review, changed" was changed.')
+    expect(page.locator("#page-message")).to_contain_text('"Plants review, changed" was changed.')
     expect(page.locator("#sets-list .item-list")).to_be_visible()
     after = store.yaml_path(plants).read_text(encoding="utf-8")
     assert after != before and "What do roots take in?" in after, after
@@ -836,7 +836,8 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     # -- folders in Question sets ------------------------------------------------------------------------------
     lang("zh-TW")
     area("sets")
-    expect(page.locator("#sets-path")).to_have_count(0)  # the top: no path line (the page title says it)
+    expect(page.locator("#sets-path .crumb.current")).to_have_text("最上層")  # the top: only its own name
+    expect(page.locator("#sets-search")).to_have_attribute("placeholder", "搜尋所有題組")
     page.click("#folder-new")
     page.fill("#folder-new-name", "生物")
     page.locator('#folder-new-form [data-act="name-save"]').click()
@@ -844,22 +845,22 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(folder_row).to_contain_text("0 個題組")
     assert (data / "sets" / "生物").is_dir()
     folder_row.locator('[data-act="open"]').click()
-    expect(page.locator("#sets-path")).to_contain_text("全部題組 › 生物")
+    expect(page.locator("#sets-path")).to_contain_text("最上層 › 生物")
     expect(page.locator("#sets-empty")).to_be_visible()
     new_set("細胞")
     expect(page.locator("#editor-save")).to_be_visible()
     assert store.yaml_path("生物/細胞").is_file()
     page.click("#editor-back")
-    expect(page.locator("#sets-path")).to_contain_text("全部題組 › 生物")
+    expect(page.locator("#sets-path")).to_contain_text("最上層 › 生物")
     expect(page.locator('.set-row[data-stem="生物/細胞"]')).to_be_visible()
     assert json.loads((data / "settings.json").read_text(encoding="utf-8"))["open_folder"] == "生物"
     second = store.create("Second", "en", "生物")
     expect(page.locator(f'.set-row[data-stem="{second}"]')).to_be_visible(timeout=20000)
     steps.shot(page, "sets-folder-zh-TW")
-    steps.ok("New folder 生物, open it (path line 全部題組 › 生物), a new set made inside it; the open folder is saved")
+    steps.ok("New folder 生物, open it (path line 最上層 › 生物), a new set made inside it; the open folder is saved")
     page.reload()
     area("sets")
-    expect(page.locator("#sets-path")).to_contain_text("全部題組 › 生物")
+    expect(page.locator("#sets-path")).to_contain_text("最上層 › 生物")
     steps.ok("the tab opens the saved folder after a reload")
 
     # every control the keyboard reaches shows where the focus is (an outline, or a ring on text fields)
@@ -878,22 +879,35 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     assert len(seen) >= 20, seen
     steps.ok(f"keyboard: {len(seen)} controls in a row by Tab, each with a visible focus mark")
 
-    for sid in ("生物/細胞", second):
-        page.locator(f'.set-row[data-stem="{sid}"] [data-act="tick"]').check()
+    # ticking a row moves no row: the selection bar floats at the bottom of the window
+    rows = page.locator("#sets-list .list-row")
+    before = [rows.nth(i).bounding_box() for i in range(rows.count())]
+    page.locator('.set-row[data-stem="生物/細胞"] [data-act="tick"]').check()
+    expect(page.locator("#sets-bar")).to_be_visible()
+    expect(page.locator("body")).to_have_class(re.compile(r"\bbar-up\b"))
+    after_tick = [rows.nth(i).bounding_box() for i in range(rows.count())]
+    assert [(b["x"], b["y"]) for b in before] == [(b["x"], b["y"]) for b in after_tick], (before, after_tick)
+    bar = page.locator("#sets-bar").bounding_box()
+    assert bar["y"] + bar["height"] <= page.viewport_size["height"] and bar["y"] > after_tick[-1]["y"], bar
+    steps.ok("ticking a set moves no row; the selection bar floats at the bottom of the window")
+
+    page.locator(f'.set-row[data-stem="{second}"] [data-act="tick"]').check()
     expect(page.locator("#sets-bar-count")).to_have_text("已選 2 個")
     page.click("#sets-move")
     move_list = page.locator("#sets-move-list")
-    expect(move_list.locator('button[data-dest=""]')).to_have_text("全部題組")
+    expect(move_list.locator('button[data-dest=""]')).to_have_text("最上層")
     expect(move_list.locator('button[data-dest="生物"]')).to_have_count(0)
     steps.shot(page, "sets-move-zh-TW")
     move_list.locator('button[data-dest=""]').click()
     expect(page.locator("#sets-list .set-row")).to_have_count(0)
-    expect(page.locator("#sets-message")).to_contain_text("已把 2 個項目移到「全部題組」。")
+    expect(page.locator("#page-message")).to_contain_text("已把 2 個項目移到「最上層」。")
+    expect(page.locator("#sets-bar")).to_have_count(0)
+    expect(page.locator("body")).not_to_have_class(re.compile(r"\bbar-up\b"))
     assert store.yaml_path("細胞").is_file() and store.yaml_path("Second").is_file()
     steps.ok("tick two sets, Move to… the top: the list offers every other folder, both leave 生物")
 
     page.locator('#sets-path button[data-path=""]').click()
-    expect(page.locator("#sets-path")).to_have_count(0)  # the top: no path line (the page title says it)
+    expect(page.locator("#sets-path .crumb.current")).to_have_text("最上層")
     row = page.locator('.folder-row[data-folder="生物"]')
     act(row, "rename")
     row.locator('[data-key="new-name"]').fill("生物科")
@@ -926,7 +940,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     act(row, "rename-file")
     row.locator('[data-key="new-name"]').fill("a/b")
     row.locator('[data-act="name-save"]').click()
-    expect(page.locator("#sets-message")).to_contain_text("無法使用這個名稱。")
+    expect(page.locator("#page-message")).to_contain_text("無法使用這個名稱。")
     row.locator('[data-act="name-cancel"]').click()
     steps.ok("rename a set's file; a name with / is refused with the reason")
 
@@ -938,22 +952,49 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     steps.shot(page, "sets-bar-en")
     page.locator("#sets-bar .confirm button.danger").click()
     expect(page.locator('.set-row[data-stem="Second"]')).to_have_count(0)
-    expect(page.locator("#sets-message")).to_contain_text("2 items moved to the")
+    expect(page.locator("#page-message")).to_contain_text("2 items moved to the")
     expect(page.locator('[data-act="change-ai"]')).to_have_count(4)
     steps.ok("tick two sets and Delete: asks with the count, both go to the trash")
+
+    # search: every folder, also words that are only inside a question
+    deep = data / "sets" / "Deep" / "Inner"
+    deep.mkdir(parents=True)
+    (deep / "light.yaml").write_text("title: Light and leaves\nlanguage: en\nquestions:\n  - id: q1\n    type: choice\n"
+                                     "    title: Which part holds the chlorophyll?\n    options: [Root, Leaf]\n",
+                                     encoding="utf-8")
+    page.fill("#sets-search", "CHLOROPHYLL")
+    found = page.locator('#sets-results .set-row[data-stem="Deep/Inner/light"]')
+    expect(found).to_be_visible()
+    expect(page.locator("#sets-results .list-row")).to_have_count(1)
+    expect(page.locator("#sets-search-count")).to_have_text("1 set found")
+    expect(found.locator('[data-key="where"]')).to_have_text("Deep › Inner")
+    expect(found.locator('[data-act="class"]')).to_be_visible()
+    steps.shot(page, "sets-search-en")
+    page.fill("#sets-search", "inner")
+    expect(page.locator('#sets-results .folder-row[data-folder="Deep/Inner"]')).to_be_visible()
+    expect(page.locator("#sets-search-count")).to_have_text("1 set and 1 folder found")
+    page.fill("#sets-search", "no such words here")
+    expect(page.locator("#sets-search-empty")).to_contain_text("No sets match “no such words here”")
+    page.press("#sets-search", "Escape")
+    expect(page.locator("#sets-search")).to_have_value("")
+    expect(page.locator('.folder-row[data-folder="Deep"]')).to_be_visible(timeout=20000)
+    expect(page.locator("#sets-results")).to_have_count(0)
+    shutil.rmtree(data / "sets" / "Deep")
+    expect(page.locator('.folder-row[data-folder="Deep"]')).to_have_count(0, timeout=20000)
+    steps.ok("search finds a set in a subfolder by a word only in its question; Escape goes back to the open folder")
 
     page.click("#folder-new")
     page.fill("#folder-new-name", "Biology")
     page.locator('#folder-new-form [data-act="name-save"]').click()
     page.locator('.folder-row[data-folder="Biology"] [data-act="open"]').click()
-    expect(page.locator("#sets-path")).to_contain_text("All sets › Biology")
+    expect(page.locator("#sets-path")).to_contain_text("Top level › Biology")
     steps.shot(page, "sets-folder-en")
     shutil.rmtree(data / "sets" / "Biology")
     page.click("#folder-new")
     page.fill("#folder-new-name", "Inside")
     page.locator('#folder-new-form [data-act="name-save"]').click()
-    expect(page.locator("#sets-message")).to_contain_text("That set or folder is not there any more.")
-    expect(page.locator("#sets-path")).to_have_count(0)  # the top: no path line (the page title says it)
+    expect(page.locator("#page-message")).to_contain_text("That set or folder is not there any more.")
+    expect(page.locator("#sets-path .crumb.current")).to_have_text("Top level")
     steps.ok("a folder that went away meanwhile: not found, and the list is read again (back at the top)")
 
     # -- the editor: the file changed on disk since it was opened -----------------------------------------------
@@ -1001,7 +1042,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     good = store.yaml_path(stem).read_text(encoding="utf-8")
     store.yaml_path(stem).write_text("title: [broken\n", encoding="utf-8")
     page.locator(f'.set-row[data-stem="{stem}"] [data-act="edit"]').click()
-    expect(page.locator("#sets-message")).to_contain_text("This file has a mistake (line 2), so the editor can't open it.")
+    expect(page.locator("#page-message")).to_contain_text("This file has a mistake (line 2), so the editor can't open it.")
     expect(page.locator("#editor-save")).to_have_count(0)
     store.yaml_path(stem).write_text(good, encoding="utf-8")
     steps.ok("editor: a file with a mistake says so instead of opening (not \"not there any more\")")
@@ -1534,13 +1575,16 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
         page.click("#welcome-add")
         expect(page.locator("#welcome .welcome")).to_have_count(0)
         expect(page.locator("#area")).to_have_attribute("data-area", "sets")
-        expect(page.locator("#page-message")).to_contain_text(f"Added {len(wanted)} sample sets.")
+        expect(page.locator("#page-message")).to_contain_text(
+            f'Added {len(wanted)} sample sets to the folder "Samples".')
+        expect(page.locator("#sets-path")).to_contain_text("Top level › Samples")
         for title in wanted:
             expect(page.locator("#sets-list")).to_contain_text(title)
+        assert sorted(p.name for p in (scratch / "data-add" / "sets").iterdir()) == ["Samples"]
         steps.shot(page, "welcome-added-en")
     finally:
         stop2()
-    steps.ok(f"Add the samples: {len(wanted)} English sets listed, the notice says how many")
+    steps.ok(f"Add the samples: {len(wanted)} English sets in a new folder Samples, opened; the notice says how many")
 
 
 def main() -> int:

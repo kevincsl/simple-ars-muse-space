@@ -13,8 +13,8 @@ import signal
 import socket
 import subprocess
 import sys
-import time
 import webbrowser
+from urllib.parse import quote
 from datetime import datetime
 from pathlib import Path
 
@@ -31,7 +31,7 @@ from .questions import QuestionFileError, load_questions
 from .report import offer_report
 from .state import Engine
 from . import updatecheck
-from .storage import QUESTION_COPY, RunLock, RunStorage, copy_questions, latest_run, read_state
+from .storage import QUESTION_COPY, RunLock, RunStorage, copy_questions
 from .tunnel import NamedTunnel, QuickTunnel, TunnelSetupError, preflight, read_named_config, self_test, NO_POST_WARNING
 
 QUICK_TUNNEL_STARTUP_S = 720  # fits 5 tunnels with their back-off, registration wait and echo test
@@ -106,15 +106,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         "(fixed address; simple-ars starts, restarts and stops cloudflared)")
     p.add_argument("--runs-dir", default="runs", help="where per-run results go (default: runs/)")
     p.add_argument("--no-browser", action="store_true", help="don't open the presenter page")
-    r = p.add_mutually_exclusive_group()
-    r.add_argument("--resume", metavar="RUN_DIR",
-                   help="continue an earlier run, e.g. runs/20261204-140512 (same question, round, votes, "
-                        "presenter link and code). Without it, the last run of the same file is offered.")
-    r.add_argument("--resume-last", action="store_true",
-                   help="continue the last run of this question file without asking (for scripts); "
-                        "a new session if there is none")
-    r.add_argument("--new-session", action="store_true",
-                   help="always start a new session; never offer to resume an earlier run (for scripts)")
     p.add_argument("--ai", choices=("claude", "antigravity", "codex", "openai", "anthropic", "none"), default="claude",
                    help="AI that groups text answers: claude (Claude Code CLI, default), antigravity (Google's agy "
                         "CLI), codex (OpenAI's Codex CLI with a ChatGPT login), openai (any OpenAI-compatible API: OpenAI, Gemini, OpenRouter, Ollama, vLLM...) or "
@@ -123,6 +114,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--ai-model", help=f"model for grouping and sorting with --ai antigravity (default {AGY_DEFAULT_MODEL}, "
                                       f"and {AGY_SORT_MODEL} to sort answers; list: agy models), openai or anthropic "
                                       f"(instead of {ENV_MODEL}); with --ai codex: the account's default model if not given")
+    p.add_argument("--presenter-key", metavar="KEY",
+                   help="use this presenter key (4 to 200 characters, no spaces) instead of a random one "
+                        "(also: SIMPLE_ARS_PRESENTER_KEY, which may be in .env)")
     p.add_argument("--check", action="store_true", help="check the question file and exit; starts nothing")
     p.add_argument("--no-update-check", action="store_true",
                    help="don't check GitHub for a newer simple-ars at start (also: SIMPLE_ARS_NO_UPDATE_CHECK=1)")
@@ -141,9 +135,50 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return a
 
 
+def new_run_dir(runs_dir: Path, now: datetime) -> Path:
+    """A new, empty run folder named for the start time; a second start within the same second gets "-2", "-3"…
+    so two runs never share a folder."""
+    runs_dir.mkdir(parents=True, exist_ok=True)
+    base = now.strftime("%Y%m%d-%H%M%S")
+    n = 1
+    while True:
+        folder = runs_dir / (base if n == 1 else f"{base}-{n}")
+        try:
+            folder.mkdir()
+            return folder
+        except FileExistsError:
+            n += 1
+
+
+def presenter_key_setting(args: argparse.Namespace, environ=None) -> str | None:
+    """The presenter key chosen by the user (`--presenter-key`, else SIMPLE_ARS_PRESENTER_KEY), or None.
+
+    Trimmed; 4 to 200 printable ASCII characters (no spaces). A bad key
+    prints the rule and exits 2."""
+    environ = os.environ if environ is None else environ
+    raw = getattr(args, "presenter_key", None)
+    if raw is None:
+        raw = environ.get("SIMPLE_ARS_PRESENTER_KEY")
+    if raw is None or not raw.strip():
+        return None
+    key = raw.strip()
+    rule = None
+    if len(key) < 4:
+        rule = "must be at least 4 characters"
+    elif len(key) > 200:
+        rule = "must be at most 200 characters"
+    elif any(not 33 <= ord(c) <= 126 for c in key):
+        rule = "may only use letters, digits and symbols on a standard keyboard, no spaces"
+    if rule:
+        print(f"The presenter key {rule}.", file=sys.stderr)
+        sys.exit(2)
+    return key
+
+
 def main(argv: list[str] | None = None) -> None:
     loaded = load_env_file()  # SIMPLE_ARS_* settings from ./.env, if there is one (.env.example)
     args = parse_args(argv)
+    args.presenter_key = presenter_key_setting(args)
     if loaded and not args.check:
         print(f"Read {', '.join(loaded)} from .env", flush=True)
 
@@ -193,40 +228,26 @@ def main(argv: list[str] | None = None) -> None:
         print(page_picture_line, flush=True)
 
     question_file = str(Path(args.questions).resolve())
-    snap = None
-    resume_dir = choose_resume_dir(args, question_file)
-    if resume_dir:
-        run_dir = resume_dir
-        try:
-            snap = read_state(run_dir)
-        except (OSError, ValueError) as e:
-            print(f"--resume: can't read {run_dir}/state.json: {e}", file=sys.stderr)
-            sys.exit(2)
-        if snap.get("question_file") != question_file:
-            print(f"warning: {run_dir} was run with {snap.get('question_file')}; continuing with {question_file}",
-                  file=sys.stderr)
-    else:
-        run_dir = Path(args.runs_dir) / datetime.now().strftime("%Y%m%d-%H%M%S")
+    run_dir = new_run_dir(Path(args.runs_dir), datetime.now())
     lock = RunLock(run_dir)
     if not lock.acquire():
         print("This run is already open in another simple-ars.", file=sys.stderr)
         sys.exit(2)
     try:
-        run_locked(args, qfile, pictures, page_pictures, question_file, snap, run_dir)
+        run_locked(args, qfile, pictures, page_pictures, question_file, run_dir)
     finally:
         lock.release()
 
 
-def run_locked(args, qfile, pictures, page_pictures, question_file, snap, run_dir) -> None:
+def run_locked(args, qfile, pictures, page_pictures, question_file, run_dir) -> None:
     storage = RunStorage(run_dir)
     question_copy = keep_question_copy(question_file, qfile, run_dir)
     engine = Engine(
         qfile,
-        run_secret=bytes.fromhex(snap["run_secret"]) if snap else secrets.token_bytes(32),
-        presenter_key=snap["presenter_key"] if snap else secrets.token_urlsafe(18),  # 24 chars
+        run_secret=secrets.token_bytes(32),
+        presenter_key=args.presenter_key or secrets.token_urlsafe(18),  # random: 24 chars
         sink=storage,
         question_file=question_file,
-        generated_code=snap.get("generated_code") if snap else None,
     )
 
     engine.question_copy = question_copy
@@ -257,16 +278,8 @@ def run_locked(args, qfile, pictures, page_pictures, question_file, snap, run_di
         engine.tunnel_status = "starting"
         host = "127.0.0.1"
 
-    resumed = None
-    if snap:
-        resumed = engine.resume(snap)
-        forget_reopened_rows(storage, engine, snap)
-        if engine.resumed_url and engine.public_url and engine.public_url != engine.resumed_url:
-            engine.tunnel_restarts += 1  # a fixed address (--public-url, named tunnel, --no-tunnel) different from before
-    else:
-        engine.start()
+    engine.start()
     app = create_app(engine, pictures=pictures, page_pictures=page_pictures)
-    app.state.resumed = resumed
 
     def on_term(signum, frame):  # another program stops us, or the terminal closes: shut down like Ctrl-C
         raise KeyboardInterrupt
@@ -298,57 +311,6 @@ def stop_signals() -> list[signal.Signals]:
     return [getattr(signal, n) for n in names if hasattr(signal, n)]
 
 
-def describe(snap: dict) -> str:
-    s = snap.get("session") or {}
-    if not snap.get("current_question_id"):
-        return "title page"
-    n = len(s.get("votes", []))
-    return f"question {int(snap.get('current_index', 0)) + 1}, {s.get('state', 'idle')}, {n} vote{'s' if n != 1 else ''}"
-
-
-def ago(seconds: float) -> str:
-    """How long ago, in the largest whole unit: "3 min ago", "5 hours ago", "2 days ago"."""
-    s = max(0, int(seconds))
-    for unit, size in (("day", 86400), ("hour", 3600), ("min", 60)):
-        if s >= size:
-            n = s // size
-            return f"{n} {unit}{'s' if n != 1 and unit != 'min' else ''} ago"
-    return "just now"
-
-
-def choose_resume_dir(args: argparse.Namespace, question_file: str) -> Path | None:
-    """The earlier run to continue, or None for a new session. --new-session and --resume-last never
-    ask, so a script can start simple-ars unattended (Samson, 2026-12-04). --resume-last is what
-    answering [r] would do, in any tunnel mode."""
-    if args.resume:
-        return Path(args.resume)
-    if args.new_session:
-        return None
-    if args.resume_last:
-        found = latest_run(args.runs_dir, question_file)
-        if found is None:
-            print("--resume-last: no earlier run of this question file; starting a new session.", flush=True)
-        return found
-    if fixed_address(args):
-        return offer_resume(args.runs_dir, question_file)
-    quick_tunnel_new_run_note(args.runs_dir, question_file)
-    return None
-
-
-def fixed_address(args: argparse.Namespace) -> bool:
-    """Is the audience address the same on every start? Then a restart offers to resume, and phones
-    reconnect by themselves. The Quick Tunnel gets a new address each start, so it always starts a new
-    run unless --resume is given (Samson, 2026-12-03)."""
-    return bool(args.cloudflare_tunnel_config or args.public_url or args.no_tunnel)
-
-
-def quick_tunnel_new_run_note(runs_dir: str, question_file: str) -> None:
-    found = latest_run(runs_dir, question_file)
-    if found is not None:
-        print(f"Starting a new session. To continue the earlier run instead, start with --resume {found} "
-              "(the audience will need to scan the new QR code).", flush=True)
-
-
 def keep_question_copy(question_file: str | Path, qfile, run_dir: str | Path) -> str | None:
     """Copy the question file and its pictures into the run folder. Returns the copy's path inside the run
     folder, or None (after a warning on stderr) when it could not be made."""
@@ -359,53 +321,6 @@ def keep_question_copy(question_file: str | Path, qfile, run_dir: str | Path) ->
     return None
 
 
-def forget_reopened_rows(storage, engine, snap: dict) -> None:
-    """Ctrl-C wrote the live round as "shutdown"; if the resume brought it back, it is open again and gets its
-    real rows when it ends. Kept rounds keep the rows written when the presenter left them."""
-    if engine.session is not None and engine.session.id == (snap.get("session") or {}).get("id"):
-        storage.forget_session_rows(engine.session.id)
-
-
-def offer_resume(runs_dir: str, question_file: str, ask=input, now: float | None = None) -> Path | None:
-    """Without --resume: if there is an earlier run of this question file, however old, ask the presenter
-    in the terminal whether to continue it. Enter means resume (same file, so no harm). No time limit:
-    the presenter may test long before the talk and resume right before it (Samson, 2026-12-03)."""
-    found = latest_run(runs_dir, question_file)
-    if found is None:
-        return None
-    try:
-        age = (now if now is not None else time.time()) - (found / "state.json").stat().st_mtime
-        snap = read_state(found)
-    except (OSError, ValueError):
-        return None
-    if not sys.stdin.isatty() and ask is input:
-        print(f"note: not resuming {found} (no terminal to ask); use --resume {found} to continue it.", file=sys.stderr)
-        return None
-    print(f"A run of this question file was active {ago(age)}: {found} ({describe(snap)}).")
-    while True:
-        try:
-            a = ask("Do you want to [r]esume the previous session, start a [n]ew session, or [q]uit? [r/n/q, Enter to resume] ")
-        except (EOFError, KeyboardInterrupt):
-            print()
-            sys.exit(130)
-        a = a.strip().lower()
-        if a in ("", "r", "resume"):
-            return found
-        if a in ("n", "new"):
-            return None
-        if a in ("q", "quit"):
-            print("Quit; nothing started.")
-            sys.exit(0)
-
-
-def resume_address_note(old_url: str | None, new_url: str | None) -> str:
-    """After a resume: do phones need to rescan? Only if the audience address changed (a Quick Tunnel
-    started by the app always gets a new one); with the same fixed address they reconnect by themselves."""
-    if old_url and new_url and old_url.rstrip("/") == new_url.rstrip("/"):
-        return "                  Same audience address as before: phones reconnect by themselves."
-    return "                  The audience address is new: ask the audience to scan the QR code again."
-
-
 def ready_info(engine: Engine, args: argparse.Namespace, run_dir: Path) -> dict:
     """The addresses for launchers and scripts, printed as the `READY_JSON` line. No session code of its own."""
     public = engine.public_url
@@ -413,9 +328,9 @@ def ready_info(engine: Engine, args: argparse.Namespace, run_dir: Path) -> dict:
     return {
         "version": installed_version(),
         "port": args.port,
-        "presenter_url": f"{local}/present?key={engine.presenter_key}",
+        "presenter_url": f"{local}/present?key={quote(engine.presenter_key, safe='')}",
         "presenter_remote_url": remote_presenter_url(engine) if public else None,
-        "presenter_remote_qr_url": f"{local}/present/qr?key={engine.presenter_key}" if public else None,
+        "presenter_remote_qr_url": f"{local}/present/qr?key={quote(engine.presenter_key, safe='')}" if public else None,
         "audience_url": title_join_url(engine) if public else None,
         "public_url": public or None,
         "run_dir": str(Path(run_dir).resolve()),
@@ -446,7 +361,7 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
             return 1
         await asyncio.sleep(0.05)
 
-    presenter = f"http://localhost:{args.port}/present?key={engine.presenter_key}"
+    presenter = f"http://localhost:{args.port}/present?key={quote(engine.presenter_key, safe='')}"
     tunnel: QuickTunnel | None = None  # or NamedTunnel
     side_tasks: list[asyncio.Task] = []
 
@@ -605,9 +520,6 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
     made_up = "" if engine.qfile.code else "  (made up at start: set a top-level `code` in the file to fix it)"
     print(f"Code:             {engine.join_code}{made_up}")
     print(f"Results:          {run_dir}/", flush=True)
-    if getattr(app.state, "resumed", None):
-        print(f"Resumed:          {app.state.resumed}", flush=True)
-        print(resume_address_note(engine.resumed_url, engine.public_url), flush=True)
     print(f"READY_JSON {json.dumps(ready_info(engine, args, run_dir))}", flush=True)
     print("\nPress Ctrl-C to stop. Results are saved when it stops.", flush=True)
     if update_check_wanted(args):

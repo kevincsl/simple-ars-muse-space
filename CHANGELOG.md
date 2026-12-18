@@ -6,6 +6,18 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+### New
+- simple-ars embed: put the presenter screen inside slides saved as a web page, with a frame to `http://localhost:<port>/present?q=<question id>`. A frame moves the run to its question when its slide is shown, not when it is only loaded. Reloading a slide never stops a vote; moving to the slide of another question stops the open vote first, as Next does. A question id that is not in the file is reported in the frame.
+- You can set your own presenter key with `--presenter-key` or `SIMPLE_ARS_PRESENTER_KEY` (also in `.env`): 4 to 200 letters, digits or symbols from a standard keyboard, no spaces. Without it the key is random on every run, as before.
+- The presenter page asks for the key in a box when the address has none or the key is old. An eye icon in the box shows or hides what you typed. A key typed in one frame is used by the other frames on the page.
+- After 8 wrong keys from one visitor (or 40 in all) within 10 minutes, key checks pause for a minute.
+
+### Changed
+- Every start is a new run. Earlier versions could offer to continue a run; this is gone, and every start makes a new folder and a new session. `simple-ars-report` still finishes the results of a run that did not stop.
+- A text question left right after Stop Vote still gets its final AI grouping and sort.
+- Two runs started within the same second get their own folders.
+- Browsers check simple-ars's scripts and styles before using a saved copy, so an update never runs with old ones.
+
 ## 1.10.0 — 2026-12-18
 
 ### New

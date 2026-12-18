@@ -133,7 +133,7 @@ Test: `tests/test_cli.py`
 
 - [ ] **Step 1:** tests: `test_stop_signals_posix` (`SIGTERM` and `SIGHUP` in list on non-Windows);
   `test_stop_signals_windows` (monkeypatch `sys.platform="win32"` and a fake `signal.SIGBREAK` → included).
-  And `test_sighup_writes_results`: start the engine with `--no-tunnel --no-browser --new-session` on a free port
+  And `test_sighup_writes_results`: start the engine with `--no-tunnel --no-browser` on a free port
   in a subprocess with `start_new_session=True`, wait for `READY_JSON`, send `SIGHUP`, wait ≤20 s, assert
   `sessions.csv` exists in `run_dir` (skip on Windows).
 - [ ] **Step 2:** run → FAIL.
@@ -300,7 +300,7 @@ Test `console/tests/test_aiq.py`
   `READY_JSON` (Task 1), stop signals (Task 2), `--ai none` (Task 3); `cloudflared_dir()` (Task 11).
 - Produces: `class ClassRun(data: Path, store, popen=subprocess.Popen, http=httpx.Client)` with
   `start(stem, ai_args: list[str], tunnel: Settings) -> None` (one class at a time; locks the set; runs
-  `[sys.executable, "-m", "simple_ars", yaml, "--port", free_port, "--new-session", "--runs-dir", data/runs,
+  `[sys.executable, "-m", "simple_ars", yaml, "--port", free_port, "--runs-dir", data/runs,
   "--no-browser", "--no-update-check", *ai_args, *tunnel_args]` with env `PYTHONUNBUFFERED=1`,
   `PYTHONIOENCODING=utf-8`, PATH plus `data/bin`; Windows `creationflags=CREATE_NEW_PROCESS_GROUP`, POSIX
   `start_new_session=True`; a reader thread drains stdout+stderr to `data/runs/console-<ts>.log` (masked) and

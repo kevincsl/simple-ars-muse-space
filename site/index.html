@@ -175,6 +175,8 @@
     multiple: true</code></pre>
     <h3>Keyboard and clicker</h3>
     <p>The presenter page takes keys, so a presentation clicker works too: → or Page Down for Next, ← or Page Up for Previous, Enter for Start Vote, Stop Vote or Start now. Clear Vote has no key. Most clickers send Page Down and Page Up.</p>
+    <h3>simple-ars embed: the presenter screen in your slides</h3>
+    <p>If your slides can be saved as a web page, put the presenter screen on a slide with a frame to <code>http://localhost:8000/present?q=&lt;question id&gt;</code>. Set your own presenter key (<code>--presenter-key</code> or <code>SIMPLE_ARS_PRESENTER_KEY</code> in <code>.env</code>), play the slides in a browser on the computer that runs simple-ars, and type the key once. Reloading a slide never stops a vote; moving to another question's slide stops it first.</p>
   </section>
 
   <section id="start">
@@ -457,12 +459,9 @@ questions:
 
   <section id="restart">
     <h2>If it stops by accident</h2>
-    <p class="sub">Pressed Ctrl-C, closed the terminal, or the laptop restarted? Run the same command again. What happens next depends on the audience address.</p>
-    <p><b>With your own fixed address</b> (<code>--cloudflare-tunnel-config</code>, <code>--public-url</code> or <code>--no-tunnel</code>): if there is an earlier run of the same question file, however long ago, it asks first:</p>
-<pre><code>A run of this question file was active 3 min ago: runs/20261204-140512 (question 3, voting, 41 votes).
-Do you want to [r]esume the previous session, start a [n]ew session, or [q]uit? [r/n/q, Enter to resume]</code></pre>
-    <p>Press Enter and you are back where you were: same question, same round with its votes, same presenter link and session code. The audience doesn't notice: open phone pages reconnect by themselves. Press <code>n</code> to start a new run (for a different talk, or a clean start after testing), or <code>q</code> to quit without starting anything. There is no time limit, so you can test days before the talk and still resume right before it. To continue a run other than the last one, use <code>--resume runs/&lt;folder&gt;</code>. To skip the question in a script, add <code>--resume-last</code> (always resume the last run) or <code>--new-session</code> (always start a new session).</p>
-    <p><b>With the Quick Tunnel</b> (no tunnel option): every start is a new session, without asking. The address is new each time, so everyone has to scan the new QR code anyway. To continue the earlier run's votes and position, start with <code>--resume runs/&lt;folder&gt;</code>; the terminal prints the folder. A phone that rescans counts as a new phone, so someone could answer twice in the resumed round.</p>
+    <p class="sub">Pressed Ctrl-C, closed the terminal, or the laptop restarted? Run the same command again.</p>
+    <p>Every start is a new run in a new folder, with a new session. Open phone pages reconnect by themselves, but the votes of the stopped run are not carried over. With the Quick Tunnel the address is new, so everyone scans the new QR code.</p>
+    <p>The results of the run that stopped are not lost: <code>uv run simple-ars-report runs/&lt;folder&gt;</code> writes its CSV files and the report.</p>
     <p class="note">If restarts worry you, use a Cloudflare named tunnel (<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel guide</a>): a restart then costs a few seconds and nobody rescans. It was also much faster than the Quick Tunnel in our tests.</p>
   </section>
 

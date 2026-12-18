@@ -110,9 +110,7 @@ Options:
 | `--no-browser` | don't open the presenter page |
 | `--no-update-check` | don't check GitHub for a newer simple-ars at start (also `SIMPLE_ARS_NO_UPDATE_CHECK=1`). The check only prints a line when a newer release exists; it never updates anything |
 | `--runs-dir DIR` | where results go (default `runs/`, inside the folder you run the command from) |
-| `--resume RUN_DIR` | continue an earlier run, e.g. `--resume runs/20261204-140512` (see [If it stops by accident](#if-it-stops-by-accident)) |
-| `--resume-last` | continue the last run of the same question file without asking, as if you pressed Enter (for scripts; a new session if there is none) |
-| `--new-session` | always start a new session and never ask about an earlier run (for scripts) |
+| `--presenter-key KEY` | choose the presenter key yourself (4 to 200 characters, no spaces; also `SIMPLE_ARS_PRESENTER_KEY` in `.env`). Without it the key is random on every run. See [simple-ars embed](#simple-ars-embed-the-presenter-screen-in-your-slides) |
 | `--ai claude\|antigravity\|codex\|openai\|anthropic\|none` | which AI groups text answers (default `claude`): one of the three CLIs, or an OpenAI-compatible or Anthropic API (set up with `SIMPLE_ARS_AI_*` environment variables, see [user manual §1](docs/user-manual.md#or-an-ai-api-openai-compatible-or-anthropic)), or `none` to run with no AI at all: raw word clouds, names shown as typed, no answer sorting, no AI calls and no AI warnings. `--ai-model` is an error with `none` |
 | `--ai-model NAME` | model for `--ai antigravity`, `codex`, `openai` or `anthropic`, used for grouping and `sort_answers` (Antigravity defaults `gemini-4-hydrogen-low` for grouping, `gemini-4-hydrogen-medium` for sorting, list with `agy models`; Codex defaults to your account's model; for the APIs it takes the place of `SIMPLE_ARS_AI_MODEL`) |
 
@@ -235,7 +233,7 @@ Every run writes `runs/<YYYYMMDD-HHMMSS>/`:
 - `answers.csv`: every answer of every round, choice and text, with its AI term and theme; the last columns are `name` (blank in anonymous runs), `seconds` (Start Vote to the answer), `option` (the option number of a choice question) and `correct` (yes or no in a quiz, otherwise blank)
 - `names.csv` (named runs): every name typed, with the AI check result; `scores.csv`: the scoreboard (place, name, points, answered, correct, total seconds). Both are written when the run ends, `scores.csv` also each time a scoreboard is shown
 - `ai_calls.jsonl`: every `claude -p` call in full: prompt, model output, what the server kept, time, cost, errors
-- `state.json`: current position, for crash recovery
+- `state.json`: current position, for finishing a run that did not stop
 - `ars_report_<YYYYMMDD-HHMMSS>.pdf`: the PDF report, if you asked for one
 
 **PDF report.** When you press Ctrl-C, simple-ars asks `Make a PDF report of this run with an AI summary? [y/N]`. Enter means no. The report has every question's results, the AI themes, every text answer in the AI's order with its picks highlighted, and a short AI summary of the whole talk and of each question (one extra call with Sonnet, or Antigravity's sort model; marked in the report as AI-written). In a run with audience names, the report ends with a table for each question: every audience member's name, answer, whether it was right (quiz questions only) and how many seconds they took, fastest first. It is written in the question file's `language` (en, zh-TW or bilingual), which the run folder keeps in `state.json`. To make one later, or again:
@@ -252,31 +250,21 @@ The PDF is printed by Chrome, Edge, Chromium or Brave, without opening a window.
 
 ## If it stops by accident
 
-Pressed Ctrl-C, closed the terminal, or the laptop restarted? What happens next depends on the audience address.
+Pressed Ctrl-C, closed the terminal, or the laptop restarted? Run the same command again. Every start is a new run in a new folder, with a new session: the audience's phones reconnect by themselves, but the votes of the stopped run are not carried over. With the Quick Tunnel the audience has to scan the new QR code, because the address is new.
 
-**With your own fixed address** (`--cloudflare-tunnel-config`, `--public-url`, or `--no-tunnel`): run the same command again. If there is an earlier run of the same question file, however long ago, it asks first:
-
-```
-A run of this question file was active 3 min ago: runs/20261204-140512 (question 3, voting, 41 votes).
-Do you want to [r]esume the previous session, start a [n]ew session, or [q]uit? [r/n/q, Enter to resume]
-```
-
-Press Enter and everything carries on as if it never stopped. The audience doesn't notice: open phone pages reconnect by themselves, votes already in are kept, and nobody can vote twice. You keep the same question, round, presenter link, session code and results folder. Press `n` for a fresh start (for a different talk, or after testing), or `q` to quit without starting anything.
-
-There is no time limit, so you can test days before the talk and still resume right before it. The line above the question says when that run was last active. To continue a run other than the last one, name its folder: `--resume runs/20261204-140512`. To skip the question in a script, add `--resume-last` (always resume the last run) or `--new-session` (always start fresh).
-
-**With the Quick Tunnel (no tunnel option):** every start is a new session, and nothing is asked. A Quick Tunnel gets a new address on every start, so the audience has to scan the new QR code either way. If you really want to continue the earlier run (its votes and position), start with `--resume runs/<folder>`; the terminal prints the folder. Phones that rescan count as new phones, so in the resumed round someone could answer twice.
+The results of a run that did not stop are not lost. `uv run simple-ars-report runs/<folder>` writes what Ctrl-C would have written (CSV files and the report) from the run folder.
 
 If restarts worry you, use a Cloudflare named tunnel ([docs/tunnel-setup.md](docs/tunnel-setup.md) §2): then a restart costs a few seconds and nobody rescans. It was also much faster than the Quick Tunnel in our tests.
 
-### Resume or new session?
+## simple-ars embed: the presenter screen in your slides
 
-- **Resume (Enter)** to continue the same talk after an accident.
-- **New (`n`)** for a different talk, or for a clean start after testing.
+If your slides can be saved as a web page, the presenter screen can sit on a slide, so you do not switch windows.
 
-Resuming a different talk mixes both talks: their results go into the same results folder, and a phone page left open from the old talk follows you into the new one.
+1. Choose a presenter key: `SIMPLE_ARS_PRESENTER_KEY=1234` in `.env`, or `--presenter-key 1234`.
+2. On a slide, add a frame (`<iframe>`) with the address `http://localhost:8000/present?q=<question id>`, where `<question id>` is the `id` of that question in your file and `8000` is the port you started simple-ars with.
+3. Play the slides in a browser on the computer that runs simple-ars. The first time, the frame shows a box for the key; type it once (the eye icon in the field shows what you typed). Every other frame on the page uses it too.
 
-Editing the question file between runs is fine: the prompt goes by the file's path, not its contents, and finds your place by question `id`. Don't reorder the options of the question you stopped on. Votes are stored by position, so they would count for the wrong options.
+Reloading a slide never stops a vote. Moving to the slide of another question stops the open vote and goes to that question, as Next does. Press Start Vote and the other buttons inside the frame, or use the clicker keys after clicking into it. After 8 wrong keys from one visitor (or 40 in all), the key box waits a minute.
 
 ## AI grouping cost
 

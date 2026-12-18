@@ -30,9 +30,13 @@ OFFLINE_HINT = "If this file is in Dropbox, Google Drive or iCloud, make it avai
 
 
 class ClassRunError(Exception):
-    def __init__(self, code: str, message: str):
+    def __init__(self, code: str, message: str, **extra):
         super().__init__(message)
         self.code = code
+        self.extra = extra  # a reason and vars the page says in its own language
+
+
+PORT_WAIT_S = 10.0  # how long a new try waits for the fixed port to be free again
 
 
 def free_port() -> int:
@@ -234,7 +238,13 @@ class ClassRun:
                 fixed_port = info.port
             elif tunnel.tunnel == "public_url":
                 fixed_port = tunnel.public_port
-            if fixed_port is not None and not port_free(fixed_port):
+            else:
+                fixed_port = tunnel.engine_port  # the same port every class, so slides keep their address
+            if not port_free(fixed_port):
+                if tunnel.tunnel in ("quick", "none"):
+                    raise ClassRunError("port_busy", f"Port {fixed_port} is in use by another program or by a class "
+                                                     "from before. Choose another port in Settings > Presenter screen.",
+                                        reason="engine", vars={"port": fixed_port})
                 raise ClassRunError("port_busy", f"Port {fixed_port} is in use by another program. Close it, or "
                                                  "choose another port in the settings.")
             try:
@@ -256,7 +266,7 @@ class ClassRun:
             self._cancel.clear()
             self._live = False
             self._path_dirs = [str(d) for d in [*ai_dirs, *self.extra_path(), self.data / "bin"]]
-            self._env = self._make_env(self._path_dirs)
+            self._env = self._make_env(self._path_dirs, tunnel.presenter_key)
             if tunnel.tunnel == "named":
                 tunnel_args = ["--cloudflare-tunnel-config", tunnel.tunnel_config]
             elif tunnel.tunnel == "public_url":
@@ -266,7 +276,7 @@ class ClassRun:
             else:
                 tunnel_args = []
             base = [sys.executable, "-m", "simple_ars", str(yaml)]
-            rest = ["--new-session", "--runs-dir", str(self.data / "runs"), "--no-browser", "--no-update-check",
+            rest = ["--runs-dir", str(self.data / "runs"), "--no-browser", "--no-update-check",
                     *ai_args, *tunnel_args]
             gate = tunnel.tunnel != "none"
             self._worker = threading.Thread(target=self._attempts, args=(base, rest, gate, fixed_port), daemon=True)
@@ -276,8 +286,11 @@ class ClassRun:
         log(self.data, f"class: starting set {stem} ({' '.join([*ai_args, *shown])})")
 
     @staticmethod
-    def _make_env(path_dirs: list[str]) -> dict[str, str]:
+    def _make_env(path_dirs: list[str], presenter_key: str = "") -> dict[str, str]:
         env = dict(os.environ)
+        env.pop("SIMPLE_ARS_PRESENTER_KEY", None)  # only the console's setting counts, passed here, not as a flag
+        if presenter_key:
+            env["SIMPLE_ARS_PRESENTER_KEY"] = presenter_key
         env["PATH"] = os.pathsep.join([*path_dirs, env.get("PATH", "")])
         env["PYTHONUNBUFFERED"] = "1"
         env["PYTHONIOENCODING"] = "utf-8"
@@ -306,6 +319,11 @@ class ClassRun:
     def _one_attempt(self, base: list[str], rest: list[str], gate: bool, fixed_port: int | None = None) -> str:
         """Start one engine and wait until it is ready and its link passed. "" on success, else why not."""
         port = fixed_port if fixed_port is not None else free_port()
+        if fixed_port is not None:
+            # a try after a failed one: the engine before may still be letting go of the port
+            deadline = time.monotonic() + PORT_WAIT_S
+            while not port_free(port) and time.monotonic() < deadline and not self._cancel.is_set():
+                time.sleep(0.2)
         cmd = [*base, "--port", str(port), *rest]
         kw = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
         ready = threading.Event()

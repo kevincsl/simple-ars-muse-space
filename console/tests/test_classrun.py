@@ -12,7 +12,7 @@ import httpx
 import pytest
 
 from simple_ars_console import classrun, winjob
-from simple_ars_console.classrun import ClassRun, ClassRunError, link_gate, pid_alive
+from simple_ars_console.classrun import ClassRun, free_port, ClassRunError, link_gate, pid_alive
 from simple_ars_console.paths import data_dir
 from simple_ars_console.sets import SetStore
 from simple_ars_console.settings import Settings
@@ -121,7 +121,7 @@ def test_start_reads_ready_json_and_gates(env, tmp_path):
 
     cmd, kw = fake.engine_calls()[0]
     p = cmd[cmd.index("--port") + 1]
-    assert cmd == [sys.executable, "-m", "simple_ars", str(store.yaml_path(stem)), "--port", p, "--new-session",
+    assert cmd == [sys.executable, "-m", "simple_ars", str(store.yaml_path(stem)), "--port", p,
                    "--runs-dir", str(data / "runs"), "--no-browser", "--no-update-check", "--ai", "claude"]
     assert argv[argv.index("--port") + 1] == p
     assert kw["env"]["PYTHONUNBUFFERED"] == "1" and kw["env"]["PYTHONIOENCODING"] == "utf-8"
@@ -143,7 +143,8 @@ def test_start_reads_ready_json_and_gates(env, tmp_path):
 def test_tunnel_args(env):
     data, store, stem, fake, make = env
     cr = make()
-    cr.start(stem, ["--ai", "none"], Settings(tunnel="public_url", public_url="https://ars.example.org"))
+    cr.start(stem, ["--ai", "none"], Settings(tunnel="public_url", public_url="https://ars.example.org",
+                                               public_port=classrun.free_port()))  # 8000 may be taken here
     wait_state(cr, "running")
     cr.stop()
     cr.start(stem, ["--ai", "none"], Settings(tunnel="none"))
@@ -422,7 +423,7 @@ def test_real_engine_no_tunnel(tmp_path):
     stem = store.create("Real", "en")
     cr = ClassRun(data, store, stop_wait_s=45)
     try:
-        cr.start(stem, ["--ai", "none"], Settings(tunnel="none"))
+        cr.start(stem, ["--ai", "none"], Settings(tunnel="none", engine_port=free_port()))
         st = wait_state(cr, "running", "error", timeout=90)
         assert st["state"] == "running", st["error"]
         url = st["presenter_url"]
@@ -606,13 +607,53 @@ def test_public_url_uses_public_port(env):
     assert cmd[cmd.index("--public-url") + 1] == "https://a.example" and port_of(cmd) == "8124"
 
 
-def test_quick_keeps_random_port(env):
+def test_ports_follow_the_tunnel_choice(env, tmp_path):
+    data, store, stem, fake, make = env
+    ports = {}
+    for name, settings in {
+            "quick": Settings(tunnel="quick", public_port=8123, engine_port=8456),
+            "none": Settings(tunnel="none", public_port=8123, engine_port=8457),
+            "public_url": Settings(tunnel="public_url", public_url="https://a.example", public_port=8123,
+                                   engine_port=8456)}.items():
+        cr = make()
+        cr.start(stem, ["--ai", "none"], settings)
+        wait_state(cr, "running")
+        cr.stop()
+        ports[name] = port_of(fake.engine_calls()[-1][0])
+    assert ports == {"quick": "8456", "none": "8457", "public_url": "8123"}
+
+
+def test_class_start_engine_port_busy_names_the_port(env):
     data, store, stem, fake, make = env
     cr = make()
-    cr.start(stem, ["--ai", "none"], Settings(tunnel="quick", public_port=8123))
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen()
+        port = s.getsockname()[1]
+        for tunnel in ("quick", "none"):
+            with pytest.raises(ClassRunError) as e:
+                cr.start(stem, ["--ai", "none"], Settings(tunnel=tunnel, engine_port=port))
+            assert e.value.code == "port_busy" and str(port) in str(e.value)
+            assert e.value.extra == {"reason": "engine", "vars": {"port": port}}
+    assert not store.locked(stem) and not fake.calls and cr.status()["state"] == "idle"
+
+
+def test_presenter_key_goes_in_the_environment_only(env, monkeypatch):
+    data, store, stem, fake, make = env
+    monkeypatch.setenv("SIMPLE_ARS_PRESENTER_KEY", "from-the-shell")
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings(presenter_key="slides-key"))
     wait_state(cr, "running")
+    cmd, kw = fake.engine_calls()[0]
     cr.stop()
-    assert port_of(fake.engine_calls()[0][0]) != "8123"
+    assert kw["env"]["SIMPLE_ARS_PRESENTER_KEY"] == "slides-key"
+    assert "slides-key" not in " ".join(cmd)
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    wait_state(cr, "running")
+    cmd, kw = fake.engine_calls()[-1]
+    cr.stop()
+    assert "SIMPLE_ARS_PRESENTER_KEY" not in kw["env"]
 
 
 def test_class_start_named_bad_config(env, tmp_path):

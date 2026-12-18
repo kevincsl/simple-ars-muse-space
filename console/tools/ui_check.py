@@ -858,6 +858,34 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     store.unlock(plants)
     expect(page.locator(f'.set-row[data-stem="{plants}"] [data-act="change-ai"]')).to_have_count(1, timeout=20000)
     steps.ok("a set a class is using has no Change with AI")
+    store.lock(plants)
+    expect(page.locator(f'.set-row[data-stem="{plants}"] .tag')).to_be_visible(timeout=20000)
+    page.locator(f'.set-row[data-stem="{plants}"] [data-act="edit"]').click()
+    expect(page.locator(".editor-locked")).to_contain_text("You can look at it, but not change it.")
+    expect(page.locator("#editor-save")).to_be_disabled()
+    expect(page.locator("#editor-change-ai")).to_have_count(0)
+    sub = page.locator("#set-fields [data-key='subtitle']")
+    assert sub.evaluate("n => n.readOnly && !n.disabled"), "text boxes are read-only, not disabled"
+    assert sub.evaluate("n => getComputedStyle(n).cursor") != "not-allowed"
+    title = page.locator("#set-fields [data-key='title']")
+    title.evaluate("n => { n.focus(); n.select(); }")
+    assert title.evaluate("n => n.selectionEnd - n.selectionStart") > 0, "the text of a read-only box can be selected"
+    steps.shot_of(page.locator(".editor-form"), "editor-readonly")
+    sel = title.evaluate("n => { const c = getComputedStyle(n, '::selection'); return [c.backgroundColor, c.color]; }")
+    assert sel[0] == "rgb(47, 95, 204)" and sel[1] == "rgb(255, 255, 255)", sel  # marked text stands out from the grey box
+    assert page.evaluate("[...document.querySelectorAll('.editor-form.read-only :disabled')].every(n => getComputedStyle(n).cursor !== 'not-allowed')")
+    toggle = page.locator(".q-toggle").first
+    was = toggle.get_attribute("aria-expanded")
+    toggle.click()
+    assert page.locator(".q-toggle").first.get_attribute("aria-expanded") != was
+    enabled = page.locator(".editor-form input:enabled:not([readonly]), .editor-form select:enabled, "
+                           ".editor-form textarea:enabled:not([readonly]), "
+                           ".editor-form button:enabled:not(.q-toggle):not([data-act='toggle-all'])").count()
+    assert enabled == 0, enabled
+    page.click("#editor-back")
+    expect(page.locator("#sets-list .item-list")).to_be_visible()
+    store.unlock(plants)
+    steps.ok("a set a class is using opens read-only: notice, fields and Save off, questions still open")
 
     # -- folders in Question sets ------------------------------------------------------------------------------
     lang("zh-TW")
@@ -1328,11 +1356,28 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.check('input[name="tunnel"][value="quick"]')
     expect(page.locator("#tunnel-import-replace")).to_have_count(0)
     page.check('input[name="tunnel"][value="named"]')
-    (cf / "room7.example.site.yml").write_text(yml + "# changed\n")
+    (cf / "room7.example.site.yml").write_text(yml + "# changed\n", newline="")  # as in the zip (no CRLF on Windows)
     DIALOG["zip"] = None  # Cancel keeps everything
     page.click("#tunnel-config-import")
     expect(page.locator("#tunnel-config-path")).to_have_text(str(cf / "room7.example.site.yml"))
     steps.ok("settings: import a tunnel zip: good, changed (Cancel keeps, Replace writes), bad zip message in both languages, zh-TW question, Replace question dropped when leaving the named tunnel")
+    # An answer that arrives late (an import finishing, the poll showing the new tunnel file) draws the section again:
+    # what is typed meanwhile stays in the draft and the field.
+    DIALOG["zip"] = changed_zip
+    page.evaluate("""() => { const f = window.fetch; window.fetch = async (u, ...a) => { const r = await f(u, ...a);
+      if (String(u).includes('tunnel-config/import')) await new Promise(k => setTimeout(k, 1500)); return r; }; }""")
+    page.click("#tunnel-config-import")
+    page.check('input[data-tunnel="public_url"]')
+    page.fill("#public-url", "https://typed.example.org")
+    page.fill("#public-port", "80")
+    page.focus("#public-url")
+    expect(page.locator("#tunnel-message")).to_have_text("Imported room7.example.site.yml.")
+    expect(page.locator('input[data-tunnel="public_url"]')).to_be_checked()
+    expect(page.locator("#public-url")).to_have_value("https://typed.example.org")
+    expect(page.locator("#public-port")).to_have_value("80")
+    expect(page.locator("#public-url")).to_be_focused()
+    expect(page.locator("#tunnel-save")).to_be_enabled()
+    steps.ok("settings: what is typed in my own address survives a late import answer (draft, value and focus kept)")
     page.check('input[data-tunnel="public_url"]')
     page.fill("#public-url", "https://ars.example.org")
     page.fill("#public-port", "80")
@@ -1351,6 +1396,101 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(page.locator("#tunnel-message")).to_contain_text("Saved.")
     assert json.loads((data / "settings.json").read_text(encoding="utf-8"))["tunnel"] == "none"
     steps.ok("settings: same Wi-Fi only saved")
+
+    # -- presenter screen: key and port ---------------------------------------------------------------------
+    expect(page.locator("#settings-presenter h2, #settings-presenter h3").first).to_have_text("Presenter screen")
+    assert page.get_attribute("#presenter-key", "type") == "password"
+    expect(page.locator("#presenter-port")).to_have_value("8000")
+    expect(page.locator("#presenter-save")).to_be_disabled()
+    expect(page.locator("#presenter-cancel")).to_be_disabled()
+    expect(page.locator("#presenter-port-own")).to_have_count(0)  # Same Wi-Fi uses this port
+    page.fill("#presenter-key", "ab c")
+    page.fill("#presenter-port", "8456")
+    expect(page.locator("#presenter-cancel")).to_be_enabled()
+    page.click("#presenter-cancel")
+    expect(page.locator("#presenter-key")).to_have_value("")
+    expect(page.locator("#presenter-port")).to_have_value("8000")
+    expect(page.locator("#presenter-save")).to_be_disabled()
+    steps.ok("settings: Presenter screen Cancel puts the section back as saved")
+    page.fill("#presenter-key", "ab c")
+    page.click("#presenter-save")
+    expect(page.locator("#presenter-message")).to_contain_text("It cannot contain spaces.")
+    page.fill("#presenter-key", "abc")
+    page.click("#presenter-save")
+    expect(page.locator("#presenter-message")).to_contain_text("Use 4 to 200 characters.")
+    page.fill("#presenter-key", "slides-2026")
+    page.fill("#presenter-port", "80")
+    page.click("#presenter-save")
+    expect(page.locator("#presenter-message")).to_contain_text("Something in the request is not right.")
+    page.fill("#presenter-port", "8456")
+    steps.shot_of(page.locator("#settings-presenter"), "settings-presenter-en")
+    page.click("#presenter-save")
+    expect(page.locator("#presenter-message")).to_contain_text("Saved.")
+    saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
+    assert saved["presenter_key"] == "slides-2026" and saved["engine_port"] == 8456, saved
+    expect(page.locator("#presenter-save")).to_be_disabled()
+    assert page.get_attribute("#presenter-key", "type") == "password"
+    page.click("#presenter-key-show")
+    assert page.get_attribute("#presenter-key", "type") == "text"
+    expect(page.locator("#presenter-key-show")).to_have_attribute("aria-label", "Hide the key")
+    expect(page.locator("#presenter-key-show")).to_have_attribute("aria-pressed", "true")
+    assert page.evaluate("document.activeElement.id") == "presenter-key"
+    page.click("#presenter-key-show")
+    assert page.get_attribute("#presenter-key", "type") == "password"
+    expect(page.locator("#presenter-key-show")).to_have_attribute("aria-label", "Show the key")
+    assert page.evaluate("document.getElementById('presenter-key').getBoundingClientRect().width") == \
+        page.evaluate("document.getElementById('presenter-port').getBoundingClientRect().width")
+    assert page.evaluate("document.getElementById('presenter-key').getBoundingClientRect().left") == \
+        page.evaluate("document.getElementById('presenter-port').getBoundingClientRect().left")
+    steps.shot_of(page.locator("#settings-presenter"), "settings-presenter-saved-en")
+    lang("zh-TW")
+    area("settings")
+    expect(page.locator("#presenter-key-show")).to_have_attribute("aria-label", "顯示金鑰")
+    steps.shot_of(page.locator("#settings-presenter"), "settings-presenter-saved-zh-TW")
+    page.click("#presenter-key-show")
+    expect(page.locator("#presenter-key-show")).to_have_attribute("aria-label", "隱藏金鑰")
+    assert page.evaluate("document.getElementById('presenter-key').getBoundingClientRect().width") == \
+        page.evaluate("document.getElementById('presenter-port').getBoundingClientRect().width")
+    steps.shot_of(page.locator("#settings-presenter"), "settings-presenter-shown-zh-TW")
+    lang("en")
+    area("settings")
+    steps.ok("settings: the eye reads the presenter key and keeps focus")
+    page.click("#presenter-random")
+    expect(page.locator("#presenter-key")).to_have_value("")
+    expect(page.locator("#presenter-save")).to_be_enabled()
+    expect(page.locator("#presenter-cancel")).to_be_enabled()
+    expect(page.locator("#presenter-random")).to_be_hidden()  # the draft has no key now
+    expect(page.locator("#presenter-key-show")).to_have_count(1)
+    saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
+    assert saved["presenter_key"] == "slides-2026", saved  # nothing saved yet
+    page.click("#presenter-cancel")
+    expect(page.locator("#presenter-key")).to_have_value("slides-2026")
+    expect(page.locator("#presenter-random")).to_be_visible()
+    page.click("#presenter-random")
+    page.click("#presenter-save")
+    expect(page.locator("#presenter-message")).to_contain_text("Saved.")
+    saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
+    assert not saved.get("presenter_key") and saved["engine_port"] == 8456, saved
+    expect(page.locator("#presenter-key")).to_have_value("")
+    expect(page.locator("#presenter-random")).to_have_count(0)  # no key saved: no button
+    page.fill("#presenter-key", "slides-2026")
+    page.click("#presenter-save")
+    expect(page.locator("#presenter-message")).to_contain_text("Saved.")
+    expect(page.locator("#presenter-random")).to_have_count(1)
+    steps.ok("settings: the random-key button empties the key in the draft; Save saves it, Cancel restores it")
+    page.check('input[data-tunnel="public_url"]')
+    page.click("#tunnel-save")
+    expect(page.locator("#tunnel-message")).to_contain_text("Saved.")
+    expect(page.locator("#presenter-port-own")).to_contain_text("My own address")
+    expect(page.locator("#presenter-port-own")).to_contain_text("8123")
+    page.check('input[data-tunnel="named"]')
+    page.click("#tunnel-save")
+    expect(page.locator("#presenter-port-own")).to_contain_text("named tunnel")
+    page.check('input[data-tunnel="none"]')
+    page.click("#tunnel-save")
+    expect(page.locator("#tunnel-message")).to_contain_text("Saved.")
+    expect(page.locator("#presenter-port-own")).to_have_count(0)
+    steps.ok("settings: Presenter screen: password field, bad key and port refused, saved; the note names the port of my own address / named tunnel")
 
     # -- support logs ----------------------------------------------------------------------------------------
     page.click("#support-logs")
@@ -1446,6 +1586,13 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(page.locator("#class-open-presenter")).to_have_text("開啟簡報者頁面")
     steps.shot(page, "class-running-zh-TW")
     lang("en")
+    page.click("#class-look-set")
+    expect(page.locator(".editor-locked")).to_be_visible()
+    expect(page.locator("#editor-save")).to_be_disabled()
+    page.click("#editor-back")
+    area("class")
+    expect(page.locator("#class-running")).to_be_visible()
+    steps.ok("Look at the set on the running class opens the set read-only")
     page.click("#class-stop")
     page.locator("#class-running .confirm button.danger").click()
     expect(page.locator("#class-results")).to_be_visible(timeout=180000)

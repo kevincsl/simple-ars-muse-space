@@ -1,6 +1,6 @@
 """Browser check of the presenter page's keyboard and clicker keys (open-questions-list spec, goal 7).
 
-Starts simple-ars on a free port (--no-tunnel --new-session --ai none) with a small question file and drives a
+Starts simple-ars on a free port (--no-tunnel --ai none) with a small question file and drives a
 1280x720 presenter page with real key presses: Right and PageDown move on (also from the title page), a held
 key (repeat events) moves one item only, Enter starts and then stops a vote, Enter on a stopped question does
 nothing, Left does nothing while voting, Left and PageUp move back, there is no Next on the last item, and
@@ -65,10 +65,10 @@ def free_port() -> int:
 def start_server(qpath: Path, port: int, runs: Path) -> tuple[subprocess.Popen, dict]:
     env = {**os.environ, "PYTHONPATH": str(ROOT / "src"), "SIMPLE_ARS_NO_UPDATE_CHECK": "1"}
     proc = subprocess.Popen(
-        [sys.executable, "-m", "simple_ars", str(qpath), "--port", str(port), "--no-tunnel", "--new-session",
+        [sys.executable, "-m", "simple_ars", str(qpath), "--port", str(port), "--no-tunnel",
          "--no-update-check", "--no-browser", "--ai", "none", "--runs-dir", str(runs)],
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env,
-        cwd=str(qpath.parent))
+        cwd=str(qpath.parent), creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))  # for Ctrl-Break
     deadline = time.monotonic() + 30
     assert proc.stdout is not None
     for line in proc.stdout:
@@ -82,7 +82,8 @@ def start_server(qpath: Path, port: int, runs: Path) -> tuple[subprocess.Popen, 
 
 def stop_server(proc: subprocess.Popen) -> None:
     if proc.poll() is None:
-        proc.send_signal(signal.SIGINT)
+        # Windows can't send Ctrl-C to another process; Ctrl-Break stops simple-ars the same way
+        proc.send_signal(signal.CTRL_BREAK_EVENT if sys.platform == "win32" else signal.SIGINT)
         try:
             proc.wait(timeout=10)
         except subprocess.TimeoutExpired:

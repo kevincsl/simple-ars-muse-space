@@ -4,10 +4,41 @@ const KEY_STORE = "ars_presenter_key";
 let key = new URLSearchParams(location.search).get("key");
 if (key) {
   try { sessionStorage.setItem(KEY_STORE, key); } catch {}
-  history.replaceState(null, "", "/present"); // keep the key off the projected address bar
+  const rest = new URLSearchParams(location.search);
+  rest.delete("key");
+  history.replaceState(null, "", "/present" + (rest.toString() ? "?" + rest : "")); // keep the key off the projected address bar
 } else {
   try { key = sessionStorage.getItem(KEY_STORE); } catch {}
 }
+// A key typed into the key box is kept in sessionStorage only once the server has taken it, so other frames
+// on the same slide page (they share sessionStorage) pick up right keys only.
+let keyUnsaved = false;
+function saveKey() {
+  if (!keyUnsaved || !key) return;
+  keyUnsaved = false;
+  try { sessionStorage.setItem(KEY_STORE, key); } catch {}
+}
+function dropKey() {  // the server refused this key: forget it (another frame may already have stored a newer one)
+  try { if (sessionStorage.getItem(KEY_STORE) === key) sessionStorage.removeItem(KEY_STORE); } catch {}
+  key = null;
+  keyUnsaved = false;
+}
+// A key the browser cannot put in a header (anything but printable ASCII) can never be right: no fetch with it.
+const sendable = (k) => /^[\x21-\x7e]+$/.test(k);
+// Too many wrong keys: the server pauses this visitor. That says nothing about the key, so keep it, say so, and
+// try again when the pause is over.
+let pausedUntil = 0;
+function pauseFor(r) {
+  pausedUntil = Date.now() + (Number(r.headers.get("Retry-After")) || 60) * 1000;
+  askKey("paused");
+}
+// `?q=<question id>` (a slide that shows this screen): open that question as soon as the key is known and before
+// the first draw, and again each time the slide comes back on screen. A deck may keep every slide (and so every
+// frame) loaded; only the frame that is on screen moves the run. `q` stays in deckQ for the life of the page; it
+// is taken off the address after the first goto (a reload of the same slide would only repeat it).
+const deckQ = new URLSearchParams(location.search).get("q");
+let gotoId = null;  // set when the frame comes on screen; sent by the next poll
+let gotoNoticeUntil = 0, gotoNoticeId = "";
 
 const stage = document.getElementById("stage");
 let S = null;          // last presenter state
@@ -161,13 +192,27 @@ fit();
 // ---------- network ----------
 
 async function poll(force = false) {
-  if (!key) { showFatal("Presenter key missing. Open the presenter URL printed in the terminal."); return; }
+  if (!key) {
+    try { key = sessionStorage.getItem(KEY_STORE); } catch {}  // typed in another frame on the same slide page
+    if (!key) { askKey(); return; }
+    closeKeyBox();
+  }
+  if (Date.now() < pausedUntil) return;
+  if (pausedUntil) { pausedUntil = 0; closeKeyBox(); }
+  if (!sendable(key)) { dropKey(); askKey("wrong"); return; }
   try {
+    if (gotoId !== null && !(await sendGoto())) return;
     const headers = { "X-ARS-Key": key };
     if (etag && !force) headers["If-None-Match"] = etag;
     const sent = performance.now();
     const r = await fetch("/api/presenter/state", { headers, cache: "no-store" });
-    if (r.status === 403) { showFatal("Wrong presenter key. Open the presenter URL printed in the terminal."); return; }
+    if (r.status === 429) { pauseFor(r); return; }
+    if (r.status === 403) {
+      dropKey();
+      askKey("wrong");
+      return;
+    }
+    saveKey();
     lastOk = Date.now();
     if (r.status === 304) { updateStatus(); return; }
     if (!r.ok) throw new Error(r.status);
@@ -180,6 +225,29 @@ async function poll(force = false) {
   } catch {
     updateStatus();
   }
+}
+
+// True once the goto is done (or refused for a reason other than the key); false when the key box is shown.
+async function sendGoto() {
+  const id = gotoId;
+  const r = await fetch("/api/presenter/action", {
+    method: "POST", cache: "no-store",
+    headers: { "X-ARS-Key": key, "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "goto", question: id }),
+  });
+  if (r.status === 429) { pauseFor(r); return false; }
+  if (r.status === 403) {  // the key box comes first; the goto follows once the key is right
+    dropKey();
+    askKey("wrong");
+    return false;
+  }
+  saveKey();
+  if (r.status === 404) { gotoNoticeId = id; gotoNoticeUntil = Date.now() + 10000; }
+  if (gotoId === id) gotoId = null;
+  const rest = new URLSearchParams(location.search);
+  rest.delete("q");
+  history.replaceState(null, "", "/present" + (rest.toString() ? "?" + rest : ""));
+  return true;
 }
 
 // Countdown: the server sends the time left; we count down on our own performance.now() clock
@@ -310,9 +378,188 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-function loop() {
-  const run = () => poll().finally(() => setTimeout(run, 1000));
-  run();
+// Polling runs only while the page is on screen: in a tab that is not hidden and, inside a slide's frame, while
+// the slide is shown (like phones stop while document.hidden). A frame "comes on screen" when at least half of it
+// has been visible in the top page for SHOWN_MS (a slide change that shows two frames for a moment sends no goto
+// for the one on its way out); each time it does, it sends its `q` again. A goto to the question already shown
+// changes nothing on the server, so repeats are harmless.
+const SHOWN_MS = 300;
+let framed = true;
+try { framed = window.top !== window; } catch {}
+let inView = false, shown = false, shownTimer = null;
+let looping = false, wakeLoop = null;
+const active = () => shown && document.visibilityState === "visible";
+function wake() { if (wakeLoop) wakeLoop(); }
+async function loop() {
+  if (looping) { wake(); return; }
+  looping = true;
+  try {
+    while (active()) {
+      await poll();
+      if (!active()) break;
+      await new Promise((res) => { wakeLoop = res; setTimeout(res, keyBox ? 500 : 1000); });
+      wakeLoop = null;
+    }
+  } finally { looping = false; }
+}
+function setInView(v) {
+  inView = v;
+  if (!v) {
+    clearTimeout(shownTimer); shownTimer = null;
+    gotoId = null;  // a slide left before its goto went out does not move the run
+    if (shown) { shown = false; wake(); }
+    return;
+  }
+  if (shown || shownTimer) return;
+  const come = () => {
+    shownTimer = null;
+    shown = true;
+    if (deckQ !== null) gotoId = deckQ;
+    lastOk = Date.now();  // the time off screen is not a lost connection
+    loop();
+  };
+  if (framed) shownTimer = setTimeout(come, SHOWN_MS); else come();
+}
+document.addEventListener("visibilitychange", () => {
+  if (active()) { lastOk = Date.now(); loop(); } else wake();
+});
+function watchScreen() {
+  if (!("IntersectionObserver" in window)) { setInView(true); return; }
+  // A full-size fixed box: inside a frame the observer measures it against the top page's viewport, so a
+  // display:none frame, or one scrolled away, does not count as visible.
+  const probe = document.createElement("div");
+  probe.setAttribute("aria-hidden", "true");
+  probe.style.cssText = "position:fixed;inset:0;visibility:hidden;pointer-events:none;z-index:-1";
+  document.body.append(probe);
+  new IntersectionObserver((entries) => {
+    const e = entries[entries.length - 1];
+    // IntersectionObserver v2 (trackVisibility) would also catch frames hidden by opacity, but Chrome then drops
+    // mouse clicks inside a cross-origin frame (found in tools/embed_check.py), so only what this page can see
+    // itself is added: visibility:hidden on the page.
+    const seen = getComputedStyle(document.documentElement).visibility !== "hidden";
+    setInView(e.isIntersecting && e.intersectionRatio >= 0.5 && seen);
+  }, { threshold: [0, 0.5, 1] }).observe(probe);
+}
+
+// Another frame on the same slide page took the key (it shares sessionStorage): use it here too, at once.
+addEventListener("storage", (e) => {
+  if (key || e.key !== KEY_STORE || !e.newValue) return;
+  if (e.storageArea && e.storageArea !== sessionStorage) return;
+  if (keyBox) useKey(e.newValue, false); else key = e.newValue;
+});
+
+// ---------- key box (decisions.md Q66) ----------
+// No key, or one the server refuses: only a key field and the credit line, nothing else. Polling waits
+// while the box is open. The words follow the file's language (the server puts it on <body>).
+const KEY_WORDS = {
+  label: ["Presenter key", "講者金鑰"],
+  go: ["Open", "開啟"],
+  show: ["Show the key", "顯示金鑰"],
+  hide: ["Hide the key", "隱藏金鑰"],
+  wrong: ["That key is not right.", "金鑰不對。"],
+  paused: ["Too many wrong keys. Try again in a minute.", "錯誤次數太多，請一分鐘後再試。"],
+};
+let keyBox = false;
+function keyWords(k) {
+  const lang = document.body.dataset.language;
+  const [en, zh] = KEY_WORDS[k];
+  return lang === "zh-TW" ? [zh] : lang === "bilingual" ? [en, zh] : [en];
+}
+function askKey(problem) {
+  if (keyBox) return;
+  keyBox = true;
+  document.body.classList.add("fatal");  // shown even on a phone held upright
+  footParts = null;
+  placeFoot();
+  stage.textContent = "";
+  refs = {};
+  etag = null;
+  S = null;
+  layoutKey = null;
+  const form = el("form", "keybox");
+  const label = el("label", "keybox-label");
+  keyWords("label").forEach((t, i) => label.append(el("span", i ? "sub" : null, t)));
+  const input = el("input");
+  input.type = "password";
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.maxLength = 200;
+  const row = el("div", "keybox-row");
+  const eye = el("button", "keybox-eye");
+  eye.type = "button";
+  // The eye: drawn here with createElementNS (no files); the slash shows while the key is readable.
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  for (const [k, v] of Object.entries({viewBox: "0 0 24 24", width: "22", height: "22", fill: "none", stroke: "currentColor",
+    "stroke-width": "1.75", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true"})) svg.setAttribute(k, v);
+  const shape = (tag, attrs) => {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    svg.append(n);
+    return n;
+  };
+  shape("path", {d: "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"});
+  shape("circle", {cx: "12", cy: "12", r: "3"});
+  const slash = shape("path", {d: "M4 4l16 16"});
+  eye.append(svg);
+  const eyeText = () => {
+    const word = keyWords(input.type === "password" ? "show" : "hide").join(" / ");
+    eye.setAttribute("aria-label", word);
+    eye.title = word;
+    eye.setAttribute("aria-pressed", input.type === "password" ? "false" : "true");
+    slash.style.display = input.type === "password" ? "none" : "";
+  };
+  eyeText();
+  eye.onclick = () => {  // the field keeps focus and the cursor
+    const a = input.selectionStart, b = input.selectionEnd;
+    input.type = input.type === "password" ? "text" : "password";
+    eyeText();
+    input.focus();
+    try { input.setSelectionRange(a, b); } catch (e) { /* ignore */ }
+  };
+  row.append(input, eye);
+  label.append(row);
+  const btn = el("button", "btn primary");
+  keyWords("go").forEach((t, i) => btn.append(i ? el("span", "sub", t) : document.createTextNode(t)));
+  btn.type = "submit";
+  form.append(label, btn);
+  if (problem) {
+    const msg = el("p", "keybox-msg");
+    msg.setAttribute("role", "alert");
+    keyWords(problem).forEach((t, i) => msg.append(el("span", i ? "sub" : null, t)));
+    form.append(msg);
+  }
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const v = input.value.trim();
+    if (v) useKey(v, true);
+  };
+  const credit = el("div", "status keybox-credit");
+  credit.append(creditSpan());
+  stage.append(form, credit);
+  input.focus();
+}
+
+function askKeyAgain(problem) {  // the box is open and stays: show the problem under the field
+  closeKeyBox();
+  askKey(problem);
+}
+
+function closeKeyBox() {
+  if (!keyBox) return;
+  keyBox = false;
+  document.body.classList.remove("fatal");
+  stage.textContent = "";
+}
+// A key typed here (kept once the server takes it) or one another frame stored: go on as if it had been typed,
+// with the slide's goto still pending.
+function useKey(v, typed) {
+  if (!sendable(v)) { askKeyAgain("wrong"); return; }
+  pausedUntil = 0;
+  key = v;
+  keyUnsaved = typed;
+  closeKeyBox();
+  if (active()) poll(true);  // off screen: the loop polls when the slide is shown again
 }
 
 function showFatal(msg) {
@@ -749,12 +996,22 @@ function update() {
   updateStatus();
 }
 
+function unknownQuestion(id) {
+  const lang = document.body.dataset.language;
+  const en = `No question with id "${id}" in this file.`, zh = `這個檔案裡沒有 id 為「${id}」的題目。`;
+  return lang === "zh-TW" ? zh : lang === "bilingual" ? `${en} ${zh}` : en;
+}
+
 function updateBanner() {
   if (!refs.banner || !S) return;
   refs.banner.classList.remove("amber");
   if (S.reload_error) {
     refs.banner.hidden = false;
     refs.banner.textContent = `${inline("reload_error")} ${S.reload_error}`;
+  } else if (Date.now() < gotoNoticeUntil) {
+    refs.banner.hidden = false;
+    refs.banner.classList.add("amber");
+    refs.banner.textContent = unknownQuestion(gotoNoticeId);
   } else if (Date.now() < rescanUntil) {
     refs.banner.hidden = false;
     refs.banner.classList.add("amber");
@@ -766,18 +1023,21 @@ function updateBanner() {
 
 // Status line: live items on the left (rebuilt every poll), the credit link in the center (built once,
 // so clicks on it are never lost to a rebuild) and the next-pictures counter on the right. The link opens a new tab so this page keeps running.
-function statusRow(withCredit = true) {
-  const row = el("div", "status");
-  refs.status = el("span", "status-items");
-  refs.row = row;
-  if (!withCredit) { row.append(refs.status); return row; }  // picture pages: status items only
+function creditSpan() {
   const credit = el("span", "credit", "Simple Audience Response System by Samson Chen, ");
   const a = el("a", null, CREDIT_URL);
   a.href = CREDIT_URL;
   a.target = "_blank";
   a.rel = "noopener noreferrer";
   credit.append(a);
-  row.append(refs.status, credit);
+  return credit;
+}
+function statusRow(withCredit = true) {
+  const row = el("div", "status");
+  refs.status = el("span", "status-items");
+  refs.row = row;
+  if (!withCredit) { row.append(refs.status); return row; }  // picture pages: status items only
+  row.append(refs.status, creditSpan());
   refs.row = row;
   return row;
 }
@@ -1000,7 +1260,7 @@ function buildPicturePage(q) {
   stage.classList.add("picture-page");
   const img = el("img", "page-pic");
   img.alt = "";
-  img.src = q.page_image.url;
+  img.src = q.page_image.url + (q.page_image.url.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(key); // a cookie may be missing (key box, frame, other site)
   stage.append(img, refs.banner);
 
   // Kept clean (Samson, 2026-12-14): no QR, code, logo or credit line, only the buttons and the status items.
@@ -1476,4 +1736,4 @@ function fillList(list, data) {
   list.scrollTop = again ? again.offsetTop - anchorGap : oldTop;  // the anchor row was hidden: same place
 }
 
-loop();
+watchScreen();

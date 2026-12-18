@@ -8,6 +8,198 @@ removed after the next release.
 Items are grouped by topic (Muse, Windows, console, next design). Changes needed in `docs/muse-space/` go under
 Muse; never edit those files here.
 
+## Since core 1.10.0 and console 1.5.0 (main at 9fb0ec8, 2026-12-18)
+
+### Console follow-up (needs core 2.0.0 released first)
+
+- [ ] After the core 2.0.0 release, raise the console's `MIN_CORE_VERSION` and the "Needs simple-ars" line of the
+      console README to 2.0.0. The console's Settings › Presenter screen passes the key in
+      `SIMPLE_ARS_PRESENTER_KEY`, which older cores ignore. Release the console only after that core release.
+
+### Windows: simple-ars embed
+
+Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and note what fails:
+
+- [x] `uv run pytest -q` passes; `uv run --with playwright python tools/embed_check.py` passes (it launches Playwright's Chromium; if that fails on Windows, say so).
+      (2026-12-18, Windows 11 VM, Edge through Playwright, branch at 5a90d9b: pytest 874 passed, 8 skipped. Playwright's own Chromium is not installed here, so the
+      browser checks ran with the installed Edge (`channel="msedge"`, given by a wrapper). `embed_check`,
+      `keyboard_check` and `answer_list_check` ran every step and passed, then crashed at the very end:
+      `stop_server()` sent `signal.SIGINT`, which Python can't send to another process on Windows
+      ("ValueError: Unsupported signal: 2"). **Fixed (7d9f542):** these and `info_page_check` start simple-ars
+      in its own process group and stop it with Ctrl-Break on Windows (Q51); all four then end OK, and
+      `phone_presenter_check` passed as it was.)
+- [x] By hand: start with `--presenter-key 1234`, open `http://localhost:8000/present` with no key: only the key box shows. A wrong key says "That key is not right."; the right one opens the presenter screen. After 8 wrong keys the box says to wait a minute.
+      (2026-12-18: with no key the page shows only "Presenter key", the Open button and the credit line; a wrong
+      key says "That key is not right.", the right one opens the screen and the address shows no key. The
+      8-wrong-keys pause passed in `embed_check`.)
+- [x] A key in `.env` (`SIMPLE_ARS_PRESENTER_KEY=1234`) works; a key with a space or shorter than 4 characters stops at start with exit code 2.
+      (2026-12-18: `.env` key 5678: the presenter state answers 200 with it and 403 with another. `--presenter-key
+      12` and a `.env` key `12`: "The presenter key must be at least 4 characters.", exit 2; `"ab cd"`: "The
+      presenter key must not contain spaces or other whitespace.", exit 2; `ab_cd` starts.)
+- [x] Ctrl-C a run, say yes to the report: the PDF (or HTML) is made as before. `simple-ars-report` on a run folder of a process that was killed still finishes it.
+      (2026-12-18, in a classic console window: Ctrl-C after one round → "simple-ars stopped. Results: …", "Make
+      a PDF report of this run? [y/N]", y → `ars_report_….pdf` made. Without any round no question is asked,
+      as before. A run killed with `taskkill /F` after a round: `simple-ars-report RUN --no-ai` said "This run did
+      not stop (the computer may have shut down). Finished it from state.json" and made the PDF.)
+- [x] An HTML file opened from disk (`file://`) with two `<iframe src="http://localhost:8000/present?q=<id>">` frames: the key is typed once, reloading the page during a vote does not stop it, moving to the other question's frame stops the vote first.
+      Partly checked 2026-12-18 (Edge, a `file://` page with both frames visible side by side, questions
+      `opening-most-complex` and `trucks-who-pays`). Works from `file://`: the key box, the key shared through
+      sessionStorage, Start inside a frame, and moving to the other frame's question stops the running vote
+      first (`voting_stopped … by presenter`, then the question changes). Not as listed, the same on any system:
+      - **A frame already loaded keeps its key box** (fixed 2026-12-18, 65eca44; checked on Windows 2026-12-18 at 8e9a8c3) after the key is typed in the other frame (still there 5 s
+        later), until it is loaded again. `embed_check` reloads frame 2 after the key, so it never sees this. If a
+        deck loads all its frames at once, the presenter types the key once per frame, or reloads. Perhaps listen
+        for the `storage` event, or poll sessionStorage while the key box shows.
+      - **Reloading the whole page during a vote stopped it** (fixed 2026-12-18, 65eca44; checked on Windows 2026-12-18 at 8e9a8c3) here: both frames load again, each sends its
+        `goto`, the last one loaded wins (here question 2's frame moved the run away from question 1's vote).
+        So any deck page that keeps more than one `?q=` frame loaded (many exported decks load every slide at
+        start) jumps to whichever frame loads last, at page load and on reload. Perhaps send the `goto` only
+        while the frame is on screen (IntersectionObserver / `document.visibilityState`), or say in the manual
+        that only the shown slide's frame may be loaded.
+      - Fix (65eca44): a frame sends its `goto` only when it is shown (at least half visible for 0.3 s), again
+        each time it comes back on screen, and does not poll while off screen; a frame showing the key box takes
+        a key another frame stored at once. `embed_check` now covers both (a deck page with one frame shown).
+
+      Retest on Windows 2026-12-18 (branch at 8e9a8c3, a visible Edge window): `embed_check` ALL STEPS OK (26).
+      Side by side from `file://`: the key typed in frame 1, frame 2's key box went away within 0.1 s by itself.
+      A deck-like `file://` page (a title slide without a frame, then 3 slides each with a `?q=` frame, every
+      frame loaded at start, one slide shown at a time with `display:none`): loading the deck moved nothing;
+      showing slide 1 moved the run there; Start Vote clicked in its frame started the vote; reloading the deck
+      during the vote (title slide shown) kept it running, and showing slide 1 again kept it too; slide 2 shown for
+      0.2 s moved nothing yet, then moved the run after about 300 ms, its question 1 vote stopped by the
+      presenter first; slide 3 and back to slide 1 brought back each round. No real exported deck tried (no
+      PowerPoint on this VM). A note for tests only: with Playwright's viewport emulation in a visible Edge on a
+      display scaled to 114 %, the cross-origin frame drew its page at 1094×616 inside a 960×540 frame, so the
+      buttons sat below the frame's visible area and clicks missed; with `no_viewport=True` (a real-size
+      window) the frame is 960×540 and clicks work. `embed_check` runs headless and is not affected.
+- [x] Console (branch at 67cc273): `uv run --directory console pytest -q` and `tools/ui_check.py`.
+      (2026-12-18, Windows 11 VM, Edge: console tests 588 passed, 26 skipped. `ui_check` ALL STEPS OK (93) twice;
+      one earlier run failed at "search finds a set in a subfolder …": after `shutil.rmtree(sets/Deep)` the
+      folder row was still listed 20 s later. Not seen again in the next two runs; nothing on this branch touches
+      that code, so a timing flake, like the step-41 race. Noting it in case it comes back.)
+- [x] Console: Settings › Presenter screen with key 2468 and port 8000, a Same Wi-Fi class.
+      (2026-12-18: the class runs at `http://localhost:8000/present?key=2468`; `/present` without the key shows
+      only the key box, 2468 opens the screen. The engine's command lines (`Get-CimInstance Win32_Process`, both
+      the venv launcher and the Python it starts) hold no key: `-m simple_ars …sample-quiz.yaml --port 8000
+      --runs-dir …`, no `--presenter-key`.)
+- [x] Console: stop the class and start another: same port and key; an open tab keeps working.
+      (2026-12-18: the presenter tab opened in the first class, reloaded during the second, came up with its
+      buttons and no key box. A new tab with `/present?q=extinguisher` asks for the key first, as a new tab has
+      its own sessionStorage.)
+- [x] Console: port 8000 taken by `python -m http.server 8000`, then Start.
+      (2026-12-18: the class does not start; the Class page says "The port is in use by another program, or by a
+      class from before. Port 8000 is in use by another program, or by a class from before. Choose another port
+      in Settings › Presenter screen." and in 中文 "這個連接埠正被其他程式或之前的課堂使用。連接埠 8000 正被其他程式或之前的課堂
+      使用。請到「設定 › 簡報畫面」選擇其他連接埠。" **For the main builder:** the headline and the detail say the same
+      thing twice; perhaps keep only the detail. With port 8001 saved, the class started and answered on 8001.)
+- [x] Console: "My own address" and "My Cloudflare named tunnel" name their port; Cancel; refused keys.
+      (2026-12-18: with My own address on port 8123 the section says "With "My own address" the port is 8123, set
+      under How the audience joins."; with a named tunnel and no config yet, "…the port is the one in its config
+      file." (no config file on this VM, so the port-from-config line was not seen). `abc` → "The presenter key
+      needs 4 to 200 characters. Use 4 to 200 characters." (the same idea twice again), `ab cd` → "… It cannot
+      contain spaces."; nothing saved. Cancel after changing the key and port put back the saved values and
+      greyed out Save and Cancel.)
+
+- [x] Fix wave (branch at 90dd8e0), retest on Windows.
+      (2026-12-18, Windows 11 VM, Edge: core pytest 885 passed, 8 skipped; console pytest 588 passed, 26 skipped.
+      `embed_check` ALL STEPS OK (27), with "info page picture loads in a frame after the key was typed in the
+      box". `--presenter-key 講者1234` and `SIMPLE_ARS_PRESENTER_KEY=講者1234` stop with "The presenter key may only
+      use letters, digits and symbols on a standard keyboard, no spaces.", exit 2. Settings › Presenter screen refuses 講者1234 with "This presenter
+      key can't be used. Use only letters, digits and symbols on a standard keyboard." / "這個講者金鑰不能使用。只能
+      使用標準鍵盤上的英文字母、數字和符號。", and `abc` with "… Use 4 to 200 characters." / "…請使用 4 到 200 個字元。";
+      nothing saved. The busy-port message now reads once: "The port is in use by another program, or by a class
+      from before. It is port 8000. You can choose another port in Settings › Presenter screen." / "這個連接埠正被
+      其他程式或之前的課堂使用。這是連接埠 8000。可以到「設定 › 簡報畫面」選擇其他連接埠。" Small note: the key is 講者金鑰 but
+      its hint, like the Class page, says 簡報者頁面 for the presenter page.)
+- [x] `ui_check` on Windows: 2 of 6 runs today failed at the same step, "search finds a set in a subfolder by a
+      word only in its question; Escape goes back to the open folder": after `shutil.rmtree(sets/Deep)` the
+      `Deep` folder row stays (still there 20 s later); the other 4 runs and steps 1–50 pass. Likely the same
+      kind of race as step 41 (from reading `sets.js`, not proven with logging): the check makes `Deep/Inner/
+      light.yaml` and deletes it a few seconds later. The folder read after Escape shows `Deep`, but if no
+      `/api/state` poll (every 5 s) saw `Deep` in between, `st.sets`/`st.folders` are the same before and after,
+      so `update()`'s signature does not change and `locksAgree()` only compares lock tags; the folder is never
+      read again. Possible fix: like `locksAgree()`, read the folder again when the sets or folders it shows
+      differ from the state's (here a folder the state does not have). In real use: a folder made and removed
+      within one poll by a sync client stays listed until something else changes.
+      Fixed 2026-12-18 (4d3247d): the folder listing carries the state's tree mark, and the page reads the
+      folder again when the mark or the sets it shows differ from the latest state. Mac: 3 of 3 runs OK.
+      Checked on Windows 2026-12-18 (73e36ef), 6 runs of `ui_check` with Edge: that step passed in all 6;
+      5 runs ALL STEPS OK (93), one failed later at the step below.
+- [x] `ui_check` on Windows, 1 of 6 runs (branch at 73e36ef): after step 66 ("settings: import a tunnel zip …"),
+      the next part chooses My own address, fills `#public-port` with 80 and presses Save, expecting "Something
+      in the request is not right."; the page said "Saved." instead (the message was empty, then "Saved."), so the
+      Save sent a valid port, not 80. This expect came with fae4442 (Presenter screen). Not looked into further;
+      a guess: the section was drawn again between the radio click, the fill and the Save (the step before
+      changes the tunnel config and refreshes the state), so the typed 80 did not reach the draft that was sent.
+      The other 5 runs passed it.
+      Fixed 2026-12-18 (22eb6f1): a late answer to the tunnel zip import cleared the draft and drew the section
+      from the saved settings; now an answer clears it only if nothing was typed since, and the focused field
+      is kept. Checked on Windows 2026-12-18: the new step ("what is typed in my own address survives a late
+      import answer") first failed in 6 of 6 runs, from a Windows-only bug in the check: it wrote the tunnel
+      file with `write_text`, which writes CRLF on Windows, so the file no longer matched the zip's copy and the
+      console rightly asked the Replace question instead of "Imported room7.example.site.yml." Fixed in b11a115
+      (`newline=""`); then 6 of 6 runs ALL STEPS OK (94).
+
+- [x] Final rerun on Windows (branch at 22eb6f1, continuing a run removed).
+      (2026-12-18: core pytest 880 passed, 8 skipped (888); console pytest 589 passed, 26 skipped (one run before
+      had 1 failure that did not repeat in a full rerun; which test was not recorded). `embed_check` ALL STEPS OK
+      (27). `ui_check` 6 of 6 ALL STEPS OK (94) after b11a115. the old continue-a-run flags are refused:
+      "simple-ars: error: unrecognized arguments", exit 2.)
+
+- [x] Three small changes with the design polish (branch at fa5b21b): eye in the key field, random-key button,
+      the set a class is using shown read-only.
+      (2026-12-18, Windows 11 VM, Edge: console pytest 589 passed, 26 skipped; `embed_check` ALL STEPS OK (30);
+      `ui_check` 2 of 2 ALL STEPS OK (98). By hand, in a visible Edge window, en and 中文:
+      - Eye: in Settings › Presenter screen and on the `/present` key box it switches the key between dots and
+        text ("Show the key"/"Hide the key", 顯示金鑰/隱藏金鑰), keeps focus, the cursor and a selected range. The
+        key field has the same left edge and width as Port (550/640 px). **Fixed, Windows only (2a5d09a core,
+        a960269 console):** Edge on Windows adds its own reveal eye to every password field, so both fields
+        showed two eyes side by side; `::-ms-reveal { display: none }` hides Edge's one.
+      - Random key: not shown without a saved key; with 2468 saved, "Use a random key for each class" /
+        "每堂課使用隨機金鑰" is a bordered button; it cleared the key at once with "Saved." / "已儲存。" and went away.
+      - In class: "Look at the set" on the Class page and Edit on the "In class now" row open the set with "This
+        set is in use by the class now. You can look at it, but not change it."; 0 of 14 fields editable, Save
+        off, "Choose picture" off, the 6 text boxes read-only (not disabled) with a text cursor. Ctrl+A, Ctrl+C
+        copied "Safety Training Check"; typing changed nothing. After Stop the notice went away and all 14 fields
+        were editable again.)
+- [ ] **The selection in a read-only text box cannot be seen** (found on Windows 2026-12-18, the same on macOS):
+      the text is selected (Ctrl+A gives 0–21 of 21, the box has focus) and copies, but no highlight shows in a
+      visible, focused Edge window. `components.css` paints `::selection` with `--accent-soft` (#eef3fd), and the
+      read-only box's background is `--surface-2` (#f2f3f6), nearly the same color. In the `/present` key box the
+      selection shows in strong blue. Perhaps a stronger `::selection` inside `.editor-form.read-only` (or for
+      every field), for example the accent at about 25 %.
+
+### Muse
+
+- [ ] `docs/muse-space/` (`relay.py`, `architecture.md`, `specification.md`) says the presenter side is protected by the presenter key. Since core 2.0.0 `GET /present` is served without a key (it shows only a key box); `/present/qr`, `/present/page-pic/...` and `/api/presenter/*` still answer 403 without it. Check that the relay still blocks the presenter side as intended. Core 2.0.0 also lets a launcher set the key with `SIMPLE_ARS_PRESENTER_KEY`.
+- [ ] **Wrong-key pause and the relay (important):** core 2.0.0 pauses a visitor for one minute after 8 wrong
+      presenter keys within 10 minutes (and everyone without a right key after 40 in total). The visitor is the
+      `CF-Connecting-IP` header when the request comes from the same computer, else the client address. If
+      `relay.py` forwards presenter requests from its own address without that header, every visitor looks like
+      the relay: 8 wrong keys from anyone pause the presenter too. The relay should pass the real visitor's
+      address in `CF-Connecting-IP` (it is trusted only from 127.0.0.1/::1), or keep the presenter side closed to
+      the public as it does today. Check that `429` with `Retry-After: 60` passes through the relay unchanged.
+- [ ] **Presenter key rules:** a key set by a launcher (`SIMPLE_ARS_PRESENTER_KEY` or `--presenter-key`) must be
+      4 to 200 characters of printable ASCII (letters, digits and symbols on a standard keyboard, no spaces);
+      anything else stops the engine at start with exit code 2. Without one, the key is random as before.
+- [ ] **New presenter address forms the docs may mention or the relay may need to allow:** `/present?q=<question
+      id>` opens that question (action `goto` on `POST /api/presenter/action` with `{"action": "goto",
+      "question": "<id>"}`, no `session_id`; an unknown id answers 404 `unknown_question`). The presenter page can
+      be shown in an `<iframe>` on another page (simple-ars embed); a key typed in its key box is kept for that
+      browser tab only.
+- [ ] **Run folders:** two runs started within the same second now get their own folders (`20261218-150000`,
+      `20261218-150000-2`). Anything in the Muse build that finds run folders by the name pattern
+      `YYYYMMDD-HHMMSS` should also accept the `-2`… ending.
+- [ ] **Caching:** the engine now sends `Cache-Control: no-cache` (with an ETag) for `/static/*` files. If the
+      relay caches or rewrites headers, it should keep these so phones and the presenter never run old scripts.
+- [ ] **Version notes:** `architecture.md` names the engine as 1.8.1 and the docs describe the 1.x presenter
+      page; update them for 2.0.0 (the key box, `?q=`, the pause) where they describe the presenter side.
+
+### Next design
+
+- [ ] Try exporting a slide deck as a web page and adding the `<iframe>` by hand: does the exported HTML stay easy to edit, and do the clicker keys feel right after clicking into the frame (focus is inside the frame, so the slide deck may not get the key)?
+- [ ] PowerPoint needs an https address (a named tunnel) for its web add-in; it is not part of simple-ars embed.
+
 ## Since core 1.9.0 and console 1.4.1 (main at ca079e4, 2026-12-18, not released)
 
 ### Windows: test of the redesigned console (merged 2026-12-18)
@@ -192,13 +384,6 @@ English and in 中文, at a usual laptop window size, and check:
       behavior to decide: `pictures.py` names a picture in messages with the system's path form, so Windows
       shows `figures\x\bad.png` although the question file says `figures/x/bad.png`; the test now expects the
       system's form. If messages should show the path as written, that is a core change.
-- [x] Core: two simple-ars on the same run folder (`--resume` the same run twice): the second says the run is
-      already open; and `simple-ars-report` on a running run says it is still going.
-      (2026-12-17, Windows 11, core at 2e69744, `--no-tunnel`: the second `--resume` printed "This run is
-      already open in another simple-ars." and exited 2; `simple-ars-report` printed "This run is still
-      going. Stop simple-ars first, then make the report." and exited 3; the first kept running. After the
-      first was killed with `taskkill /F`, the report no longer saw it as running and finished the run
-      from state.json, so the lock does not stay behind.)
 - [ ] Console file dialog without PowerShell (`windialog.py`, 2026-12-17): in Settings → My Cloudflare named
       tunnel, **Choose file…** and **Import tunnel file (.zip)…** should open in a few seconds (was about
       25 s), in front of Edge and Chrome, with a taskbar button that has the dialog's title. Check: the

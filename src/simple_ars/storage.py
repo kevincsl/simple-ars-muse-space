@@ -182,7 +182,7 @@ class RunStorage:
 
     def forget_session_rows(self, session_id: int) -> None:
         """Drop one round's rows from sessions.csv and answers.csv. Used when a round that already has rows is
-        live again: the presenter came back to its question, or a resumed run reopens the round Ctrl-C had closed
+        live again: the presenter came back to its question, or a rebuilt run reopens the round Ctrl-C had closed
         with reason "shutdown". It gets its real rows when it ends again."""
         for name in ("sessions.csv", "answers.csv"):
             path = self.dir / name
@@ -201,21 +201,6 @@ class RunStorage:
     def close(self) -> None:
         self._events.close()
         self._ai.close()
-
-
-def latest_run(runs_dir: str | Path, question_file: str) -> Path | None:
-    """The newest run folder under runs_dir whose state.json was made from question_file (an absolute path)."""
-    root = Path(runs_dir)
-    if not root.is_dir():
-        return None
-    for d in sorted((p for p in root.iterdir() if p.is_dir()), key=lambda p: p.name, reverse=True):
-        try:
-            snap = json.loads((d / "state.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if snap.get("question_file") == question_file:
-            return d
-    return None
 
 
 def read_events(run_dir: str | Path) -> list[dict]:

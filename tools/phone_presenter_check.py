@@ -331,16 +331,15 @@ async def main():
         await wait_until(u, "() => document.getElementById('turn').textContent.includes('Last question')")
         await u.close()
 
-        # 9. wrong key, upright. `/present?key=wrong` gets the server's own 403 page, so the page is opened with
-        # the good key's cookie (set above) while the script holds a wrong key: the API answers 403 and the page
-        # shows its "Wrong presenter key" message, as after a restart.
+        # 9. wrong key, upright. the script holds a wrong key (as after a restart): the API answers 403 and the
+        # page shows its key box with "That key is not right.".
         w = await pctx.new_page()
         await w.add_init_script("sessionStorage.setItem('ars_presenter_key', 'wrong')")
         await w.set_viewport_size({"width": 390, "height": 844})
         await w.goto(f"{BASE}/present")
-        await wait_until(w, "() => document.body.textContent.includes('Wrong presenter key')")
+        await wait_until(w, "() => document.body.textContent.includes('That key is not right.')")
         L = await layout(w)
-        fatal_vis = await w.get_by_text("Wrong presenter key").is_visible()
+        fatal_vis = await w.get_by_text("That key is not right.").is_visible()
         check("9 wrong key upright: message visible", fatal_vis)
         check("9 wrong key upright: no turn message", not L["turnVisible"])
         await w.screenshot(path=str(SHOTS / "phone_presenter_wrong_key.png"))

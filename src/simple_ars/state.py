@@ -40,7 +40,7 @@ class Sink(Protocol):
 
 
 ACTIONS = ("start", "start_now", "stop", "clear", "next", "prev", "hide_term", "unhide_term", "hide_answer",
-           "unhide_answer")
+           "unhide_answer", "goto")
 
 
 class ActionError(Exception):
@@ -214,7 +214,6 @@ class Engine:
         self.public_url: str | None = None
         self.tunnel_status = "none"
         self.tunnel_restarts = 0  # the presenter screen warns "audience needs to rescan" when this grows
-        self.resumed_url: str | None = None  # the public URL of the run this one resumed, if any
         self.ai_available: bool | None = None
         self.ai_off = False  # started with --ai none: no AI on purpose (not a failure, no warnings)
         self.ai_busy = False
@@ -284,8 +283,8 @@ class Engine:
                         **({"question_copy": self.question_copy} if self.question_copy else {}))
         self._changed()
 
-    def resume(self, snap: dict) -> str:
-        """Continue a run from its state.json (crash recovery, `--resume`) instead of start().
+    def rebuild(self, snap: dict) -> str:
+        """Rebuild the engine from a run's state.json (finish.py, for a run that did not stop) instead of start().
 
         The caller builds the Engine with the snapshot's run_secret, presenter_key and generated_code, so
         question tokens, the presenter link and the session code stay the same. Position is found by
@@ -295,7 +294,6 @@ class Engine:
         question is gone or whose votes no longer fit is dropped. Returns a short description for the terminal.
         """
         self.session_counter = int(snap.get("session_counter") or 0)
-        self.resumed_url = snap.get("public_url")
         self.players = Players.from_dict(snap.get("players"))
         qid = snap.get("current_question_id")
         i = self.qfile.index_of(qid) if qid else None
@@ -328,9 +326,6 @@ class Engine:
             note += (f"; {dropped} earlier round{'s' if dropped != 1 else ''} no longer fit the file, so "
                      f"{'they start' if dropped != 1 else 'it starts'} again")
         s = self.session
-        self.sink.event("run_resumed", question_file=self.question_file, question_id=self.current.id if self.current else None,
-                        session_id=s.id if s else None, votes=len(s.votes) if s else 0,
-                        **({"question_copy": self.question_copy} if self.question_copy else {}))
         self._changed()
         if s is None:
             where = "title page"
@@ -450,11 +445,11 @@ class Engine:
 
     def set_tunnel(self, status: str, url: str | None) -> None:
         if url and url != self.public_url:
-            if self.public_url is not None or (self.resumed_url and url != self.resumed_url):
+            if self.public_url is not None:
                 self.tunnel_restarts += 1  # phones on the old address must rescan
             self.public_url = url
             self.sink.event("tunnel_url", url=url)
-            self.sink.save_state(self.snapshot())  # so a resumed run knows the address phones had
+            self.sink.save_state(self.snapshot())  # so the state file knows the address phones had
         if status != self.tunnel_status:
             self.sink.event("tunnel_status", status=status)
         self.tunnel_status = status
@@ -462,7 +457,7 @@ class Engine:
 
     def shutdown(self) -> None:
         """Log the live round as ended. Kept rounds already got their rows when the presenter left them.
-        state.json is left as it was, so a restart can resume them all."""
+        state.json is left as it was."""
         if self.session is not None:
             self._end_round(self.session, "shutdown")
         self.session = None
@@ -474,7 +469,11 @@ class Engine:
 
     # ---- presenter actions ----------------------------------------------
 
-    def action(self, action: str, session_id: int | None, term: str | None = None, answer: str | None = None) -> None:
+    def action(self, action: str, session_id: int | None, term: str | None = None, answer: str | None = None,
+               question: str | None = None) -> None:
+        if action == "goto":
+            self._goto(question)
+            return
         s = self.session
         if s is None:
             # Title page: the only move is Next to the first question. It carries session_id null.
@@ -559,6 +558,31 @@ class Engine:
             raise ActionError("invalid")
         self._changed()
 
+    def _goto(self, question: str | None) -> None:
+        """Open the question with this id, whatever the state (a slide that shows the presenter screen sends it
+        when it loads). The question already shown: nothing happens, so a reload never stops a vote. Another one:
+        an open vote is stopped as by Stop Vote, a read round ends without being kept, then it is arrived at as by
+        Next. Needs no session_id: the target says what is meant."""
+        target = self.qfile.index_of(question) if isinstance(question, str) else None
+        if target is None:
+            raise ActionError("unknown_question")
+        if target == self.current_index:
+            return
+        s = self.session
+        if s is None:
+            self.current_index = target
+            self.sink.event("left_title_page")
+        else:
+            if s.state == "voting":
+                self._stop("presenter")
+            self._end_round(s, "navigate")
+            if s.state != "reading":
+                self.kept[s.question_id] = s
+            self.session = None
+            self.current_index = target
+        self._arrive("next")
+        self._changed()
+
     def _arrive(self, action: str) -> None:
         """Arrive at the current question by Next or Previous: bring back its kept round, or start a new one.
         A stopped round stays as it is. An idle round is a first arrival: Next starts a quick-fire question's
@@ -592,7 +616,7 @@ class Engine:
 
     def _open_voting(self, by: str) -> None:
         """Start the vote (by "presenter", or "time" when a quick-fire reading time ends). The caller calls
-        _changed(). By time, the vote is counted from opens_at, so a late tick or a resume gives no extra time."""
+        _changed(). By time, the vote is counted from opens_at, so a late tick gives no extra time."""
         s = self.session
         assert s is not None
         if by == "time":
@@ -619,7 +643,7 @@ class Engine:
 
     def check_deadline(self) -> bool:
         """Open a quick-fire vote once its reading time is over, and stop a timed vote once its deadline and
-        the grace have passed (both in one call if both times passed, e.g. after a resume). True if the state
+        the grace have passed (both in one call if both times passed, e.g. after a late tick). True if the state
         changed."""
         s = self.session
         if s is None:
@@ -930,6 +954,7 @@ class Engine:
         self.sink.event("grouping_done", session_id=s.id, covered=result["covered"], terms=len(result["terms"]),
                         themes=len(result["themes"]), hidden=len(result["hidden"]), seconds=seconds)
         self._changed()
+        self._rewrite_left_rows(s)
 
     def grouping_failed(self, s: Session, reason: str) -> None:
         s.ai_failures += 1
@@ -946,6 +971,17 @@ class Engine:
         self.sink.event("sorting_done", session_id=s.id, answers=len(result["order"]), picked=result["picked"],
                         brief=result["brief"], seconds=seconds)
         self._changed()
+        self._rewrite_left_rows(s)
+
+    def _rewrite_left_rows(self, s: Session) -> None:
+        """A round the presenter left got its final grouping or sort afterwards (grouping.Grouper.wanted_left):
+        its CSV rows, written when it was left, are written again with it, so the round has them once."""
+        if self.kept.get(s.question_id) is not s:
+            return  # the live round: it gets its rows when it ends
+        i = self.qfile.index_of(s.question_id)
+        q = self.qfile.questions[i] if i is not None else None
+        self.sink.forget_session_rows(s.id)
+        self._write_session_csv(s, q, "navigate", self.results(s, q) if q else {})
 
     def sorting_failed(self, s: Session, reason: str) -> None:
         s.sort_failures += 1

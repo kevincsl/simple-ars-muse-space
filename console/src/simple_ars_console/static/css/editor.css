@@ -199,3 +199,22 @@ button.thumb-button:hover .thumb { border-color: var(--border-input); }
   .ed-grid.six > * { grid-column: auto !important; }
   .editor-bar { flex-wrap: wrap; }
 }
+
+/* A set a class is using: text boxes are read-only (text stays selectable and copyable), the rest is switched off.
+   Nothing here shows a "not allowed" cursor. */
+.editor-form.read-only input[readonly], .editor-form.read-only textarea[readonly] {
+  background: var(--surface-2); color: var(--text-1); border-style: solid; border-color: var(--border-strong);
+  cursor: text;
+}
+/* The grey background hid the default selection colour; use the accent so marked text stands out. */
+.editor-form.read-only input[readonly]::selection, .editor-form.read-only textarea[readonly]::selection {
+  background: var(--accent); color: var(--on-accent);
+}
+.editor-form.read-only input[readonly]:hover, .editor-form.read-only textarea[readonly]:hover { border-color: var(--border-strong); }
+.editor-form.read-only input[readonly]:focus, .editor-form.read-only textarea[readonly]:focus {
+  border-color: var(--border-input); box-shadow: none;
+}
+.editor-form.read-only input:disabled, .editor-form.read-only select:disabled, .editor-form.read-only textarea:disabled,
+.editor-form.read-only button:disabled, .editor-form.read-only button:disabled:hover {
+  cursor: default;
+}

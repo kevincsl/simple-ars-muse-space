@@ -229,7 +229,7 @@ Attachments and quiz sheets (C8, added 2026-12-14 (Samson)):
   `READY_JSON` line is not shown). Added 2026-12-14 (Samson).
 - Start: lock the set and start the engine as a child process on the set's own YAML file (no copy; the set
   stays locked while the class runs):
-  `simple-ars <yaml> --port <free port> --new-session --runs-dir <data>/runs --ai <chosen> --no-update-check`
+  `simple-ars <yaml> --port <port> --runs-dir <data>/runs --ai <chosen> --no-update-check`
   (the console does its own update check), with Quick Tunnel by default. A settings page offers four
   choices (added 2026-12-15): Quick Tunnel; My Cloudflare named tunnel (`--cloudflare-tunnel-config FILE`);
   My own address (`--public-url URL`); Same Wi-Fi only (`--no-tunnel`). The named tunnel is chosen with
@@ -240,7 +240,7 @@ Attachments and quiz sheets (C8, added 2026-12-14 (Samson)):
   or the reason the file can't be used. The class runs on the config's port; each class starts the tunnel and
   stops it at the end. My own address has a "Port on this computer" field (default 8000, 1024-65535) and the
   teacher keeps their own tunnel running at `http://127.0.0.1:<port>`. For both fixed-port choices the class
-  does not start when the port is in use ("The port is in use by another program."). Support logs show only
+  does not start when the port is in use ("The port is in use by another program."). Settings › Presenter screen (decision C18, added 2026-12-18) sets a presenter key (empty: a random key each class) and the port for Quick Tunnel and Same Wi-Fi only (default 8000, 1024-65535, `engine_port`; the class does not start when it is in use). The key goes to the engine as `SIMPLE_ARS_PRESENTER_KEY` in its environment, never as a flag, only when set; a key and a port that do not change make the presenter screen's address the same in every class, so slides that show it keep working. A set that a running class uses can be opened read-only. Support logs show only
   the config file's name and the host.
 - Read the engine's start information from a machine-readable line (core addition A, §7), not from the
   human-readable lines.

@@ -141,3 +141,9 @@ def test_console_starts_with_a_core_without_run_summary(tmp_path):
                        timeout=60)
     assert p.returncode == 0, p.stderr
     assert p.stdout.strip().endswith("ok")
+
+
+def test_a_second_run_in_the_same_second_is_listed():
+    from simple_ars_console.runs import RUN_NAME
+    assert RUN_NAME.fullmatch("20261218-150000-2") and RUN_NAME.fullmatch("20261218-150000-12")
+    assert not RUN_NAME.fullmatch("20261218-150000-8000") and not RUN_NAME.fullmatch("20261218-150000-1")

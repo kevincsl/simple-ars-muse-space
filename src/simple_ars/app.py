@@ -9,7 +9,7 @@ import html
 import json
 import re
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from .grouping import MAX_FAILURES
 from .i18n import ui_strings
 from .identity import client_ip, is_https, new_device_id, read_device, set_device_cookie
+from .keyguard import KeyGuard, visitor_of
 from .pictures import PagePictures, PictureStore
 from .preload import PreloadTracker, next_key
 from .qr import qr_svg
@@ -35,6 +36,16 @@ LOGO_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", 
               ".svg": "image/svg+xml"}
 SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
 IMMUTABLE = "public, max-age=31536000, immutable"
+
+
+class RevalidatedStatic(StaticFiles):
+    """The pages' own scripts and styles: browsers check them (a 304 when unchanged) before using a saved copy, so a
+    newer simple-ars never runs with an older present.js left in the browser's cache."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 PRIVATE_IMMUTABLE = "private, max-age=31536000, immutable"  # info-page pictures: presenter only
 STYLESHEET_LINK = re.compile(r'<link rel="stylesheet" href="/static/[a-z]+\.css">')
 SITE_URL = "https://samsonchen.github.io/simple-ars/"  # the phone pages' credit link; zh-TW files get zh-tw/
@@ -132,16 +143,30 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
     lock = asyncio.Lock()
     app.state.lock = lock
 
-    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    app.mount("/static", RevalidatedStatic(directory=STATIC), name="static")
 
-    def check_key(request: Request) -> bool:
-        given = (
-            request.query_params.get("key")
-            or request.headers.get("x-ars-key")
-            or request.cookies.get(PRESENTER_COOKIE)
-            or ""
-        )
-        return hmac.compare_digest(given.encode(), engine.presenter_key.encode())
+    guard = KeyGuard()
+
+    def key_state(request: Request) -> str:
+        """"ok", "wrong" or "paused" (too many wrong keys, decisions.md Q66)."""
+        given = request.query_params.get("key") or request.headers.get("x-ars-key") or ""
+        if given:
+            return guard.check(visitor_of(request), given, engine.presenter_key)
+        # A key kept in the cookie: a wrong one (an earlier run's) is stale, not a guess, so it is not counted.
+        return guard.check(visitor_of(request), request.cookies.get(PRESENTER_COOKIE) or "", engine.presenter_key,
+                           count=False)
+
+    def paused_response(kind: str) -> Response:
+        headers = {**NO_STORE, "Retry-After": "60"}
+        if kind == "json":
+            return JSONResponse({"error": "paused"}, status_code=429, headers=headers)
+        return PlainTextResponse("Too many wrong keys. Try again in a minute.", status_code=429, headers=headers)
+
+    def refused(state: str, kind: str, forbidden: Response) -> Response | None:
+        """None when the key is right, else the 429 or the 403 the route gives."""
+        if state == "ok":
+            return None
+        return paused_response(kind) if state == "paused" else forbidden
 
     # The theme (optional): css and logo are read once here and served from memory under a content hash.
     theme = engine.qfile.theme
@@ -166,9 +191,11 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
     def page(name: str) -> Response:
         lang = engine.qfile.html_lang
         chinese_site = engine.qfile.language == "zh-TW"  # bilingual files link the English site
-        if not head_extra and lang == "en" and not chinese_site:
+        if not head_extra and lang == "en" and not chinese_site and not (name == "present.html" and engine.qfile.language != "en"):
             return FileResponse(STATIC / name, headers=NO_STORE)
         html = (STATIC / name).read_text(encoding="utf-8")
+        if name == "present.html" and engine.qfile.language != "en":  # the key box (before any key) speaks the file's language
+            html = html.replace("<body>", f'<body data-language="{engine.qfile.language}">', 1)
         html = html.replace('<html lang="en">', f'<html lang="{lang}">', 1)
         if chinese_site:
             html = html.replace(SITE_URL, SITE_URL + "zh-tw/")
@@ -194,8 +221,9 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
 
     @app.get("/present/page-pic/{name}")
     async def page_picture(name: str, request: Request) -> Response:
-        if not check_key(request):
-            return PlainTextResponse("forbidden", status_code=403)
+        no = refused(key_state(request), "text", PlainTextResponse("forbidden", status_code=403))
+        if no:
+            return no
         found = pages.get(name)
         if found is None:
             return PlainTextResponse("not found", status_code=404)
@@ -254,9 +282,12 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
 
     @app.get("/present")
     async def present(request: Request) -> Response:
-        if not check_key(request):
-            return HTMLResponse(PRESENTER_FORBIDDEN, status_code=403)
+        # The page is always served: without a right key it shows only a key box (decisions.md Q66).
         resp = page("present.html")
+        given = request.query_params.get("key") or ""
+        # Not counted here: the page's first poll counts a wrong key once.
+        if not given or not hmac.compare_digest(given.encode(), engine.presenter_key.encode()):
+            return resp
         # The page strips ?key= from the address bar; this cookie lets a reload still work.
         resp.set_cookie(PRESENTER_COOKIE, engine.presenter_key, path="/", httponly=True, samesite="strict",
                         secure=is_https(request))
@@ -265,8 +296,9 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
     @app.get("/present/qr")
     async def present_qr(request: Request) -> Response:
         """A page for the laptop only: a QR code of the Presenter Remote link, to scan with a phone."""
-        if not check_key(request):
-            return HTMLResponse(PRESENTER_FORBIDDEN, status_code=403)
+        no = refused(key_state(request), "text", HTMLResponse(PRESENTER_FORBIDDEN, status_code=403))
+        if no:
+            return no
         # Key in the address: show the page at once, set the cookie for a reload, and take the key out of the
         # address bar in the page, as /present does. No redirect: a reload started from another site (a launcher
         # page, Muse) would not carry the Strict cookie (decisions.md Q49).
@@ -460,8 +492,9 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
 
     @app.get("/api/presenter/state")
     async def presenter_state(request: Request) -> Response:
-        if not check_key(request):
-            return _json({"error": "forbidden"}, 403)
+        no = refused(key_state(request), "json", _json({"error": "forbidden"}, 403))
+        if no:
+            return no
         async with lock:
             engine.check_deadline()
         ahead = next_pictures(engine, store)
@@ -486,8 +519,9 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
 
     @app.post("/api/presenter/action")
     async def presenter_action(request: Request) -> JSONResponse:
-        if not check_key(request):
-            return _json({"error": "forbidden"}, 403)
+        no = refused(key_state(request), "json", _json({"error": "forbidden"}, 403))
+        if no:
+            return no
         try:
             data = await request.json()
         except ValueError:
@@ -497,15 +531,17 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
         async with lock:
             engine.check_deadline()  # an action just after a reading or answering time ended sees the true state
             try:
-                engine.action(str(data.get("action", "")), data.get("session_id"), data.get("term"), data.get("answer"))
+                engine.action(str(data.get("action", "")), data.get("session_id"), data.get("term"), data.get("answer"),
+                              data.get("question"))
             except ActionError as e:
-                return _json({"error": e.code}, 400 if e.code == "invalid" else 409)
+                return _json({"error": e.code}, 400 if e.code == "invalid" else 404 if e.code == "unknown_question" else 409)
         return _json({"ok": True})
 
     @app.get("/api/presenter/answers")
     async def presenter_answers(request: Request, session_id: int = 0) -> JSONResponse:
-        if not check_key(request):
-            return _json({"error": "forbidden"}, 403)
+        no = refused(key_state(request), "json", _json({"error": "forbidden"}, 403))
+        if no:
+            return no
         s = engine.session
         if s is None or s.id != session_id:
             return _json({"error": "stale"}, 409)
@@ -558,7 +594,7 @@ REMOTE_QR_HIDE_KEY = '<script>history.replaceState(null, "", "/present/qr")</scr
 
 def remote_presenter_url(engine: Engine) -> str:
     """The presenter page through the public address, for driving the screen from another device."""
-    return f"{engine.public_url}/present?key={engine.presenter_key}"
+    return f"{engine.public_url}/present?key={quote(engine.presenter_key, safe='')}"
 
 
 def remote_link_lines(engine: Engine, port: int) -> list[str]:
@@ -566,7 +602,7 @@ def remote_link_lines(engine: Engine, port: int) -> list[str]:
     if not engine.public_url:
         return []
     return [f"Presenter Remote: {remote_presenter_url(engine)}",
-            f"Presenter Remote QR: http://localhost:{port}/present/qr?key={engine.presenter_key}"]
+            f"Presenter Remote QR: http://localhost:{port}/present/qr?key={quote(engine.presenter_key, safe='')}"]
 
 
 def list_order(answers: list[dict]) -> tuple[list[dict], int]:

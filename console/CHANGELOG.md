@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+Needs simple-ars core 2.0.0.
+
+### New
+
+- Settings has a Presenter screen section with a presenter key and a port. The key and the port stay the same from class to class, so a slide that shows the presenter screen keeps working. The key is passed to the engine in its environment, never on the command line. Leave the key empty for a new random key each class.
+
+### Changed
+
+- Settings: the presenter key field has an eye icon that shows or hides the key, and with a key saved, a Use a random key for each class button empties the key field, and Save keeps that.
+- A set that a running class uses can be opened to look at it (from Question sets, or Look at the set on the Class page). Every control is off except opening and closing a question; the set can be changed again after the class.
+- Classes with a Quick Tunnel or Same Wi-Fi only start on the port from Settings (default 8000) instead of a random one. If that port is taken, the class does not start and the Class page names the port.
+
+### Fixed
+
+- Settings: what you typed in the tunnel section (for example the port of My own address) is no longer lost when the section is drawn again after a late answer, such as a tunnel zip import.
+
 ## 1.5.0 (2026-12-18)
 
 Comes with simple-ars core 1.10.0 (the previous console release had 1.9.0).

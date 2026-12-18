@@ -89,16 +89,22 @@ export function update(main, st) {
   const ai = usable(st);
   // Any set or folder added, removed or locked anywhere, or another question sets folder: read the open folder again.
   const signature = JSON.stringify([st.sets, st.folders, st.sets_dir, ai, S.lang]);
-  if (signature === listSignature && locksAgree(st)) return;
+  if (signature === listSignature && listingAgrees(st)) return;
   listSignature = signature;
   reload();
 }
 
-// The open folder was read between two looks at the state (a class can start and stop in that time): if it shows
-// a set or folder as in use, or not, other than the state does now, it is read again.
-function locksAgree(st) {
+// The open folder was read between two looks at the state (a class can start and stop, or a folder be added and
+// removed on disk, in that time): if it shows the tree, its sets, or a set or folder in use, other than the state
+// does now, it is read again.
+function listingAgrees(st) {
   const L = F.listing;
   if (!L || !st.sets) return true;
+  if (L.tree !== undefined && L.tree !== st.folders) return false;
+  const here = (L.path || "").toLowerCase();
+  const stateSets = st.sets.filter((s) => (s.folder || "").toLowerCase() === here).map((s) => s.stem.toLowerCase());
+  const shownSets = L.sets.map((s) => s.stem.toLowerCase());
+  if (stateSets.length !== shownSets.length || !shownSets.every((stem) => stateSets.includes(stem))) return false;
   const inUse = new Set(st.sets.filter((s) => s.locked).map((s) => s.stem.toLowerCase()));
   const folderInUse = (path) => [...inUse].some((stem) => stem.startsWith(path.toLowerCase() + "/"));
   return L.sets.every((s) => Boolean(s.locked) === inUse.has(s.stem.toLowerCase()))

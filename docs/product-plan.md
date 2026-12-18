@@ -56,7 +56,7 @@ It runs on the presenter's laptop and is exposed to the audience's phones throug
 - P8. For a question marked `hide_results: true`, I see only the response count while voting. The chart appears after **[Stop Vote]**.
 - P9. For open-text questions, I see a word cloud on the left and AI categories with counts on the right. Raw answers stay hidden unless I press **[Show answers]**. I can click a word in the cloud to hide it.
 - P10. If I edit and save the question file during the talk, the changes appear without a restart, and I stay on the question I'm on.
-- P11. If the server or laptop restarts, it resumes on the same question with the same votes.
+- P11. If the server or laptop restarts, the run's results are still on disk: `simple-ars-report` finishes them.
 
 ### Audience
 
@@ -172,7 +172,7 @@ Each question, while the presenter is on it, is in one of three states:
 | Platforms | Server: macOS (the presenter's laptop). Linux is tested (Quick Tunnel and Claude Code, on ARM64). Windows 10/11 is supported but less tested. Install steps for all three are in the user manual. Audience: iOS Safari, Android Chrome, the LINE in-app browser, and the Instagram/Facebook in-app browsers. |
 | Dependencies | Python 3.12+ via `uv`, `cloudflared`, Claude Code CLI. No Node build step. Front-end libraries and fonts are vendored, with no CDN at runtime. |
 | Cost | Free. |
-| Security | The presenter controls need a random key. Audience input is escaped everywhere. Answers sent to the AI are treated as data, not instructions. |
+| Security | The presenter controls need a key (random unless the presenter sets one). Audience input is escaped everywhere. Answers sent to the AI are treated as data, not instructions. |
 | Privacy | Anonymous by default: no names or accounts are collected. A file with `audience: named` collects the names guests type. Results and names stay on the laptop. |
 
 ## 7. Milestones (build in this order)

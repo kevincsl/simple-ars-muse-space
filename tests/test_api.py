@@ -66,9 +66,6 @@ def test_healthz_echo_only_safe_words(app):
 
 def test_presenter_needs_key(app):
     c = phone(app)
-    r = c.get("/present")
-    assert r.status_code == 403 and "Presenter" in r.text  # explains the key, not a bare "Forbidden"
-    assert c.get("/present?key=wrong").status_code == 403
     assert c.get("/api/presenter/state").status_code == 403
     assert c.post("/api/presenter/action", json={"action": "start", "session_id": 1}).status_code == 403
     r = c.get(f"/present?key={KEY}")
@@ -1523,3 +1520,75 @@ def test_state_has_no_people_count_on_one_answer_questions(engine):
     _start(engine)
     s = presenter(app).get("/api/presenter/state").json()["session"]
     assert "people" not in s
+
+
+def test_present_page_always_served_and_key_box_apis_stay_locked(app):
+    c = phone(app)
+    r = c.get("/present")
+    assert r.status_code == 200 and "present.js" in r.text and "ars_pk" not in r.headers.get("set-cookie", "")
+    r = c.get("/present?key=wrong")
+    assert r.status_code == 200 and "set-cookie" not in r.headers
+    assert c.get("/api/presenter/state").status_code == 403
+
+
+
+def test_wrong_keys_pause_with_429_and_retry_after(app):
+    c = phone(app)
+    for _ in range(8):
+        assert c.get("/api/presenter/state", headers={"X-ARS-Key": "bad-key"}).status_code == 403
+    r = c.get("/api/presenter/state", headers={"X-ARS-Key": KEY})
+    assert r.status_code == 429 and r.headers["retry-after"] == "60"
+
+
+def test_goto_opens_a_question_by_id_without_a_session_id(app, engine):
+    p = presenter(app)
+    assert p.post("/api/presenter/action", json={"action": "goto", "question": "q3"}).json() == {"ok": True}
+    assert engine.current.id == "q3"
+    assert p.get("/api/presenter/state").json()["question"]["id"] == "q3"
+    v = engine.v
+    assert p.post("/api/presenter/action", json={"action": "goto", "question": "q3"}).json() == {"ok": True}
+    assert engine.v == v  # the question already shown: nothing changes
+
+
+def test_goto_unknown_question_is_404(app, engine):
+    p = presenter(app)
+    r = p.post("/api/presenter/action", json={"action": "goto", "question": "nope"})
+    assert r.status_code == 404 and r.json() == {"error": "unknown_question"}
+    assert p.post("/api/presenter/action", json={"action": "goto"}).status_code == 404
+    assert engine.current.id == "q1"
+
+
+def test_goto_needs_the_presenter_key(app):
+    assert phone(app).post("/api/presenter/action", json={"action": "goto", "question": "q3"}).status_code == 403
+
+
+def test_wrong_key_in_address_counts_once(app):
+    c = phone(app)
+    c.get("/present?key=wrong")  # the page itself does not count
+    for _ in range(7):
+        assert c.get("/api/presenter/state", headers={"X-ARS-Key": "bad-key"}).status_code == 403
+    # 7 counted tries, not 8: the right key still works
+    assert c.get("/api/presenter/state", headers={"X-ARS-Key": KEY}).status_code == 200
+
+
+def test_stale_cookie_is_not_a_wrong_try(app):
+    c = phone(app)
+    c.cookies.set("ars_pk", "old-run-key")
+    for _ in range(20):
+        assert c.get("/api/presenter/state").status_code == 403
+    assert c.get("/api/presenter/state", headers={"X-ARS-Key": KEY}).status_code == 200
+
+
+def test_explicit_key_beats_a_stale_cookie(app):
+    c = phone(app)
+    c.cookies.set("ars_pk", "old-run-key")
+    assert c.get(f"/api/presenter/state?key={KEY}").status_code == 200
+
+
+def test_static_files_are_checked_before_a_saved_copy_is_used(app):
+    """After an update, a browser must not run an older present.js from its cache."""
+    client = phone(app)
+    r = client.get("/static/present.js")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-cache" and r.headers.get("etag")
+    again = client.get("/static/present.js", headers={"If-None-Match": r.headers["etag"]})
+    assert again.status_code == 304

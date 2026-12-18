@@ -277,7 +277,7 @@ and opens the presenter page in your browser. Put that page on the projector, fu
 The phones then talk to the other computer, and the venue laptop only carries the presenter page, which needs very little bandwidth. Keep in mind:
 
 - Once you are at the venue, you probably can't restart simple-ars on the other computer. Set it up to keep running: plugged in, on a reliable connection, terminal left open, and nobody using or shutting down that computer. simple-ars keeps macOS and Windows awake by itself.
-- If you can, arrange a way to reach that computer during the talk: someone on site, or remote access. If the app stops, it has to be restarted there (press Enter to resume). If the tunnel restarts, the Quick Tunnel address changes and the new `Presenter Remote` link is printed only in that terminal.
+- If you can, arrange a way to reach that computer during the talk: someone on site, or remote access. If the app stops, it has to be restarted there (a restart is a new run; the audience scans the new QR code). If the tunnel restarts, the Quick Tunnel address changes and the new `Presenter Remote` link is printed only in that terminal.
 - Anyone with the `Presenter Remote` link controls the screen. Send it privately.
 - To open `Presenter Remote` on your phone without typing the link, open the `Presenter Remote QR` link from the terminal on the computer running simple-ars and scan the QR code with your phone. Don't show that page on the projector.
 - The presenter page also works on a phone held sideways: the buttons then sit at the sides of the screen. Held upright, it shows the current question's title and asks you to turn the phone sideways.
@@ -294,27 +294,13 @@ Options:
 | `--no-browser` | Don't open the presenter page. |
 | `--no-update-check` | Don't check for a newer simple-ars at start (also `SIMPLE_ARS_NO_UPDATE_CHECK=1`). Normally simple-ars looks once at GitHub and, when a newer release exists, prints `simple-ars 1.6.0 is available (you have 1.5.1)` with how to update (`git pull` in the simple-ars folder). It never updates anything itself, and if GitHub can't be reached it says nothing. |
 | `--runs-dir DIR` | Where results go (default `runs/`, inside the folder you run the command from). |
-| `--resume RUN_DIR` | Continue an earlier run, e.g. `--resume runs/20261204-140512`. |
-| `--resume-last` | Continue the last run of the same question file without asking, as if you pressed Enter. If there is none, start a new session. For scripts; works with the Quick Tunnel too. |
-| `--new-session` | Always start a new session; never ask about an earlier run. For scripts. Can't be used with `--resume`. |
+| `--presenter-key KEY` | Your own presenter key, 4 to 200 characters, no spaces (also `SIMPLE_ARS_PRESENTER_KEY` in `.env`). Without it, the key is random on every run. See "simple-ars embed" in §4. |
 
 To stop: press Ctrl-C in the terminal. Results are saved when it stops.
 
-**If it stopped by accident**, what happens depends on the audience address:
+**If it stopped by accident**, run the same command again. Every start is a new run in a new folder, with a new session; phones reconnect by themselves, but the votes of the stopped run are not carried over. With the Quick Tunnel the address is new, so the audience scans the new QR code. To get the results of the run that stopped, run `uv run simple-ars-report runs/<folder>`; it writes the CSV files and the report.
 
-- **Your own fixed address** (`--cloudflare-tunnel-config`, `--public-url`, `--no-tunnel`): run the same command again. If there is an earlier run of the same question file, however long ago, it asks:
-
-  ```
-  A run of this question file was active 3 min ago: runs/20261204-140512 (question 3, voting, 41 votes).
-  Do you want to [r]esume the previous session, start a [n]ew session, or [q]uit? [r/n/q, Enter to resume]
-  ```
-
-  Enter resumes: it carries on as if it never stopped, and the audience doesn't notice (phones reconnect by themselves, votes are kept, nobody can vote twice). `n` starts a new session, for a different talk or a clean start after testing. `q` quits without starting anything. There is no time limit. For a different talk, press `n`: resuming would put both talks' results in one folder.
-- **Quick Tunnel (default):** every start is a new session, without asking. The address is new each time, so the audience must scan the new QR code anyway. To continue the earlier run's votes and position, start with `--resume runs/<folder>` (the terminal prints it). A phone that rescans counts as a new phone, so someone could answer twice in the resumed round.
-
-To continue a run other than the last one, use `--resume runs/<folder>` in either mode. To skip the question, for example from a script, add `--resume-last` (always resume the last run) or `--new-session` (always start a new session).
-
-The presenter address contains a key. Anyone with that address can control the screen, so don't share it. Each new run makes a new key (a resumed run keeps its key); after starting a new run, open the new Presenter address from the terminal. An old presenter tab shows "Presenter key missing or out of date".
+The presenter address contains a key. Anyone with that address can control the screen, so don't share it. Each new run makes a new key unless you set one with `--presenter-key` or `SIMPLE_ARS_PRESENTER_KEY`; after starting a new run, open the new Presenter address from the terminal. A presenter page that has no key, or an old one, shows a box for the key.
 
 ---
 
@@ -361,6 +347,16 @@ The presenter page also takes keys, so you can use a presentation clicker. Most 
 - Holding a key down sends it once. After a key, the next key works once the screen has changed (about a second).
 - Keys with Ctrl, Cmd or Alt are left to the browser.
 
+### simple-ars embed: the presenter screen in your slides
+
+If your slides can be saved as a web page (HTML), the presenter screen can be on a slide, so you do not switch windows.
+
+1. Set a presenter key: add `SIMPLE_ARS_PRESENTER_KEY=1234` to `.env`, or start with `--presenter-key 1234`. Use 4 to 200 letters, digits or symbols found on a standard keyboard, no spaces.
+2. On the slide of a question, add a frame to the page, for example `<iframe src="http://localhost:8000/present?q=my-question" width="1280" height="720"></iframe>`. `8000` is your port; `my-question` is the `id` of the question in your question file. Use `localhost`, whatever tunnel you run.
+3. Play the slides in a browser on the computer that runs simple-ars. The first frame shows a box for the key; type it once (the eye icon in the field shows what you typed). Other frames on the page do not ask again, and a frame that is already showing the box takes the key at once.
+
+A frame moves the run to its question when its slide is shown, not when the slide is merely loaded, so a deck that loads every slide at once is fine. Reloading the slide never stops a vote. Moving to the slide of another question stops an open vote and goes to that question, as Next does. If the id is not in the file, the frame says so. Slides should hide the other slides (most slide players do); a deck that only fades slides over each other, so that they stay in place, may move to the wrong question. After 8 wrong keys from one visitor (or 40 in all), the key box waits a minute.
+
 ### Timed questions
 
 Add `time_limit` (whole seconds, 5 to 600) to a choice or text question, for example `time_limit: 20`. It is an error on a scoreboard.
@@ -370,7 +366,6 @@ Add `time_limit` (whole seconds, 5 to 600) to a choice or text question, for exa
 - One second after zero the server stops the vote by itself, exactly as if you had pressed Stop Vote; answers tapped at the last moment still count.
 - Stop Vote still ends the vote early. Clear Vote, then Start Vote, gives a fresh countdown.
 - `events.jsonl` records who stopped the vote: `by` is `presenter` or `time`.
-- With `--resume`, the deadline is kept: a question whose time ran out while simple_ars was closed is stopped at once.
 
 ### Quick-fire questions
 
@@ -576,7 +571,7 @@ Each run has its own folder, `runs/<date-time>/`:
 | `events.jsonl` | Every action and vote, in order. |
 | `ai_calls.jsonl` | Every Claude call in full: prompt, output, time, cost, errors. |
 | `state.json` | Where the run was, saved after every change. |
-| `questions/` | A copy of the question file and its pictures, as they were when the run started (and each time it was resumed). The report uses this copy. |
+| `questions/` | A copy of the question file and its pictures, as they were when the run started . The report uses this copy. |
 | `run.lock` | Present while simple-ars has the folder open. |
 | `ars_report_<date-time>.pdf` | The PDF report, if you made one (below). |
 
@@ -662,7 +657,7 @@ More on tunnels and venue networks: [tunnel-setup.md](tunnel-setup.md).
 | "Tunnel failed its test; starting a new one in 3 s (try 2 of 5)" | Nothing to do; wait. |
 | "Tunnel failed: cloudflared could not create a working tunnel after 5 tries" | Try again later: Cloudflare may be refusing new tunnels from your network for a while. Or connect the laptop to your phone's hotspot, or use `--public-url` with your own tunnel, or `--no-tunnel` (same Wi-Fi only). |
 | Tunnel never becomes ready | The venue network may block it. Connect the laptop to your phone's hotspot, or use your own tunnel (`--cloudflare-tunnel-config` or `--public-url`). |
-| Presenter page says the key is missing or out of date | The app was restarted as a new run. Open the new Presenter address from the terminal, or restart again and resume (Enter at the question, or `--resume runs/<folder>`). |
+| Presenter page says the key is missing or out of date | The app was restarted as a new run. Open the new Presenter address from the terminal, or type the key in the box. To keep one key for every run, set `SIMPLE_ARS_PRESENTER_KEY` in `.env`. |
 | "AI grouping unavailable. claude said: Not logged in" (or a message about `claude setup-token`) | Claude Code on this laptop is not logged in, or its login expired. Run `claude` in a terminal and log in, check that `claude -p "hi"` answers, then restart the app. Details of any failed call are in `ai_calls.jsonl`. |
 | "AI grouping unavailable. agy -p said: … authentication required" | Run `agy` in a terminal, log in with Google, check `agy -p "hi"` answers, then restart. |
 | "AI grouping unavailable. codex exec said: …" (not installed or not logged in) | Install Codex with `npm install -g @openai/codex` (this needs Node.js) or on macOS `brew install codex`, run `codex login`, check that `codex login status` prints `Logged in using ChatGPT`, then restart. |
@@ -684,7 +679,7 @@ More on tunnels and venue networks: [tunnel-setup.md](tunnel-setup.md).
 ## 10. Current limits
 
 - Editing the question file while the app runs has no effect yet; restart the app to load changes.
-- A restart gets a new Quick Tunnel address even when it resumes, so the audience has to rescan.
+- A restart gets a new Quick Tunnel address and a new run, so the audience has to rescan.
 - The Quick Tunnel has no uptime guarantee from Cloudflare. If you need a fixed address, see [tunnel-setup.md](tunnel-setup.md).
 - Designed for about 100 people at a time.
 

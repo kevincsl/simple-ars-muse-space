@@ -5,7 +5,7 @@ import {hasUnsaved, closeEditor} from "./editor.js";
 import {btn, icon, pageHeader, section, badge, notice} from "./ui.js";
 
 const ENV_FIELDS = ["base_url", "model", "sort_model", "timeout", "reasoning_effort"];
-const G = {sig: "", aiSig: "", dirSig: "", checkSig: "", tunnel: null, presenter: null, replace: null, ai: null, logs: null, key: "", aiMsg: null, help: false};
+const G = {sig: "", aiSig: "", dirSig: "", checkSig: "", tunnel: null, edits: 0, presenter: null, replace: null, ai: null, logs: null, key: "", aiMsg: null, help: false};
 
 export function build(main, st) {
   G.sig = G.aiSig = G.dirSig = G.presenterSig = "";
@@ -187,8 +187,22 @@ export function setsDirPart(st, redraw, full) {
 
 // ---- tunnel ----------------------------------------------------------------------------------------------------
 
+// A redraw keeps the focused field, what is typed in it and where the cursor is.
 function drawTunnel(box, st) {
   if (!box) return;
+  const focus = document.activeElement;
+  const kept = focus && box.contains(focus) && focus.id ? {id: focus.id, from: focus.selectionStart, to: focus.selectionEnd} : null;
+  drawTunnelNow(box, st);
+  const back = kept && document.getElementById(kept.id);
+  if (back && !back.disabled) {
+    back.focus();
+    try {
+      if (kept.from !== null) back.setSelectionRange(kept.from, kept.to);
+    } catch { /* number fields have no selection */ }
+  }
+}
+
+function drawTunnelNow(box, st) {
   clear(box);
   const draft = G.tunnel || {tunnel: st.settings.tunnel, public_url: st.settings.public_url || "",
                              public_port: st.settings.public_port ?? 8000};
@@ -204,26 +218,29 @@ function drawTunnel(box, st) {
     slotSay("tunnel-message", "", "");
     document.getElementById("tunnel-cancel")?.focus();
   }});
+  // What the teacher changes always goes into the section's one draft (G.tunnel once it exists), even when an
+  // answer to an earlier action draws the section again first; G.edits counts the changes.
   const touched = () => {
-    G.tunnel = draft;
+    G.tunnel = G.tunnel || draft;
+    G.edits++;
     save.disabled = cancel.disabled = false;
     const msg = document.querySelector("#tunnel-message .message.ok");
     if (msg) msg.remove();
   };
   url.addEventListener("input", () => {
-    draft.public_url = url.value;
+    (G.tunnel || draft).public_url = url.value;
     touched();
   });
   const port = el("input", {type: "number", id: "public-port", min: 1024, max: 65535, step: 1, value: draft.public_port,
                             disabled: draft.tunnel !== "public_url"});
   port.addEventListener("input", () => {
-    draft.public_port = port.value;
+    (G.tunnel || draft).public_port = port.value;
     touched();
   });
   const choose = btn(t("settings.tunnel_config_choose"), {icon: "file", id: "tunnel-config-choose", disabled: draft.tunnel !== "named"});
   choose.addEventListener("click", async () => {
     choose.disabled = true;
-    G.tunnel = draft;
+    G.tunnel = G.tunnel || draft;
     const r = await post("/api/settings/tunnel-config/choose", {});
     if (!r.ok) slotSay("tunnel-message", errorText(r.data), "error");
     else slotSay("tunnel-message", "", "");
@@ -232,6 +249,7 @@ function drawTunnel(box, st) {
     if (now) now.disabled = draft.tunnel !== "named";
   });
   const doImport = async (token, replace) => {
+    const edits = G.edits;
     const r = token === undefined
       ? await post("/api/settings/tunnel-config/import", {})
       : await post("/api/settings/tunnel-config/import/replace", {token, replace});
@@ -240,7 +258,7 @@ function drawTunnel(box, st) {
     if (!r.ok) message = {text: errorText(r.data), kind: "error"};
     else if (r.data.replace) G.replace = {names: r.data.replace, token: r.data.token};
     else if (r.data.imported) {
-      G.tunnel = null;
+      if (G.edits === edits) G.tunnel = null;  // typed in the meantime: keep what was typed
       message = {text: t("settings.tunnel_imported", {file: r.data.path.split(/[\\/]/).pop()}), kind: "ok"};
     }
     await S.refresh();
@@ -250,7 +268,7 @@ function drawTunnel(box, st) {
   const importBtn = btn(t("settings.tunnel_import"), {icon: "upload", id: "tunnel-config-import", disabled: draft.tunnel !== "named"});
   importBtn.addEventListener("click", async () => {
     importBtn.disabled = choose.disabled = true;
-    G.tunnel = draft;
+    G.tunnel = G.tunnel || draft;
     G.replace = null;
     await doImport();
   });
@@ -268,7 +286,7 @@ function drawTunnel(box, st) {
   const radio = (value, label, hint, iconName, ...body) => {
     const input = el("input", {type: "radio", name: "tunnel", value, checked: draft.tunnel === value, "data-tunnel": value});
     input.addEventListener("change", () => {
-      draft.tunnel = value;
+      (G.tunnel || draft).tunnel = value;
       touched();
       url.disabled = port.disabled = value !== "public_url";
       choose.disabled = importBtn.disabled = value !== "named";
@@ -289,15 +307,17 @@ function drawTunnel(box, st) {
   put(box,
     el("form", {class: "settings-form", novalidate: true, onsubmit: async (e) => {
       e.preventDefault();
-      const body = {tunnel: draft.tunnel, public_url: draft.public_url.trim()};
-      if (draft.tunnel === "public_url") body.public_port = parseInt(draft.public_port, 10);
+      const sent = G.tunnel || draft;
+      const edits = G.edits;
+      const body = {tunnel: sent.tunnel, public_url: sent.public_url.trim()};
+      if (sent.tunnel === "public_url") body.public_port = parseInt(sent.public_port, 10);
       const r = await post("/api/settings", body);
       if (!r.ok) return slotSay("tunnel-message", errorText(r.data), "error");
-      G.tunnel = null;
+      if (G.edits === edits) G.tunnel = null;  // typed while saving: keep that as the new draft
       await S.refresh();
       for (const id of ["tunnel-save", "tunnel-cancel"]) {
         const now = document.getElementById(id);
-        if (now) now.disabled = true;
+        if (now && !G.tunnel) now.disabled = true;
       }
       slotSay("tunnel-message", t("settings.saved"), "ok");
     }},

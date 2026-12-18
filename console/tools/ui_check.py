@@ -1333,6 +1333,23 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.click("#tunnel-config-import")
     expect(page.locator("#tunnel-config-path")).to_have_text(str(cf / "room7.example.site.yml"))
     steps.ok("settings: import a tunnel zip: good, changed (Cancel keeps, Replace writes), bad zip message in both languages, zh-TW question, Replace question dropped when leaving the named tunnel")
+    # An answer that arrives late (an import finishing, the poll showing the new tunnel file) draws the section again:
+    # what is typed meanwhile stays in the draft and the field.
+    DIALOG["zip"] = changed_zip
+    page.evaluate("""() => { const f = window.fetch; window.fetch = async (u, ...a) => { const r = await f(u, ...a);
+      if (String(u).includes('tunnel-config/import')) await new Promise(k => setTimeout(k, 1500)); return r; }; }""")
+    page.click("#tunnel-config-import")
+    page.check('input[data-tunnel="public_url"]')
+    page.fill("#public-url", "https://typed.example.org")
+    page.fill("#public-port", "80")
+    page.focus("#public-url")
+    expect(page.locator("#tunnel-message")).to_have_text("Imported room7.example.site.yml.")
+    expect(page.locator('input[data-tunnel="public_url"]')).to_be_checked()
+    expect(page.locator("#public-url")).to_have_value("https://typed.example.org")
+    expect(page.locator("#public-port")).to_have_value("80")
+    expect(page.locator("#public-url")).to_be_focused()
+    expect(page.locator("#tunnel-save")).to_be_enabled()
+    steps.ok("settings: what is typed in my own address survives a late import answer (draft, value and focus kept)")
     page.check('input[data-tunnel="public_url"]')
     page.fill("#public-url", "https://ars.example.org")
     page.fill("#public-port", "80")

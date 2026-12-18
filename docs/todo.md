@@ -89,7 +89,7 @@ English and in 中文, at a usual laptop window size, and check:
       `white-space: nowrap`. (Done 2026-12-18, dca373a: each part is a `span.path-part` with `white-space: nowrap`.)
       Checked on Windows 2026-12-18 (ac59b6e, Edge): the same `…\教學 資料\第一學期 課程題組\普通物理 一 (週二班)` at
       1366, 1024 and 800 px wide breaks only after a `\`, never inside a part.
-- [ ] The browser check fails on Windows every time (5 of 5, with Edge) at "a set a class is using has no
+- [x] The browser check fails on Windows every time (5 of 5, with Edge) at "a set a class is using has no
       Change with AI", the step already noted as flaky on macOS. What it showed: the "In class now" tag was
       already on the Plants review row before `store.lock(plants)` (the lock step passed at once, before any
       poll), so the list was stale from an earlier step. After `store.unlock`, `/api/state` and `/api/folder`
@@ -116,6 +116,10 @@ English and in 中文, at a usual laptop window size, and check:
       wait until `/api/state` shows the lock before unlocking.
       Fixed 2026-12-18 (cb75082): `update()` also reads the folder again when the lock tags it shows disagree with
       the latest state. The check itself is unchanged, so it still tests this. Close after a Windows rerun passes.
+      Checked on Windows 2026-12-18 (e88a967, Edge): step 41 passes. The check then stopped at step 81 (Open
+      folder), a Windows-only bug in the check: there the command is one Explorer command line, not a list, and
+      `" ".join()` spread it out letter by letter. Fixed in 92110ab; after that ALL STEPS OK (93), and the console
+      tests 582 passed, 26 skipped.
 - [ ] The Quick Tunnel's own steps on the Class page need the core's `PROGRESS_JSON` lines (on main since
       c64de30, not released). With core 1.9.0 those steps tick off together when the link check starts. No need
       to raise the console's lowest core version for it.

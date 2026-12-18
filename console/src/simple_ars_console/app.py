@@ -56,7 +56,7 @@ MAX_PICTURE_BYTES = 20 * 1024 * 1024
 SEARCH_LIMIT = 200  # the most sets (and folders) one search answers with
 STATIC = Path(__file__).parent / "static"
 SAFE_METHODS = ("GET", "HEAD")
-RUN_FOLDER = re.compile(r"^\d{8}-\d{6}")  # the engine names each run folder %Y%m%d-%H%M%S
+RUN_FOLDER = re.compile(r"^\d{8}-\d{6}")  # the engine names each run folder %Y%m%d-%H%M%S (maybe with "-2"…)
 REPORT_SUFFIXES = (".pdf", ".html", ".zip", ".csv")  # never a program: the system would run it
 
 ERROR_CODES = (

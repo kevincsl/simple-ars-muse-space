@@ -36,6 +36,9 @@ class ClassRunError(Exception):
         self.extra = extra  # a reason and vars the page says in its own language
 
 
+PORT_WAIT_S = 10.0  # how long a new try waits for the fixed port to be free again
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -316,6 +319,11 @@ class ClassRun:
     def _one_attempt(self, base: list[str], rest: list[str], gate: bool, fixed_port: int | None = None) -> str:
         """Start one engine and wait until it is ready and its link passed. "" on success, else why not."""
         port = fixed_port if fixed_port is not None else free_port()
+        if fixed_port is not None:
+            # a try after a failed one: the engine before may still be letting go of the port
+            deadline = time.monotonic() + PORT_WAIT_S
+            while not port_free(port) and time.monotonic() < deadline and not self._cancel.is_set():
+                time.sleep(0.2)
         cmd = [*base, "--port", str(port), *rest]
         kw = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
         ready = threading.Event()

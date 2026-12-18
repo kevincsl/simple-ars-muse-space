@@ -50,8 +50,15 @@ def report(argv: list[str]) -> None:
 def engine(argv: list[str]) -> None:
     port = int(argv[argv.index("--port") + 1])
     runs = Path(argv[argv.index("--runs-dir") + 1])
-    run_dir = runs / f"{time.strftime('%Y%m%d-%H%M%S')}-{port}"
-    run_dir.mkdir(parents=True)
+    base, n = f"{time.strftime('%Y%m%d-%H%M%S')}-{port}", 1
+    runs.mkdir(parents=True, exist_ok=True)
+    while True:  # like the core: a second start within the same second gets its own folder
+        run_dir = runs / (base if n == 1 else f"{base}-{n}")
+        try:
+            run_dir.mkdir()
+            break
+        except FileExistsError:
+            n += 1
     (run_dir / "state.json").write_text("{}", encoding="utf-8")
     (run_dir / "argv.json").write_text(json.dumps({"argv": argv, "path": os.environ.get("PATH", "")}),
                                        encoding="utf-8")

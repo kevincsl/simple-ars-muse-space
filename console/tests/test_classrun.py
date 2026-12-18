@@ -143,7 +143,8 @@ def test_start_reads_ready_json_and_gates(env, tmp_path):
 def test_tunnel_args(env):
     data, store, stem, fake, make = env
     cr = make()
-    cr.start(stem, ["--ai", "none"], Settings(tunnel="public_url", public_url="https://ars.example.org"))
+    cr.start(stem, ["--ai", "none"], Settings(tunnel="public_url", public_url="https://ars.example.org",
+                                               public_port=classrun.free_port()))  # 8000 may be taken here
     wait_state(cr, "running")
     cr.stop()
     cr.start(stem, ["--ai", "none"], Settings(tunnel="none"))

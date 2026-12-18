@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-RUN_NAME = re.compile(r"\d{8}-\d{6}")  # the engine names each run folder %Y%m%d-%H%M%S
+RUN_NAME = re.compile(r"\d{8}-\d{6}(-[2-9]|-[1-9]\d)?")  # the engine names each run folder %Y%m%d-%H%M%S, "-2"… for a second one
 
 
 def status_of(summary: dict) -> str:

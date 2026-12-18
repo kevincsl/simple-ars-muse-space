@@ -36,7 +36,7 @@ def test_unset_is_none():
 
 
 @pytest.mark.parametrize("bad,word", [("123", "4"), ("12 34", "space"), ("a\tbcd", "space"), ("x" * 201, "200"),
-                                      ("ab\x00cd", "control")])
+                                      ("ab\x00cd", "keyboard"), ("主持人1234", "keyboard"), ("caf\u00e9123", "keyboard")])
 def test_bad_key_exits_2(bad, word, capsys):
     with pytest.raises(SystemExit) as e:
         presenter_key_setting(ns(bad), {})

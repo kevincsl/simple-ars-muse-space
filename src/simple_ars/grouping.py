@@ -512,6 +512,14 @@ class Grouper:
                 e.ai_busy = e.sort_busy = False
                 e.bump()
                 self.log(f"round {self.task_session}: call cancelled (presenter moved on)")
+            elif (self.task_left and self.task_session is not None
+                  and (e.session is None or e.session.id != self.task_session)
+                  and (self.wanted() or self.wanted_sort() or self.wanted_names())):
+                # A left round's call must not keep the live round waiting; the left round stays wanted and is
+                # retried later (a cancelled call stores nothing).
+                self.task.cancel()
+                self.task = None
+                self.log(f"round {self.task_session}: left-round call cancelled (the live round has work)")
             else:
                 return
         w = self.wanted()

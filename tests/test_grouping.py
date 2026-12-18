@@ -857,6 +857,44 @@ def test_left_round_call_is_not_cancelled_and_counts_when_the_presenter_comes_ba
     assert len(fake.calls) == 1 and engine.session.grouping["covered"] == 1  # one final pass, in the live round
 
 
+def test_left_round_call_is_cancelled_when_the_live_round_has_work(sink):
+    from simple_ars.questions import parse_questions
+    from simple_ars.state import Engine
+    from conftest import SAMPLE
+
+    qf = parse_questions(SAMPLE + "  - id: q4\n    type: text\n    title: Fourth?\n")[0]
+    engine = Engine(qf, run_secret=b"s" * 32, presenter_key="k" * 24, sink=sink)
+    engine.public_url = "http://test.local"
+    engine.start()
+    engine.action("next", None)
+    fake = FakeClaude(delay=0.2)
+    g = make(engine, fake)
+    on_text_question(engine)
+    answer(engine, "d1", "one")
+    sid = engine.session.id
+    act(engine, "stop")
+    engine.action("goto", None, question="q4")
+    act(engine, "start")
+    answer(engine, "d2", "two")
+
+    async def go():
+        g.last_start = -1e9
+        g.task_session = sid  # a left-round call is running
+        g.task_left = True
+        g.task = asyncio.create_task(g.group_once(sid, qf.questions[1], ["one"], None))
+        await asyncio.sleep(0.01)
+        g.last_start = -1e9
+        left = g.task
+        await g.step()
+        await asyncio.gather(left, return_exceptions=True)
+        assert left.cancelled()
+        assert g.task is not None and not g.task_left and g.task_session == engine.session.id
+        await g.task
+    asyncio.run(go())
+    assert engine.kept["q2"].grouping is None  # nothing stored from the cancelled call
+    assert engine.session.grouping["covered"] == 1
+
+
 def test_left_round_gives_up_after_three_failures(engine, sink):
     fake = FakeClaude(fail=True)
     g = make(engine, fake)

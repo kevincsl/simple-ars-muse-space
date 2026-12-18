@@ -139,13 +139,12 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
 
     def key_state(request: Request) -> str:
         """"ok", "wrong" or "paused" (too many wrong keys, decisions.md Q66)."""
-        given = (
-            request.query_params.get("key")
-            or request.headers.get("x-ars-key")
-            or request.cookies.get(PRESENTER_COOKIE)
-            or ""
-        )
-        return guard.check(visitor_of(request), given, engine.presenter_key)
+        given = request.query_params.get("key") or request.headers.get("x-ars-key") or ""
+        if given:
+            return guard.check(visitor_of(request), given, engine.presenter_key)
+        # A key kept in the cookie: a wrong one (an earlier run's) is stale, not a guess, so it is not counted.
+        return guard.check(visitor_of(request), request.cookies.get(PRESENTER_COOKIE) or "", engine.presenter_key,
+                           count=False)
 
     def paused_response(kind: str) -> Response:
         headers = {**NO_STORE, "Retry-After": "60"}
@@ -276,7 +275,8 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
         # The page is always served: without a right key it shows only a key box (decisions.md Q66).
         resp = page("present.html")
         given = request.query_params.get("key") or ""
-        if not given or guard.check(visitor_of(request), given, engine.presenter_key) != "ok":
+        # Not counted here: the page's first poll counts a wrong key once.
+        if not given or not hmac.compare_digest(given.encode(), engine.presenter_key.encode()):
             return resp
         # The page strips ?key= from the address bar; this cookie lets a reload still work.
         resp.set_cookie(PRESENTER_COOKIE, engine.presenter_key, path="/", httponly=True, samesite="strict",

@@ -360,6 +360,7 @@ def test_ai_codex_is_accepted_with_and_without_a_model():
 @pytest.mark.parametrize("argv, flag", [
     (["--resume", "runs/20261204-140512"], "--resume"),
     (["--resume-last"], "--resume-last"),
+    (["--resume", "questions/x.yaml"], "--resume"),
     (["--new-session"], "--new-session"),
 ])
 def test_removed_resume_flags_stop_before_anything_starts(monkeypatch, capsys, argv, flag):
@@ -374,6 +375,14 @@ def test_removed_resume_flags_stop_before_anything_starts(monkeypatch, capsys, a
     assert e.value.code == 2
     err = capsys.readouterr().err
     assert f"{flag} was removed in 2.0.0. Start the talk again; simple-ars-report RUN_DIR makes the report of an earlier run." in err
+
+
+def test_resume_swallowing_the_file_still_gives_the_note(capsys):
+    import simple_ars.__main__ as m
+    with pytest.raises(SystemExit) as e:
+        m.parse_args(["--resume", "questions/x.yaml"])
+    assert e.value.code == 2
+    assert "--resume was removed in 2.0.0" in capsys.readouterr().err
 
 
 def test_removed_resume_flags_are_not_in_help(capsys):

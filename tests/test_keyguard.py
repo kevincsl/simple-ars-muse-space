@@ -99,3 +99,19 @@ def test_visitor_header_only_from_loopback():
     assert visitor_of(Req("::1", " 9.9.9.9 ")) == "9.9.9.9"
     assert visitor_of(Req("192.168.1.5", "9.9.9.9")) == "192.168.1.5"
     assert visitor_of(Req("127.0.0.1")) == "127.0.0.1"
+
+
+def test_wrong_cookie_style_check_is_not_counted():
+    g, _ = make()
+    for _ in range(50):
+        assert g.check("a", "stale", RIGHT, count=False) == "wrong"
+    assert g.check("a", RIGHT, RIGHT) == "ok"
+
+
+def test_old_entries_are_pruned():
+    g, c = make()
+    g.check("a", "x", RIGHT)
+    assert "a" in g.tries
+    c.t += 10_000
+    g.check("b", RIGHT, RIGHT)
+    assert "a" not in g.tries

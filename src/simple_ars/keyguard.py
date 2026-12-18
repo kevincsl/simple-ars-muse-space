@@ -38,9 +38,17 @@ class KeyGuard:
         self.total_paused_until = 0.0
         self.known_good: set[str] = set()
 
-    def check(self, visitor: str, given: str, right: str) -> str:
-        """"ok", "wrong" or "paused". A paused answer never says whether the key was right."""
+    def _prune(self, t: float) -> None:
+        for v in [v for v, d in self.tries.items() if not d or d[-1] < t - WINDOW]:
+            del self.tries[v]
+        for v in [v for v, u in self.paused_until.items() if u <= t]:
+            del self.paused_until[v]
+
+    def check(self, visitor: str, given: str, right: str, count: bool = True) -> str:
+        """"ok", "wrong" or "paused". A paused answer never says whether the key was right.
+        count=False: a wrong key is not a try (a stale cookie is not someone guessing)."""
         t = self.now()
+        self._prune(t)
         if self.paused_until.get(visitor, 0.0) > t:
             return "paused"
         if self.total_paused_until > t and visitor not in self.known_good:
@@ -48,8 +56,8 @@ class KeyGuard:
         if hmac.compare_digest(given.encode(), right.encode()):
             self.known_good.add(visitor)  # its count stays: others may share this address
             return "ok"
-        if not given:
-            return "wrong"  # no key given is not a try
+        if not given or not count:
+            return "wrong"  # no key given, or not typed by anyone, is not a try
         own = self.tries.setdefault(visitor, deque())
         own.append(t)
         self.total.append(t)

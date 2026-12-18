@@ -128,12 +128,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--check", action="store_true", help="check the question file and exit; starts nothing")
     p.add_argument("--no-update-check", action="store_true",
                    help="don't check GitHub for a newer simple-ars at start (also: SIMPLE_ARS_NO_UPDATE_CHECK=1)")
-    a = p.parse_args(argv)
-    for gone in RETIRED_FLAGS:
-        if getattr(a, gone.lstrip("-").replace("-", "_")) is not None:
+    raw = sys.argv[1:] if argv is None else argv
+    for gone in RETIRED_FLAGS:  # first, so the note wins even when "--resume" swallowed the file name
+        if any(x == gone or x.startswith(gone + "=") for x in raw):
             print(f"{gone} was removed in 2.0.0. Start the talk again; simple-ars-report RUN_DIR makes the "
                   "report of an earlier run.", file=sys.stderr)
             sys.exit(2)
+    a = p.parse_args(argv)
     if a.ai_model and a.ai == "none":
         p.error("--ai-model doesn't apply to --ai none (no AI is used)")
     if a.ai_model and a.ai == "claude":
@@ -166,7 +167,7 @@ def new_run_dir(runs_dir: Path, now: datetime) -> Path:
 def presenter_key_setting(args: argparse.Namespace, environ=None) -> str | None:
     """The presenter key chosen by the user (`--presenter-key`, else SIMPLE_ARS_PRESENTER_KEY), or None.
 
-    Trimmed; 4 to 200 characters with no whitespace or control characters inside. A bad key
+    Trimmed; 4 to 200 printable ASCII characters (no spaces). A bad key
     prints the rule and exits 2."""
     environ = os.environ if environ is None else environ
     raw = getattr(args, "presenter_key", None)
@@ -180,10 +181,8 @@ def presenter_key_setting(args: argparse.Namespace, environ=None) -> str | None:
         rule = "must be at least 4 characters"
     elif len(key) > 200:
         rule = "must be at most 200 characters"
-    elif any(c.isspace() for c in key):
-        rule = "must not contain spaces or other whitespace"
-    elif any(ord(c) < 32 or ord(c) == 127 for c in key):
-        rule = "must not contain control characters"
+    elif any(not 33 <= ord(c) <= 126 for c in key):
+        rule = "may only use letters, digits and symbols on a standard keyboard, no spaces"
     if rule:
         print(f"The presenter key {rule}.", file=sys.stderr)
         sys.exit(2)

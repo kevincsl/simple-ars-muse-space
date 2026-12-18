@@ -1560,3 +1560,26 @@ def test_goto_unknown_question_is_404(app, engine):
 
 def test_goto_needs_the_presenter_key(app):
     assert phone(app).post("/api/presenter/action", json={"action": "goto", "question": "q3"}).status_code == 403
+
+
+def test_wrong_key_in_address_counts_once(app):
+    c = phone(app)
+    c.get("/present?key=wrong")  # the page itself does not count
+    for _ in range(7):
+        assert c.get("/api/presenter/state", headers={"X-ARS-Key": "bad-key"}).status_code == 403
+    # 7 counted tries, not 8: the right key still works
+    assert c.get("/api/presenter/state", headers={"X-ARS-Key": KEY}).status_code == 200
+
+
+def test_stale_cookie_is_not_a_wrong_try(app):
+    c = phone(app)
+    c.cookies.set("ars_pk", "old-run-key")
+    for _ in range(20):
+        assert c.get("/api/presenter/state").status_code == 403
+    assert c.get("/api/presenter/state", headers={"X-ARS-Key": KEY}).status_code == 200
+
+
+def test_explicit_key_beats_a_stale_cookie(app):
+    c = phone(app)
+    c.cookies.set("ars_pk", "old-run-key")
+    assert c.get(f"/api/presenter/state?key={KEY}").status_code == 200

@@ -59,7 +59,7 @@ With an AI, the console can write question sets for you, group word cloud answer
 
 - [Claude Code](https://claude.com/product/claude-code) (recommended). It can also read pictures and PDFs when writing questions.
 - Gemini through [Antigravity](https://antigravity.google) from Google.
-- ChatGPT through [Codex](https://github.com/openai/codex) from OpenAI (experimental). A ChatGPT account works, even a free one. Installing it with npm needs [Node.js](https://nodejs.org); on macOS `brew install codex` does not.
+- ChatGPT through [Codex](https://github.com/openai/codex) from OpenAI. A ChatGPT account works, even a free one. Installing it with npm needs [Node.js](https://nodejs.org); on macOS `brew install codex` does not.
 - An API key from Anthropic or an OpenAI-compatible service.
 
 To install and sign in: on Windows, open **PowerShell** from the Start menu; on macOS, open **Terminal** (in Applications → Utilities). Paste the lines for the AI you want, press Enter, and follow what it says. The console uses that sign-in; it never asks for a password.
@@ -88,7 +88,7 @@ curl -fsSL https://antigravity.google/cli/install.sh | bash
 agy       # choose Google OAuth, sign in, then quit
 ```
 
-ChatGPT (Codex, experimental):
+ChatGPT (Codex):
 
 ```
 npm install -g @openai/codex

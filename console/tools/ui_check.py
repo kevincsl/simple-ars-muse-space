@@ -1125,7 +1125,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(card.locator('[data-ai-status="claude"]')).to_have_text("Ready")
     expect(card.locator('[data-ai-status="antigravity"]')).to_have_text("Not found on this computer")
     expect(card.locator('[data-ai-status="codex"]')).to_have_text("Not found on this computer")
-    expect(card).to_contain_text("ChatGPT (Codex, experimental)")
+    expect(card).to_contain_text("ChatGPT (Codex)")
     expect(card.locator('[data-ai-status="api"]')).to_have_text("Not set up")
     expect(card.locator('[data-env="api_key"]')).to_have_count(0)
     steps.ok("settings: the five AI choices, Claude Code chosen automatically, a status for each")

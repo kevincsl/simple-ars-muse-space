@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from .grouping import MAX_FAILURES
 from .i18n import ui_strings
 from .identity import client_ip, is_https, new_device_id, read_device, set_device_cookie
+from .keyguard import KeyGuard, visitor_of
 from .pictures import PagePictures, PictureStore
 from .preload import PreloadTracker, next_key
 from .qr import qr_svg
@@ -134,14 +135,29 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
-    def check_key(request: Request) -> bool:
+    guard = KeyGuard()
+
+    def key_state(request: Request) -> str:
+        """"ok", "wrong" or "paused" (too many wrong keys, decisions.md Q66)."""
         given = (
             request.query_params.get("key")
             or request.headers.get("x-ars-key")
             or request.cookies.get(PRESENTER_COOKIE)
             or ""
         )
-        return hmac.compare_digest(given.encode(), engine.presenter_key.encode())
+        return guard.check(visitor_of(request), given, engine.presenter_key)
+
+    def paused_response(kind: str) -> Response:
+        headers = {**NO_STORE, "Retry-After": "60"}
+        if kind == "json":
+            return JSONResponse({"error": "paused"}, status_code=429, headers=headers)
+        return PlainTextResponse("Too many wrong keys. Try again in a minute.", status_code=429, headers=headers)
+
+    def refused(state: str, kind: str, forbidden: Response) -> Response | None:
+        """None when the key is right, else the 429 or the 403 the route gives."""
+        if state == "ok":
+            return None
+        return paused_response(kind) if state == "paused" else forbidden
 
     # The theme (optional): css and logo are read once here and served from memory under a content hash.
     theme = engine.qfile.theme
@@ -196,8 +212,9 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
 
     @app.get("/present/page-pic/{name}")
     async def page_picture(name: str, request: Request) -> Response:
-        if not check_key(request):
-            return PlainTextResponse("forbidden", status_code=403)
+        no = refused(key_state(request), "text", PlainTextResponse("forbidden", status_code=403))
+        if no:
+            return no
         found = pages.get(name)
         if found is None:
             return PlainTextResponse("not found", status_code=404)
@@ -258,7 +275,8 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
     async def present(request: Request) -> Response:
         # The page is always served: without a right key it shows only a key box (decisions.md Q66).
         resp = page("present.html")
-        if not hmac.compare_digest((request.query_params.get("key") or "").encode(), engine.presenter_key.encode()):
+        given = request.query_params.get("key") or ""
+        if not given or guard.check(visitor_of(request), given, engine.presenter_key) != "ok":
             return resp
         # The page strips ?key= from the address bar; this cookie lets a reload still work.
         resp.set_cookie(PRESENTER_COOKIE, engine.presenter_key, path="/", httponly=True, samesite="strict",
@@ -268,8 +286,9 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
     @app.get("/present/qr")
     async def present_qr(request: Request) -> Response:
         """A page for the laptop only: a QR code of the Presenter Remote link, to scan with a phone."""
-        if not check_key(request):
-            return HTMLResponse(PRESENTER_FORBIDDEN, status_code=403)
+        no = refused(key_state(request), "text", HTMLResponse(PRESENTER_FORBIDDEN, status_code=403))
+        if no:
+            return no
         # Key in the address: show the page at once, set the cookie for a reload, and take the key out of the
         # address bar in the page, as /present does. No redirect: a reload started from another site (a launcher
         # page, Muse) would not carry the Strict cookie (decisions.md Q49).
@@ -463,8 +482,9 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
 
     @app.get("/api/presenter/state")
     async def presenter_state(request: Request) -> Response:
-        if not check_key(request):
-            return _json({"error": "forbidden"}, 403)
+        no = refused(key_state(request), "json", _json({"error": "forbidden"}, 403))
+        if no:
+            return no
         async with lock:
             engine.check_deadline()
         ahead = next_pictures(engine, store)
@@ -489,8 +509,9 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
 
     @app.post("/api/presenter/action")
     async def presenter_action(request: Request) -> JSONResponse:
-        if not check_key(request):
-            return _json({"error": "forbidden"}, 403)
+        no = refused(key_state(request), "json", _json({"error": "forbidden"}, 403))
+        if no:
+            return no
         try:
             data = await request.json()
         except ValueError:
@@ -507,8 +528,9 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
 
     @app.get("/api/presenter/answers")
     async def presenter_answers(request: Request, session_id: int = 0) -> JSONResponse:
-        if not check_key(request):
-            return _json({"error": "forbidden"}, 403)
+        no = refused(key_state(request), "json", _json({"error": "forbidden"}, 403))
+        if no:
+            return no
         s = engine.session
         if s is None or s.id != session_id:
             return _json({"error": "stale"}, 409)

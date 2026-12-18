@@ -1530,3 +1530,11 @@ def test_present_page_always_served_and_key_box_apis_stay_locked(app):
     assert r.status_code == 200 and "set-cookie" not in r.headers
     assert c.get("/api/presenter/state").status_code == 403
 
+
+
+def test_wrong_keys_pause_with_429_and_retry_after(app):
+    c = phone(app)
+    for _ in range(8):
+        assert c.get("/api/presenter/state", headers={"X-ARS-Key": "bad-key"}).status_code == 403
+    r = c.get("/api/presenter/state", headers={"X-ARS-Key": KEY})
+    assert r.status_code == 429 and r.headers["retry-after"] == "60"

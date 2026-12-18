@@ -70,6 +70,34 @@ Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and
       display scaled to 114 %, the cross-origin frame drew its page at 1094×616 inside a 960×540 frame, so the
       buttons sat below the frame's visible area and clicks missed; with `no_viewport=True` (a real-size
       window) the frame is 960×540 and clicks work. `embed_check` runs headless and is not affected.
+- [x] Console (branch at 67cc273): `uv run --directory console pytest -q` and `tools/ui_check.py`.
+      (2026-12-18, Windows 11 VM, Edge: console tests 588 passed, 26 skipped. `ui_check` ALL STEPS OK (93) twice;
+      one earlier run failed at "search finds a set in a subfolder …": after `shutil.rmtree(sets/Deep)` the
+      folder row was still listed 20 s later. Not seen again in the next two runs; nothing on this branch touches
+      that code, so a timing flake, like the step-41 race. Noting it in case it comes back.)
+- [x] Console: Settings › Presenter screen with key 2468 and port 8000, a Same Wi-Fi class.
+      (2026-12-18: the class runs at `http://localhost:8000/present?key=2468`; `/present` without the key shows
+      only the key box, 2468 opens the screen. The engine's command lines (`Get-CimInstance Win32_Process`, both
+      the venv launcher and the Python it starts) hold no key: `-m simple_ars …sample-quiz.yaml --port 8000
+      --runs-dir …`, no `--presenter-key`, no `--new-session`.)
+- [x] Console: stop the class and start another: same port and key; an open tab keeps working.
+      (2026-12-18: the presenter tab opened in the first class, reloaded during the second, came up with its
+      buttons and no key box. A new tab with `/present?q=extinguisher` asks for the key first, as a new tab has
+      its own sessionStorage.)
+- [x] Console: port 8000 taken by `python -m http.server 8000`, then Start.
+      (2026-12-18: the class does not start; the Class page says "The port is in use by another program, or by a
+      class from before. Port 8000 is in use by another program, or by a class from before. Choose another port
+      in Settings › Presenter screen." and in 中文 "這個連接埠正被其他程式或之前的課堂使用。連接埠 8000 正被其他程式或之前的課堂
+      使用。請到「設定 › 簡報畫面」選擇其他連接埠。" **For the main builder:** the headline and the detail say the same
+      thing twice; perhaps keep only the detail. With port 8001 saved, the class started and answered on 8001.)
+- [x] Console: "My own address" and "My Cloudflare named tunnel" name their port; Cancel; refused keys.
+      (2026-12-18: with My own address on port 8123 the section says "With "My own address" the port is 8123, set
+      under How the audience joins."; with a named tunnel and no config yet, "…the port is the one in its config
+      file." (no config file on this VM, so the port-from-config line was not seen). `abc` → "The presenter key
+      needs 4 to 200 characters. Use 4 to 200 characters." (the same idea twice again), `ab cd` → "… It cannot
+      contain spaces."; nothing saved. Cancel after changing the key and port put back the saved values and
+      greyed out Save and Cancel.)
+
 ### Muse
 
 - [ ] `docs/muse-space/` (`relay.py`, `architecture.md`, `specification.md`) says the presenter side is protected by the presenter key. Since core 2.0.0 `GET /present` is served without a key (it shows only a key box); `/present/qr`, `/present/page-pic/...` and `/api/presenter/*` still answer 403 without it. Check that the relay still blocks the presenter side as intended, and that nothing there starts the engine with `--resume`, `--resume-last` or `--new-session` (a search found none). Core 2.0.0 also lets a launcher set the key with `SIMPLE_ARS_PRESENTER_KEY`.

@@ -7,4 +7,4 @@ try:
 except PackageNotFoundError:
     __version__ = "unknown"
 
-MIN_CORE_VERSION = "1.9.0"
+MIN_CORE_VERSION = "2.0.0"

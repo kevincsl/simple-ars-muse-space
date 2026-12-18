@@ -408,6 +408,8 @@ label.radio .hint { font-size: var(--fs-sm); }
 }
 /* a floating bar at the bottom (the selection bar of a list) lifts the toast above it: body.bar-up */
 body.bar-up #page-message { bottom: calc(var(--sp-6) + var(--float-bar-h) + var(--sp-3)); }
+/* room under the page for the bar, so it never covers the last line (the credit line moves, the list does not) */
+body.bar-up .content { padding-bottom: calc(var(--float-bar-h) + 2 * var(--sp-6)); }
 #page-message .toast {
   display: flex; align-items: flex-start; gap: var(--sp-3);
   padding: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-4);

@@ -14,12 +14,46 @@ Muse; never edit those files here.
 
 Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and note what fails:
 
-- [ ] `uv run pytest -q` passes; `uv run --with playwright python tools/embed_check.py` passes (it launches Playwright's Chromium; if that fails on Windows, say so).
-- [ ] By hand: start with `--presenter-key 1234`, open `http://localhost:8000/present` with no key: only the key box shows. A wrong key says "That key is not right."; the right one opens the presenter screen. After 8 wrong keys the box says to wait a minute.
-- [ ] A key in `.env` (`SIMPLE_ARS_PRESENTER_KEY=1234`) works; a key with a space or shorter than 4 characters stops at start with exit code 2.
-- [ ] `--resume`, `--resume-last` and `--new-session` each stop with the note about 2.0.0 and exit code 2; a normal start asks nothing even when an earlier run of the same file exists.
-- [ ] Ctrl-C a run, say yes to the report: the PDF (or HTML) is made as before. `simple-ars-report` on a run folder of a process that was killed still finishes it.
+- [x] `uv run pytest -q` passes; `uv run --with playwright python tools/embed_check.py` passes (it launches Playwright's Chromium; if that fails on Windows, say so).
+      (2026-12-18, Windows 11 VM, Edge through Playwright, branch at 5a90d9b: pytest 874 passed, 8 skipped. Playwright's own Chromium is not installed here, so the
+      browser checks ran with the installed Edge (`channel="msedge"`, given by a wrapper). `embed_check`,
+      `keyboard_check` and `answer_list_check` ran every step and passed, then crashed at the very end:
+      `stop_server()` sent `signal.SIGINT`, which Python can't send to another process on Windows
+      ("ValueError: Unsupported signal: 2"). **Fixed (7d9f542):** these and `info_page_check` start simple-ars
+      in its own process group and stop it with Ctrl-Break on Windows (Q51); all four then end OK, and
+      `phone_presenter_check` passed as it was.)
+- [x] By hand: start with `--presenter-key 1234`, open `http://localhost:8000/present` with no key: only the key box shows. A wrong key says "That key is not right."; the right one opens the presenter screen. After 8 wrong keys the box says to wait a minute.
+      (2026-12-18: with no key the page shows only "Presenter key", the Open button and the credit line; a wrong
+      key says "That key is not right.", the right one opens the screen and the address shows no key. The
+      8-wrong-keys pause passed in `embed_check`.)
+- [x] A key in `.env` (`SIMPLE_ARS_PRESENTER_KEY=1234`) works; a key with a space or shorter than 4 characters stops at start with exit code 2.
+      (2026-12-18: `.env` key 5678: the presenter state answers 200 with it and 403 with another. `--presenter-key
+      12` and a `.env` key `12`: "The presenter key must be at least 4 characters.", exit 2; `"ab cd"`: "The
+      presenter key must not contain spaces or other whitespace.", exit 2; `ab_cd` starts.)
+- [x] `--resume`, `--resume-last` and `--new-session` each stop with the note about 2.0.0 and exit code 2; a normal start asks nothing even when an earlier run of the same file exists.
+      (2026-12-18: each says "--… was removed in 2.0.0. Start the talk again; simple-ars-report RUN_DIR makes
+      the report of an earlier run.", exit 2. Later starts in a folder with 3 to 7 earlier runs of the same file
+      asked nothing. The start banner still says version 1.10.0 on this branch.)
+- [x] Ctrl-C a run, say yes to the report: the PDF (or HTML) is made as before. `simple-ars-report` on a run folder of a process that was killed still finishes it.
+      (2026-12-18, in a classic console window: Ctrl-C after one round → "simple-ars stopped. Results: …", "Make
+      a PDF report of this run? [y/N]", y → `ars_report_….pdf` made. Without any round no question is asked,
+      as before. A run killed with `taskkill /F` after a round: `simple-ars-report RUN --no-ai` said "This run did
+      not stop (the computer may have shut down). Finished it from state.json" and made the PDF.)
 - [ ] An HTML file opened from disk (`file://`) with two `<iframe src="http://localhost:8000/present?q=<id>">` frames: the key is typed once, reloading the page during a vote does not stop it, moving to the other question's frame stops the vote first.
+      Partly checked 2026-12-18 (Edge, a `file://` page with both frames visible side by side, questions
+      `opening-most-complex` and `trucks-who-pays`). Works from `file://`: the key box, the key shared through
+      sessionStorage, Start inside a frame, and moving to the other frame's question stops the running vote
+      first (`voting_stopped … by presenter`, then the question changes). Not as listed, the same on any system:
+      - **A frame already loaded keeps its key box** after the key is typed in the other frame (still there 5 s
+        later), until it is loaded again. `embed_check` reloads frame 2 after the key, so it never sees this. If a
+        deck loads all its frames at once, the presenter types the key once per frame, or reloads. Perhaps listen
+        for the `storage` event, or poll sessionStorage while the key box shows.
+      - **Reloading the whole page during a vote stopped it** here: both frames load again, each sends its
+        `goto`, the last one loaded wins (here question 2's frame moved the run away from question 1's vote).
+        So any deck page that keeps more than one `?q=` frame loaded (many exported decks load every slide at
+        start) jumps to whichever frame loads last, at page load and on reload. Perhaps send the `goto` only
+        while the frame is on screen (IntersectionObserver / `document.visibilityState`), or say in the manual
+        that only the shown slide's frame may be loaded.
 
 ### Muse
 

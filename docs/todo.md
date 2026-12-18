@@ -8,6 +8,28 @@ removed after the next release.
 Items are grouped by topic (Muse, Windows, console, next design). Changes needed in `docs/muse-space/` go under
 Muse; never edit those files here.
 
+## Since core 1.10.0 and console 1.5.0 (main at 9fb0ec8, 2026-12-18)
+
+### Windows: simple-ars embed
+
+Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and note what fails:
+
+- [ ] `uv run pytest -q` passes; `uv run --with playwright python tools/embed_check.py` passes (it launches Playwright's Chromium; if that fails on Windows, say so).
+- [ ] By hand: start with `--presenter-key 1234`, open `http://localhost:8000/present` with no key: only the key box shows. A wrong key says "That key is not right."; the right one opens the presenter screen. After 8 wrong keys the box says to wait a minute.
+- [ ] A key in `.env` (`SIMPLE_ARS_PRESENTER_KEY=1234`) works; a key with a space or shorter than 4 characters stops at start with exit code 2.
+- [ ] `--resume`, `--resume-last` and `--new-session` each stop with the note about 2.0.0 and exit code 2; a normal start asks nothing even when an earlier run of the same file exists.
+- [ ] Ctrl-C a run, say yes to the report: the PDF (or HTML) is made as before. `simple-ars-report` on a run folder of a process that was killed still finishes it.
+- [ ] An HTML file opened from disk (`file://`) with two `<iframe src="http://localhost:8000/present?q=<id>">` frames: the key is typed once, reloading the page during a vote does not stop it, moving to the other question's frame stops the vote first.
+
+### Muse
+
+- [ ] `docs/muse-space/` (`relay.py`, `architecture.md`, `specification.md`) says the presenter side is protected by the presenter key. Since core 2.0.0 `GET /present` is served without a key (it shows only a key box); `/present/qr`, `/present/page-pic/...` and `/api/presenter/*` still answer 403 without it. Check that the relay still blocks the presenter side as intended, and that nothing there starts the engine with `--resume`, `--resume-last` or `--new-session` (a search found none). Core 2.0.0 also lets a launcher set the key with `SIMPLE_ARS_PRESENTER_KEY`.
+
+### Next design
+
+- [ ] Try exporting a slide deck as a web page and adding the `<iframe>` by hand: does the exported HTML stay easy to edit, and do the clicker keys feel right after clicking into the frame (focus is inside the frame, so the slide deck may not get the key)?
+- [ ] PowerPoint needs an https address (a named tunnel) for its web add-in; it is not part of simple-ars embed.
+
 ## Since core 1.9.0 and console 1.4.1 (main at ca079e4, 2026-12-18, not released)
 
 ### Windows: test of the redesigned console (merged 2026-12-18)

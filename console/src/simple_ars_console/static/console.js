@@ -19,7 +19,7 @@ const SLOW_MS = 5000;
 let pollTimer = null;
 let polling = false;
 let welcomeSig = "";
-let errorShown = false;
+let pollErrorShown = false;  // the toast shows the state poll's own error, which the next good poll closes
 
 async function loadText() {
   const [en, zh, engine] = await Promise.all(
@@ -102,7 +102,7 @@ let toastTimer = null;
 function notice(text, kind, more) {
   const box = document.getElementById("page-message");
   if (!box) return;
-  errorShown = kind === "error";
+  pollErrorShown = false;
   clearTimeout(toastTimer);
   clear(box);
   if (!text) return;
@@ -231,9 +231,10 @@ async function refresh() {
       } else {
         update();
       }
-      if (errorShown) notice("", "");
+      if (pollErrorShown) notice("", "");  // only the poll's own error: an action's error stays until closed
     } else {
       notice(errorText(r.data), "error");
+      pollErrorShown = true;
     }
   } finally {
     polling = false;

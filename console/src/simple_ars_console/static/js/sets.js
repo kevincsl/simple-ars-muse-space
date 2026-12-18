@@ -436,7 +436,9 @@ function tickBar(L) {
 // The delete question in the bar's slot (drawn after the bar is in the page).
 function confirmAbove(items, L) {
   const slot = document.querySelector("#sets-bar .confirm-slot");
-  if (slot) confirmInline(slot, deleteQuestion(items, L), () => removeItems(items));
+  if (!slot) return;
+  say(null);  // the question opens above the bar, where the toast is: an earlier message is closed
+  confirmInline(slot, deleteQuestion(items, L), () => removeItems(items));
 }
 
 function closeMove() {
@@ -468,6 +470,7 @@ async function openMove() {
   const r = await api("GET", "/api/folders");
   if (!r.ok) return failedAction(r);
   F.moving = r.data.folders;
+  say(null);  // the list opens above the bar, where the toast is: an earlier message is closed
   draw();
 }
 

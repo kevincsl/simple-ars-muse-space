@@ -1508,6 +1508,15 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(page.locator("#sets-missing")).to_be_visible(timeout=20000)
     expect(page.locator("#sets-missing #sets-dir-choose")).to_be_visible()
     steps.shot(page, "sets-missing-en")
+    expect(page.locator("#welcome-add")).to_be_visible(timeout=20000)
+    page.click("#welcome-add")
+    toast = page.locator("#page-message .toast.error")
+    expect(toast).to_be_visible()
+    page.wait_for_timeout(5000)  # several state polls: an action's error is not closed by them
+    expect(toast).to_be_visible()
+    toast.locator(".toast-close").click()
+    expect(toast).to_have_count(0)
+    steps.ok("Add the samples with the chosen folder missing: the error stays until closed")
     other = scratch / "Other sets"
     other.mkdir()
     DIALOG["folder"] = str(other)

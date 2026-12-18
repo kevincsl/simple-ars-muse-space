@@ -8,6 +8,7 @@
 - Add the samples puts the sample sets in their own folder, **Samples** (範例題組). The top folder is now called **Top level** (最上層) instead of All sets.
 - The credit line from simple-ars's own pages is at the bottom of every page.
 - While a class starts, the Class page lists the steps with a clock. With a Quick Tunnel it says that this takes about a minute and points to the faster named tunnel. With core 1.10.0 or newer it also shows the tunnel's own steps (address from Cloudflare, waiting until it works, and which try).
+- An error message stays until it is closed; before, the page closed it on its own within a second or two (for example "The question sets folder is not there any more." after Add the sample sets). Opening Move to… or Delete on the selection bar closes an earlier message, since both open where the message is.
 - Settings shows the question sets folder's whole path, never cut in the middle, and says "The console's own folder" in words when it is the default, so two folders whose paths end the same can't be mistaken for each other.
 - The console's window says to stop the class before closing the window. On Windows, closing it during a class leaves the class without its results files; Make report in Results finishes it.
 

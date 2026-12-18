@@ -2,9 +2,18 @@
 
 ## Unreleased
 
+## 1.6.1 (2026-12-18)
+
 ### Changed
 
 - The quick start in the download ends with links to the website, the user manual, the question file reference, the tunnel guide, the changelogs and the Releases and Issues pages.
+
+<details>
+<summary>All commits (1)</summary>
+
+- Console quick start ends with links to the website, the user manual and the other documents (824f1a4)
+
+</details>
 
 ## 1.6.0 (2026-12-18)
 

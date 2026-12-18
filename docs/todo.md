@@ -172,6 +172,28 @@ Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and
 ### Muse
 
 - [ ] `docs/muse-space/` (`relay.py`, `architecture.md`, `specification.md`) says the presenter side is protected by the presenter key. Since core 2.0.0 `GET /present` is served without a key (it shows only a key box); `/present/qr`, `/present/page-pic/...` and `/api/presenter/*` still answer 403 without it. Check that the relay still blocks the presenter side as intended. Core 2.0.0 also lets a launcher set the key with `SIMPLE_ARS_PRESENTER_KEY`.
+- [ ] **Wrong-key pause and the relay (important):** core 2.0.0 pauses a visitor for one minute after 8 wrong
+      presenter keys within 10 minutes (and everyone without a right key after 40 in total). The visitor is the
+      `CF-Connecting-IP` header when the request comes from the same computer, else the client address. If
+      `relay.py` forwards presenter requests from its own address without that header, every visitor looks like
+      the relay: 8 wrong keys from anyone pause the presenter too. The relay should pass the real visitor's
+      address in `CF-Connecting-IP` (it is trusted only from 127.0.0.1/::1), or keep the presenter side closed to
+      the public as it does today. Check that `429` with `Retry-After: 60` passes through the relay unchanged.
+- [ ] **Presenter key rules:** a key set by a launcher (`SIMPLE_ARS_PRESENTER_KEY` or `--presenter-key`) must be
+      4 to 200 characters of printable ASCII (letters, digits and symbols on a standard keyboard, no spaces);
+      anything else stops the engine at start with exit code 2. Without one, the key is random as before.
+- [ ] **New presenter address forms the docs may mention or the relay may need to allow:** `/present?q=<question
+      id>` opens that question (action `goto` on `POST /api/presenter/action` with `{"action": "goto",
+      "question": "<id>"}`, no `session_id`; an unknown id answers 404 `unknown_question`). The presenter page can
+      be shown in an `<iframe>` on another page (simple-ars embed); a key typed in its key box is kept for that
+      browser tab only.
+- [ ] **Run folders:** two runs started within the same second now get their own folders (`20261218-150000`,
+      `20261218-150000-2`). Anything in the Muse build that finds run folders by the name pattern
+      `YYYYMMDD-HHMMSS` should also accept the `-2`… ending.
+- [ ] **Caching:** the engine now sends `Cache-Control: no-cache` (with an ETag) for `/static/*` files. If the
+      relay caches or rewrites headers, it should keep these so phones and the presenter never run old scripts.
+- [ ] **Version notes:** `architecture.md` names the engine as 1.8.1 and the docs describe the 1.x presenter
+      page; update them for 2.0.0 (the key box, `?q=`, the pause) where they describe the presenter side.
 
 ### Next design
 

@@ -89,9 +89,9 @@ def test_did_not_stop_rules(tmp_path):
     storage = RunStorage(d)
     e2 = Engine(load_questions(qpath)[0], run_secret=bytes.fromhex(snap["run_secret"]),
                 presenter_key=snap["presenter_key"], sink=storage, question_file=snap["question_file"])
-    e2.resume(snap)
-    crash(storage)
-    assert did_not_stop(d)  # resumed after it stopped, then never stopped again
+    e2.rebuild(snap)
+    storage.event("run_started")  # a folder whose run began again after it stopped
+    assert did_not_stop(d)
 
     assert not did_not_stop(tmp_path / "nothing-here")
 
@@ -109,15 +109,15 @@ def test_finish_writes_rows_like_ctrl_c(tmp_path):
     assert [r[0] for r in sessions[1:]] == ["1", "2"]  # each round once
     assert len(rows(d, "answers.csv")) == 1 + 5
     types = [ev["type"] for ev in events(d)]
-    assert types[-1] == "run_stopped" and "run_finished_later" in types[types.index("run_resumed"):]
+    assert types[-1] == "run_stopped" and "run_finished_later" in types
     assert types[types.index("run_finished_later"):] == ["run_finished_later", "session_ended", "run_stopped"]
     assert not did_not_stop(d)
     for name in ("sessions.csv", "answers.csv"):
         assert without_times(rows(d, name)) == without_times(rows(twin_d, name))
 
 
-def test_finish_after_an_earlier_ctrl_c_and_resume(tmp_path):
-    """Stopped with Ctrl-C (live round written as "shutdown"), resumed, more votes, then a power cut."""
+def test_finish_after_an_earlier_ctrl_c_and_a_later_start(tmp_path):
+    """Stopped with Ctrl-C (live round written as "shutdown"), started again, more votes, then a power cut."""
     e, storage, d, qpath = make_run(tmp_path)
     two_rounds(e)
     stop(e, storage)
@@ -125,7 +125,8 @@ def test_finish_after_an_earlier_ctrl_c_and_resume(tmp_path):
     storage = RunStorage(d)
     e2 = Engine(load_questions(qpath)[0], run_secret=bytes.fromhex(snap["run_secret"]),
                 presenter_key=snap["presenter_key"], sink=storage, question_file=snap["question_file"])
-    e2.resume(snap)
+    e2.rebuild(snap)
+    storage.event("run_started")
     storage.forget_session_rows(e2.session.id)  # the live round is open again
     e2.vote(e2.current, device_id="d4", session_id=e2.session.id, text="four")
     crash(storage)
@@ -137,13 +138,13 @@ def test_finish_after_an_earlier_ctrl_c_and_resume(tmp_path):
     assert len(rows(d, "answers.csv")) == 1 + 6
 
 
-def test_finish_drops_shutdown_rows_left_by_a_resume_that_died_early(tmp_path):
-    """Ctrl-C wrote the live round, then a resume died before taking those rows out: still once."""
+def test_finish_drops_shutdown_rows_left_by_a_later_start_that_died_early(tmp_path):
+    """Ctrl-C wrote the live round, then a later start died before taking those rows out: still once."""
     e, storage, d, _ = make_run(tmp_path)
     two_rounds(e)
     stop(e, storage)
     with open(d / "events.jsonl", "a", encoding="utf-8") as f:
-        f.write(json.dumps({"at": "x", "type": "run_resumed"}) + "\n")
+        f.write(json.dumps({"at": "x", "type": "run_started"}) + "\n")
     assert did_not_stop(d)
     finish_run(d)
     assert [r[0] for r in rows(d, "sessions.csv")[1:]] == ["1", "2"]

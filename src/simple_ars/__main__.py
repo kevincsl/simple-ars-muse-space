@@ -93,9 +93,6 @@ def version_label(changelog: Path | None = None) -> str:
     return f"{v} ({m.group(1)})" if m else v
 
 
-RETIRED_FLAGS = ("--resume", "--resume-last", "--new-session")
-
-
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog="simple-ars", description="Small self-hosted audience response system.")
     p.add_argument("--version", action="version", version=f"simple-ars {version_label()}")
@@ -109,11 +106,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         "(fixed address; simple-ars starts, restarts and stops cloudflared)")
     p.add_argument("--runs-dir", default="runs", help="where per-run results go (default: runs/)")
     p.add_argument("--no-browser", action="store_true", help="don't open the presenter page")
-    for gone in RETIRED_FLAGS:  # known only to stop with a note (removed in 2.0.0); not in --help
-        if gone == "--resume":
-            p.add_argument(gone, nargs="?", const=True, default=None, help=argparse.SUPPRESS)
-        else:
-            p.add_argument(gone, action="store_const", const=True, default=None, help=argparse.SUPPRESS)
     p.add_argument("--ai", choices=("claude", "antigravity", "codex", "openai", "anthropic", "none"), default="claude",
                    help="AI that groups text answers: claude (Claude Code CLI, default), antigravity (Google's agy "
                         "CLI), codex (OpenAI's Codex CLI with a ChatGPT login), openai (any OpenAI-compatible API: OpenAI, Gemini, OpenRouter, Ollama, vLLM...) or "
@@ -128,12 +120,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--check", action="store_true", help="check the question file and exit; starts nothing")
     p.add_argument("--no-update-check", action="store_true",
                    help="don't check GitHub for a newer simple-ars at start (also: SIMPLE_ARS_NO_UPDATE_CHECK=1)")
-    raw = sys.argv[1:] if argv is None else argv
-    for gone in RETIRED_FLAGS:  # first, so the note wins even when "--resume" swallowed the file name
-        if any(x == gone or x.startswith(gone + "=") for x in raw):
-            print(f"{gone} was removed in 2.0.0. Start the talk again; simple-ars-report RUN_DIR makes the "
-                  "report of an earlier run.", file=sys.stderr)
-            sys.exit(2)
     a = p.parse_args(argv)
     if a.ai_model and a.ai == "none":
         p.error("--ai-model doesn't apply to --ai none (no AI is used)")

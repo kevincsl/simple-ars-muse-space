@@ -182,7 +182,7 @@ class RunStorage:
 
     def forget_session_rows(self, session_id: int) -> None:
         """Drop one round's rows from sessions.csv and answers.csv. Used when a round that already has rows is
-        live again: the presenter came back to its question, or a resumed run reopens the round Ctrl-C had closed
+        live again: the presenter came back to its question, or a rebuilt run reopens the round Ctrl-C had closed
         with reason "shutdown". It gets its real rows when it ends again."""
         for name in ("sessions.csv", "answers.csv"):
             path = self.dir / name

@@ -95,7 +95,7 @@ def test_keep_question_copy_ok_and_warning(tmp_path, capsys):
     run = tmp_path / "run"
     assert keep_question_copy(q, qfile, run) == QUESTION_COPY
     assert (run / QUESTION_COPY).is_file()
-    # resuming the same run writes it again
+    # copying again into the same run folder works
     assert keep_question_copy(q, qfile, run) == QUESTION_COPY
     assert keep_question_copy(tmp_path / "missing.yaml", qfile, run) is None
     assert "warning: could not copy the question file into the run folder:" in capsys.readouterr().err

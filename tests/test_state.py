@@ -141,7 +141,7 @@ def test_returning_to_opens_now_with_data_does_not_restart(sink):
 def test_previous_onto_untouched_opens_now_opens_voting(sink):
     e = make_engine(OPENS_NOW, sink)
     act(e, "next"); act(e, "stop"); act(e, "next")  # q3
-    e.kept.pop("q2")  # as if q2 had never been shown (e.g. after a resume that dropped its round)
+    e.kept.pop("q2")  # as if q2 had never been shown (e.g. after a rebuild that dropped its round)
     act(e, "prev")
     assert e.current.id == "q2" and e.session.state == "voting" and e.session.deadline is None
 
@@ -1300,7 +1300,7 @@ def test_single_text_still_already_voted(engine):
     assert ei.value.code == "already_voted"
 
 
-def test_multi_text_resume_keeps_keys_and_order(engine_multi_text):
+def test_multi_text_round_roundtrip_keeps_keys_and_order(engine_multi_text):
     from simple_ars.state import Session
 
     e = engine_multi_text

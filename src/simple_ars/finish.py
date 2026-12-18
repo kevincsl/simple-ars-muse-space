@@ -24,14 +24,14 @@ class FinishError(Exception):
 
 
 def did_not_stop(run_dir: Path) -> bool:
-    """state.json exists, and the run started or resumed after it last stopped (or never stopped)."""
+    """state.json exists, and the run started again after it last stopped (or never stopped)."""
     if not (Path(run_dir) / "state.json").is_file():
         return False
     for rec in reversed(read_events(run_dir)):
         t = rec.get("type")
         if t == "run_stopped":
             return False
-        if t in ("run_started", "run_resumed"):
+        if t and t.startswith("run_") and t != "run_finished_later":  # run_started, or an older folder's later start
             return True
     return False
 
@@ -152,11 +152,11 @@ def finish_run(run_dir: Path, log: Callable[[str], None] = print) -> int:
                     question_file=snap.get("question_file") or "",
                     generated_code=snap.get("generated_code"),
                 )
-                engine.resume(snap)
+                engine.rebuild(snap)
                 live = Session.from_dict(snap["session"]) if snap.get("session") else None
                 lost = None
                 if live is not None:
-                    # Rows of the live round exist only if an earlier Ctrl-C wrote it as "shutdown" and a resume
+                    # Rows of the live round exist only if an earlier Ctrl-C wrote it as "shutdown" and a later start
                     # died before taking them out; either way it gets its rows once, below.
                     storage.forget_session_rows(live.id)
                     survived = engine.session is not None and engine.session.id == live.id

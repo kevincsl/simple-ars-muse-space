@@ -283,7 +283,7 @@ def load_run(run_dir: str | Path) -> Run:
     for e in events:
         t = e.get("type")
         if t == "session_ended":
-            ended[e["session_id"]] = e  # a resumed round ends twice; the last one counts
+            ended[e["session_id"]] = e  # a round can end twice; the last one counts
         elif t == "sorting_done":
             sorts[e["session_id"]] = e
         elif t == "voting_stopped":

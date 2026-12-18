@@ -283,8 +283,8 @@ class Engine:
                         **({"question_copy": self.question_copy} if self.question_copy else {}))
         self._changed()
 
-    def resume(self, snap: dict) -> str:
-        """Continue a run from its state.json (rebuilding a run that did not stop, see finish.py) instead of start().
+    def rebuild(self, snap: dict) -> str:
+        """Rebuild the engine from a run's state.json (finish.py, for a run that did not stop) instead of start().
 
         The caller builds the Engine with the snapshot's run_secret, presenter_key and generated_code, so
         question tokens, the presenter link and the session code stay the same. Position is found by
@@ -326,9 +326,6 @@ class Engine:
             note += (f"; {dropped} earlier round{'s' if dropped != 1 else ''} no longer fit the file, so "
                      f"{'they start' if dropped != 1 else 'it starts'} again")
         s = self.session
-        self.sink.event("run_resumed", question_file=self.question_file, question_id=self.current.id if self.current else None,
-                        session_id=s.id if s else None, votes=len(s.votes) if s else 0,
-                        **({"question_copy": self.question_copy} if self.question_copy else {}))
         self._changed()
         if s is None:
             where = "title page"

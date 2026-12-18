@@ -1,4 +1,4 @@
-"""Rebuilding an Engine from a state.json (`Engine.resume`), which finish.py uses to finish a run that did not stop."""
+"""Rebuilding an Engine from a state.json (`Engine.rebuild`), which finish.py uses to finish a run that did not stop."""
 
 import csv
 import json
@@ -26,7 +26,7 @@ def rebuild(old, text=SAMPLE):
     qfile = parse_questions(text)[0]
     e = Engine(qfile, run_secret=bytes.fromhex(snap["run_secret"]), presenter_key=snap["presenter_key"],
                sink=NullStorage(), question_file=snap["question_file"], generated_code=snap["generated_code"])
-    return e, e.resume(snap)
+    return e, e.rebuild(snap)
 
 
 def test_rebuild_keeps_question_round_votes_key_tokens_and_code(engine):
@@ -45,14 +45,13 @@ def test_rebuild_keeps_question_round_votes_key_tokens_and_code(engine):
     assert e.join_code == engine.join_code
     assert e.token_for("q2") == make_token(engine.run_secret, "q2")
     assert where == "question 2 of 3, voting, 2 votes"
-    assert e.sink.events[-1]["type"] == "run_resumed"
 
     vote(e, "d3", text="debugging")  # voting goes on
     act(e, "stop"); act(e, "next")
     assert e.session.id == 3  # numbering continues
 
 
-def test_snapshot_and_resume_keep_kept_rounds(engine):
+def test_snapshot_and_rebuild_keep_kept_rounds(engine):
     act(engine, "start"); vote(engine, "d1", option=2); act(engine, "stop")
     act(engine, "next"); act(engine, "start"); vote(engine, "d1", text="coding"); act(engine, "stop")
     act(engine, "next")  # q3; q1 and q2 kept
@@ -104,7 +103,7 @@ def test_rebuild_keeps_the_rows_of_kept_rounds(tmp_path, qfile):
     st.close()
     st = RunStorage(tmp_path)
     e2 = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=st)
-    e2.resume(snap)
+    e2.rebuild(snap)
     st.forget_session_rows(e2.session.id)  # the live round is open again: it gets its real rows when it ends
     with open(tmp_path / "sessions.csv", encoding="utf-8-sig", newline="") as f:
         assert [r[0] for r in csv.reader(f)] == ["session_id", "1"]  # the kept round keeps its row
@@ -185,7 +184,7 @@ def test_rebuild_drops_multi_vote_with_duplicate_options(engine_multi):
     e = Engine(parse_questions(MULTI)[0], run_secret=bytes.fromhex(snap["run_secret"]),
                presenter_key=snap["presenter_key"], sink=NullStorage(), question_file=snap["question_file"],
                generated_code=snap["generated_code"])
-    where = e.resume(snap)
+    where = e.rebuild(snap)
     assert not e.session.votes and "votes were not kept" in where
 
 
@@ -203,7 +202,7 @@ def test_reload_single_to_multi_ends_round(engine):
     assert "votes were not kept" in where
 
 
-def test_shutdown_rows_of_the_resumed_round_are_removed(tmp_path, qfile):
+def test_shutdown_rows_of_the_rebuilt_round_are_removed(tmp_path, qfile):
     st = RunStorage(tmp_path)
     e = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=st)
     e.start(); e.action("next", None)

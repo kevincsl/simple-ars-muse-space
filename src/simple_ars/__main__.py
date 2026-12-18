@@ -15,6 +15,7 @@ import subprocess
 import sys
 import time
 import webbrowser
+from urllib.parse import quote
 from datetime import datetime
 from pathlib import Path
 
@@ -123,6 +124,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--ai-model", help=f"model for grouping and sorting with --ai antigravity (default {AGY_DEFAULT_MODEL}, "
                                       f"and {AGY_SORT_MODEL} to sort answers; list: agy models), openai or anthropic "
                                       f"(instead of {ENV_MODEL}); with --ai codex: the account's default model if not given")
+    p.add_argument("--presenter-key", metavar="KEY",
+                   help="use this presenter key (4 to 200 characters, no spaces) instead of a random one "
+                        "(also: SIMPLE_ARS_PRESENTER_KEY, which may be in .env)")
     p.add_argument("--check", action="store_true", help="check the question file and exit; starts nothing")
     p.add_argument("--no-update-check", action="store_true",
                    help="don't check GitHub for a newer simple-ars at start (also: SIMPLE_ARS_NO_UPDATE_CHECK=1)")
@@ -141,9 +145,37 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return a
 
 
+def presenter_key_setting(args: argparse.Namespace, environ=None) -> str | None:
+    """The presenter key chosen by the user (`--presenter-key`, else SIMPLE_ARS_PRESENTER_KEY), or None.
+
+    Trimmed; 4 to 200 characters with no whitespace or control characters inside. A bad key
+    prints the rule and exits 2."""
+    environ = os.environ if environ is None else environ
+    raw = getattr(args, "presenter_key", None)
+    if raw is None:
+        raw = environ.get("SIMPLE_ARS_PRESENTER_KEY")
+    if raw is None or not raw.strip():
+        return None
+    key = raw.strip()
+    rule = None
+    if len(key) < 4:
+        rule = "must be at least 4 characters"
+    elif len(key) > 200:
+        rule = "must be at most 200 characters"
+    elif any(c.isspace() for c in key):
+        rule = "must not contain spaces or other whitespace"
+    elif any(ord(c) < 32 or ord(c) == 127 for c in key):
+        rule = "must not contain control characters"
+    if rule:
+        print(f"The presenter key {rule}.", file=sys.stderr)
+        sys.exit(2)
+    return key
+
+
 def main(argv: list[str] | None = None) -> None:
     loaded = load_env_file()  # SIMPLE_ARS_* settings from ./.env, if there is one (.env.example)
     args = parse_args(argv)
+    args.presenter_key = presenter_key_setting(args)
     if loaded and not args.check:
         print(f"Read {', '.join(loaded)} from .env", flush=True)
 
@@ -223,7 +255,7 @@ def run_locked(args, qfile, pictures, page_pictures, question_file, snap, run_di
     engine = Engine(
         qfile,
         run_secret=bytes.fromhex(snap["run_secret"]) if snap else secrets.token_bytes(32),
-        presenter_key=snap["presenter_key"] if snap else secrets.token_urlsafe(18),  # 24 chars
+        presenter_key=args.presenter_key or (snap["presenter_key"] if snap else secrets.token_urlsafe(18)),  # random: 24 chars
         sink=storage,
         question_file=question_file,
         generated_code=snap.get("generated_code") if snap else None,
@@ -413,9 +445,9 @@ def ready_info(engine: Engine, args: argparse.Namespace, run_dir: Path) -> dict:
     return {
         "version": installed_version(),
         "port": args.port,
-        "presenter_url": f"{local}/present?key={engine.presenter_key}",
+        "presenter_url": f"{local}/present?key={quote(engine.presenter_key, safe='')}",
         "presenter_remote_url": remote_presenter_url(engine) if public else None,
-        "presenter_remote_qr_url": f"{local}/present/qr?key={engine.presenter_key}" if public else None,
+        "presenter_remote_qr_url": f"{local}/present/qr?key={quote(engine.presenter_key, safe='')}" if public else None,
         "audience_url": title_join_url(engine) if public else None,
         "public_url": public or None,
         "run_dir": str(Path(run_dir).resolve()),
@@ -446,7 +478,7 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
             return 1
         await asyncio.sleep(0.05)
 
-    presenter = f"http://localhost:{args.port}/present?key={engine.presenter_key}"
+    presenter = f"http://localhost:{args.port}/present?key={quote(engine.presenter_key, safe='')}"
     tunnel: QuickTunnel | None = None  # or NamedTunnel
     side_tasks: list[asyncio.Task] = []
 

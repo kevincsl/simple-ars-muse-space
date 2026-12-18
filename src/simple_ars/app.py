@@ -9,7 +9,7 @@ import html
 import json
 import re
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
@@ -558,7 +558,7 @@ REMOTE_QR_HIDE_KEY = '<script>history.replaceState(null, "", "/present/qr")</scr
 
 def remote_presenter_url(engine: Engine) -> str:
     """The presenter page through the public address, for driving the screen from another device."""
-    return f"{engine.public_url}/present?key={engine.presenter_key}"
+    return f"{engine.public_url}/present?key={quote(engine.presenter_key, safe='')}"
 
 
 def remote_link_lines(engine: Engine, port: int) -> list[str]:
@@ -566,7 +566,7 @@ def remote_link_lines(engine: Engine, port: int) -> list[str]:
     if not engine.public_url:
         return []
     return [f"Presenter Remote: {remote_presenter_url(engine)}",
-            f"Presenter Remote QR: http://localhost:{port}/present/qr?key={engine.presenter_key}"]
+            f"Presenter Remote QR: http://localhost:{port}/present/qr?key={quote(engine.presenter_key, safe='')}"]
 
 
 def list_order(answers: list[dict]) -> tuple[list[dict], int]:

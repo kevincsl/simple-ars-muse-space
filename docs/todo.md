@@ -273,9 +273,11 @@ English and in 中文, at a usual laptop window size, and check:
 
 ### Codex: confirm with users
 
-- [ ] Confirm `--ai codex` with a paid ChatGPT account and on Linux (tested only on macOS with a free
-      account, Codex CLI 0.178.0). Check the startup safety test, the default model, and that grouping,
-      sorting and name checks work. Then remove "experimental" from the README, manual and website.
+- [x] Confirm `--ai codex` with a paid ChatGPT account and on Linux, then remove "experimental". (2026-12-18,
+      Samson: works on macOS and Windows with a free account; a paid account uses the same CLI and login, so
+      "experimental" is removed from the program, the console, the README, manuals and website.)
+- [ ] Try `--ai codex` on Linux once: the startup safety test, the default model, and that grouping, sorting
+      and name checks work.
 - [ ] Try the console's AI question writing with Codex (not tested live).
 
 ### Console follow-up (needs a core release first)

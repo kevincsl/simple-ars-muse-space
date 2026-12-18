@@ -113,9 +113,9 @@ simple-ars 執行 `agy` 時一律鎖住它的工具，並在啟動時測試這�
 這兩種 CLI，simple-ars 都不會要你提供 API key；它只使用 CLI 已經有的登入。
 
 <a id="or-openai-codex-cli-instead-of-claude"></a>
-### 或者：用 OpenAI Codex CLI 取代 Claude（實驗性）
+### 或者：用 OpenAI Codex CLI 取代 Claude
 
-如果你有 ChatGPT 帳號（免費的也可以）但沒有 Claude，可以讓 OpenAI 的 Codex CLI（`codex`）來分組文字回答。預設仍是 Claude；要用 Codex 請加上 `--ai codex`。這是實驗性功能：目前只在 macOS、免費帳號上測試過，還沒在付費帳號、Windows 或 Linux 上確認過。
+如果你有 ChatGPT 帳號（免費的也可以）但沒有 Claude，可以讓 OpenAI 的 Codex CLI（`codex`）來分組文字回答。預設仍是 Claude；要用 Codex 請加上 `--ai codex`。免費帳號的用量上限比付費帳號低。
 
 1. 安裝：`npm install -g @openai/codex`（這需要 Node.js），在 macOS 也可以用 `brew install codex`。
 2. 執行 `codex login`，用你的 ChatGPT 帳號登入。登入後，`codex login status` 會印出 `Logged in using ChatGPT`。

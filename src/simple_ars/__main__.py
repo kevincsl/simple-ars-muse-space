@@ -117,7 +117,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                    help="always start a new session; never offer to resume an earlier run (for scripts)")
     p.add_argument("--ai", choices=("claude", "antigravity", "codex", "openai", "anthropic", "none"), default="claude",
                    help="AI that groups text answers: claude (Claude Code CLI, default), antigravity (Google's agy "
-                        "CLI), codex (OpenAI's Codex CLI with a ChatGPT login; experimental), openai (any OpenAI-compatible API: OpenAI, Gemini, OpenRouter, Ollama, vLLM...) or "
+                        "CLI), codex (OpenAI's Codex CLI with a ChatGPT login), openai (any OpenAI-compatible API: OpenAI, Gemini, OpenRouter, Ollama, vLLM...) or "
                         "anthropic (Anthropic API), or none (no AI at all: raw word clouds, names as typed, no sorting). The two APIs read SIMPLE_ARS_AI_BASE_URL, SIMPLE_ARS_AI_API_KEY "
                         "and SIMPLE_ARS_AI_MODEL from the environment")
     p.add_argument("--ai-model", help=f"model for grouping and sorting with --ai antigravity (default {AGY_DEFAULT_MODEL}, "

@@ -110,9 +110,9 @@ simple-ars always runs `agy` with its tools locked and tests the lock at startup
 simple-ars never asks for an API key for either CLI; it only uses the login the CLI already has.
 
 <a id="or-openai-codex-cli-instead-of-claude"></a>
-### Or: OpenAI Codex CLI instead of Claude (experimental)
+### Or: OpenAI Codex CLI instead of Claude
 
-If you have a ChatGPT account (a free one works) and no Claude, text answers can be grouped by OpenAI's Codex CLI (`codex`). Claude stays the default; choose Codex with `--ai codex`. This is experimental: it has been tested on macOS with a free account, and not yet with paid accounts, on Windows or on Linux.
+If you have a ChatGPT account (a free one works) and no Claude, text answers can be grouped by OpenAI's Codex CLI (`codex`). Claude stays the default; choose Codex with `--ai codex`. A free account has a lower usage limit than a paid one.
 
 1. Install it: `npm install -g @openai/codex` (this needs Node.js), or on macOS `brew install codex`.
 2. Run `codex login` and log in with your ChatGPT account. `codex login status` prints `Logged in using ChatGPT` when you are logged in.

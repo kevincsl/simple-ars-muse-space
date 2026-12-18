@@ -217,10 +217,10 @@ irm https://antigravity.google/cli/install.ps1 | iex
 #（Windows：先開一個新的 PowerShell 視窗）
 agy       # 選 Google OAuth，登入後離開</code></pre>
         <p class="note">Antigravity 本身無法關閉工具，所以 simple-ars 一律封鎖它所有的工具，並在啟動時測試封鎖是否有效；測試沒通過就不會使用它。</p>
-        <div class="os">選項 C：OpenAI Codex CLI <span>使用你的 ChatGPT 帳號，實驗性</span></div>
+        <div class="os">選項 C：OpenAI Codex CLI <span>使用你的 ChatGPT 帳號</span></div>
 <pre><code>npm install -g @openai/codex    # npm 需要 Node.js；macOS 也可以用 brew install codex
 codex login</code></pre>
-        <p class="note">simple-ars 執行 Codex 時會關閉它的工具，並在啟動時測試；測試沒通過就不會使用它。目前只在 macOS、免費帳號上測試過，還沒在付費帳號、Windows 或 Linux 上確認過。</p>
+        <p class="note">simple-ars 執行 Codex 時會關閉它的工具，並在啟動時測試；測試沒通過就不會使用它。免費帳號也可以用，只是用量上限比付費帳號低。</p>
         <p class="note">這台電腦沒有 CLI 登入，或想用架在自己伺服器上的模型？可以用 OpenAI 相容的 API（OpenAI、Gemini、OpenRouter、Ollama、vLLM 等），啟動時加 <code>--ai openai</code>；或用 Anthropic API，加 <code>--ai anthropic</code>。用環境變數設定，說明見<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.zh-TW.md#or-an-ai-api-openai-compatible-or-anthropic">使用手冊</a>。</p>
         <p class="note">在 Muse 裡執行 simple-ars？以上都不用裝：Muse 會自動幫你用它自己的 AI，Muse Spark。請看<a href="#no-computer">沒有電腦？在 Muse 裡執行</a>。</p></li>
       <li><b>下載程式碼。</b>
@@ -233,7 +233,7 @@ uv run simple-ars questions/sample.zh-TW.yaml
 # 或使用 Google Antigravity
 uv run simple-ars questions/sample.zh-TW.yaml --ai antigravity
 
-# 或使用 OpenAI Codex（實驗性）
+# 或使用 OpenAI Codex
 uv run simple-ars questions/sample.zh-TW.yaml --ai codex</code></pre>
         <p class="note">在家用同一個 Wi-Fi 測試？加上 <code>--no-tunnel</code>。按 Ctrl-C 結束。完整說明請看<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.zh-TW.md">使用手冊</a>。</p></li>
       <li><b>寫自己的題目。</b>最簡單的方法是請 Claude 幫你寫，請看下一節<a href="#make-ars-questions">用 Claude 出題</a>。想自己動手的話，挑一個合適的範例，複製、修改後，再用同樣的方式執行你的檔案：演講或課堂用 <code>questions/sample.zh-TW.yaml</code>，<a href="#party">派對遊戲</a>用 <code>questions/sample-party.zh-TW.yaml</code>，匿名測驗用 <code>questions/sample-quiz.zh-TW.yaml</code>，全部快問快答和搶答的流行文化問答之夜用 <code>questions/sample-pop-culture.zh-TW.yaml</code>，你認識的班級（名字馬上顯示）用 <code>questions/sample-classroom.zh-TW.yaml</code>（這五個是繁體中文版；去掉 <code>.zh-TW</code> 就是英文版）。

@@ -6,6 +6,7 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+- `--ai codex` is no longer marked experimental: it works with a free ChatGPT account on macOS and Windows, and a paid account uses the same login.
 - While a Quick Tunnel starts, simple-ars prints a `PROGRESS_JSON` line at each stage (tunnel started, address received, waiting for the test, with the try number), so launchers can show progress. See `docs/for-ai-agents.md`.
 
 ## 1.9.0 — 2026-12-17

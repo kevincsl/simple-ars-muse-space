@@ -29,7 +29,7 @@ It runs on your laptop. Phones reach it through a free Cloudflare Quick Tunnel: 
 - An AI CLI for grouping text answers (optional; polls work without it). Either:
   - [Claude Code](https://claude.com/claude-code) (default), **logged in**: run `claude` once and log in, then check `claude -p "Reply with the word OK."` prints `OK`. Used only for grouping text answers; polls work without it. Folder trust is not needed (`-p` mode doesn't ask, and the app runs it from a temporary folder).
   - or Google's [Antigravity CLI](https://antigravity.google/docs/cli/headless/) (`agy`), logged in with Google; start with `--ai antigravity`. simple-ars locks its tools (it can't switch them off itself) and tests the lock at startup. Setup: [user manual §1](docs/user-manual.md#or-google-antigravity-cli-instead-of-claude).
-  - or OpenAI's [Codex CLI](https://developers.openai.com/codex/cli) (`codex`), logged in with a ChatGPT account (a free one works); start with `--ai codex`. **Experimental:** tested on macOS with a free account, not yet confirmed with paid accounts, on Windows or on Linux. simple-ars switches its tools off and tests that at startup. Setup: [user manual §1](docs/user-manual.md#or-openai-codex-cli-instead-of-claude).
+  - or OpenAI's [Codex CLI](https://developers.openai.com/codex/cli) (`codex`), logged in with a ChatGPT account (a free one works); start with `--ai codex`. simple-ars switches its tools off and tests that at startup. Setup: [user manual §1](docs/user-manual.md#or-openai-codex-cli-instead-of-claude).
   - or an AI API instead of a CLI, for a machine with no CLI login, such as a VM or a local model: `--ai openai` for any OpenAI-compatible API (OpenAI, Gemini's OpenAI-compatible endpoint, OpenRouter, Ollama, vLLM…), or `--ai anthropic` for the Anthropic API. Settings come from environment variables or a `.env` file (copy [`.env.example`](.env.example)), never from the question file or the command line. Setup: [user manual §1](docs/user-manual.md#or-an-ai-api-openai-compatible-or-anthropic).
 
 With Claude Code, Antigravity or Codex, simple-ars uses the login the CLI already has. Only `--ai openai` and `--ai anthropic` use an API key, and only from the `SIMPLE_ARS_AI_API_KEY` environment variable.
@@ -72,7 +72,7 @@ Run it:
 ```bash
 uv run simple-ars questions/sample.yaml                    # text answers grouped by Claude Code (default)
 uv run simple-ars questions/sample.yaml --ai antigravity   # or by Google Antigravity (agy)
-uv run simple-ars questions/sample.yaml --ai codex         # or by OpenAI Codex (experimental)
+uv run simple-ars questions/sample.yaml --ai codex         # or by OpenAI Codex
 uv run simple-ars questions/sample-party.yaml              # the party game
 uv run simple-ars questions/sample-quiz.yaml               # the quiz
 uv run simple-ars questions/sample-pop-culture.yaml        # the fast quiz night
@@ -113,7 +113,7 @@ Options:
 | `--resume RUN_DIR` | continue an earlier run, e.g. `--resume runs/20261204-140512` (see [If it stops by accident](#if-it-stops-by-accident)) |
 | `--resume-last` | continue the last run of the same question file without asking, as if you pressed Enter (for scripts; a new session if there is none) |
 | `--new-session` | always start a new session and never ask about an earlier run (for scripts) |
-| `--ai claude\|antigravity\|codex\|openai\|anthropic\|none` | which AI groups text answers (default `claude`): one of the three CLIs (`codex` is experimental), or an OpenAI-compatible or Anthropic API (set up with `SIMPLE_ARS_AI_*` environment variables, see [user manual §1](docs/user-manual.md#or-an-ai-api-openai-compatible-or-anthropic)), or `none` to run with no AI at all: raw word clouds, names shown as typed, no answer sorting, no AI calls and no AI warnings. `--ai-model` is an error with `none` |
+| `--ai claude\|antigravity\|codex\|openai\|anthropic\|none` | which AI groups text answers (default `claude`): one of the three CLIs, or an OpenAI-compatible or Anthropic API (set up with `SIMPLE_ARS_AI_*` environment variables, see [user manual §1](docs/user-manual.md#or-an-ai-api-openai-compatible-or-anthropic)), or `none` to run with no AI at all: raw word clouds, names shown as typed, no answer sorting, no AI calls and no AI warnings. `--ai-model` is an error with `none` |
 | `--ai-model NAME` | model for `--ai antigravity`, `codex`, `openai` or `anthropic`, used for grouping and `sort_answers` (Antigravity defaults `gemini-4-hydrogen-low` for grouping, `gemini-4-hydrogen-medium` for sorting, list with `agy models`; Codex defaults to your account's model; for the APIs it takes the place of `SIMPLE_ARS_AI_MODEL`) |
 
 Tunnel modes and a pre-talk checklist: [docs/tunnel-setup.md](docs/tunnel-setup.md).

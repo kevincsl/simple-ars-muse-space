@@ -217,10 +217,10 @@ irm https://antigravity.google/cli/install.ps1 | iex
 # (Windows: open a new PowerShell window first)
 agy       # choose Google OAuth, log in, then quit</code></pre>
         <p class="note">Antigravity can't switch its tools off by itself, so simple-ars always runs it with every tool blocked and tests that lock at startup. If the test fails, it isn't used.</p>
-        <div class="os">Option C: OpenAI Codex CLI <span>uses your ChatGPT account, experimental</span></div>
+        <div class="os">Option C: OpenAI Codex CLI <span>uses your ChatGPT account</span></div>
 <pre><code>npm install -g @openai/codex    # npm needs Node.js; on macOS also: brew install codex
 codex login</code></pre>
-        <p class="note">simple-ars runs Codex with its tools switched off and tests that at startup. If the test fails, it isn't used. Tested on macOS with a free account; not yet confirmed with paid accounts, on Windows or on Linux.</p>
+        <p class="note">simple-ars runs Codex with its tools switched off and tests that at startup. If the test fails, it isn't used. A free account works; it has a lower usage limit than a paid one.</p>
         <p class="note">No CLI login on this computer, or want to use a model on your own server? Use an OpenAI-compatible API (OpenAI, Gemini, OpenRouter, Ollama, vLLM…) with <code>--ai openai</code>, or the Anthropic API with <code>--ai anthropic</code>. Set it up with environment variables: <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.md#or-an-ai-api-openai-compatible-or-anthropic">user manual</a>.</p>
         <p class="note">Running simple-ars in Muse? You don't need any of these: Muse Spark, Muse's own AI, is set up for you automatically. See <a href="#no-computer">No computer? Run it in Muse</a>.</p></li>
       <li><b>Get the code.</b>
@@ -233,7 +233,7 @@ uv run simple-ars questions/sample.yaml
 # or with Google Antigravity
 uv run simple-ars questions/sample.yaml --ai antigravity
 
-# or with OpenAI Codex (experimental)
+# or with OpenAI Codex
 uv run simple-ars questions/sample.yaml --ai codex</code></pre>
         <p class="note">Testing at home on one Wi-Fi network? Add <code>--no-tunnel</code>. Stop with Ctrl-C. Full guide: <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.md">user manual</a>.</p></li>
       <li><b>Write your own questions.</b> The easiest way is to ask Claude: see <a href="#make-ars-questions">Make your questions with Claude</a> below. To do it by hand, pick the sample that fits, copy it, edit it, and run your file the same way: <code>questions/sample.yaml</code> for a talk or class, <code>questions/sample-party.yaml</code> for a <a href="#party">party game</a>, <code>questions/sample-quiz.yaml</code> for an anonymous quiz, <code>questions/sample-pop-culture.yaml</code> for a fast quiz night where every question is quick-fire or a speed round, <code>questions/sample-classroom.yaml</code> for a class you know, where names show at once.

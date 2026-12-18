@@ -871,6 +871,8 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     title.evaluate("n => { n.focus(); n.select(); }")
     assert title.evaluate("n => n.selectionEnd - n.selectionStart") > 0, "the text of a read-only box can be selected"
     steps.shot_of(page.locator(".editor-form"), "editor-readonly")
+    sel = title.evaluate("n => { const c = getComputedStyle(n, '::selection'); return [c.backgroundColor, c.color]; }")
+    assert sel[0] == "rgb(47, 95, 204)" and sel[1] == "rgb(255, 255, 255)", sel  # marked text stands out from the grey box
     assert page.evaluate("[...document.querySelectorAll('.editor-form.read-only :disabled')].every(n => getComputedStyle(n).cursor !== 'not-allowed')")
     toggle = page.locator(".q-toggle").first
     was = toggle.get_attribute("aria-expanded")
@@ -1454,6 +1456,18 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     area("settings")
     steps.ok("settings: the eye reads the presenter key and keeps focus")
     page.click("#presenter-random")
+    expect(page.locator("#presenter-key")).to_have_value("")
+    expect(page.locator("#presenter-save")).to_be_enabled()
+    expect(page.locator("#presenter-cancel")).to_be_enabled()
+    expect(page.locator("#presenter-random")).to_be_hidden()  # the draft has no key now
+    expect(page.locator("#presenter-key-show")).to_have_count(1)
+    saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
+    assert saved["presenter_key"] == "slides-2026", saved  # nothing saved yet
+    page.click("#presenter-cancel")
+    expect(page.locator("#presenter-key")).to_have_value("slides-2026")
+    expect(page.locator("#presenter-random")).to_be_visible()
+    page.click("#presenter-random")
+    page.click("#presenter-save")
     expect(page.locator("#presenter-message")).to_contain_text("Saved.")
     saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
     assert not saved.get("presenter_key") and saved["engine_port"] == 8456, saved
@@ -1463,7 +1477,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.click("#presenter-save")
     expect(page.locator("#presenter-message")).to_contain_text("Saved.")
     expect(page.locator("#presenter-random")).to_have_count(1)
-    steps.ok("settings: the random-key button shows only with a saved key and clears it at once")
+    steps.ok("settings: the random-key button empties the key in the draft; Save saves it, Cancel restores it")
     page.check('input[data-tunnel="public_url"]')
     page.click("#tunnel-save")
     expect(page.locator("#tunnel-message")).to_contain_text("Saved.")

@@ -10,7 +10,7 @@ Needs simple-ars core 2.0.0.
 
 ### Changed
 
-- Settings: the presenter key has a Show / Hide button, and with a key saved, a Use a random key for each class button removes it at once.
+- Settings: the presenter key has a Show / Hide button, and with a key saved, a Use a random key for each class button empties the key field, and Save keeps that.
 - A set that a running class uses can be opened to look at it (from Question sets, or Look at the set on the Class page). Every control is off except opening and closing a question; the set can be changed again after the class.
 - Classes with a Quick Tunnel or Same Wi-Fi only start on the port from Settings (default 8000) instead of a random one. If that port is taken, the class does not start and the Class page names the port.
 

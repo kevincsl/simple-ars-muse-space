@@ -377,6 +377,7 @@ function drawPresenter(box, st) {
   key.addEventListener("input", () => {
     draft.key = key.value;
     touched();
+    syncRandom();
   });
   // The eye inside the field: reads the key as typed; the field keeps focus and the cursor.
   const eye = btn(t("settings.key_show"), {class: "ghost small", type: "button", id: "presenter-key-show", icon: "eye",
@@ -393,16 +394,18 @@ function drawPresenter(box, st) {
       key.focus();
       try { key.setSelectionRange(a, b); } catch { /* not supported for this type */ }
     }});
-  // With a saved key: one button back to a new random key for each class (the section then shows what is saved).
+  // With a saved key: one button that empties the key in the draft (Save then saves it, like typing an empty key).
   const random = st.settings.presenter_key
-    ? btn(t("settings.presenter_random"), { type: "button", id: "presenter-random", onclick: async () => {
-        const r = await post("/api/settings", {presenter_key: "", engine_port: st.settings.engine_port ?? 8000});
-        if (!r.ok) return slotSay("presenter-message", errorText(r.data), "error");
-        G.presenter = null;
-        await S.refresh();
-        drawPresenter(bodyOf("presenter"), S.state);
-        slotSay("presenter-message", t("settings.saved"), "ok");
+    ? btn(t("settings.presenter_random"), { type: "button", id: "presenter-random", onclick: () => {
+        key.value = "";
+        draft.key = "";
+        touched();
+        syncRandom();
+        save.focus();
       }}) : null;
+  const randomRow = random ? el("div", {class: "key-random"}, random) : null;
+  function syncRandom() { if (randomRow) randomRow.hidden = !draft.key; }
+  syncRandom();
   const port = el("input", {type: "number", id: "presenter-port", min: 1024, max: 65535, step: 1, value: draft.port});
   port.addEventListener("input", () => {
     draft.port = port.value;
@@ -425,7 +428,7 @@ function drawPresenter(box, st) {
       slotSay("presenter-message", t("settings.saved"), "ok");
     }},
       field(t("settings.presenter_key"), el("span", {class: "key-row"}, key, eye), t("settings.presenter_key_hint")),
-      random ? el("div", {class: "key-random"}, random) : null,
+      randomRow,
       field(t("settings.presenter_port"), port, t("settings.presenter_port_hint")),
       own ? el("p", {class: "hint", id: "presenter-port-own"}, own) : null,
       el("div", {class: "section-foot"}, el("div", {id: "presenter-message", class: "foot-message"}), cancel, save)));

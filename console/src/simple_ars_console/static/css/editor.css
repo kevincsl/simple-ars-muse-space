@@ -206,6 +206,10 @@ button.thumb-button:hover .thumb { border-color: var(--border-input); }
   background: var(--surface-2); color: var(--text-1); border-style: solid; border-color: var(--border-strong);
   cursor: text;
 }
+/* The grey background hid the default selection colour; use the accent so marked text stands out. */
+.editor-form.read-only input[readonly]::selection, .editor-form.read-only textarea[readonly]::selection {
+  background: var(--accent); color: var(--on-accent);
+}
 .editor-form.read-only input[readonly]:hover, .editor-form.read-only textarea[readonly]:hover { border-color: var(--border-strong); }
 .editor-form.read-only input[readonly]:focus, .editor-form.read-only textarea[readonly]:focus {
   border-color: var(--border-input); box-shadow: none;

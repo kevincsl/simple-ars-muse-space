@@ -1328,7 +1328,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.check('input[name="tunnel"][value="quick"]')
     expect(page.locator("#tunnel-import-replace")).to_have_count(0)
     page.check('input[name="tunnel"][value="named"]')
-    (cf / "room7.example.site.yml").write_text(yml + "# changed\n")
+    (cf / "room7.example.site.yml").write_text(yml + "# changed\n", newline="")  # as in the zip (no CRLF on Windows)
     DIALOG["zip"] = None  # Cancel keeps everything
     page.click("#tunnel-config-import")
     expect(page.locator("#tunnel-config-path")).to_have_text(str(cf / "room7.example.site.yml"))

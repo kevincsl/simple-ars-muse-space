@@ -135,6 +135,7 @@ function draw() {
   const focusQ = document.activeElement?.closest?.(".q-toggle") ? document.activeElement.closest(".question")?.dataset.q : null;
   const backSlot = el("span", {class: "confirm-slot editor-confirm"});
   const aiSlot = el("span", {class: "confirm-slot editor-confirm end"});
+  const cancelSlot = el("span", {class: "confirm-slot editor-confirm end"});
   const toolbar = el("div", {class: "toolbar sticky editor-bar"},
     btn(t("editor.back"), {class: "ghost small", icon: "chevron-left", id: "editor-back", onclick: () => (E.dirty
       ? confirmInline(backSlot, t("editor.leave_q"), close) : close())}),
@@ -143,9 +144,11 @@ function draw() {
     el("span", {id: "editor-status", class: "editor-status"}),
     E.ai && !E.locked ? btn(t("sets.change_ai"), {class: "small", icon: "ai", id: "editor-change-ai", onclick: () => (E.dirty
       ? confirmInline(aiSlot, t("editor.leave_q"), changeWithAi) : changeWithAi())}) : null,
+    btn(t("btn.cancel"), {class: "ghost small", id: "editor-cancel", disabled: E.locked || !E.dirty,
+                          onclick: () => confirmInline(cancelSlot, t("editor.cancel_q"), discard)}),
     btn(t("btn.save"), {class: E.dirty && !E.locked ? "primary small" : "small", icon: "check", id: "editor-save",
                         disabled: E.locked || !E.dirty, onclick: save}),
-    backSlot, aiSlot);
+    backSlot, aiSlot, cancelSlot);
   const body = el("fieldset", {class: "plain editor-form", disabled: E.locked},
     setCard(m), themeCard(m), questionsCard(m), unknownCard(m, TOP_KEYS, t("editor.set_in_file_top")));
   put(main, el("div", {class: "editor"}, toolbar,
@@ -252,6 +255,8 @@ function changed(redraw) {
       saveButton.disabled = E.locked;
       saveButton.classList.toggle("primary", !E.locked);
     }
+    const cancelButton = document.getElementById("editor-cancel");
+    if (cancelButton) cancelButton.disabled = E.locked;
   }
   clearTimeout(E.timer);
   E.timer = setTimeout(runCheck, CHECK_PAUSE_MS);
@@ -289,6 +294,30 @@ async function save(anyway) {
   E.msg = {text: note(r.data.check.ok ? "editor.saved" : "editor.saved_with_errors"), kind: r.data.check.ok ? "ok" : "error"};
   draw();
   S.refresh();
+}
+
+// Cancel: the changes since the last save are dropped and the set is read again as it is saved; the editor stays
+// open on it, with the same questions unfolded.
+async function discard() {
+  clearTimeout(E.timer);
+  E.seq++;
+  const stem = E.stem;
+  const isObj = (q) => q !== null && typeof q === "object";
+  const was = Array.isArray(E.model.questions) ? E.model.questions : [];
+  const unfolded = was.map((q) => (isObj(q) && openQ.has(q) ? openQ.get(q) : undefined));  // by place in the list
+  const err = await open(stem);
+  if (err) {
+    E.stem = stem;  // still shown; the message says why it could not be read
+    E.msg = {text: openProblem(err) || failed(err), kind: "error"};
+    showMessage();
+    return;
+  }
+  (Array.isArray(E.model.questions) ? E.model.questions : []).forEach((q, i) => {
+    if (isObj(q) && unfolded[i] !== undefined) openQ.set(q, unfolded[i]);
+  });
+  E.msg = {text: note("editor.cancelled"), kind: "info"};
+  draw();
+  document.getElementById("editor-cancel")?.focus();
 }
 
 // ---- small form parts ----------------------------------------------------------------------------------------

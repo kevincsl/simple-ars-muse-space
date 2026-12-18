@@ -617,5 +617,7 @@
   "class.step_test_try": "等這個網址可以連上（第 {n} 個 tunnel，共 {total} 個）",
   "class.step_check": "檢查聽眾連結",
   "class.step_done": "完成",
-  "setsdir.default_name": "主控台自己的資料夾"
+  "setsdir.default_name": "主控台自己的資料夾",
+  "editor.cancel_q": "放棄修改，回到上次儲存的題組嗎？",
+  "editor.cancelled": "已放棄修改，現在是上次儲存的題組。"
 }

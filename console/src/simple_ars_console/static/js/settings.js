@@ -181,9 +181,17 @@ function drawTunnel(box, st) {
                            disabled: draft.tunnel !== "public_url"});
   // Save is on once something in the section changed (the draft G.tunnel exists), with "Saved." next to it after.
   const save = btn(t("btn.save"), {class: "primary", type: "submit", id: "tunnel-save", disabled: !G.tunnel});
+  // Cancel puts the section back as saved; on, like Save, once something changed.
+  const cancel = btn(t("btn.cancel"), {class: "ghost", id: "tunnel-cancel", disabled: !G.tunnel, onclick: () => {
+    G.tunnel = null;
+    G.replace = null;
+    drawTunnel(bodyOf("tunnel"), S.state);
+    slotSay("tunnel-message", "", "");
+    document.getElementById("tunnel-cancel")?.focus();
+  }});
   const touched = () => {
     G.tunnel = draft;
-    save.disabled = false;
+    save.disabled = cancel.disabled = false;
     const msg = document.querySelector("#tunnel-message .message.ok");
     if (msg) msg.remove();
   };
@@ -272,8 +280,10 @@ function drawTunnel(box, st) {
       if (!r.ok) return slotSay("tunnel-message", errorText(r.data), "error");
       G.tunnel = null;
       await S.refresh();
-      const now = document.getElementById("tunnel-save");
-      if (now) now.disabled = true;
+      for (const id of ["tunnel-save", "tunnel-cancel"]) {
+        const now = document.getElementById(id);
+        if (now) now.disabled = true;
+      }
       slotSay("tunnel-message", t("settings.saved"), "ok");
     }},
       el("div", {class: "choices", role: "radiogroup", "aria-label": t("settings.tunnel_title")},
@@ -293,7 +303,7 @@ function drawTunnel(box, st) {
             field(t("settings.public_url"), url),
             field(t("settings.public_port"), port))),
         radio("none", t("settings.tunnel_none"), t("settings.tunnel_none_hint"), "wifi")),
-      el("div", {class: "section-foot"}, el("div", {id: "tunnel-message", class: "foot-message"}), save)));
+      el("div", {class: "section-foot"}, el("div", {id: "tunnel-message", class: "foot-message"}), cancel, save)));
 }
 
 // One option of a radio group as a card: the radio, an icon, its name and line, an optional status on the right,
@@ -384,6 +394,13 @@ function drawAi(box, st) {
         btn(t("ai.how_to_add"), {icon: "info", id: "settings-ai-help", class: "ghost", "aria-expanded": String(G.help),
                                  "aria-controls": "settings-help", onclick: toggleHelp}),
         el("div", {id: "ai-settings-message", class: "foot-message grow"}),
+        btn(t("btn.cancel"), {class: "ghost", id: "ai-cancel", disabled: !G.ai, onclick: () => {
+          G.ai = null;
+          G.key = "";
+          G.aiMsg = null;
+          drawAi(box, S.state);
+          document.getElementById("ai-cancel")?.focus();
+        }}),
         btn(t("btn.save"), {class: "primary", type: "submit", id: "ai-save", disabled: !draft.choice || !G.ai}))));
   aiSay(G.aiMsg?.text, G.aiMsg?.kind);
 }
@@ -393,6 +410,8 @@ function aiTouched(draft) {
   G.ai = draft;
   const save = document.getElementById("ai-save");
   if (save) save.disabled = !draft.choice;
+  const cancel = document.getElementById("ai-cancel");
+  if (cancel) cancel.disabled = false;
   if (G.aiMsg?.kind === "ok") aiSay(null);
 }
 
@@ -470,8 +489,10 @@ async function saveAi(draft) {
   G.ai = null;
   G.key = "";
   await S.refresh();
-  const now = document.getElementById("ai-save");
-  if (now) now.disabled = true;
+  for (const id of ["ai-save", "ai-cancel"]) {
+    const now = document.getElementById(id);
+    if (now) now.disabled = true;
+  }
   aiSay(done, "ok");
 }
 

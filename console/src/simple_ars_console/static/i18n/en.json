@@ -617,5 +617,7 @@
   "class.step_test_try": "Wait until the address works (tunnel {n} of {total})",
   "class.step_check": "Check the audience link",
   "class.step_done": "done",
-  "setsdir.default_name": "The console’s own folder"
+  "setsdir.default_name": "The console’s own folder",
+  "editor.cancel_q": "Drop your changes and go back to the set as saved?",
+  "editor.cancelled": "Your changes were dropped. This is the set as saved."
 }

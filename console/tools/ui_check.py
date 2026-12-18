@@ -387,6 +387,21 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(page.locator("#editor-check .check-title.ok")).to_be_visible()
     steps.ok("add a choice question with a picture and a correct answer; saved and checked")
 
+    expect(page.locator("#editor-cancel")).to_be_disabled()  # nothing to drop
+    card = page.locator(".question").last
+    card.locator('[data-key="title"]').fill("Which planet is the smallest?")
+    page.click("#add-text")
+    expect(page.locator("#editor-cancel")).to_be_enabled()
+    page.click("#editor-cancel")
+    page.locator(".editor-bar .confirm button.danger").click()
+    expect(page.locator("#editor-message")).to_contain_text("Your changes were dropped")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    expect(page.locator("#editor-cancel")).to_be_disabled()
+    expect(page.locator(".question")).to_have_count(len(store.get(stem)["questions"]))
+    expect(page.locator(".question").last.locator('[data-key="title"]')).to_have_value("Which planet is the largest?")
+    assert store.get(stem)["questions"][-1]["title"] == "Which planet is the largest?"
+    steps.ok("editor Cancel: asks, then drops the changes and shows the set as saved; the editor stays open")
+
     card = page.locator(".question").last
     card.locator('[data-option="1"] [data-act="option-up"]').click()
     card = page.locator(".question").last
@@ -1134,6 +1149,12 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(card.locator('[data-env="base_url"]')).to_have_count(0)
     steps.ok("settings: API key shows its fields; the address only for an OpenAI-compatible service")
 
+    page.click("#ai-cancel")
+    expect(card.locator("#ai-api")).to_have_count(0)  # back to the saved choice
+    expect(page.locator("#ai-cancel")).to_be_disabled()
+    expect(page.locator("#ai-save")).to_be_disabled()
+    steps.ok("settings: AI Cancel puts the section back as saved")
+
     card.locator('input[data-ai="none"]').check()
     expect(card.locator("#ai-api")).to_have_count(0)
     page.click("#ai-save")
@@ -1210,6 +1231,14 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(page.locator("#tunnel-message")).to_contain_text("Saved.")
     saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
     assert saved["tunnel"] == "named" and saved["tunnel_config"] == good, saved
+    expect(page.locator("#tunnel-cancel")).to_be_disabled()
+    page.check('input[data-tunnel="none"]')
+    expect(page.locator("#tunnel-cancel")).to_be_enabled()
+    page.click("#tunnel-cancel")
+    expect(page.locator('input[data-tunnel="named"]')).to_be_checked()
+    expect(page.locator("#tunnel-save")).to_be_disabled()
+    assert json.loads((data / "settings.json").read_text(encoding="utf-8"))["tunnel"] == "named"
+    steps.ok("settings: How the audience joins Cancel puts the section back as saved")
     DIALOG["path"] = bad
     page.click("#tunnel-config-choose")
     expect(page.locator("#tunnel-config-check")).to_contain_text("This config file can't be used:")

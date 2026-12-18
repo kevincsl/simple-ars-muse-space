@@ -44,16 +44,19 @@ Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and
       `opening-most-complex` and `trucks-who-pays`). Works from `file://`: the key box, the key shared through
       sessionStorage, Start inside a frame, and moving to the other frame's question stops the running vote
       first (`voting_stopped … by presenter`, then the question changes). Not as listed, the same on any system:
-      - **A frame already loaded keeps its key box** after the key is typed in the other frame (still there 5 s
+      - **A frame already loaded keeps its key box** (fixed 2026-12-18, 65eca44; retest on Windows) after the key is typed in the other frame (still there 5 s
         later), until it is loaded again. `embed_check` reloads frame 2 after the key, so it never sees this. If a
         deck loads all its frames at once, the presenter types the key once per frame, or reloads. Perhaps listen
         for the `storage` event, or poll sessionStorage while the key box shows.
-      - **Reloading the whole page during a vote stopped it** here: both frames load again, each sends its
+      - **Reloading the whole page during a vote stopped it** (fixed 2026-12-18, 65eca44; retest on Windows) here: both frames load again, each sends its
         `goto`, the last one loaded wins (here question 2's frame moved the run away from question 1's vote).
         So any deck page that keeps more than one `?q=` frame loaded (many exported decks load every slide at
         start) jumps to whichever frame loads last, at page load and on reload. Perhaps send the `goto` only
         while the frame is on screen (IntersectionObserver / `document.visibilityState`), or say in the manual
         that only the shown slide's frame may be loaded.
+      - Fix (65eca44): a frame sends its `goto` only when it is shown (at least half visible for 0.3 s), again
+        each time it comes back on screen, and does not poll while off screen; a frame showing the key box takes
+        a key another frame stored at once. `embed_check` now covers both (a deck page with one frame shown).
 
 ### Muse
 

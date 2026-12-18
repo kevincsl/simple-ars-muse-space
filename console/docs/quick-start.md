@@ -36,7 +36,7 @@ When it is ready, the console page opens in your browser. If you close the brows
 
 The first time, the console asks which language you want (**English** or **中文**), then offers to add the sample question sets in that language. Press **Add the samples** to get them, in a folder named **Samples**. The offer is there whenever you have no question sets. The language menu (globe icon) at the bottom of the sidebar changes the language later.
 
-Keep the window open during class. Close the window to quit the console.
+Keep the window open during class. To quit the console, press **Stop class** on **Class** first, then close the window. On Windows, closing the window during a class leaves the class without its results files and report (press **Make report** in **Results** to finish it later).
 
 To run the class from your phone, open **Class** in the sidebar, click **Run the class from my phone**, scan the QR code with your phone, and hold the phone sideways.
 

@@ -316,12 +316,12 @@ Muse; never edit those files here.
 
 ### Main builder (macOS): left from the Windows test of closing the console window (2026-12-18)
 
-- [ ] On Windows, closing the console's window during a class does not stop the class: the console and the
+- [x] On Windows, closing the console's window during a class does not stop the class: the console and the
       engine are ended at once, the results files and the report are not written, and since 7cc1f7f the next
       start says "The last class ended unexpectedly…" (see the Windows item "Close the console's window").
       Left for you to decide:
-      - The console prints "Keep this window open during class; close it to quit." (`KEEP_OPEN` in
-        `console/src/simple_ars_console/__main__.py`, also in Chinese). That is right on macOS (closing
+      - The console prints "Keep this window open during class; close it to quit." (`KEEP_OPEN` in the console's
+        `__main__.py`, also in Chinese). That is right on macOS (closing
         Terminal sends SIGHUP, which the console catches and then stops the class cleanly; not checked on a
         Mac in this test) but on Windows it tells the teacher to do the one thing that skips the clean stop.
         Maybe say on Windows "stop the class first, then close this window", or "press Ctrl-C to quit", or
@@ -335,6 +335,12 @@ Muse; never edit those files here.
         `python.exe`) the launcher's kill-on-close job ends the process within about 1 s anyway. So probably
         only the comment and the docs need to change (Windows: use Ctrl-C; a run that did not stop is
         finished by `simple-ars-report`). The core is yours, so this is not changed here.
+      Done 2026-12-18 on branch console-redesign: the console's window line now says "Keep this window open during
+      class. Stop the class first, then close this window to quit." on every system, and the quick starts say to
+      press Stop class before closing the window (on Windows, closing it during a class leaves the class for Make
+      report in Results). No Quit button (that would be a new feature). Core: the `stop_signals()` comment,
+      docs/for-ai-agents.md and decisions.md Q51 now say that closing a Windows console window is not a clean
+      stop (5b0c346).
 
 ### Next design: past runs and making the report again
 

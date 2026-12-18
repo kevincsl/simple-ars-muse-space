@@ -7,6 +7,8 @@
 - Ticking a set no longer moves the list: the selection bar floats at the bottom of the window, and messages show at the bottom too.
 - Add the samples puts the sample sets in their own folder, **Samples** (範例題組). The top folder is now called **Top level** (最上層) instead of All sets.
 - The credit line from simple-ars's own pages is at the bottom of every page.
+- While a class starts, the Class page lists the steps with a clock. With a Quick Tunnel it says that this takes about a minute and points to the faster named tunnel. With core 1.10.0 or newer it also shows the tunnel's own steps (address from Cloudflare, waiting until it works, and which try).
+- The console's window says to stop the class before closing the window. On Windows, closing it during a class leaves the class without its results files; Make report in Results finishes it.
 
 ## 1.4.1 (2026-12-18)
 

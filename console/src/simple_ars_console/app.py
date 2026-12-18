@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
+import hashlib
 import hmac
 import os
 import platform
@@ -406,7 +407,8 @@ class Console:
         self.settings = Settings.load(self.data)
         self.store.sets_dir = self.sets_dir()
         self.moving_sets = False  # the question sets folder is being changed
-        self._sets_cache: tuple[float, list[tuple[str, str]]] | None = None  # (when read, every (set id, title)) for state()
+        # (when read, every (set id, title), every folder path) for state()
+        self._sets_cache: tuple[float, list[tuple[str, str]], list[str]] | None = None
         self._sets_generation = 0  # forget_sets() counts up: a walk that started before is not kept
         self.sets_notice: list[str] = self._move_old_sets()  # shown once by state()
         self.own_proposals = proposals is None
@@ -691,21 +693,27 @@ class Console:
     def set_ids(self) -> list[tuple[str, str]]:
         """Every set id with its title for state(), read from the folder tree at most every SETS_CACHE_SECONDS (a synced folder
         can be slow to list), and not at all while a class runs once it was read."""
+        return self._tree()[0]
+
+    def _tree(self) -> tuple[list[tuple[str, str]], list[str]]:
+        """(every (set id, title), every folder path), cached as set_ids() says."""
         now = time.monotonic()
         with self.lock:
             cached, generation = self._sets_cache, self._sets_generation
         if cached is not None and (now - cached[0] < SETS_CACHE_SECONDS
                                    or self.classrun.status()["state"] in BUSY):
-            return cached[1]
-        ids = [(sid, self.store.title(sid)) for sid in self.store.all_sets()]  # a file is read only when changed
+            return cached[1], cached[2]
+        stems, folders = self.store.tree()
+        ids = [(sid, self.store.title(sid)) for sid in stems]  # a file is read only when changed
         with self.lock:
             if generation == self._sets_generation:
-                self._sets_cache = (now, ids)
-        return ids
+                self._sets_cache = (now, ids, folders)
+        return ids, folders
 
     def state(self) -> dict:
+        ids, folders = self._tree()
         sets = [{"stem": sid, "title": title, "name": setpaths.split_id(sid)[1], "folder": setpaths.split_id(sid)[0],
-                 "locked": self.store.locked(sid)} for sid, title in self.set_ids()]
+                 "locked": self.store.locked(sid)} for sid, title in ids]
         proposal = {k: _plain(v) for k, v in self.proposals.status().items()}
         env = read_env(self.data)
         ai_env = {field: env.get(key, "") for field, key in ENV_FIELDS.items() if field != "api_key"}
@@ -724,7 +732,14 @@ class Console:
         return {"welcome": welcome, "sets": sets, "class": self.classrun.status(), "ai": self._ai_block(), "proposal": proposal,
                 "settings": settings, "ai_env": ai_env, "update": self.update_notice(), "recovery": recovery,
                 "cloudflared": cf, "report": report, "versions": _versions(), "tunnel_check": tunnel_check,
-                "trash": trash.kind(), "sets_notice": sets_notice, "sets_dir": sets_dir}
+                "trash": trash.kind(), "sets_notice": sets_notice, "sets_dir": sets_dir,
+                "folders": _tree_mark(folders)}
+
+
+def _tree_mark(folders: list[str]) -> str:
+    """A short mark of every folder path in state(): the page reads the open folder again when it changes (a folder
+    added or removed outside the console, even an empty one)."""
+    return hashlib.sha1("\n".join(folders).encode("utf-8")).hexdigest()[:12]
 
 
 # ---- the app ----------------------------------------------------------------------------------------------------
@@ -978,7 +993,10 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.get("/api/folder")
     def folder_listing(path: str = ""):
-        """One folder of the question sets folder: its subfolders, then its sets (only these files are read)."""
+        """One folder of the question sets folder: its subfolders, then its sets (only these files are read). The page
+        now shows the folder as it is on disk, so the next state() reads the tree again too: otherwise a change made
+        on disk within SETS_CACHE_SECONDS could leave state() unchanged and the page showing what is gone."""
+        con.forget_sets()
         if not con.store.available() and not con.settings.sets_dir and not path:
             return {"path": "", "folders": [], "sets": []}  # the default folder is made with the first set
         listing = _found(con, con.store.listing, path)

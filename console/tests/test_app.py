@@ -897,7 +897,7 @@ def test_unexpected_error_answers_internal(data):
     def broken_save(stem, data):
         raise KeyError("inside save")
 
-    con.store.all_sets = broken_list
+    con.store.tree = broken_list
     con.store.save = broken_save
     r = c.get("/api/state")
     assert r.status_code == 500 and r.json()["error"] == "internal"
@@ -1418,8 +1418,8 @@ def test_links_in_the_sets_folder_do_not_break_state(client, data, tmp_path):
 def test_state_reads_the_sets_tree_once_in_a_while(client, data, monkeypatch):
     con = client.app.state.console
     walks = []
-    real = SetStore.all_sets
-    monkeypatch.setattr(SetStore, "all_sets", lambda self: (walks.append(1), real(self))[1])
+    real = SetStore.tree
+    monkeypatch.setattr(SetStore, "tree", lambda self: (walks.append(1), real(self))[1])
     con.forget_sets()
     client.get("/api/state"); client.get("/api/state")
     assert len(walks) == 1
@@ -1436,6 +1436,19 @@ def test_state_reads_the_sets_tree_once_in_a_while(client, data, monkeypatch):
     monkeypatch.setattr(con.classrun, "status", lambda: {**real_status(), "state": "running"})
     client.get("/api/state"); client.get("/api/state")
     assert len(walks) == n + 1  # in class: the list is not read again
+
+
+def test_state_marks_folders_so_the_page_sees_a_folder_removed_on_disk(client, data):
+    post(client, "/api/sets/create", {"title": "T", "language": "en"})
+    before = client.get("/api/state").json()["folders"]
+    empty = data / "sets" / "Empty"
+    empty.mkdir()
+    client.get("/api/folder")  # the page opened the top folder and sees Empty: state reads the tree again
+    with_empty = client.get("/api/state").json()["folders"]
+    assert with_empty != before
+    empty.rmdir()  # removed outside the console, within the cache time
+    client.get("/api/folder")
+    assert client.get("/api/state").json()["folders"] == before
 
 
 def test_a_set_that_cannot_be_opened_says_why(client, data, monkeypatch):

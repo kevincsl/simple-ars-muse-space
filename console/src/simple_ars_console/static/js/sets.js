@@ -87,8 +87,8 @@ export function update(main, st) {
     S.setsNotice = null;
   }
   const ai = usable(st);
-  // Any set added, removed or locked anywhere, or another question sets folder: read the open folder again.
-  const signature = JSON.stringify([st.sets, st.sets_dir, ai, S.lang]);
+  // Any set or folder added, removed or locked anywhere, or another question sets folder: read the open folder again.
+  const signature = JSON.stringify([st.sets, st.folders, st.sets_dir, ai, S.lang]);
   if (signature === listSignature) return;
   listSignature = signature;
   reload();

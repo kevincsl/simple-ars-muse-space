@@ -282,7 +282,12 @@ class SetStore:
 
     def all_sets(self) -> list[str]:
         """Every set id in the tree, from directory listings only (no file is read)."""
+        return self.tree()[0]
+
+    def tree(self) -> tuple[list[str], list[str]]:
+        """(every set id, every folder path) in the tree, from directory listings only (no file is read)."""
         out: list[str] = []
+        folders: list[str] = []
 
         def walk(folder: str) -> None:
             files, dirs = self._scan(self._folder(folder))
@@ -293,10 +298,11 @@ class SetStore:
                     seen.add(stem.casefold())
                     out.append(setpaths.join(folder, stem))
             for d in dirs:
+                folders.append(setpaths.join(folder, d))
                 walk(setpaths.join(folder, d))
 
         walk("")
-        return sorted(out)
+        return sorted(out), sorted(folders)
 
     def title(self, set_id: str) -> str:
         """The set's title for menus, else its file name. The file is read again only after it changed, and only

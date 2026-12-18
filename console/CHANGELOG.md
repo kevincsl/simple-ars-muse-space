@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- The quick start in the download ends with links to the website, the user manual, the question file reference, the tunnel guide, the changelogs and the Releases and Issues pages.
+
 ## 1.6.0 (2026-12-18)
 
 Comes with simple-ars core 2.0.0 (the previous console release had 1.10.0).

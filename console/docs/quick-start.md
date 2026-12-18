@@ -164,4 +164,14 @@ Claude Code, Antigravity, Codex and `cloudflared` from Homebrew or winget are se
 
 ## If something goes wrong
 
-Open **Settings**, find **Other**, and press **Save logs for support**. The console makes one zip file and shows where it is; press **Open folder** to find it. Send that file when you ask for help, for example in a new issue at https://github.com/samsonchen/simple-ars/issues. It holds no API keys, sets or the audience's answers.
+Open **Settings**, find **Other**, and press **Save logs for support**. The console makes one zip file and shows where it is; press **Open folder** to find it. Send that file when you ask for help, for example in a new issue on the [simple-ars Issues page](https://github.com/samsonchen/simple-ars/issues). It holds no API keys, sets or the audience's answers.
+
+## More to read
+
+- [simple-ars website](https://samsonchen.github.io/simple-ars/): what simple-ars does, with pictures.
+- [The console on the website](https://samsonchen.github.io/simple-ars/console.html) and [this quick start on the website](https://samsonchen.github.io/simple-ars/console-quick-start.html).
+- [User manual](https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.md): every question type, the presenter screen, the presenter key and showing the presenter screen on your slides.
+- [Question file reference](https://samsonchen.github.io/simple-ars/question-file.html): every setting a question set can have.
+- [Tunnel guide](https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md): a fixed address of your own with Cloudflare.
+- [What's new in the console](https://github.com/samsonchen/simple-ars/blob/main/console/CHANGELOG.md) and [what's new in simple-ars](https://github.com/samsonchen/simple-ars/blob/main/CHANGELOG.md).
+- [Downloads (Releases page)](https://github.com/samsonchen/simple-ars/releases) and [questions and problems (Issues page)](https://github.com/samsonchen/simple-ars/issues).

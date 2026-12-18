@@ -164,4 +164,14 @@ Claude Code、Antigravity、Codex，以及用 Homebrew 或 winget 安裝的 `clo
 
 ## 如果出了問題
 
-打開「設定」，在「其他」按「儲存問題回報記錄」。主控台會產生一個 zip 檔並告訴你它在哪裡；按「開啟資料夾」就能找到。請求協助時把這個檔案寄過來，例如在 https://github.com/samsonchen/simple-ars/issues 開一個新的 issue。檔案裡沒有 API 金鑰、題組或聽眾的答案。
+打開「設定」，在「其他」按「儲存問題回報記錄」。主控台會產生一個 zip 檔並告訴你它在哪裡；按「開啟資料夾」就能找到。請求協助時把這個檔案寄過來，例如在 [simple-ars 的 Issues 頁面](https://github.com/samsonchen/simple-ars/issues) 開一個新的 issue。檔案裡沒有 API 金鑰、題組或聽眾的答案。
+
+## 更多說明
+
+- [simple-ars 網站](https://samsonchen.github.io/simple-ars/zh-tw/)：simple-ars 能做什麼，附畫面。
+- [網站上的主控台介紹](https://samsonchen.github.io/simple-ars/zh-tw/console.html)和[網站上的這份快速入門](https://samsonchen.github.io/simple-ars/zh-tw/console-quick-start.html)。
+- [使用手冊](https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.zh-TW.md)：每一種題目、簡報畫面、講者金鑰，以及把簡報畫面放進投影片。
+- [題組檔說明](https://samsonchen.github.io/simple-ars/zh-tw/question-file.html)：題組可以設定的每一個項目。
+- [通道設定指南（英文）](https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md)：用 Cloudflare 建立自己的固定網址。
+- [主控台更新紀錄（英文）](https://github.com/samsonchen/simple-ars/blob/main/console/CHANGELOG.md)和 [simple-ars 更新紀錄（英文）](https://github.com/samsonchen/simple-ars/blob/main/CHANGELOG.md)。
+- [下載（Releases 頁面）](https://github.com/samsonchen/simple-ars/releases)和[問題回報（Issues 頁面）](https://github.com/samsonchen/simple-ars/issues)。

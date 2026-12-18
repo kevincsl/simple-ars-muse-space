@@ -1459,7 +1459,8 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.locator('#set-fields [data-key="subtitle"]').fill("Not saved yet")
     area("settings")
     card = page.locator("#settings-sets-dir")
-    expect(card.locator("#sets-dir-path")).to_have_attribute("title", str(default_dir))  # shown cut in the middle
+    expect(card.locator("#sets-dir-path")).to_have_text(str(default_dir))  # the whole path, never cut
+    expect(card.locator("#sets-dir-default-name")).to_be_visible()
     expect(card.locator("#sets-dir-default")).to_have_count(0)
     DIALOG["folder"] = str(synced)
     card.locator("#sets-dir-choose").click()
@@ -1487,7 +1488,8 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     card = page.locator("#settings-sets-dir")
     card.locator("#sets-dir-use").click()
     expect(card.locator("#sets-dir-message")).to_contain_text("The question sets folder was changed.")
-    expect(card.locator("#sets-dir-path")).to_have_attribute("title", str(synced))
+    expect(card.locator("#sets-dir-path")).to_have_text(str(synced))
+    expect(card.locator("#sets-dir-default-name")).to_have_count(0)
     saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
     assert saved["sets_dir"] == str(synced) and saved["open_folder"] == "", saved
     assert (default_dir / f"{stem}.yaml").is_file()  # "as it is": the sets stay in the old folder
@@ -1520,7 +1522,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     card = page.locator("#settings-sets-dir")
     card.locator("#sets-dir-default").click()
     card.locator("#sets-dir-use").click()
-    expect(card.locator("#sets-dir-path")).to_have_attribute("title", str(default_dir))  # shown cut in the middle
+    expect(card.locator("#sets-dir-path")).to_have_text(str(default_dir))
     expect(card.locator("#sets-dir-default")).to_have_count(0)
     area("sets")
     expect(page.locator(f'.set-row[data-stem="{stem}"]')).to_be_visible()

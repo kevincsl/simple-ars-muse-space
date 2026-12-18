@@ -523,7 +523,6 @@
   "editor.mistake": "This file has a mistake, so the editor can't open it. Fix it in a text editor, or delete it.",
   "editor.mistake_line": "This file has a mistake (line {line}), so the editor can't open it. Fix it in a text editor, or delete it.",
   "setsdir.title": "Question sets folder",
-  "setsdir.is_default": "(the console's own folder)",
   "setsdir.missing": "This folder is not there. Connect the drive, or choose another folder.",
   "setsdir.hint": "Choose a folder in Dropbox, Google Drive or iCloud to have your sets on every computer you use.",
   "setsdir.choose": "Choose folder…",
@@ -617,5 +616,6 @@
   "class.step_test": "Wait until the address works",
   "class.step_test_try": "Wait until the address works (tunnel {n} of {total})",
   "class.step_check": "Check the audience link",
-  "class.step_done": "done"
+  "class.step_done": "done",
+  "setsdir.default_name": "The console’s own folder"
 }

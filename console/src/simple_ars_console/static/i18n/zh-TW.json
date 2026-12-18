@@ -523,7 +523,6 @@
   "editor.mistake": "這個檔案有錯誤，編輯器無法開啟。請用文字編輯器修正，或把它刪除。",
   "editor.mistake_line": "這個檔案有錯誤（第 {line} 行），編輯器無法開啟。請用文字編輯器修正，或把它刪除。",
   "setsdir.title": "題組資料夾",
-  "setsdir.is_default": "（主控台自己的資料夾）",
   "setsdir.missing": "找不到這個資料夾。請接上磁碟，或選擇其他資料夾。",
   "setsdir.hint": "選 Dropbox、Google 雲端硬碟或 iCloud 裡的資料夾，每台電腦都能用同一批題組。",
   "setsdir.choose": "選擇資料夾…",
@@ -617,5 +616,6 @@
   "class.step_test": "等這個網址可以連上",
   "class.step_test_try": "等這個網址可以連上（第 {n} 個 tunnel，共 {total} 個）",
   "class.step_check": "檢查聽眾連結",
-  "class.step_done": "完成"
+  "class.step_done": "完成",
+  "setsdir.default_name": "主控台自己的資料夾"
 }

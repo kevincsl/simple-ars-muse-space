@@ -16,10 +16,13 @@
 .section-foot.split { justify-content: flex-start; align-items: center; gap: var(--sp-1); }
 
 /* a path on one line: icon, the path (cut in the middle by the page), a quiet note */
-.path-line { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; color: var(--text-3); }
+.path-line { display: flex; align-items: flex-start; gap: var(--sp-2); min-width: 0; color: var(--text-3); }
+.path-line > .icon { margin-top: 2px; flex: none; }
+.path-stack { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.path-name { color: var(--text-1); font-weight: var(--fw-label); }
+.path-line.is-default .path { color: var(--text-3); font-size: var(--fs-xs); line-height: var(--lh-xs); }
 .path-line .path { color: var(--text-1); min-width: 0; }
-.path-line .path.one-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.path-line .path:not(.one-line) { overflow-wrap: anywhere; }
+.path-line .path { word-break: keep-all; overflow-wrap: normal; }
 .path-line .path-note { flex: none; white-space: nowrap; font-size: var(--fs-xs); line-height: var(--lh-xs); }
 .path-line.gone .path { color: var(--text-3); text-decoration: line-through; }
 .path-line .path-none { color: var(--text-3); font-size: var(--fs-sm); line-height: var(--lh-sm); }

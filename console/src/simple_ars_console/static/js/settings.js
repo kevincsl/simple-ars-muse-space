@@ -69,23 +69,23 @@ function drawSetsDir(box, st) {
   clear(box);
   const sd = st.sets_dir || {path: "", available: true, default: true};
   const redraw = () => drawSetsDir(bodyOf("sets-dir"), S.state);
+  // The whole path, never cut: two folders whose paths end the same must not look the same. The console's own
+  // folder says so in words first, with its path under it.
+  const path = el("span", {class: "mono path", id: "sets-dir-path", title: sd.path}, breakablePath(sd.path));
   put(box,
-    el("div", {class: `path-line${sd.available ? "" : " gone"}`},
+    el("div", {class: `path-line${sd.available ? "" : " gone"}${sd.default ? " is-default" : ""}`},
       icon("folder"),
-      el("span", {class: "mono path one-line", id: "sets-dir-path", title: sd.path}, shortPath(sd.path)),
-      sd.default ? el("span", {class: "hint path-note"}, t("setsdir.is_default")) : null),
+      sd.default ? el("div", {class: "path-stack"}, el("span", {class: "path-name", id: "sets-dir-default-name"},
+                                                        t("setsdir.default_name")), path)
+                 : path),
     sd.available ? null : withId(notice("error", t("setsdir.missing")), "sets-dir-gone"),
     setsDirPart(st, redraw, true));
 }
 
-// A long path on one line: its first part, "…", and its last two parts; the full path goes in the title.
-export function shortPath(path) {
-  const text = String(path || "");
-  const sep = text.includes("\\") && !text.includes("/") ? "\\" : "/";
-  const parts = text.split(sep);
-  if (parts.length <= 5) return text;
-  const head = parts[0] === "" ? sep + parts[1] : parts[0];
-  return [head, "…", ...parts.slice(-2)].join(sep);
+// A path that may wrap only after a separator (never inside a folder name).
+function breakablePath(path) {
+  const parts = String(path || "").split(/(?<=[\\/])/);
+  return parts.flatMap((part, i) => (i ? [el("wbr"), part] : [part]));
 }
 
 function withId(node, id) {

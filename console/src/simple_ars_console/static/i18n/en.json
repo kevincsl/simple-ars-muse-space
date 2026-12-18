@@ -586,7 +586,6 @@
   "settings.ai_recommended": "Recommended",
   "settings.ai_auto_line": "Chosen automatically",
   "class.picker_search": "Search sets",
-  "class.picker_top": "Top level",
   "class.picker_none": "No sets match “{q}”",
   "class.picker_more": "Show {n} more",
   "class.picker_count_one": "1 set",

@@ -580,7 +580,7 @@ function drawPicker() {
       t(P.rows.length === 1 ? "class.picker_found_one" : "class.picker_found", {n: P.rows.length})));
   } else {
     const crumbs = [el("button", {type: "button", class: "crumb", tabindex: "-1", onmousedown: keepInput, onclick: () => goTo("")},
-                      t("class.picker_top"))];
+                      t("sets.all"))];
     const segs = P.folder ? P.folder.split("/") : [];
     segs.forEach((name, i) => {
       const path = segs.slice(0, i + 1).join("/");
@@ -626,7 +626,7 @@ function pickerRow(row, i, searching) {
   const s = row.s;
   const picked = s.stem === S.classSet;
   // under the title: its folder while searching, and the file name when it is not the title
-  const meta = [searching ? (folderText(s.folder) || t("class.picker_top")) : null,
+  const meta = [searching ? (folderText(s.folder) || t("sets.all")) : null,
                 s.name !== titleOf(s) ? s.name : null].filter(Boolean).join(" · ");
   return el("li", {...attrs, "data-kind": "set", "data-value": s.stem, "aria-selected": picked ? "true" : "false"},
     el("span", {class: "set-picker-icon"}, icon("file", 16)),

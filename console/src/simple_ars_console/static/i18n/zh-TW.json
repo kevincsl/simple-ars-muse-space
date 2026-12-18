@@ -586,7 +586,6 @@
   "settings.ai_recommended": "建議使用",
   "settings.ai_auto_line": "自動選擇",
   "class.picker_search": "搜尋題組",
-  "class.picker_top": "最上層",
   "class.picker_none": "沒有符合「{q}」的題組",
   "class.picker_more": "再顯示 {n} 個",
   "class.picker_count_one": "1 個題組",

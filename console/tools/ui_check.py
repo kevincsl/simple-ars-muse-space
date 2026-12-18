@@ -295,6 +295,15 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
         if more.get_attribute("open") is None:
             more.locator("summary").click()
 
+    def pick_set(title: str, stem: str | None = None) -> None:
+        """Choose a set in the Class tab's set picker: open it, search for the title, click the set."""
+        page.click("#class-set")
+        expect(page.locator("#class-set-search")).to_be_focused()
+        page.fill("#class-set-search", title)
+        rows = page.locator('#class-set-list [data-kind="set"]')
+        (rows.and_(page.locator(f'[data-value="{stem}"]')) if stem else rows.filter(has_text=title).first).click()
+        expect(page.locator("#class-set-list")).to_be_hidden()
+
     def run_actions(row, shown: list[str], in_menu: list[str]) -> None:
         """A Results row's visible action buttons and the items of its ⋯ menu."""
         expect(row.locator(".row-actions > button")).to_have_text(shown)
@@ -1324,11 +1333,53 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     steps.ok("settings: Save logs for support makes a zip in the logs folder and shows its path and Open folder")
 
     area("class")
-    page.select_option("#class-set", stem)
+    H = {"X-Console": "1"}
+    deep = httpx.post(base + "/api/folders/create", json={"parent": "", "name": "Picker term"}, headers=H).json()["path"]
+    deeper = httpx.post(base + "/api/folders/create", json={"parent": deep, "name": "Week 9"}, headers=H).json()["path"]
+    deep_stem = httpx.post(base + "/api/sets/create", json={"title": "Zebra crossing quiz", "language": "en",
+                                                            "folder": deeper}, headers=H).json()["stem"]
+    pick_set("Circuits sheet", stem)
     folder = stem.rpartition("/")[0]
-    want = " / ".join([*(folder.split("/") if folder else []), "Circuits sheet"])
-    expect(page.locator("#class-set option:checked")).to_have_text(want)  # the title, not the file name
-    steps.ok("class: the set menu shows set titles (with their folders), not file names")
+    expect(page.locator("#class-set")).to_have_attribute("data-value", stem)
+    expect(page.locator("#class-set .set-picker-title")).to_have_text("Circuits sheet")  # the title, not the file name
+    if folder:
+        expect(page.locator("#class-set .set-picker-path")).to_have_text(" / ".join(folder.split("/")))
+    steps.ok("class: the set picker shows the set's title (with its folder), not its file name")
+    page.click("#class-set")
+    expect(page.locator("#class-set-search")).to_be_focused()
+    expect(page.locator(f'#class-set-list [data-value="{stem}"]')).to_have_attribute("aria-selected", "true")
+    page.keyboard.press("Escape")
+    expect(page.locator("#class-set-list")).to_be_hidden()
+    expect(page.locator("#class-set")).to_be_focused()
+    page.click("#class-set")
+    page.locator(".set-picker-head .crumb").first.click()  # Top level
+    expect(page.locator(".set-picker-head")).to_contain_text("Top level")
+    page.locator(f'#class-set-list [data-kind="folder"][data-value="{deep}"]').click()
+    expect(page.locator(".set-picker-head")).to_contain_text("Picker term")
+    sub = page.locator(f'#class-set-list [data-kind="folder"][data-value="{deeper}"]')
+    expect(sub).to_contain_text("1 set")
+    page.keyboard.press("ArrowRight")  # the highlighted row is Week 9: open it with the keyboard
+    expect(page.locator(f'#class-set-list [data-value="{deep_stem}"]')).to_be_visible()
+    page.keyboard.press("ArrowLeft")  # and back up one folder
+    expect(sub).to_be_visible()
+    sub.click()
+    page.locator(f'#class-set-list [data-value="{deep_stem}"]').click()
+    expect(page.locator("#class-set")).to_have_attribute("data-value", deep_stem)
+    expect(page.locator("#class-set .set-picker-path")).to_have_text("Picker term / Week 9")
+    steps.ok("class: the set picker opens folders (click, arrow keys) and picks a set in a subfolder")
+    page.click("#class-set")
+    page.keyboard.type("zebra")
+    found = page.locator('#class-set-list [data-kind="set"]')
+    expect(found).to_have_count(1)
+    expect(found.first).to_contain_text("Picker term / Week 9")
+    page.keyboard.type("-nothing")
+    expect(page.locator("#class-set-list")).to_contain_text("No sets match")
+    page.fill("#class-set-search", "circuits")
+    expect(found.first).to_have_attribute("data-value", stem)
+    page.keyboard.press("Enter")
+    expect(page.locator("#class-set")).to_have_attribute("data-value", stem)
+    steps.ok("class: search in the set picker finds sets in every folder, says when none match, Enter picks")
+    steps.shot(page, "class-start-en")
     page.click("#class-start")
     expect(page.locator("#class-running")).to_be_visible(timeout=90000)
     presenter = page.locator("#link-presenter input").input_value()
@@ -1556,6 +1607,22 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
         expect(page.locator("#results-message")).to_contain_text("The class was moved to the")
         assert trashed == [empty_run] and not empty_run.exists(), trashed
         steps.ok("Delete asks first; No keeps the class, Yes moves it to the system trash and the row goes")
+        search = page.locator("#results-search")
+        expect(search).to_be_visible()
+        search.fill("20261217-1012")  # a run folder name
+        expect(rows).to_have_count(1)
+        expect(rows.first).to_have_attribute("data-run", "20261217-101200")
+        expect(page.locator("#results-count")).to_have_text("1 of 2")
+        run_actions(rows.first, *report_row)  # a found row keeps its actions
+        search.fill("no such class")
+        expect(rows).to_have_count(0)
+        expect(page.locator("#results-none")).to_contain_text("No results match")
+        steps.shot(page, "results-search-none-en")
+        search.press("Escape")
+        expect(search).to_have_value("")
+        expect(rows).to_have_count(2)
+        expect(page.locator("#results-count")).to_have_text("")
+        steps.ok("Results search: filters by folder name with a count, says when none match, Escape clears it")
     finally:
         app_module.open_path = real_open
         stop4()

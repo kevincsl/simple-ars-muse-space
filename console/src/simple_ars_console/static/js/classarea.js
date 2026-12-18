@@ -1,8 +1,8 @@
 // The Class area: start a class with a set, follow its start, open the presenter page, copy the links, stop it,
 // and open the results. Also: a class from before (reconnect, or make its report) and downloading cloudflared.
-import {S, t, el, clear, put, post, message, failed, select, field, aiName, setTitle, confirmInline,
+import {S, t, el, clear, put, post, message, failed, aiName, setTitle, confirmInline,
         formatTime, formatDate} from "./core.js";
-import {btn, icon, pageHeader, panel, panelHead, liveDot, notice, emptyState} from "./ui.js";
+import {btn, icon, pageHeader, panel, panelHead, liveDot, notice, emptyState, keepFocus} from "./ui.js";
 
 const ATTEMPTS = 3;
 const C = {sig: "", msg: null, ticker: null};
@@ -21,12 +21,13 @@ export function build(main, st) {
 export function update(main, st) {
   const sig = JSON.stringify([st.class, st.recovery, st.report, st.cloudflared, st.settings.tunnel,
                               st.settings.public_url, st.settings.tunnel_config, st.tunnel_check, st.sets.map((s) => [s.stem, s.title]), st.ai.state,
-                              st.ai.picked, st.welcome, S.lang, S.classSet]);
+                              st.ai.picked, st.welcome, S.lang]);
   if (sig !== C.sig) {
     C.sig = sig;
     drawRecovery(main.querySelector("#class-recovery"), st);
     drawCloudflared(main.querySelector("#class-cloudflared"), st);
-    drawMain(main.querySelector("#class-main"), st);
+    const box = main.querySelector("#class-main");
+    keepFocus(box, () => drawMain(box, st));
   }
   showMessage();
   tick();
@@ -170,6 +171,9 @@ function tunnelIcon(st) {
 }
 
 function drawMain(box, st) {
+  const reopen = P.open;  // the set picker was open: it opens again where it was
+  P.open = false;
+  P.wrap = null;
   clear(box);
   const c = st.class;
   if (c.state === "starting" || c.state === "checking") {
@@ -195,6 +199,7 @@ function drawMain(box, st) {
   }
   if (c.state === "finished") put(box, resultsPart(c));
   put(box, startPart(st));
+  if (reopen && P.wrap) openPicker(true);
 }
 
 function gateText(gate) {
@@ -213,11 +218,8 @@ function quietLine(iconName, text, changeLabel) {
 }
 
 function startPart(st) {
-  // folder path and set title ("a / b / title"), sorted by folder, then title; two sets with the same label
-  // also show their file names
-  const label = (s) => [...(s.folder ? s.folder.split("/") : []), s.title || s.name].join(" / ");
   const sets = [...st.sets].sort((x, y) => (x.folder || "").localeCompare(y.folder || "")
-                                        || label(x).localeCompare(label(y)) || x.stem.localeCompare(y.stem));
+                                        || titleOf(x).localeCompare(titleOf(y)) || x.stem.localeCompare(y.stem));
   if (!sets.length) {
     // while the welcome card above offers the samples, it is the one action on the page
     if (st.welcome && (st.welcome.ask_language || st.welcome.ask_samples)) return null;
@@ -226,16 +228,13 @@ function startPart(st) {
         btn(t("class.go_sets"), {class: "primary", icon: "sets", id: "class-go-sets", onclick: () => S.show("sets")})));
   }
   if (!sets.some((s) => s.stem === S.classSet)) S.classSet = sets[0].stem;
-  const seen = {};
-  for (const s of sets) seen[label(s)] = (seen[label(s)] || 0) + 1;
-  const menu = select(sets.map((s) => [s.stem, seen[label(s)] > 1 ? `${label(s)} (${s.name})` : label(s)]),
-                      S.classSet, (v) => { S.classSet = v; }, {id: "class-set"});
+  const menu = setPicker(sets);
   const checking = st.ai.state === "checking";
   const blocked = ["quick", "named"].includes(st.settings.tunnel) && !st.cloudflared.found;
   return panel({id: "class-start-form", class: "class-start"},
     panelHead(t("class.start_title")),
     el("div", {class: "class-stack"},
-      field(t("class.set"), menu),
+      el("div", {class: "field"}, el("span", {class: "field-label", id: "class-set-label"}, t("class.set")), menu),
       el("div", {class: "class-lines"},
         quietLine(tunnelIcon(st), tunnelText(st), t("class.change_join")),
         quietLine("ai", checking ? t("class.ai_checking") : t("class.ai_line", {name: aiName(st.ai.picked || "none")}),
@@ -353,4 +352,286 @@ function resultsPart(c) {
                                                  onclick: () => openPath("results", res.run_dir)}) : null,
       res.zip ? btn(t("class.open_zip"), {icon: "download", id: "open-zip",
                                           onclick: () => openPath("report", res.zip)}) : null) : null);
+}
+
+// ---- the set picker --------------------------------------------------------------------------------------------
+// The question set of the class, for any number of sets in any number of folders: a button that shows the chosen
+// set, and under it a popover with a search field, the folder you are in (its subfolders, then its sets), or,
+// while the field has text, every set whose title, file name or folder has that text. At most PAGE rows are
+// drawn at a time.
+
+const PAGE = 200;
+const P = {open: false, folder: "", query: "", active: 0, limit: PAGE, rows: [], sets: [], index: null, wrap: null};
+
+function titleOf(s) {
+  return s.title || s.name;
+}
+
+function folderText(path) {
+  return path ? path.split("/").join(" / ") : "";
+}
+
+function folderName(path) {
+  return path.split("/").pop();
+}
+
+function parentOf(path) {
+  return path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+}
+
+// every folder (with its subfolders, its own sets, and how many sets it holds in all) and the search text of
+// each set; made once per list of sets, when the picker first needs it
+function index() {
+  if (P.index) return P.index;
+  const folders = new Map();
+  const node = (path) => {
+    if (!folders.has(path)) folders.set(path, {subs: new Set(), sets: [], count: 0});
+    return folders.get(path);
+  };
+  node("");
+  const items = [];
+  for (const s of P.sets) {
+    const folder = s.folder || "";
+    node(folder).sets.push(s);
+    const parts = folder ? folder.split("/") : [];
+    for (let i = 0; i <= parts.length; i++) {
+      const path = parts.slice(0, i).join("/");
+      node(path).count += 1;
+      if (i < parts.length) node(path).subs.add(parts.slice(0, i + 1).join("/"));
+    }
+    const title = titleOf(s).toLowerCase();
+    items.push({s, title, hay: [title, s.name.toLowerCase(), folder.toLowerCase()].join("\n")});
+  }
+  P.index = {folders, items};
+  return P.index;
+}
+
+function findRows() {
+  const ix = index();
+  const q = P.query.trim().toLowerCase();
+  if (q) {
+    const hits = ix.items.filter((i) => i.hay.includes(q));
+    const rank = (i) => (i.title.startsWith(q) ? 0 : i.title.includes(q) ? 1 : 2);
+    hits.sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title) || a.s.stem.localeCompare(b.s.stem));
+    return hits.map((i) => ({kind: "set", s: i.s}));
+  }
+  if (!ix.folders.has(P.folder)) P.folder = "";
+  const here = ix.folders.get(P.folder);
+  const subs = [...here.subs].sort((a, b) => folderName(a).localeCompare(folderName(b)))
+    .map((path) => ({kind: "folder", path, count: ix.folders.get(path).count}));
+  const sets = [...here.sets].sort((a, b) => titleOf(a).localeCompare(titleOf(b)) || a.stem.localeCompare(b.stem))
+    .map((s) => ({kind: "set", s}));
+  return [...subs, ...sets];
+}
+
+function setPicker(sets) {
+  P.sets = sets;
+  P.index = null;
+  const chosen = sets.find((s) => s.stem === S.classSet);
+  const trigger = el("button", {type: "button", id: "class-set", class: "set-picker-trigger",
+    "aria-haspopup": "listbox", "aria-expanded": "false", "aria-labelledby": "class-set-label class-set",
+    onclick: () => (P.open ? closePicker(true) : openPicker(false)),
+    onkeydown: (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); openPicker(false); }
+      else if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();  // typing on the button starts a search
+        P.query = e.key;
+        openPicker(true);
+      }
+    }});
+  showChosen(trigger, chosen);
+  const input = el("input", {type: "text", id: "class-set-search", class: "set-picker-search", role: "combobox",
+    autocomplete: "off", spellcheck: "false", "aria-expanded": "true", "aria-controls": "class-set-list",
+    "aria-autocomplete": "list", "aria-label": t("class.picker_search"), placeholder: t("class.picker_search"),
+    oninput: (e) => { P.query = e.target.value; P.active = 0; P.limit = PAGE; drawPicker(); },
+    onkeydown: pickerKey});
+  const pop = el("div", {class: "set-picker-pop", hidden: true},
+    el("div", {class: "search-field"}, icon("search", 16), input),
+    el("div", {class: "set-picker-head"}),
+    el("ul", {class: "set-picker-list", id: "class-set-list", role: "listbox", "aria-label": t("class.set")}),
+    el("div", {class: "set-picker-more"}));
+  P.wrap = el("div", {class: "set-picker"}, trigger, pop);
+  return P.wrap;
+}
+
+function showChosen(trigger, s) {
+  trigger.setAttribute("data-value", s ? s.stem : "");
+  clear(trigger);
+  put(trigger,
+    el("span", {class: `set-picker-title${s ? "" : " empty"}`}, s ? titleOf(s) : t("class.picker_choose")),
+    s && s.folder ? el("span", {class: "set-picker-path"}, folderText(s.folder)) : null,
+    icon("chevron-down", 16));
+}
+
+function parts() {
+  const w = P.wrap;
+  return {trigger: w.querySelector("#class-set"), pop: w.querySelector(".set-picker-pop"),
+          input: w.querySelector("#class-set-search"), head: w.querySelector(".set-picker-head"),
+          list: w.querySelector(".set-picker-list"), more: w.querySelector(".set-picker-more")};
+}
+
+// keep: open with the folder and search text the picker had (typing on the button, or drawn again)
+function openPicker(keep) {
+  if (!P.wrap) return;
+  const {trigger, pop, input} = parts();
+  if (!keep) {
+    const chosen = P.sets.find((s) => s.stem === S.classSet);
+    P.folder = chosen ? chosen.folder || "" : "";
+    P.query = "";
+    P.limit = PAGE;
+  }
+  P.open = true;
+  pop.hidden = false;
+  trigger.setAttribute("aria-expanded", "true");
+  input.value = P.query;
+  drawPicker();
+  if (!keep) {
+    const at = P.rows.findIndex((r) => r.kind === "set" && r.s.stem === S.classSet);
+    P.active = Math.max(0, at);
+    if (at >= P.limit) P.limit = at + 1;
+    drawPicker();
+  }
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+}
+
+function closePicker(focusTrigger) {
+  if (!P.wrap) return;
+  const {trigger, pop} = parts();
+  P.open = false;
+  pop.hidden = true;
+  trigger.setAttribute("aria-expanded", "false");
+  if (focusTrigger) trigger.focus();
+}
+
+document.addEventListener("click", (e) => {
+  if (P.open && P.wrap && P.wrap.isConnected && !P.wrap.contains(e.target)) closePicker(false);
+}, true);
+
+function goTo(folder, focusPath) {
+  P.folder = folder;
+  P.query = "";
+  P.limit = PAGE;
+  const {input} = parts();
+  input.value = "";
+  input.focus();
+  drawPicker();
+  const at = focusPath ? P.rows.findIndex((r) => r.kind === "folder" && r.path === focusPath) : -1;
+  setActive(Math.max(0, at));
+}
+
+function choose(i) {
+  const row = P.rows[i];
+  if (!row) return;
+  if (row.kind === "folder") { goTo(row.path); return; }
+  S.classSet = row.s.stem;
+  showChosen(parts().trigger, row.s);
+  closePicker(true);
+}
+
+function pickerKey(e) {
+  const empty = !e.target.value;
+  const shown = Math.min(P.rows.length, P.limit);
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    let at = P.active + (e.key === "ArrowDown" ? 1 : -1);
+    if (at >= shown && shown < P.rows.length) { P.limit += PAGE; drawPicker(); }  // the next rows come in
+    at = Math.max(0, Math.min(at, Math.min(P.rows.length, P.limit) - 1));
+    setActive(at);
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    choose(P.active);
+  } else if (e.key === "Escape") {
+    e.preventDefault();
+    e.stopPropagation();
+    closePicker(true);
+  } else if (e.key === "ArrowRight" && empty && P.rows[P.active]?.kind === "folder") {
+    e.preventDefault();
+    goTo(P.rows[P.active].path);
+  } else if ((e.key === "ArrowLeft" || e.key === "Backspace") && empty && P.folder) {
+    e.preventDefault();
+    goTo(parentOf(P.folder), P.folder);
+  } else if (e.key === "Tab") {
+    closePicker(false);
+  }
+}
+
+function setActive(i) {
+  const {list, input} = parts();
+  P.active = i;
+  for (const node of list.querySelectorAll(".active")) node.classList.remove("active");
+  const node = list.querySelector(`#class-set-opt-${i}`);
+  if (node) {
+    node.classList.add("active");
+    input.setAttribute("aria-activedescendant", node.id);
+    node.scrollIntoView({block: "nearest"});
+  } else {
+    input.removeAttribute("aria-activedescendant");
+  }
+}
+
+function drawPicker() {
+  const {head, list, more} = parts();
+  P.rows = findRows();
+  const q = P.query.trim();
+  // the line above the list: where you are, or how many sets the search found
+  if (q) {
+    head.replaceChildren(el("span", {class: "set-picker-found", role: "status"},
+      t(P.rows.length === 1 ? "class.picker_found_one" : "class.picker_found", {n: P.rows.length})));
+  } else {
+    const crumbs = [el("button", {type: "button", class: "crumb", tabindex: "-1", onmousedown: keepInput, onclick: () => goTo("")},
+                      t("class.picker_top"))];
+    const segs = P.folder ? P.folder.split("/") : [];
+    segs.forEach((name, i) => {
+      const path = segs.slice(0, i + 1).join("/");
+      crumbs.push(el("span", {class: "crumb-sep", "aria-hidden": "true"}, "/"),
+                  el("button", {type: "button", class: "crumb", tabindex: "-1", onmousedown: keepInput,
+                                      onclick: () => goTo(path)}, name));
+    });
+    crumbs[crumbs.length - 1].setAttribute("aria-current", "location");
+    head.replaceChildren(el("nav", {class: "crumbs", "aria-label": t("class.set")}, crumbs));
+  }
+  const shown = P.rows.slice(0, P.limit);
+  list.replaceChildren(...shown.map((row, i) => pickerRow(row, i, Boolean(q))));
+  if (!P.rows.length) {
+    list.replaceChildren(el("li", {class: "set-picker-none", role: "presentation"}, t("class.picker_none", {q})));
+  }
+  const left = P.rows.length - shown.length;
+  clear(more);
+  put(more, left > 0 ? btn(t("class.picker_more", {n: Math.min(left, PAGE)}),
+    {class: "ghost small", tabindex: "-1", onmousedown: keepInput,
+     onclick: () => { P.limit += PAGE; drawPicker(); parts().input.focus(); }}) : null);
+  more.hidden = left <= 0;
+  setActive(Math.min(P.active, Math.max(0, shown.length - 1)));
+}
+
+// the search field keeps the focus when a row, a folder name or Show more is clicked
+function keepInput(e) {
+  e.preventDefault();
+}
+
+function pickerRow(row, i, searching) {
+  const attrs = {id: `class-set-opt-${i}`, role: "option", class: "set-picker-row",
+    onmousedown: keepInput,
+    onmousemove: () => { if (P.active !== i) setActive(i); },
+    onclick: () => choose(i)};
+  if (row.kind === "folder") {
+    return el("li", {...attrs, "data-kind": "folder", "data-value": row.path, "aria-selected": "false"},
+      el("span", {class: "set-picker-icon"}, icon("folder", 16)),
+      el("span", {class: "set-picker-main"}, el("span", {class: "set-picker-name"}, folderName(row.path))),
+      el("span", {class: "set-picker-meta"},
+        t(row.count === 1 ? "class.picker_count_one" : "class.picker_count", {n: row.count})),
+      icon("chevron-right", 16));
+  }
+  const s = row.s;
+  const picked = s.stem === S.classSet;
+  // under the title: its folder while searching, and the file name when it is not the title
+  const meta = [searching ? (folderText(s.folder) || t("class.picker_top")) : null,
+                s.name !== titleOf(s) ? s.name : null].filter(Boolean).join(" · ");
+  return el("li", {...attrs, "data-kind": "set", "data-value": s.stem, "aria-selected": picked ? "true" : "false"},
+    el("span", {class: "set-picker-icon"}, icon("file", 16)),
+    el("span", {class: "set-picker-main"},
+      el("span", {class: "set-picker-name"}, titleOf(s)),
+      meta ? el("span", {class: "set-picker-sub"}, meta) : null),
+    picked ? el("span", {class: "set-picker-check"}, icon("check", 16)) : null);
 }

@@ -547,7 +547,10 @@ def run_lang(lang: str, p) -> None:
         assert r.status_code == 200, r.text
         page.reload()
         area("class")
-        page.select_option("#class-set", stems[T["class_set"]])
+        pick = stems[T["class_set"]]  # the set picker: search for the set's file name, click the set
+        page.click("#class-set")
+        page.fill("#class-set-search", pick.rsplit("/", 1)[-1])
+        page.locator(f'#class-set-list [data-kind="set"][data-value="{pick}"]').click()
         page.wait_for_timeout(300)
         shot_of(page.locator("#class-main"), "class-start")
         page.click("#class-start")

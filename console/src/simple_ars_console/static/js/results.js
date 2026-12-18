@@ -6,17 +6,20 @@ import {btn, icon, menu, pageHeader, badge, emptyState, skeleton, keepFocus} fro
 
 const POLL_MS = 1000;
 const R = {runs: [], busy: null, last: null, loaded: false, sig: "", errors: {}, timer: null, seq: 0,
-           classState: null, note: null, info: null, trash: "other"};
+           classState: null, note: null, info: null, trash: "other", query: "", searchTimer: null};
+const SEARCH_MS = 150;
 
 export function build(main, st) {
   clearTimeout(R.timer);
   R.timer = null;
   R.sig = "";
   R.info = null;
+  R.query = "";
   R.classState = st.class.state;
   put(main, el("div", {class: "results-area", id: "results"},
     pageHeader(t("results.title"), t("results.intro")),
     el("div", {id: "results-message"}),
+    searchRow(),
     el("div", {id: "results-list"})));
   draw();
   load();
@@ -170,10 +173,53 @@ function row(run) {
     slot);
 }
 
+// ---- search ----------------------------------------------------------------------------------------------------
+// A search field above the list (always there, so nothing moves when typing starts) that keeps the classes whose
+// title, date as shown or folder name has the text; Escape clears it.
+
+function searchRow() {
+  const clearBtn = btn(t("results.search_clear"), {icon: "x", iconOnly: true, class: "ghost small search-clear",
+    id: "results-search-clear", hidden: true, onclick: () => setQuery("", true)});
+  const input = el("input", {type: "search", id: "results-search", autocomplete: "off", spellcheck: "false",
+    placeholder: t("results.search"), "aria-label": t("results.search"), "aria-controls": "results-list",
+    oninput: (e) => {
+      clearBtn.hidden = !e.target.value;
+      clearTimeout(R.searchTimer);
+      R.searchTimer = setTimeout(() => setQuery(e.target.value, false), SEARCH_MS);
+    },
+    onkeydown: (e) => {
+      if (e.key === "Escape" && e.target.value) {
+        e.preventDefault();
+        e.stopPropagation();
+        setQuery("", false);
+      }
+    }});
+  return el("div", {class: "results-tools"},
+    el("p", {class: "results-count", id: "results-count", "aria-live": "polite"}),
+    el("div", {class: "search-field"}, icon("search", 16), input, clearBtn));
+}
+
+function setQuery(text, focus) {
+  clearTimeout(R.searchTimer);
+  const input = document.getElementById("results-search");
+  if (input && input.value !== text) input.value = text;
+  const clearBtn = document.getElementById("results-search-clear");
+  if (clearBtn) clearBtn.hidden = !text;
+  if (focus) input?.focus();
+  R.query = text;
+  draw();
+}
+
+function matches(run, q) {
+  const title = run.title || sameFileName(run.question_file) || run.name;
+  return [title, run.title, sameFileName(run.question_file), when(run), run.name]
+    .some((v) => v && String(v).toLowerCase().includes(q));
+}
+
 function draw() {
   const box = document.getElementById("results-list");
   if (!box) return;
-  const sig = JSON.stringify([R.runs, R.busy, R.last, R.errors, R.loaded, R.note, R.info, S.lang]);
+  const sig = JSON.stringify([R.runs, R.busy, R.last, R.errors, R.loaded, R.note, R.info, R.query, S.lang]);
   if (sig === R.sig) return;
   R.sig = sig;
   message(document.getElementById("results-message"), R.note || R.info, R.note ? "error" : "info");
@@ -182,6 +228,12 @@ function draw() {
 
 function drawList(box) {
   clear(box);
+  const input = document.getElementById("results-search");
+  const count = document.getElementById("results-count");
+  if (input) input.disabled = R.loaded && !R.runs.length && !R.query;
+  const q = R.query.trim().toLowerCase();
+  const runs = q ? R.runs.filter((run) => matches(run, q)) : R.runs;
+  if (count) count.textContent = q && R.loaded ? t("results.count", {n: runs.length, m: R.runs.length}) : "";
   if (!R.loaded) {
     if (!R.note) put(box, skeleton(3));
     return;
@@ -193,5 +245,12 @@ function drawList(box) {
     put(box, el("div", {class: "list"}, empty));
     return;
   }
-  put(box, el("ul", {class: "list run-list"}, R.runs.map(row)));
+  if (!runs.length) {
+    const none = emptyState("search", t("results.none", {q: R.query.trim()}), t("results.none_hint"),
+      btn(t("results.search_clear"), {icon: "x", onclick: () => setQuery("", true)}));
+    none.id = "results-none";
+    put(box, el("div", {class: "list"}, none));
+    return;
+  }
+  put(box, el("ul", {class: "list run-list"}, runs.map(row)));
 }

@@ -36,6 +36,16 @@ LOGO_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", 
               ".svg": "image/svg+xml"}
 SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
 IMMUTABLE = "public, max-age=31536000, immutable"
+
+
+class RevalidatedStatic(StaticFiles):
+    """The pages' own scripts and styles: browsers check them (a 304 when unchanged) before using a saved copy, so a
+    newer simple-ars never runs with an older present.js left in the browser's cache."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 PRIVATE_IMMUTABLE = "private, max-age=31536000, immutable"  # info-page pictures: presenter only
 STYLESHEET_LINK = re.compile(r'<link rel="stylesheet" href="/static/[a-z]+\.css">')
 SITE_URL = "https://samsonchen.github.io/simple-ars/"  # the phone pages' credit link; zh-TW files get zh-tw/
@@ -133,7 +143,7 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
     lock = asyncio.Lock()
     app.state.lock = lock
 
-    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    app.mount("/static", RevalidatedStatic(directory=STATIC), name="static")
 
     guard = KeyGuard()
 

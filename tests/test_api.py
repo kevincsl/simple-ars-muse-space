@@ -1583,3 +1583,12 @@ def test_explicit_key_beats_a_stale_cookie(app):
     c = phone(app)
     c.cookies.set("ars_pk", "old-run-key")
     assert c.get(f"/api/presenter/state?key={KEY}").status_code == 200
+
+
+def test_static_files_are_checked_before_a_saved_copy_is_used(app):
+    """After an update, a browser must not run an older present.js from its cache."""
+    client = phone(app)
+    r = client.get("/static/present.js")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-cache" and r.headers.get("etag")
+    again = client.get("/static/present.js", headers={"If-None-Match": r.headers["etag"]})
+    assert again.status_code == 304

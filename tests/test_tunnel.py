@@ -106,6 +106,17 @@ def test_startup_gives_up_with_cloudflared_message(tmp_path, monkeypatch):
     assert "429" in str(ei.value) and "5 tries" in str(ei.value)
 
 
+def progress_lines(out: str) -> list[tuple[str, int]]:
+    """The PROGRESS_JSON lines on stdout as (stage, attempt); every line names the Quick Tunnel and 5 attempts."""
+    found = []
+    for line in out.splitlines():
+        if line.startswith("PROGRESS_JSON "):
+            info = json.loads(line[len("PROGRESS_JSON "):])
+            assert info["tunnel"] == "quick" and info["attempts"] == 5, info
+            found.append((info["stage"], info["attempt"]))
+    return found
+
+
 def test_echo_pass_resolves_first_url(tmp_path, monkeypatch, capsys):
     tested = patch_echo(monkeypatch, True)
     statuses = []
@@ -114,7 +125,9 @@ def test_echo_pass_resolves_first_url(tmp_path, monkeypatch, capsys):
     assert statuses[-1] == ("ready", url_n(1))
     assert all(u is None for st, u in statuses[:-1])  # no address before it passed: no QR codes, no prints
     assert starts(tmp_path) == 1
-    assert "Waiting for the tunnel to be ready (try 1 of 5); a new tunnel usually needs about 30 s" in capsys.readouterr().err
+    out = capsys.readouterr()
+    assert "Waiting for the tunnel to be ready (try 1 of 5); a new tunnel usually needs about 30 s" in out.err
+    assert progress_lines(out.out) == [("tunnel_starting", 1), ("tunnel_address", 1), ("tunnel_testing", 1)]
 
 
 def test_failed_echo_restarts_after_3s(tmp_path, monkeypatch, capsys):
@@ -124,7 +137,10 @@ def test_failed_echo_restarts_after_3s(tmp_path, monkeypatch, capsys):
     assert url == url_n(2) and tested == [url_n(1), url_n(2)]
     assert starts(tmp_path) == 2
     assert tunnel.ECHO_RETRY_WAIT_S == 3.0 and 3.0 in SLEEPS
-    err = capsys.readouterr().err
+    out = capsys.readouterr()
+    err = out.err
+    assert progress_lines(out.out) == [("tunnel_starting", 1), ("tunnel_address", 1), ("tunnel_testing", 1),
+                                       ("tunnel_starting", 2), ("tunnel_address", 2), ("tunnel_testing", 2)]
     assert "Tunnel failed its test; starting a new one in 3 s (try 2 of 5)" in err
     assert "Waiting for the tunnel to be ready (try 2 of 5)" in err
 

@@ -300,7 +300,7 @@ Press Ctrl-C to stop. Results are saved when it stops.
 | `--no-browser` | 不打開講者畫面。 |
 | `--no-update-check` | 啟動時不檢查有沒有新版 simple-ars（也可以設 `SIMPLE_ARS_NO_UPDATE_CHECK=1`）。平常 simple-ars 會到 GitHub 看一次，有新版時會印出 `simple-ars 1.6.0 is available (you have 1.5.1)` 和更新方法（在 simple-ars 資料夾執行 `git pull`）。它不會自己更新；連不到 GitHub 時什麼都不顯示。 |
 | `--runs-dir DIR` | 結果存放的位置（預設 `runs/`，在你執行指令的資料夾裡）。 |
-| `--presenter-key KEY` | 自己決定的講者 key，4 到 200 個字元，不能有空白（也可以在 `.env` 設 `SIMPLE_ARS_PRESENTER_KEY`）。沒設的話，每次執行都是隨機的 key。見 §4 的「simple-ars embed」。 |
+| `--presenter-key KEY` | 自己決定的講者金鑰，4 到 200 個字元，不能有空白（也可以在 `.env` 設 `SIMPLE_ARS_PRESENTER_KEY`）。沒設的話，每次執行都是隨機的 key。見 §4 的「simple-ars embed」。 |
 
 要結束：在終端機按 Ctrl-C。結果會在結束時存檔。
 
@@ -361,7 +361,7 @@ Press Ctrl-C to stop. Results are saved when it stops.
 
 如果你的投影片可以存成網頁（HTML），講者畫面就能放在投影片上，不必切換視窗。
 
-1. 設定講者 key：在 `.env` 加上 `SIMPLE_ARS_PRESENTER_KEY=1234`，或用 `--presenter-key 1234` 啟動。長度 4 到 200 個字元，只能用標準鍵盤上的英文字母、數字和符號，不能有空白。
+1. 設定講者金鑰：在 `.env` 加上 `SIMPLE_ARS_PRESENTER_KEY=1234`，或用 `--presenter-key 1234` 啟動。長度 4 到 200 個字元，只能用標準鍵盤上的英文字母、數字和符號，不能有空白。
 2. 在那一題的投影片上，於網頁加一個框架，例如 `<iframe src="http://localhost:8000/present?q=my-question" width="1280" height="720"></iframe>`。`8000` 是你的 port；`my-question` 是題目檔裡那一題的 `id`。不管用哪種 tunnel，都用 `localhost`。
 3. 在執行 simple-ars 的那台電腦上，用瀏覽器播放投影片。第一個框架會顯示輸入 key 的欄位，輸入一次即可；同一頁的其他框架不會再問，已經顯示輸入欄位的框架也會立刻用這個 key。
 

@@ -452,7 +452,7 @@ addEventListener("storage", (e) => {
 // No key, or one the server refuses: only a key field and the credit line, nothing else. Polling waits
 // while the box is open. The words follow the file's language (the server puts it on <body>).
 const KEY_WORDS = {
-  label: ["Presenter key", "主持人金鑰"],
+  label: ["Presenter key", "講者金鑰"],
   go: ["Open", "開啟"],
   wrong: ["That key is not right.", "金鑰不對。"],
   paused: ["Too many wrong keys. Try again in a minute.", "錯誤次數太多，請一分鐘後再試。"],

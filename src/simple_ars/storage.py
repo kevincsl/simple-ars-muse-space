@@ -203,21 +203,6 @@ class RunStorage:
         self._ai.close()
 
 
-def latest_run(runs_dir: str | Path, question_file: str) -> Path | None:
-    """The newest run folder under runs_dir whose state.json was made from question_file (an absolute path)."""
-    root = Path(runs_dir)
-    if not root.is_dir():
-        return None
-    for d in sorted((p for p in root.iterdir() if p.is_dir()), key=lambda p: p.name, reverse=True):
-        try:
-            snap = json.loads((d / "state.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if snap.get("question_file") == question_file:
-            return d
-    return None
-
-
 def read_events(run_dir: str | Path) -> list[dict]:
     """The run's events.jsonl as records; a torn last line (power cut) is skipped, a missing file is empty."""
     out = []

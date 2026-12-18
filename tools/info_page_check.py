@@ -1,7 +1,7 @@
 """Browser check of info pages (`type: page`) on the presenter screen and the phones.
 
 Builds its own question file in a temporary folder (choice, text page with two bullets, picture page with a
-6000x4000 JPEG, choice), starts simple-ars on a free port (--no-tunnel --new-session --no-update-check, no AI,
+6000x4000 JPEG, choice), starts simple-ars on a free port (--no-tunnel --no-update-check, no AI,
 no browser) and checks with Playwright on a 1280x720 presenter page: "Question n of m" counts only questions,
 the text page shows both bullets and no question line, the picture page shows the picture as is (6000 px wide)
 fitted inside the stage with no scroll bars, the overlay is visible at once and gone about 0.6 s later (it stays while the mouse rests on a button), a click on
@@ -88,7 +88,7 @@ def free_port() -> int:
 def start_server(qpath: Path, port: int, runs: Path) -> tuple[subprocess.Popen, dict]:
     env = {**os.environ, "PYTHONPATH": str(ROOT / "src"), "SIMPLE_ARS_NO_UPDATE_CHECK": "1"}
     proc = subprocess.Popen(
-        [sys.executable, "-m", "simple_ars", str(qpath), "--port", str(port), "--no-tunnel", "--new-session",
+        [sys.executable, "-m", "simple_ars", str(qpath), "--port", str(port), "--no-tunnel",
          "--no-update-check", "--no-browser", "--ai", "none", "--runs-dir", str(runs)],
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env,
         cwd=str(qpath.parent))

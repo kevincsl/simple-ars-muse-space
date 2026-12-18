@@ -214,7 +214,6 @@ class Engine:
         self.public_url: str | None = None
         self.tunnel_status = "none"
         self.tunnel_restarts = 0  # the presenter screen warns "audience needs to rescan" when this grows
-        self.resumed_url: str | None = None  # the public URL of the run this one resumed, if any
         self.ai_available: bool | None = None
         self.ai_off = False  # started with --ai none: no AI on purpose (not a failure, no warnings)
         self.ai_busy = False
@@ -285,7 +284,7 @@ class Engine:
         self._changed()
 
     def resume(self, snap: dict) -> str:
-        """Continue a run from its state.json (crash recovery, `--resume`) instead of start().
+        """Continue a run from its state.json (rebuilding a run that did not stop, see finish.py) instead of start().
 
         The caller builds the Engine with the snapshot's run_secret, presenter_key and generated_code, so
         question tokens, the presenter link and the session code stay the same. Position is found by
@@ -295,7 +294,6 @@ class Engine:
         question is gone or whose votes no longer fit is dropped. Returns a short description for the terminal.
         """
         self.session_counter = int(snap.get("session_counter") or 0)
-        self.resumed_url = snap.get("public_url")
         self.players = Players.from_dict(snap.get("players"))
         qid = snap.get("current_question_id")
         i = self.qfile.index_of(qid) if qid else None
@@ -450,11 +448,11 @@ class Engine:
 
     def set_tunnel(self, status: str, url: str | None) -> None:
         if url and url != self.public_url:
-            if self.public_url is not None or (self.resumed_url and url != self.resumed_url):
+            if self.public_url is not None:
                 self.tunnel_restarts += 1  # phones on the old address must rescan
             self.public_url = url
             self.sink.event("tunnel_url", url=url)
-            self.sink.save_state(self.snapshot())  # so a resumed run knows the address phones had
+            self.sink.save_state(self.snapshot())  # so the state file knows the address phones had
         if status != self.tunnel_status:
             self.sink.event("tunnel_status", status=status)
         self.tunnel_status = status
@@ -462,7 +460,7 @@ class Engine:
 
     def shutdown(self) -> None:
         """Log the live round as ended. Kept rounds already got their rows when the presenter left them.
-        state.json is left as it was, so a restart can resume them all."""
+        state.json is left as it was."""
         if self.session is not None:
             self._end_round(self.session, "shutdown")
         self.session = None
@@ -621,7 +619,7 @@ class Engine:
 
     def _open_voting(self, by: str) -> None:
         """Start the vote (by "presenter", or "time" when a quick-fire reading time ends). The caller calls
-        _changed(). By time, the vote is counted from opens_at, so a late tick or a resume gives no extra time."""
+        _changed(). By time, the vote is counted from opens_at, so a late tick gives no extra time."""
         s = self.session
         assert s is not None
         if by == "time":
@@ -648,7 +646,7 @@ class Engine:
 
     def check_deadline(self) -> bool:
         """Open a quick-fire vote once its reading time is over, and stop a timed vote once its deadline and
-        the grace have passed (both in one call if both times passed, e.g. after a resume). True if the state
+        the grace have passed (both in one call if both times passed, e.g. after a late tick). True if the state
         changed."""
         s = self.session
         if s is None:

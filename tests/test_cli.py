@@ -1,5 +1,9 @@
 """Command-line details: version label."""
 
+import json
+
+import pytest
+
 
 def test_version_label_reads_release_date_from_changelog(tmp_path):
     from importlib.metadata import version
@@ -75,7 +79,6 @@ def test_check_starts_nothing(monkeypatch, capsys):
         raise AssertionError("--check must not start anything")
     monkeypatch.setattr(uvicorn, "run", boom)
     monkeypatch.setattr(m, "RunStorage", boom)
-    monkeypatch.setattr(m, "choose_resume_dir", boom)
     monkeypatch.setattr(m, "QuickTunnel", boom)
     monkeypatch.setattr(m, "check_available", boom)
     assert _run_check(["--check", "questions/sample.yaml"]) == 0
@@ -235,7 +238,7 @@ def test_sighup_writes_results(tmp_path):
         port = s.getsockname()[1]
     proc = subprocess.Popen(
         [sys.executable, "-m", "simple_ars", str(root / "questions" / "sample.yaml"), "--no-tunnel",
-         "--no-browser", "--new-session", "--port", str(port)],
+         "--no-browser", "--port", str(port)],
         cwd=tmp_path, env={**os.environ, "PYTHONPATH": str(root / "src"), "SIMPLE_ARS_NO_UPDATE_CHECK": "1"},
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
     try:
@@ -339,7 +342,7 @@ def test_start_prints_page_picture_line_and_warning(tmp_path, monkeypatch, capsy
 
     def stop(*a, **k):
         raise Stop
-    monkeypatch.setattr(m, "choose_resume_dir", stop)  # right after the start-up lines
+    monkeypatch.setattr(m, "RunLock", stop)  # right after the start-up lines
     f = _huge_page_file(tmp_path)
     with pytest.raises(Stop):
         m.main([str(f), "--no-tunnel", "--no-update-check"])
@@ -352,3 +355,51 @@ def test_ai_codex_is_accepted_with_and_without_a_model():
     from simple_ars.__main__ import parse_args
     assert parse_args(["q.yaml", "--ai", "codex"]).ai == "codex"
     assert parse_args(["q.yaml", "--ai", "codex", "--ai-model", "gpt-x"]).ai_model == "gpt-x"
+
+
+@pytest.mark.parametrize("argv, flag", [
+    (["--resume", "runs/20261204-140512"], "--resume"),
+    (["--resume-last"], "--resume-last"),
+    (["--new-session"], "--new-session"),
+])
+def test_removed_resume_flags_stop_before_anything_starts(monkeypatch, capsys, argv, flag):
+    import simple_ars.__main__ as m
+
+    def boom(*a, **k):
+        raise AssertionError("nothing may start")
+    for name in ("RunLock", "RunStorage", "load_questions", "QuickTunnel", "check_available"):
+        monkeypatch.setattr(m, name, boom)
+    with pytest.raises(SystemExit) as e:
+        m.main(["questions/sample.yaml", "--no-tunnel", "--no-update-check", *argv])
+    assert e.value.code == 2
+    err = capsys.readouterr().err
+    assert f"{flag} was removed in 2.0.0. Start the talk again; simple-ars-report RUN_DIR makes the report of an earlier run." in err
+
+
+def test_removed_resume_flags_are_not_in_help(capsys):
+    import simple_ars.__main__ as m
+    with pytest.raises(SystemExit):
+        m.parse_args(["--help"])
+    out = capsys.readouterr().out.lower()
+    assert "resume" not in out and "new-session" not in out
+
+
+def test_start_never_asks_about_earlier_runs(tmp_path, monkeypatch, capsys):
+    import simple_ars.__main__ as m
+    q = tmp_path / "q.yaml"
+    q.write_text("title: T\nquestions:\n  - id: a\n    type: choice\n    title: A\n    options: [x, y]\n",
+                 encoding="utf-8")
+    old = tmp_path / "runs" / "20260101-000000"
+    old.mkdir(parents=True)
+    (old / "state.json").write_text(json.dumps({"question_file": str(q.resolve())}), encoding="utf-8")
+
+    class Stop(Exception):
+        pass
+
+    def stop(run_dir):
+        raise Stop(str(run_dir))
+    monkeypatch.setattr(m, "RunLock", stop)
+    monkeypatch.setattr("builtins.input", lambda *a: (_ for _ in ()).throw(AssertionError("asked")))
+    with pytest.raises(Stop) as e:
+        m.main([str(q), "--no-tunnel", "--no-update-check", "--runs-dir", str(tmp_path / "runs")])
+    assert "20260101-000000" not in str(e.value)

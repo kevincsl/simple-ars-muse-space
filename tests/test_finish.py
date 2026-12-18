@@ -126,8 +126,7 @@ def test_finish_after_an_earlier_ctrl_c_and_resume(tmp_path):
     e2 = Engine(load_questions(qpath)[0], run_secret=bytes.fromhex(snap["run_secret"]),
                 presenter_key=snap["presenter_key"], sink=storage, question_file=snap["question_file"])
     e2.resume(snap)
-    from simple_ars.__main__ import forget_reopened_rows
-    forget_reopened_rows(storage, e2, snap)
+    storage.forget_session_rows(e2.session.id)  # the live round is open again
     e2.vote(e2.current, device_id="d4", session_id=e2.session.id, text="four")
     crash(storage)
 

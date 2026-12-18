@@ -34,9 +34,6 @@
   --success: #137a4b; --success-soft: #e9f6ef;
   --warning: #8f5400; --warning-soft: #fdf4e2;
   --danger: #c2331d;  --danger-hover: #a92b17; --danger-soft: #fdeeeb;
-  /* on the dark toast */
-  --on-dark: #ffffff; --on-dark-2: #c9ccd3; --on-dark-hover: rgba(255, 255, 255, 0.12);
-  --on-dark-ok: #6fd3a0; --on-dark-error: #ff9b87; --on-dark-info: #9db8f2;
 
   /* shape */
   --r-sm: 4px; --r-md: 6px; --r-lg: 8px; --r-xl: 12px;
@@ -50,6 +47,7 @@
   --content-max: 1040px;  /* lists and Settings */
   --subpage-max: 880px;   /* a set's own pages: the editor, Change with AI */
   --doc-max: 760px;       /* documents and forms: Class, Write with AI, About */
+  --float-bar-h: 48px;    /* the floating selection bar */
   --form-max: 560px;
 
   /* motion */

@@ -94,9 +94,12 @@ function notices(st) {
   return out;
 }
 
-// The page message is a toast at the bottom: ok and info go away after a while, errors stay until closed.
+// The page message is a toast at the bottom: it floats over the page, so nothing on the page moves when it comes or
+// goes. ok and info go away after 8 seconds (never while the pointer or the focus is in it), errors and messages with
+// more in them stay until closed. `more` is extra content under the text: lines, a check result, buttons.
+// Areas call it as S.toast(text, kind, more); S.toast("") closes it.
 let toastTimer = null;
-function notice(text, kind) {
+function notice(text, kind, more) {
   const box = document.getElementById("page-message");
   if (!box) return;
   errorShown = kind === "error";
@@ -104,12 +107,22 @@ function notice(text, kind) {
   clear(box);
   if (!text) return;
   const k = kind || "info";
-  put(box, el("div", {class: `toast ${k}`},
+  const extra = (Array.isArray(more) ? more : [more]).filter(Boolean);
+  const toast = el("div", {class: `toast ${k}`},
     el("span", {class: "toast-icon"}, icon(k === "ok" ? "check-circle" : k === "error" ? "alert" : "info", 16)),
-    el("p", {class: `message ${k}`, role: k === "error" ? "alert" : "status"}, text),
-    btn(t("btn.close"), {icon: "x", iconOnly: true, class: "toast-close", onclick: () => notice("", "")})));
-  if (k !== "error") toastTimer = setTimeout(() => notice("", ""), 8000);
+    el("div", {class: "toast-body"},
+      el("p", {class: `message ${k}`, role: k === "error" ? "alert" : "status"}, text),
+      extra.length ? el("div", {class: "toast-more"}, extra) : null),
+    btn(t("btn.close"), {icon: "x", iconOnly: true, class: "toast-close", onclick: () => notice("", "")}));
+  put(box, toast);
+  if (k === "error" || extra.length) return;
+  const later = () => { toastTimer = setTimeout(() => notice("", ""), 8000); };
+  toast.addEventListener("mouseenter", () => clearTimeout(toastTimer));
+  toast.addEventListener("focusin", () => clearTimeout(toastTimer));
+  toast.addEventListener("mouseleave", later);
+  later();
 }
+S.toast = notice;
 
 // ---- areas -----------------------------------------------------------------------------------------------------
 
@@ -140,6 +153,13 @@ function welcomeAlone() {
   main.hidden = Boolean(box.firstChild) && S.tab === "class" && !busy;
 }
 
+// The same one line as at the bottom of the core's pages.
+function credit() {
+  const site = S.lang === "zh-TW" ? "https://samsonchen.github.io/simple-ars/zh-tw/" : "https://samsonchen.github.io/simple-ars/";
+  return el("footer", {class: "credit"}, "Simple Audience Response System by Samson Chen, ",
+    el("a", {href: site, target: "_blank", rel: "noopener noreferrer"}, site));
+}
+
 function drawNav() {
   const nav = document.querySelector(".sidebar");
   if (nav) nav.replaceWith(sidebar());
@@ -157,7 +177,8 @@ function rebuild() {
       el("div", {class: "content-inner"},
         el("div", {id: "notices"}, notices(S.state)),
         el("section", {id: "welcome"}),
-        main))),
+        main),
+      credit())),
     toast);
   if (S.state) AREAS[S.tab].build(main, S.state);
   else put(main, skeleton(4));

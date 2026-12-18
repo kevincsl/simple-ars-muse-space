@@ -89,7 +89,15 @@ pre.mono {
 .lang select { flex: 1 1 auto; height: var(--control-sm); font-size: var(--fs-sm); }
 .version { color: var(--text-3); font-size: var(--fs-xs); line-height: var(--lh-xs); }
 
-.content { min-width: 0; padding: var(--sp-8) var(--sp-10) var(--sp-12); }
+.content { min-width: 0; padding: var(--sp-8) var(--sp-10) var(--sp-6); display: flex; flex-direction: column; }
+.content-inner { flex: 1 0 auto; width: 100%; }
+/* one quiet line at the bottom of every page (it sits at the window's bottom when the page is short) */
+.credit {
+  max-width: var(--content-max); width: 100%; margin: var(--sp-12) auto 0; padding-top: var(--sp-4);
+  border-top: 1px solid var(--border); color: var(--text-3); font-size: var(--fs-xs); line-height: var(--lh-xs);
+}
+.credit a { color: inherit; }
+.credit a:hover { color: var(--text-1); }
 .content-inner { max-width: var(--content-max); margin: 0 auto; }
 #notices:empty, #welcome:empty, #page-message:empty { display: none; }
 #notices { display: flex; flex-direction: column; gap: var(--sp-2); margin-bottom: var(--sp-6); }
@@ -97,7 +105,7 @@ pre.mono {
 
 @media (max-width: 1180px) {
   :root { --sidebar-w: 208px; }
-  .content { padding: var(--sp-6) var(--sp-6) var(--sp-10); }
+  .content { padding: var(--sp-6) var(--sp-6) var(--sp-6); }
 }
 @media (max-width: 860px) {
   .frame { grid-template-columns: 1fr; }
@@ -109,7 +117,7 @@ pre.mono {
   .tab { width: auto; }
   .sidebar-foot { margin: 0 0 0 auto; flex-direction: row; align-items: center; padding: 0; }
   .version { display: none; }
-  .content { padding: var(--sp-5) var(--sp-4) var(--sp-10); }
+  .content { padding: var(--sp-5) var(--sp-4) var(--sp-6); }
 }
 
 /* ---- page header ---------------------------------------------------------------------------------------- */
@@ -398,24 +406,26 @@ label.radio .hint { font-size: var(--fs-sm); }
   position: fixed; left: calc(50% + var(--sidebar-w) / 2); bottom: var(--sp-6); transform: translateX(-50%);
   z-index: 50; width: max-content; max-width: min(640px, calc(100vw - var(--sidebar-w) - 48px));
 }
+/* a floating bar at the bottom (the selection bar of a list) lifts the toast above it: body.bar-up */
+body.bar-up #page-message { bottom: calc(var(--sp-6) + var(--float-bar-h) + var(--sp-3)); }
 #page-message .toast {
   display: flex; align-items: flex-start; gap: var(--sp-3);
   padding: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-4);
-  background: var(--text-1); color: var(--surface); border-radius: var(--r-xl); box-shadow: var(--shadow-lg);
+  background: var(--surface); color: var(--text-1); border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg); box-shadow: var(--shadow-lg);
   animation: rise var(--dur) var(--ease);
 }
+#page-message .toast-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: var(--sp-2); }
+#page-message .toast-more { max-height: 50vh; overflow: auto; display: flex; flex-direction: column; gap: var(--sp-2); }
 #page-message .toast .message {
   padding: 0; background: none; box-shadow: none; color: inherit; font-size: var(--fs-md); line-height: var(--lh-md);
 }
 #page-message .toast .toast-icon { margin-top: 2px; }
-#page-message .toast.ok .toast-icon { color: var(--on-dark-ok); }
-#page-message .toast.error .toast-icon { color: var(--on-dark-error); }
-#page-message .toast.info .toast-icon { color: var(--on-dark-info); }
-#page-message .toast button {
-  height: 24px; width: 24px; padding: 0; background: none; border: 0; box-shadow: none; color: var(--on-dark-2);
-}
-#page-message .toast button:hover { background: var(--on-dark-hover); color: var(--on-dark); }
-#page-message .toast button .icon { color: inherit; margin: 0; }
+#page-message .toast.ok .toast-icon { color: var(--success); }
+#page-message .toast.error .toast-icon { color: var(--danger); }
+#page-message .toast.error { border-color: var(--danger); }
+#page-message .toast.info .toast-icon { color: var(--accent); }
+#page-message .toast-close { flex: none; }
 @media (max-width: 860px) { #page-message { left: 50%; max-width: calc(100vw - 32px); } }
 
 /* ---- empty states, skeleton ----------------------------------------------------------------------------------- */

@@ -66,9 +66,6 @@ def test_healthz_echo_only_safe_words(app):
 
 def test_presenter_needs_key(app):
     c = phone(app)
-    r = c.get("/present")
-    assert r.status_code == 403 and "Presenter" in r.text  # explains the key, not a bare "Forbidden"
-    assert c.get("/present?key=wrong").status_code == 403
     assert c.get("/api/presenter/state").status_code == 403
     assert c.post("/api/presenter/action", json={"action": "start", "session_id": 1}).status_code == 403
     r = c.get(f"/present?key={KEY}")
@@ -1523,3 +1520,13 @@ def test_state_has_no_people_count_on_one_answer_questions(engine):
     _start(engine)
     s = presenter(app).get("/api/presenter/state").json()["session"]
     assert "people" not in s
+
+
+def test_present_page_always_served_and_key_box_apis_stay_locked(app):
+    c = phone(app)
+    r = c.get("/present")
+    assert r.status_code == 200 and "present.js" in r.text and "ars_pk" not in r.headers.get("set-cookie", "")
+    r = c.get("/present?key=wrong")
+    assert r.status_code == 200 and "set-cookie" not in r.headers
+    assert c.get("/api/presenter/state").status_code == 403
+

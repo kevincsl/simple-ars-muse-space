@@ -166,9 +166,11 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
     def page(name: str) -> Response:
         lang = engine.qfile.html_lang
         chinese_site = engine.qfile.language == "zh-TW"  # bilingual files link the English site
-        if not head_extra and lang == "en" and not chinese_site:
+        if not head_extra and lang == "en" and not chinese_site and not (name == "present.html" and engine.qfile.language != "en"):
             return FileResponse(STATIC / name, headers=NO_STORE)
         html = (STATIC / name).read_text(encoding="utf-8")
+        if name == "present.html" and engine.qfile.language != "en":  # the key box (before any key) speaks the file's language
+            html = html.replace("<body>", f'<body data-language="{engine.qfile.language}">', 1)
         html = html.replace('<html lang="en">', f'<html lang="{lang}">', 1)
         if chinese_site:
             html = html.replace(SITE_URL, SITE_URL + "zh-tw/")
@@ -254,9 +256,10 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
 
     @app.get("/present")
     async def present(request: Request) -> Response:
-        if not check_key(request):
-            return HTMLResponse(PRESENTER_FORBIDDEN, status_code=403)
+        # The page is always served: without a right key it shows only a key box (decisions.md Q66).
         resp = page("present.html")
+        if not hmac.compare_digest((request.query_params.get("key") or "").encode(), engine.presenter_key.encode()):
+            return resp
         # The page strips ?key= from the address bar; this cookie lets a reload still work.
         resp.set_cookie(PRESENTER_COOKIE, engine.presenter_key, path="/", httponly=True, samesite="strict",
                         secure=is_https(request))

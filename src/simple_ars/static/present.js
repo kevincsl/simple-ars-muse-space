@@ -4,7 +4,9 @@ const KEY_STORE = "ars_presenter_key";
 let key = new URLSearchParams(location.search).get("key");
 if (key) {
   try { sessionStorage.setItem(KEY_STORE, key); } catch {}
-  history.replaceState(null, "", "/present"); // keep the key off the projected address bar
+  const rest = new URLSearchParams(location.search);
+  rest.delete("key");
+  history.replaceState(null, "", "/present" + (rest.toString() ? "?" + rest : "")); // keep the key off the projected address bar
 } else {
   try { key = sessionStorage.getItem(KEY_STORE); } catch {}
 }
@@ -161,13 +163,18 @@ fit();
 // ---------- network ----------
 
 async function poll(force = false) {
-  if (!key) { showFatal("Presenter key missing. Open the presenter URL printed in the terminal."); return; }
+  if (!key) { askKey(); return; }
   try {
     const headers = { "X-ARS-Key": key };
     if (etag && !force) headers["If-None-Match"] = etag;
     const sent = performance.now();
     const r = await fetch("/api/presenter/state", { headers, cache: "no-store" });
-    if (r.status === 403) { showFatal("Wrong presenter key. Open the presenter URL printed in the terminal."); return; }
+    if (r.status === 403 || r.status === 429) {
+      try { sessionStorage.removeItem(KEY_STORE); } catch {}
+      key = null;
+      askKey(r.status === 429 ? "paused" : "wrong");
+      return;
+    }
     lastOk = Date.now();
     if (r.status === 304) { updateStatus(); return; }
     if (!r.ok) throw new Error(r.status);
@@ -311,8 +318,70 @@ document.addEventListener("keydown", (e) => {
 });
 
 function loop() {
-  const run = () => poll().finally(() => setTimeout(run, 1000));
+  const run = () => poll().finally(() => setTimeout(run, keyBox ? 500 : 1000));
   run();
+}
+
+// ---------- key box (decisions.md Q66) ----------
+// No key, or one the server refuses: only a key field and the credit line, nothing else. Polling waits
+// while the box is open. The words follow the file's language (the server puts it on <body>).
+const KEY_WORDS = {
+  label: ["Presenter key", "主持人金鑰"],
+  go: ["Open", "開啟"],
+  wrong: ["That key is not right.", "金鑰不對。"],
+  paused: ["Too many wrong keys. Try again in a minute.", "錯誤次數太多，請一分鐘後再試。"],
+};
+let keyBox = false;
+function keyWords(k) {
+  const lang = document.body.dataset.language;
+  const [en, zh] = KEY_WORDS[k];
+  return lang === "zh-TW" ? [zh] : lang === "bilingual" ? [en, zh] : [en];
+}
+function askKey(problem) {
+  if (keyBox) return;
+  keyBox = true;
+  document.body.classList.add("fatal");  // shown even on a phone held upright
+  footParts = null;
+  placeFoot();
+  stage.textContent = "";
+  refs = {};
+  etag = null;
+  S = null;
+  layoutKey = null;
+  const form = el("form", "keybox");
+  const label = el("label", "keybox-label");
+  keyWords("label").forEach((t, i) => label.append(el("span", i ? "sub" : null, t)));
+  const input = el("input");
+  input.type = "password";
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.maxLength = 200;
+  label.append(input);
+  const btn = el("button", "btn primary");
+  keyWords("go").forEach((t, i) => btn.append(i ? el("span", "sub", t) : document.createTextNode(t)));
+  btn.type = "submit";
+  form.append(label, btn);
+  if (problem) {
+    const msg = el("p", "keybox-msg");
+    msg.setAttribute("role", "alert");
+    keyWords(problem).forEach((t, i) => msg.append(el("span", i ? "sub" : null, t)));
+    form.append(msg);
+  }
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const v = input.value.trim();
+    if (!v) return;
+    key = v;
+    try { sessionStorage.setItem(KEY_STORE, v); } catch {}
+    keyBox = false;
+    document.body.classList.remove("fatal");
+    stage.textContent = "";
+    poll(true);
+  };
+  const credit = el("div", "status keybox-credit");
+  credit.append(creditSpan());
+  stage.append(form, credit);
+  input.focus();
 }
 
 function showFatal(msg) {
@@ -766,18 +835,21 @@ function updateBanner() {
 
 // Status line: live items on the left (rebuilt every poll), the credit link in the center (built once,
 // so clicks on it are never lost to a rebuild) and the next-pictures counter on the right. The link opens a new tab so this page keeps running.
-function statusRow(withCredit = true) {
-  const row = el("div", "status");
-  refs.status = el("span", "status-items");
-  refs.row = row;
-  if (!withCredit) { row.append(refs.status); return row; }  // picture pages: status items only
+function creditSpan() {
   const credit = el("span", "credit", "Simple Audience Response System by Samson Chen, ");
   const a = el("a", null, CREDIT_URL);
   a.href = CREDIT_URL;
   a.target = "_blank";
   a.rel = "noopener noreferrer";
   credit.append(a);
-  row.append(refs.status, credit);
+  return credit;
+}
+function statusRow(withCredit = true) {
+  const row = el("div", "status");
+  refs.status = el("span", "status-items");
+  refs.row = row;
+  if (!withCredit) { row.append(refs.status); return row; }  // picture pages: status items only
+  row.append(refs.status, creditSpan());
   refs.row = row;
   return row;
 }

@@ -623,15 +623,15 @@
   "settings.presenter_title": "Presenter screen",
   "settings.presenter_intro": "The presenter key and the port stay the same from class to class, so a slide that shows the presenter screen keeps working. Used for the next class.",
   "settings.presenter_key": "Presenter key",
-  "settings.presenter_key_hint": "At least 4 characters: letters, digits and symbols on a standard keyboard, no spaces. Leave it empty for a new random key for each class.",
+  "settings.presenter_key_hint": "At least 4 characters: letters, digits and symbols on a standard keyboard, no spaces. Leave it empty for a new random key for each class. The presenter page asks for this key.",
   "settings.presenter_port": "Port",
   "settings.presenter_port_hint": "A number from 1024 to 65535. Used for classes with the Quick Tunnel or Same Wi-Fi only.",
   "settings.presenter_port_own": "With \"My own address\" the port is {port}, set under How the audience joins.",
   "settings.presenter_port_named": "With \"My Cloudflare named tunnel\" the port is {port}, from its config file.",
-  "error.bad_key": "The presenter key needs 4 to 200 characters.",
+  "error.bad_key": "This presenter key can't be used.",
   "error.bad_key.no_spaces": "It cannot contain spaces.",
   "error.bad_key.characters": "Use only letters, digits and symbols on a standard keyboard.",
   "error.bad_key.length": "Use 4 to 200 characters.",
-  "error.port_busy.engine": "Port {port} is in use by another program, or by a class from before. Choose another port in Settings › Presenter screen.",
+  "error.port_busy.engine": "It is port {port}. You can choose another port in Settings › Presenter screen.",
   "settings.presenter_port_named_none": "With \"My Cloudflare named tunnel\" the port is the one in its config file."
 }

@@ -1538,3 +1538,25 @@ def test_wrong_keys_pause_with_429_and_retry_after(app):
         assert c.get("/api/presenter/state", headers={"X-ARS-Key": "bad-key"}).status_code == 403
     r = c.get("/api/presenter/state", headers={"X-ARS-Key": KEY})
     assert r.status_code == 429 and r.headers["retry-after"] == "60"
+
+
+def test_goto_opens_a_question_by_id_without_a_session_id(app, engine):
+    p = presenter(app)
+    assert p.post("/api/presenter/action", json={"action": "goto", "question": "q3"}).json() == {"ok": True}
+    assert engine.current.id == "q3"
+    assert p.get("/api/presenter/state").json()["question"]["id"] == "q3"
+    v = engine.v
+    assert p.post("/api/presenter/action", json={"action": "goto", "question": "q3"}).json() == {"ok": True}
+    assert engine.v == v  # the question already shown: nothing changes
+
+
+def test_goto_unknown_question_is_404(app, engine):
+    p = presenter(app)
+    r = p.post("/api/presenter/action", json={"action": "goto", "question": "nope"})
+    assert r.status_code == 404 and r.json() == {"error": "unknown_question"}
+    assert p.post("/api/presenter/action", json={"action": "goto"}).status_code == 404
+    assert engine.current.id == "q1"
+
+
+def test_goto_needs_the_presenter_key(app):
+    assert phone(app).post("/api/presenter/action", json={"action": "goto", "question": "q3"}).status_code == 403

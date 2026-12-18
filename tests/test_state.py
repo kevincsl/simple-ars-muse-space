@@ -1462,3 +1462,103 @@ def test_multi_text_round_recorded_counts_people(engine_multi_text, sink):
     act(e, "stop")
     rec = [x for x in sink.events if x["type"] == "round_recorded"]
     assert rec[-1]["entries"] == 2  # people, not answers
+
+
+# ---- goto: open a question by id (slides that show the presenter screen) --------------------------------
+
+def goto(e, qid):
+    e.action("goto", None, question=qid)
+
+
+def test_goto_the_shown_question_changes_nothing_in_any_state(engine, sink):
+    def same():
+        n, snap, v = len(sink.events), dict(sink.snapshot or {}), engine.v
+        goto(engine, "q1")
+        assert len(sink.events) == n and engine.v == v and engine.current.id == "q1"
+    same()  # idle
+    act(engine, "start")
+    vote(engine, "d1", option=0)
+    same()  # voting
+    assert engine.session.state == "voting" and len(engine.session.votes) == 1
+    act(engine, "stop")
+    same()  # stopped
+
+
+def test_goto_the_shown_question_changes_nothing_while_reading(engine_quick, sink):
+    e = engine_quick
+    assert e.session.state == "reading"
+    n, v = len(sink.events), e.v
+    goto(e, "q1")
+    assert len(sink.events) == n and e.v == v and e.session.state == "reading"
+
+
+def test_goto_another_question_while_voting_stops_the_vote_and_keeps_the_round(engine, sink):
+    act(engine, "start")
+    vote(engine, "d1", option=1)
+    goto(engine, "q3")
+    assert engine.current.id == "q3" and engine.session.state == "idle" and engine.session.id == 2
+    stops = [x for x in sink.events if x["type"] == "voting_stopped"]
+    assert len(stops) == 1 and stops[0]["by"] == "presenter" and stops[0]["total"] == 1
+    assert [(x["session_id"], x["reason"]) for x in sink.events if x["type"] == "session_ended"] == [(1, "navigate")]
+    assert [k["id"] for k in sink.snapshot["kept"]] == [1]
+    goto(engine, "q1")  # the kept, stopped round comes back
+    assert engine.session.id == 1 and engine.session.state == "stopped"
+    assert [v.option for v in engine.session.votes.values()] == [1]
+    assert sink.events[-1]["type"] == "session_returned"
+
+
+def test_goto_is_the_same_as_stop_then_next(qfile):
+    from simple_ars.state import Engine
+    from simple_ars.storage import NullStorage
+
+    def run(move):
+        sink = NullStorage()
+        e = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=sink)
+        e.public_url = "http://test.local"
+        e.start()
+        e.action("next", None)
+        act(e, "start")
+        vote(e, "d1", option=2)
+        move(e)
+        return [(x["type"], x.get("reason"), x.get("by")) for x in sink.events], e.current.id, e.session.id
+
+    def stop_next(e):
+        act(e, "stop")
+        act(e, "next")
+    assert run(lambda e: goto(e, "q2")) == run(stop_next)
+
+
+def test_goto_while_reading_moves_and_does_not_keep_the_read_round(engine_quick):
+    e = engine_quick
+    assert e.session.state == "reading"
+    goto(e, "q3")
+    assert e.current.id == "q3" and e.kept == {}
+    goto(e, "q1")  # a new round that reads again
+    assert e.session.id != 1 and e.session.state == "reading"
+
+
+def test_goto_from_the_title_page_moves(qfile, sink):
+    e = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=sink)
+    e.public_url = "http://test.local"
+    e.start()
+    assert e.on_title
+    goto(e, "q3")
+    assert e.current.id == "q3" and e.session.state == "idle" and not e.on_title
+    assert {"type": "left_title_page"} in sink.events
+
+
+def test_goto_a_quick_fire_question_starts_reading(engine_quick):
+    e = engine_quick
+    act(e, "start_now")
+    act(e, "stop")
+    goto(e, "q2")
+    assert e.current.id == "q2" and e.session.state == "reading"
+
+
+def test_goto_unknown_question(engine, sink):
+    n = len(sink.events)
+    for bad in ("nope", "", None, 5):
+        with pytest.raises(ActionError) as ei:
+            goto(engine, bad)
+        assert ei.value.code == "unknown_question"
+    assert len(sink.events) == n and engine.current.id == "q1"

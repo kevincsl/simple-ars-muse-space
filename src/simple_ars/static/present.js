@@ -10,6 +10,10 @@ if (key) {
 } else {
   try { key = sessionStorage.getItem(KEY_STORE); } catch {}
 }
+// `?q=<question id>` (a slide that shows this screen): open that question once, as soon as the key is known and
+// before the first draw, then take it off the address (a reload of the same slide would only repeat it).
+let gotoId = new URLSearchParams(location.search).get("q");
+let gotoNoticeUntil = 0, gotoNoticeId = "";
 
 const stage = document.getElementById("stage");
 let S = null;          // last presenter state
@@ -165,6 +169,7 @@ fit();
 async function poll(force = false) {
   if (!key) { askKey(); return; }
   try {
+    if (gotoId !== null && !(await sendGoto())) return;
     const headers = { "X-ARS-Key": key };
     if (etag && !force) headers["If-None-Match"] = etag;
     const sent = performance.now();
@@ -187,6 +192,28 @@ async function poll(force = false) {
   } catch {
     updateStatus();
   }
+}
+
+// True once the goto is done (or refused for a reason other than the key); false when the key box is shown.
+async function sendGoto() {
+  const id = gotoId;
+  const r = await fetch("/api/presenter/action", {
+    method: "POST", cache: "no-store",
+    headers: { "X-ARS-Key": key, "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "goto", question: id }),
+  });
+  if (r.status === 403 || r.status === 429) {  // the key box comes first; the goto follows once the key is right
+    try { sessionStorage.removeItem(KEY_STORE); } catch {}
+    key = null;
+    askKey(r.status === 429 ? "paused" : "wrong");
+    return false;
+  }
+  if (r.status === 404) { gotoNoticeId = id; gotoNoticeUntil = Date.now() + 10000; }
+  gotoId = null;
+  const rest = new URLSearchParams(location.search);
+  rest.delete("q");
+  history.replaceState(null, "", "/present" + (rest.toString() ? "?" + rest : ""));
+  return true;
 }
 
 // Countdown: the server sends the time left; we count down on our own performance.now() clock
@@ -818,12 +845,22 @@ function update() {
   updateStatus();
 }
 
+function unknownQuestion(id) {
+  const lang = document.body.dataset.language;
+  const en = `No question with id "${id}" in this file.`, zh = `這個檔案裡沒有 id 為「${id}」的題目。`;
+  return lang === "zh-TW" ? zh : lang === "bilingual" ? `${en} ${zh}` : en;
+}
+
 function updateBanner() {
   if (!refs.banner || !S) return;
   refs.banner.classList.remove("amber");
   if (S.reload_error) {
     refs.banner.hidden = false;
     refs.banner.textContent = `${inline("reload_error")} ${S.reload_error}`;
+  } else if (Date.now() < gotoNoticeUntil) {
+    refs.banner.hidden = false;
+    refs.banner.classList.add("amber");
+    refs.banner.textContent = unknownQuestion(gotoNoticeId);
   } else if (Date.now() < rescanUntil) {
     refs.banner.hidden = false;
     refs.banner.classList.add("amber");

@@ -766,3 +766,34 @@ def test_live_sort_leaves_out_answers_the_presenter_hid(engine_list):
     run_steps(g, 3)
     assert fake.kinds == ["group", "sort"]
     assert '"a1"' in fake.calls[-1] and '"a2"' not in fake.calls[-1]
+
+
+def test_goto_during_a_text_vote_is_like_stop_then_next_and_the_final_pass_runs_on_return(engine):
+    # The grouper works on the live round only. A round left at once (Stop then quick Next, or goto) is not
+    # grouped while it is away; going back brings it back stopped and the final pass runs then.
+    fake = FakeClaude()
+    g = make(engine, fake)
+    on_text_question(engine)
+    answer(engine, "d1", "one")
+    answer(engine, "d2", "two")
+    engine.action("goto", None, question="q3")
+    run_steps(g)
+    assert fake.calls == []  # q3 is a choice question
+    engine.action("goto", None, question="q2")
+    assert engine.session.state == "stopped"
+    run_steps(g)
+    assert len(fake.calls) == 1 and engine.session.grouping["covered"] == 2
+    assert engine.results(engine.session, engine.current)["terms"][0]["label"] == "Everything"
+
+
+def test_goto_during_a_text_vote_sorts_when_the_round_comes_back(engine_sorting):
+    fake = FakeSorter()
+    g = make(engine_sorting, fake)
+    on_text_question(engine_sorting)
+    answer(engine_sorting, "d1", "x")
+    answer(engine_sorting, "d2", "y")
+    engine_sorting.action("goto", None, question="q1")
+    engine_sorting.action("goto", None, question="q2")
+    run_steps(g, 4)
+    assert fake.kinds == ["group", "sort"]
+    assert engine_sorting.sort_status(engine_sorting.session, engine_sorting.current) == "done"

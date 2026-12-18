@@ -40,7 +40,7 @@ class Sink(Protocol):
 
 
 ACTIONS = ("start", "start_now", "stop", "clear", "next", "prev", "hide_term", "unhide_term", "hide_answer",
-           "unhide_answer")
+           "unhide_answer", "goto")
 
 
 class ActionError(Exception):
@@ -474,7 +474,11 @@ class Engine:
 
     # ---- presenter actions ----------------------------------------------
 
-    def action(self, action: str, session_id: int | None, term: str | None = None, answer: str | None = None) -> None:
+    def action(self, action: str, session_id: int | None, term: str | None = None, answer: str | None = None,
+               question: str | None = None) -> None:
+        if action == "goto":
+            self._goto(question)
+            return
         s = self.session
         if s is None:
             # Title page: the only move is Next to the first question. It carries session_id null.
@@ -557,6 +561,31 @@ class Engine:
                 self.sink.event("answer_unhidden", session_id=s.id, answer=answer)
         else:
             raise ActionError("invalid")
+        self._changed()
+
+    def _goto(self, question: str | None) -> None:
+        """Open the question with this id, whatever the state (a slide that shows the presenter screen sends it
+        when it loads). The question already shown: nothing happens, so a reload never stops a vote. Another one:
+        an open vote is stopped as by Stop Vote, a read round ends without being kept, then it is arrived at as by
+        Next. Needs no session_id: the target says what is meant."""
+        target = self.qfile.index_of(question) if isinstance(question, str) else None
+        if target is None:
+            raise ActionError("unknown_question")
+        if target == self.current_index:
+            return
+        s = self.session
+        if s is None:
+            self.current_index = target
+            self.sink.event("left_title_page")
+        else:
+            if s.state == "voting":
+                self._stop("presenter")
+            self._end_round(s, "navigate")
+            if s.state != "reading":
+                self.kept[s.question_id] = s
+            self.session = None
+            self.current_index = target
+        self._arrive("next")
         self._changed()
 
     def _arrive(self, action: str) -> None:

@@ -521,9 +521,10 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
         async with lock:
             engine.check_deadline()  # an action just after a reading or answering time ended sees the true state
             try:
-                engine.action(str(data.get("action", "")), data.get("session_id"), data.get("term"), data.get("answer"))
+                engine.action(str(data.get("action", "")), data.get("session_id"), data.get("term"), data.get("answer"),
+                              data.get("question"))
             except ActionError as e:
-                return _json({"error": e.code}, 400 if e.code == "invalid" else 409)
+                return _json({"error": e.code}, 400 if e.code == "invalid" else 404 if e.code == "unknown_question" else 409)
         return _json({"ok": True})
 
     @app.get("/api/presenter/answers")

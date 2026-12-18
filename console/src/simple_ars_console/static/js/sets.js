@@ -2,7 +2,7 @@
 // new folder, rename, tick to move or delete, new set, import, export, duplicate; the editor and the Change with
 // AI view open here.
 import {S, t, el, clear, put, api, post, errorText, message, note, failed, noteText, fileToBase64, checkBox,
-        confirmInline, formatDate, select, field, setTitle, rememberTitle, countText} from "./core.js";
+        confirmInline, formatDate, select, field, setTitle, looseKey, rememberTitle, countText} from "./core.js";
 import * as editor from "./editor.js";
 import {btn, icon, menu, filePicker, keepFocus, pageHeader, panel, badge, emptyState, skeleton, notice as noticeBox} from "./ui.js";
 import {usable, active, errorPart, attachPart, attachments, send, proposalPart} from "./proposal.js";
@@ -817,10 +817,4 @@ function changeForm() {
     el("div", {class: "row"},
       el("button", {class: "primary big", type: "submit", id: "change-send", disabled: C.sending},
          icon("ai"), C.sending ? t("ai.sending") : t("ai.send"))));
-}
-
-// "Week 3 review: plants" and the file "Week 3 review plants" are the same name to a reader: compare letters and
-// digits only, so the row shows the file name only when it really says something else.
-function looseKey(text) {
-  return String(text || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 }

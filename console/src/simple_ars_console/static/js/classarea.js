@@ -1,7 +1,7 @@
 // The Class area: start a class with a set, follow its start, open the presenter page, copy the links, stop it,
 // and open the results. Also: a class from before (reconnect, or make its report) and downloading cloudflared.
 import {S, t, el, clear, put, post, message, failed, aiName, setTitle, confirmInline,
-        formatTime, formatDate} from "./core.js";
+        formatTime, formatDate, looseKey} from "./core.js";
 import {btn, icon, pageHeader, panel, panelHead, liveDot, notice, emptyState, keepFocus} from "./ui.js";
 
 const ATTEMPTS = 3;
@@ -627,7 +627,7 @@ function pickerRow(row, i, searching) {
   const picked = s.stem === S.classSet;
   // under the title: its folder while searching, and the file name when it is not the title
   const meta = [searching ? (folderText(s.folder) || t("sets.all")) : null,
-                s.name !== titleOf(s) ? s.name : null].filter(Boolean).join(" · ");
+                looseKey(s.name) !== looseKey(titleOf(s)) ? s.name : null].filter(Boolean).join(" · ");
   return el("li", {...attrs, "data-kind": "set", "data-value": s.stem, "aria-selected": picked ? "true" : "false"},
     el("span", {class: "set-picker-icon"}, icon("file", 16)),
     el("span", {class: "set-picker-main"},

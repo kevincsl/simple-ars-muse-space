@@ -248,3 +248,9 @@ export function formatDate(epochSeconds) {
   if (d.getFullYear() !== new Date().getFullYear()) opts.year = "numeric";
   return d.toLocaleString(S.lang === "zh-TW" ? "zh-TW" : "en-US", opts);
 }
+
+// "Week 3 review: plants" and the file "Week 3 review plants" are the same name to a reader: compare letters and
+// digits only, so a list shows a set's file name only when it really says something else.
+export function looseKey(text) {
+  return String(text || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+}

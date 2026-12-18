@@ -81,10 +81,14 @@ English and in 中文, at a usual laptop window size, and check:
       the tails of g, y, p, Q (and Chinese) are cut off: "Electricity Quick Quiz" loses the tail of the y and the
       Q (seen enlarged, with and without the clipping). Results titles are spans and are fine. Probably
       `line-height: var(--lh-md)` on `.list-row .row-title`. (Done 2026-12-18, dca373a: that line height.)
+      Checked on Windows 2026-12-18 (ac59b6e, Edge): all 16 sample set titles, English and Chinese, now have a
+      20 px box for 20 px of text (was 14 for 16).
 - [x] **Paths wrap inside a folder name** (found on Windows 2026-12-18, the same on macOS): `breakablePath()` in
       `settings.js` adds a break after each `\` or `/`, but the browser still breaks at a space inside a name
       (`word-break: keep-all` only stops breaks between Chinese characters). Maybe put each part in a span with
       `white-space: nowrap`. (Done 2026-12-18, dca373a: each part is a `span.path-part` with `white-space: nowrap`.)
+      Checked on Windows 2026-12-18 (ac59b6e, Edge): the same `…\教學 資料\第一學期 課程題組\普通物理 一 (週二班)` at
+      1366, 1024 and 800 px wide breaks only after a `\`, never inside a part.
 - [ ] The browser check fails on Windows every time (5 of 5, with Edge) at "a set a class is using has no
       Change with AI", the step already noted as flaky on macOS. What it showed: the "In class now" tag was
       already on the Plants review row before `store.lock(plants)` (the lock step passed at once, before any
@@ -98,6 +102,18 @@ English and in 中文, at a usual laptop window size, and check:
       stays tagged after a fresh read points to the redraw throwing. Since 406656f a failing check also prints
       the errors the page threw; ad0d32d (folders seen when changed on disk) may also help. Rerun on Windows and
       note the "errors in the page:" line, if any.
+      **Cause found on Windows 2026-12-18 (ac59b6e): a timing race in the check and in `sets.js`, not Windows.**
+      No "errors in the page:" line (the page threw nothing). Logging each reply the page got, with the console's
+      own lock list: after `#change-back` the page reads `/api/folder` again, and on Windows that reply came after
+      `store.lock(plants)`, so it said `locked: true` and the row got its tag at once. `store.unlock` then came
+      before the next `/api/state` poll (every 5 s), so every `/api/state` the page saw said `locked: false`, before
+      and after. The state signature in `update()` never changed, so `reload()` never ran, and nothing read
+      `/api/folder` again (none in the 20 s after the unlock). On macOS the folder reply probably lands before the
+      lock. My earlier note that the tag was stale "from an earlier step" was wrong: the lock list was empty until
+      step 41's `store.lock`. The same can happen for real when a class starts and stops within one poll (a set
+      stays "In class now" until something else changes). Possible fixes: keep the `locked` values a folder reply
+      showed in the signature `update()` compares (so a state that disagrees causes a reload), or in the check,
+      wait until `/api/state` shows the lock before unlocking.
 - [ ] The Quick Tunnel's own steps on the Class page need the core's `PROGRESS_JSON` lines (on main since
       c64de30, not released). With core 1.9.0 those steps tick off together when the link check starts. No need
       to raise the console's lowest core version for it.

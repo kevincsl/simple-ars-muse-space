@@ -91,7 +91,7 @@ def start_server(qpath: Path, port: int, runs: Path) -> tuple[subprocess.Popen, 
         [sys.executable, "-m", "simple_ars", str(qpath), "--port", str(port), "--no-tunnel",
          "--no-update-check", "--no-browser", "--ai", "none", "--runs-dir", str(runs)],
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env,
-        cwd=str(qpath.parent))
+        cwd=str(qpath.parent), creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))  # for Ctrl-Break
     deadline = time.monotonic() + 30
     for line in proc.stdout:
         if line.startswith("READY_JSON "):
@@ -104,7 +104,8 @@ def start_server(qpath: Path, port: int, runs: Path) -> tuple[subprocess.Popen, 
 
 def stop_server(proc: subprocess.Popen) -> None:
     if proc.poll() is None:
-        proc.send_signal(signal.SIGINT)
+        # Windows can't send Ctrl-C to another process; Ctrl-Break stops simple-ars the same way
+        proc.send_signal(signal.CTRL_BREAK_EVENT if sys.platform == "win32" else signal.SIGINT)
         try:
             proc.wait(timeout=10)
         except subprocess.TimeoutExpired:

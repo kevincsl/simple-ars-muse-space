@@ -320,7 +320,8 @@ label.radio .hint { font-size: var(--fs-sm); }
 .list-row .row-icon { color: var(--text-3); }
 .list-row .row-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .list-row .row-title {
-  font-weight: var(--fw-label); color: var(--text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-weight: var(--fw-label); line-height: var(--lh-md); color: var(--text-1);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .list-row .row-meta {
   font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-3);

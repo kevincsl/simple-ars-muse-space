@@ -23,6 +23,7 @@
 .path-line.is-default .path { color: var(--text-3); font-size: var(--fs-xs); line-height: var(--lh-xs); }
 .path-line .path { color: var(--text-1); min-width: 0; }
 .path-line .path { word-break: keep-all; overflow-wrap: normal; }
+.path-line .path-part { white-space: nowrap; }
 .path-line .path-note { flex: none; white-space: nowrap; font-size: var(--fs-xs); line-height: var(--lh-xs); }
 .path-line.gone .path { color: var(--text-3); text-decoration: line-through; }
 .path-line .path-none { color: var(--text-3); font-size: var(--fs-sm); line-height: var(--lh-sm); }

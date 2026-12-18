@@ -82,10 +82,13 @@ function drawSetsDir(box, st) {
     setsDirPart(st, redraw, true));
 }
 
-// A path that may wrap only after a separator (never inside a folder name).
+// A path that may wrap only after a separator (never inside a folder name, not even at a space in it).
 function breakablePath(path) {
   const parts = String(path || "").split(/(?<=[\\/])/);
-  return parts.flatMap((part, i) => (i ? [el("wbr"), part] : [part]));
+  return parts.flatMap((part, i) => {
+    const span = el("span", {class: "path-part"}, part);
+    return i ? [el("wbr"), span] : [span];
+  });
 }
 
 function withId(node, id) {

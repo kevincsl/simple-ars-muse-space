@@ -308,6 +308,7 @@ The presenter state adds `named`, `names_unchecked` (true when the name check is
 - Only for `type: text`, and only if `ai_available`.
 - Trigger: the session has at least 1 answer not covered by the last grouping, at least 5s have passed since the last call **started**, and no call is in flight.
 - On `stop`: one final pass with all answers. The presenter shows a small "Grouping…" label until it finishes or times out.
+- Left before the final pass: when the presenter moves on right after Stop (or `goto` stops the vote and leaves), a call still running for that round is cancelled, and the kept round gets its final pass (and its sort, with `sort_answers`) later, when the live round and the name check have nothing to do and 5 s have passed since the last call started. That call is not cancelled; its result goes into the kept round and `state.json`, and the round's `sessions.csv`/`answers.csv` rows, written on leaving, are written again with it (once per round). If the presenter comes back first, the live round does it as usual.
 - Timeout: 30s, then the subprocess is killed. On failure or timeout: keep the previous result, log `grouping_failed`, try again at the next trigger. After 3 failures in a row in one session, stop trying for that session and show "AI grouping unavailable — showing raw answers".
 - The result is kept only if its `session_id` is still the live session's id.
 

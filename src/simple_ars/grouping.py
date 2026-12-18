@@ -375,7 +375,10 @@ class Grouper:
 
     Calls start at least MIN_GAP apart, one at a time, while there are answers the last grouping
     did not cover. After Stop no new answers arrive, so the next call is the final pass with all of
-    them (it does not wait for the gap). A result is kept only if its session is still live.
+    them (it does not wait for the gap). A live round's call is cancelled when the presenter moves on.
+    A stopped round the presenter left before its final pass (or sort) was done gets it later, when the
+    live round and the name check have nothing to do (MIN_GAP after the last call); such a call is never
+    cancelled, and its result goes into the kept round (or the live one, if the presenter came back).
     """
 
     def __init__(self, engine, lock: asyncio.Lock, run: Callable[..., Awaitable[bytes]], tick: float = 0.5,
@@ -389,6 +392,7 @@ class Grouper:
         self.last_start = -1e9
         self.task: asyncio.Task | None = None
         self.task_session: int | None = None
+        self.task_left = False  # the running call is for a round the presenter had left (wanted_left)
         self.last_kind: str | None = None  # "group", "sort" or "names": the latest call started
 
     @property
@@ -410,9 +414,11 @@ class Grouper:
                 self.engine.sink.event("grouping_failed", session_id=None, reason=f"scheduler: {e}")
             await asyncio.sleep(self.tick)
 
-    def wanted(self) -> tuple[Any, Question, list[str]] | None:
+    def wanted(self, s: Any = None, q: Question | None = None) -> tuple[Any, Question, list[str]] | None:
+        """The grouping call for the live round, or for round s of question q."""
         e = self.engine
-        s, q = e.session, e.current
+        if s is None:
+            s, q = e.session, e.current
         if not e.ai_available or s is None or q is None or q.type != "text" or s.state in ("idle", "reading"):
             return None
         if s.ai_failures >= MAX_FAILURES:
@@ -425,7 +431,8 @@ class Grouper:
             return None
         return s, q, texts
 
-    def wanted_sort(self) -> tuple[Any, Question, list[tuple[str, str]], int | None] | None:
+    def wanted_sort(self, s: Any = None, q: Question | None = None
+                    ) -> tuple[Any, Question, list[tuple[str, str]], int | None] | None:
         """The sort call, with the items to sort and (answer lists only) how many answers it covers.
 
         Word clouds: once, for a stopped round, after the final grouping pass. Answer lists (`word_cloud: false`):
@@ -433,7 +440,8 @@ class Grouper:
         Stop a final sort if anything new is shown (after grouping's final pass, without the gap).
         """
         e = self.engine
-        s, q = e.session, e.current
+        if s is None:
+            s, q = e.session, e.current
         if not e.ai_available or s is None or q is None or q.type != "text" or not q.sort_answers:
             return None
         if not q.word_cloud:
@@ -454,6 +462,32 @@ class Grouper:
             return s, q, items, None
         return s, q, items, next((i for i, a in enumerate(answers) if a["pending"]), len(answers))
 
+    def wanted_left(self) -> tuple[str, tuple] | None:
+        """("group", wanted) or ("sort", wanted_sort) for the oldest stopped text round the presenter left before
+        its final grouping pass (or its sort) was done; MIN_GAP after the last call start."""
+        e = self.engine
+        if not e.ai_available or time.monotonic() - self.last_start < MIN_GAP:
+            return None
+        for k in sorted(e.kept.values(), key=lambda k: k.id):
+            i = e.qfile.index_of(k.question_id)
+            if k.state != "stopped" or i is None:
+                continue
+            q = e.qfile.questions[i]
+            w = self.wanted(k, q)
+            if w is not None:
+                return "group", w
+            ws = self.wanted_sort(k, q)
+            if ws is not None:
+                return "sort", ws
+        return None
+
+    def _round(self, session_id: int) -> Any:
+        """The live round or the kept round with this id, or None (cleared, or the run ended)."""
+        e = self.engine
+        if e.session is not None and e.session.id == session_id:
+            return e.session
+        return next((k for k in e.kept.values() if k.id == session_id), None)
+
     def wanted_names(self) -> list[tuple[str, str, str]] | None:
         """(nN, device_id, name) of the guest names waiting for the AI check; names are run-wide."""
         e = self.engine
@@ -471,7 +505,8 @@ class Grouper:
         if self.task is not None:
             if self.task.done():
                 self.task = None
-            elif self.task_session is not None and (e.session is None or e.session.id != self.task_session):
+            elif (not self.task_left and self.task_session is not None
+                  and (e.session is None or e.session.id != self.task_session)):
                 self.task.cancel()  # presenter moved on; free the slot for the new session
                 self.task = None
                 e.ai_busy = e.sort_busy = False
@@ -485,19 +520,7 @@ class Grouper:
         # row: after a sort slower than the 20 s gap, grouping (the AI check of new answers) gets its turn.
         # After Stop the final grouping pass comes first (wanted_sort waits for it).
         if ws is not None and (w is None or (ws[0].state == "voting" and self.last_kind != "sort")):
-            s, q, items, covered = ws
-            if not items:  # every answer was moderated: nothing to sort, don't leave "Sorting…" up
-                e.set_sorting(s, {"order": [], "picked": 0, "brief": ""}, seconds=0)
-                return
-            live = " while voting" if s.state == "voting" else ""
-            self.log(f"round {s.id} [{q.id}]: sorting {len(items)} answer{'s' if len(items) != 1 else ''}{live} "
-                     f"with {getattr(self.run, 'label', 'claude -p')}…")
-            self.last_start = self.last_sort_start = time.monotonic()
-            self.last_kind = "sort"
-            self.task_session = s.id
-            e.ai_busy = e.sort_busy = True
-            e.bump()
-            self.task = asyncio.create_task(self.sort_once(s.id, q, items, covered))
+            self._start_sort(*ws)
             return
         if w is None:
             wn = self.wanted_names()
@@ -507,20 +530,50 @@ class Grouper:
                 self.last_start = time.monotonic()
                 self.last_kind = "names"
                 self.task_session = None  # run-wide; ai_busy is the round-bound calls' indicator, not set here
+                self.task_left = False
                 self.task = asyncio.create_task(self.check_names_once(wn))
                 return
             if e.ai_busy:
                 e.ai_busy = False
                 e.bump()
+            wl = self.wanted_left()
+            if wl is not None:
+                kind, args = wl
+                (self._start_group if kind == "group" else self._start_sort)(*args, left=True)
             return
-        s, q, texts = w
+        self._start_group(*w)
+
+    def _start_sort(self, s: Any, q: Question, items: list[tuple[str, str]], covered: int | None,
+                    left: bool = False) -> None:
+        e = self.engine
+        if not items:  # every answer was moderated: nothing to sort, don't leave "Sorting…" up
+            e.set_sorting(s, {"order": [], "picked": 0, "brief": ""}, seconds=0)
+            return
+        live = " while voting" if s.state == "voting" else " (left round)" if left else ""
+        self.log(f"round {s.id} [{q.id}]: sorting {len(items)} answer{'s' if len(items) != 1 else ''}{live} "
+                 f"with {getattr(self.run, 'label', 'claude -p')}…")
+        self.last_start = time.monotonic()
+        self.last_kind = "sort"
+        self.task_session = s.id
+        self.task_left = left
+        if not left:  # the busy flags and the live sort gap belong to the live round
+            self.last_sort_start = self.last_start
+            e.ai_busy = e.sort_busy = True
+            e.bump()
+        self.task = asyncio.create_task(self.sort_once(s.id, q, items, covered))
+
+    def _start_group(self, s: Any, q: Question, texts: list[str], left: bool = False) -> None:
+        e = self.engine
         final = " (final pass after Stop)" if s.state == "stopped" else ""
+        final += " (left round)" if left else ""
         self.log(f"round {s.id} [{q.id}]: grouping {len(texts)} answer{'s' if len(texts) != 1 else ''} with {getattr(self.run, 'label', 'claude -p')}{final}…")
         self.last_start = time.monotonic()
         self.last_kind = "group"
         self.task_session = s.id
-        e.ai_busy = True
-        e.bump()
+        self.task_left = left
+        if not left:
+            e.ai_busy = True
+            e.bump()
         self.task = asyncio.create_task(self.group_once(s.id, q, texts, s.grouping))
 
     async def group_once(self, session_id: int, q: Question, texts: list[str], previous: dict | None) -> None:
@@ -530,7 +583,7 @@ class Grouper:
         language = e.qfile.language
         prompt = build_prompt(q, texts, previous, language)
         record: dict = {"call": self.calls, "kind": "group", "session_id": session_id, "question_id": q.id,
-                        "final": e.session is not None and e.session.state == "stopped",
+                        "final": getattr(self._round(session_id), "state", None) == "stopped",
                         "answers": len(texts), "theme_language": language, "prompt": prompt}
         model_output = None
         try:
@@ -548,10 +601,10 @@ class Grouper:
         self._record(record, started, model_output, result, error)
         error = error[:300] if error else None
         async with self.lock:
-            s = e.session
+            s = self._round(session_id)
             e.ai_busy = False
             seconds = round(time.monotonic() - started, 1)
-            if s is None or s.id != session_id:
+            if s is None:
                 e.bump()
                 self.log(f"round {session_id}: result dropped after {seconds}s (presenter moved on)")
                 return
@@ -595,10 +648,10 @@ class Grouper:
         self._record(record, started, model_output, result, error)
         error = error[:300] if error else None
         async with self.lock:
-            s = e.session
+            s = self._round(session_id)
             e.ai_busy = e.sort_busy = False
             seconds = round(time.monotonic() - started, 1)
-            if s is None or s.id != session_id:
+            if s is None:
                 e.bump()
                 self.log(f"round {session_id}: sort dropped after {seconds}s (presenter moved on)")
                 return

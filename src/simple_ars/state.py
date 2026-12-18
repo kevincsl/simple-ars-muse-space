@@ -959,6 +959,7 @@ class Engine:
         self.sink.event("grouping_done", session_id=s.id, covered=result["covered"], terms=len(result["terms"]),
                         themes=len(result["themes"]), hidden=len(result["hidden"]), seconds=seconds)
         self._changed()
+        self._rewrite_left_rows(s)
 
     def grouping_failed(self, s: Session, reason: str) -> None:
         s.ai_failures += 1
@@ -975,6 +976,17 @@ class Engine:
         self.sink.event("sorting_done", session_id=s.id, answers=len(result["order"]), picked=result["picked"],
                         brief=result["brief"], seconds=seconds)
         self._changed()
+        self._rewrite_left_rows(s)
+
+    def _rewrite_left_rows(self, s: Session) -> None:
+        """A round the presenter left got its final grouping or sort afterwards (grouping.Grouper.wanted_left):
+        its CSV rows, written when it was left, are written again with it, so the round has them once."""
+        if self.kept.get(s.question_id) is not s:
+            return  # the live round: it gets its rows when it ends
+        i = self.qfile.index_of(s.question_id)
+        q = self.qfile.questions[i] if i is not None else None
+        self.sink.forget_session_rows(s.id)
+        self._write_session_csv(s, q, "navigate", self.results(s, q) if q else {})
 
     def sorting_failed(self, s: Session, reason: str) -> None:
         s.sort_failures += 1

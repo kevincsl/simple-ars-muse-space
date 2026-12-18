@@ -768,9 +768,131 @@ def test_live_sort_leaves_out_answers_the_presenter_hid(engine_list):
     assert '"a1"' in fake.calls[-1] and '"a2"' not in fake.calls[-1]
 
 
-def test_goto_during_a_text_vote_is_like_stop_then_next_and_the_final_pass_runs_on_return(engine):
-    # The grouper works on the live round only. A round left at once (Stop then quick Next, or goto) is not
-    # grouped while it is away; going back brings it back stopped and the final pass runs then.
+def left_rows(sink, sid):
+    return ([r for r in sink.csv.get("sessions.csv", []) if r[0] == sid],
+            [r for r in sink.csv.get("answers.csv", []) if r[0] == sid])
+
+
+def test_stop_then_next_at_once_still_gets_the_final_pass(engine, sink):
+    # A round left right after Stop gets its final grouping pass while it is away (MIN_GAP after the last call);
+    # the kept round, state.json and its CSV rows (once) have it.
+    fake = FakeClaude()
+    g = make(engine, fake)
+    on_text_question(engine)
+    answer(engine, "d1", "one")
+    answer(engine, "d2", "two")
+    sid = engine.session.id
+    act(engine, "stop")
+    act(engine, "next")  # q3 (choice): the live round has nothing for the AI
+    run_steps(g)
+    assert len(fake.calls) == 1 and engine.ai_busy is False
+    k = engine.kept["q2"]
+    assert k.id == sid and k.grouping["covered"] == 2
+    assert [s for s in sink.snapshot["kept"] if s["id"] == sid][0]["grouping"]["covered"] == 2
+    sessions, answers = left_rows(sink, sid)
+    assert len(sessions) == 1 and "Everything: 2" in sessions[0][-1]
+    assert len(answers) == 2 and {r[5] for r in answers} == {"Everything"}
+    run_steps(g)
+    assert len(fake.calls) == 1  # done: no more calls
+    act(engine, "prev")  # back: it comes back grouped, no second pass
+    run_steps(g)
+    assert len(fake.calls) == 1 and engine.session.id == sid and engine.session.grouping["covered"] == 2
+    assert left_rows(sink, sid) == ([], [])  # live again: rows come when it ends again
+
+
+def test_a_live_call_cancelled_by_leaving_is_run_again_for_the_left_round(engine, sink):
+    fake = FakeClaude(delay=0.05)
+    g = make(engine, fake)
+    on_text_question(engine)
+    answer(engine, "d1", "one")
+    sid = engine.session.id
+
+    async def go():
+        act(engine, "stop")
+        await g.step()  # the live final pass starts
+        await asyncio.sleep(0.01)
+        act(engine, "next")
+        await g.step()  # cancelled: the presenter moved on
+        assert g.task is None
+        g.last_start = -1e9
+        await g.step()  # the left round's final pass
+        assert g.task is not None and g.task_left
+        await g.task
+    asyncio.run(go())
+    assert len(fake.calls) == 2 and engine.kept["q2"].grouping["covered"] == 1
+    assert len(left_rows(sink, sid)[0]) == 1
+
+
+def test_left_round_waits_for_the_live_round_and_the_gap(engine):
+    fake = FakeClaude()
+    g = make(engine, fake)
+    on_text_question(engine)
+    answer(engine, "d1", "one")
+    engine.action("goto", None, question="q3")
+    g.last_start = 1e12  # a call just started
+    run_steps(g)
+    assert fake.calls == []
+    g.last_start = -1e9
+    run_steps(g)
+    assert len(fake.calls) == 1 and engine.kept["q2"].grouping["covered"] == 1
+
+
+def test_left_round_call_is_not_cancelled_and_counts_when_the_presenter_comes_back(engine):
+    fake = FakeClaude(delay=0.05)
+    g = make(engine, fake)
+    on_text_question(engine)
+    answer(engine, "d1", "one")
+    engine.action("goto", None, question="q3")
+
+    async def go():
+        g.last_start = -1e9
+        await g.step()
+        assert g.task_left
+        engine.action("goto", None, question="q2")  # back while the call runs
+        await g.step()
+        assert g.task is not None  # not cancelled
+        await g.task
+        await g.step()
+    asyncio.run(go())
+    assert len(fake.calls) == 1 and engine.session.grouping["covered"] == 1  # one final pass, in the live round
+
+
+def test_left_round_gives_up_after_three_failures(engine, sink):
+    fake = FakeClaude(fail=True)
+    g = make(engine, fake)
+    on_text_question(engine)
+    answer(engine, "d1", "one")
+    engine.action("goto", None, question="q3")
+    for _ in range(5):
+        g.last_start = -1e9
+        run_steps(g)
+    assert len(fake.calls) == grouping.MAX_FAILURES
+    k = engine.kept["q2"]
+    assert k.ai_failures == grouping.MAX_FAILURES and k.grouping is None
+    sessions, answers = left_rows(sink, k.id)
+    assert len(sessions) == 1 and len(answers) == 1  # the rows written on leaving stay, once
+
+
+def test_shutdown_with_a_pending_pass_keeps_the_rows_once(engine, sink):
+    fake = FakeClaude(delay=0.05)
+    g = make(engine, fake)
+    on_text_question(engine)
+    answer(engine, "d1", "one")
+    sid = engine.session.id
+    engine.action("goto", None, question="q3")
+
+    async def go():
+        g.last_start = -1e9
+        await g.step()
+        assert g.task is not None
+        engine.shutdown()
+        await g.close()
+    asyncio.run(go())
+    sessions, answers = left_rows(sink, sid)
+    assert len(sessions) == 1 and len(answers) == 1 and answers[0][5] == "one"  # raw term: no grouping
+
+
+def test_goto_during_a_text_vote_still_gets_the_final_pass(engine):
     fake = FakeClaude()
     g = make(engine, fake)
     on_text_question(engine)
@@ -778,22 +900,49 @@ def test_goto_during_a_text_vote_is_like_stop_then_next_and_the_final_pass_runs_
     answer(engine, "d2", "two")
     engine.action("goto", None, question="q3")
     run_steps(g)
-    assert fake.calls == []  # q3 is a choice question
+    assert len(fake.calls) == 1 and engine.kept["q2"].grouping["covered"] == 2
     engine.action("goto", None, question="q2")
     assert engine.session.state == "stopped"
     run_steps(g)
-    assert len(fake.calls) == 1 and engine.session.grouping["covered"] == 2
+    assert len(fake.calls) == 1  # already done
     assert engine.results(engine.session, engine.current)["terms"][0]["label"] == "Everything"
 
 
-def test_goto_during_a_text_vote_sorts_when_the_round_comes_back(engine_sorting):
+def test_goto_during_a_text_vote_sorts_the_left_round(engine_sorting, sink):
     fake = FakeSorter()
     g = make(engine_sorting, fake)
     on_text_question(engine_sorting)
     answer(engine_sorting, "d1", "x")
     answer(engine_sorting, "d2", "y")
+    sid = engine_sorting.session.id
     engine_sorting.action("goto", None, question="q1")
-    engine_sorting.action("goto", None, question="q2")
-    run_steps(g, 4)
+    for _ in range(3):
+        g.last_start = -1e9
+        run_steps(g)
     assert fake.kinds == ["group", "sort"]
-    assert engine_sorting.sort_status(engine_sorting.session, engine_sorting.current) == "done"
+    k = engine_sorting.kept["q2"]
+    assert k.sorting["order"] == ["a2", "a1"]
+    assert engine_sorting.sort_status(k, engine_sorting.qfile.questions[1]) == "done"
+    sessions, answers = left_rows(sink, sid)
+    assert len(sessions) == 1 and sorted(r[8] for r in answers) == [1, 2]
+    engine_sorting.action("goto", None, question="q2")
+    g.last_start = -1e9
+    run_steps(g, 2)
+    assert fake.kinds == ["group", "sort"]
+
+
+def test_left_answer_list_gets_its_moderation(engine_list, sink):
+    fake = FakeSorter(hide=["a2"])
+    g = make(engine_list, fake)
+    on_text_question(engine_list)
+    answer(engine_list, "d1", "fine")
+    answer(engine_list, "d2", "rude")
+    sid = engine_list.session.id
+    engine_list.action("goto", None, question="q3")
+    for _ in range(3):
+        g.last_start = -1e9
+        run_steps(g)
+    k = engine_list.kept["q2"]
+    assert k.grouping["hidden"] == {"a2": "rude"}
+    rows = {r[4]: r for r in left_rows(sink, sid)[1]}
+    assert rows["rude"][7] == "ai: rude" and rows["fine"][7] == ""

@@ -103,7 +103,7 @@ cloudflared is ready.</code></pre></li>
     <p class="sub">Set these once. They are kept for every class, even in another browser.</p>
     <ol class="steps">
       <li><b>Choose the language.</b> The console asks on the first start: <b>English</b> or <b>中文</b>. The language menu (globe icon) at the bottom of the sidebar changes it later.</li>
-      <li><b>Add the samples (optional).</b> The console also offers the sample question sets in that language whenever you have no sets. Press <b>Add the samples</b> to get them.</li>
+      <li><b>Add the samples (optional).</b> The console also offers the sample question sets in that language whenever you have no sets. Press <b>Add the samples</b> to get them, in a folder named <b>Samples</b>.</li>
       <li><b>Choose the AI (optional).</b> Open <b>Settings</b> → <b>AI</b>. Choose one and press <b>Save</b>:
         <ul>
           <li><b>Claude Code (recommended)</b>: install Claude Code and sign in once (commands below). It can also read pictures and PDFs.</li>
@@ -185,16 +185,16 @@ codex login    # sign in with your ChatGPT account</code></pre>
       <li><b>Change a set with AI.</b> In <b>Question sets</b>, open the <b>⋯</b> menu of the set, choose <b>Change with AI</b>, write what should change, and accept the proposal. The earlier version is kept in the backups folder.</li>
     </ol>
     <h3>Folders</h3>
-    <p>Inside a folder, a line above the list shows the open folder (<b>All sets</b> is the top). Click a folder to open it, and a part of that line to go back up. <b>New folder</b>, <b>Import a set</b> and <b>New set</b> are at the top right of the page. <b>New folder</b> makes a folder in the open folder, and <b>New set</b>, <b>Import a set</b> and <b>Write with AI</b> put new sets there. Each set row has <b>Use in class</b> and <b>Edit</b>, and a <b>⋯</b> menu with <b>Change with AI</b>, <b>Export</b>, <b>Duplicate</b>, <b>Rename file</b> and <b>Delete</b>. Folder rows have a <b>⋯</b> menu with <b>Rename</b> and <b>Delete</b>. Tick sets and folders, then press <b>Move to…</b> or <b>Delete</b>; deleted items go to the Trash (the Recycle Bin on Windows). A deleted set's pictures go there too, as separate files: put them back with the set. A set moves with its pictures.</p>
+    <p>A line above the list shows the open folder (<b>Top level</b> is the top). Click a folder to open it, and a part of that line to go back up. The search field next to it searches every folder: set titles, file names, folder names and the questions inside the sets. <b>New folder</b>, <b>Import a set</b> and <b>New set</b> are at the top right of the page. <b>New folder</b> makes a folder in the open folder, and <b>New set</b>, <b>Import a set</b> and <b>Write with AI</b> put new sets there. Each set row has <b>Use in class</b> and <b>Edit</b>, and a <b>⋯</b> menu with <b>Change with AI</b>, <b>Export</b>, <b>Duplicate</b>, <b>Rename file</b> and <b>Delete</b>. Folder rows have a <b>⋯</b> menu with <b>Rename</b> and <b>Delete</b>. Tick sets and folders, then press <b>Move to…</b> or <b>Delete</b>; deleted items go to the Trash (the Recycle Bin on Windows). A deleted set's pictures go there too, as separate files: put them back with the set. A set moves with its pictures.</p>
     <figure><img class="shot" src="img/en/console-sets.png" width="1280" height="760" loading="lazy"
-         alt="The Question sets page at All sets: the folders Biology and Earth science, then three question sets with their buttons."></figure>
+         alt="The Question sets page at the top level: the folders Biology and Earth science, then three question sets with their buttons."></figure>
     <p>Each set is a <code>.yaml</code> file in the question sets folder, and the folders are real folders there: a question file you put there yourself shows up in the list. To keep your sets in Dropbox, Google Drive or iCloud, open <b>Settings</b> → <b>Question sets folder</b>, press <b>Choose folder…</b>, pick a folder, then press <b>Move my sets there</b> or <b>Use this folder as it is</b>. <b>Open folder</b> shows the folder on your computer.</p>
   </section>
 
   <section id="run">
     <h2>Run a class</h2>
     <ol class="steps">
-      <li><b>Start.</b> Open <b>Class</b> in the sidebar, choose the <b>Question set</b> and press <b>Start class</b>. The console checks the audience link; this takes a few seconds.
+      <li><b>Start.</b> Open <b>Class</b> in the sidebar, choose the <b>Question set</b> (open its folders, or type part of its name to search every folder) and press <b>Start class</b>. The console checks the audience link; this takes a few seconds.
         <figure><img class="shot narrow" src="img/en/console-class-start.png" width="1052" height="266" loading="lazy"
              alt="The Class page with a question set chosen and the Start class button."></figure></li>
       <li><b>Open the presenter page.</b>

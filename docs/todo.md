@@ -75,16 +75,16 @@ English and in 中文, at a usual laptop window size, and check:
 
 ### Console follow-up
 
-- [ ] **Set titles are cut at the bottom** (found on Windows 2026-12-18, probably on macOS too): in Question
+- [x] **Set titles are cut at the bottom** (found on Windows 2026-12-18, probably on macOS too): in Question
       sets the title is a button, and every button has `line-height: 1` (`components.css` `button, .button`),
       while `.list-row .row-title` has `overflow: hidden` for the "…". So the box is 14 px for 16 px of text, and
       the tails of g, y, p, Q (and Chinese) are cut off: "Electricity Quick Quiz" loses the tail of the y and the
       Q (seen enlarged, with and without the clipping). Results titles are spans and are fine. Probably
-      `line-height: var(--lh-md)` on `.list-row .row-title`.
-- [ ] **Paths wrap inside a folder name** (found on Windows 2026-12-18, the same on macOS): `breakablePath()` in
+      `line-height: var(--lh-md)` on `.list-row .row-title`. (Done 2026-12-18, dca373a: that line height.)
+- [x] **Paths wrap inside a folder name** (found on Windows 2026-12-18, the same on macOS): `breakablePath()` in
       `settings.js` adds a break after each `\` or `/`, but the browser still breaks at a space inside a name
       (`word-break: keep-all` only stops breaks between Chinese characters). Maybe put each part in a span with
-      `white-space: nowrap`.
+      `white-space: nowrap`. (Done 2026-12-18, dca373a: each part is a `span.path-part` with `white-space: nowrap`.)
 - [ ] The browser check fails on Windows every time (5 of 5, with Edge) at "a set a class is using has no
       Change with AI", the step already noted as flaky on macOS. What it showed: the "In class now" tag was
       already on the Plants review row before `store.lock(plants)` (the lock step passed at once, before any
@@ -94,6 +94,10 @@ English and in 中文, at a usual laptop window size, and check:
       Steps 1–40 passed. To run the check with Edge on Windows the browser needs the real `USERPROFILE`
       (the check points HOME and USERPROFILE at a scratch folder, and Edge then refuses to start); Playwright's
       own Chromium was not installed here.
+      Not reproduced on macOS (passes every run). The row is drawn from `/api/folder`'s `locked`, so a row that
+      stays tagged after a fresh read points to the redraw throwing. Since 406656f a failing check also prints
+      the errors the page threw; ad0d32d (folders seen when changed on disk) may also help. Rerun on Windows and
+      note the "errors in the page:" line, if any.
 - [ ] The Quick Tunnel's own steps on the Class page need the core's `PROGRESS_JSON` lines (on main since
       c64de30, not released). With core 1.9.0 those steps tick off together when the link check starts. No need
       to raise the console's lowest core version for it.

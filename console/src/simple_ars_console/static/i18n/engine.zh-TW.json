@@ -61,7 +61,7 @@
  ],
  [
   "scoreboard items need `audience: named`",
-  "排行榜需要把參加者設為記名。"
+  "排行榜需要把聽眾設為記名。"
  ],
  [
   ": sort_answers is only for text questions",

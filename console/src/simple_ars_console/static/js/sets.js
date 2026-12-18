@@ -2,14 +2,17 @@
 // new folder, rename, tick to move or delete, new set, import, export, duplicate; the editor and the Change with
 // AI view open here.
 import {S, t, el, clear, put, api, post, errorText, message, note, failed, noteText, fileToBase64, checkBox,
-        confirmInline, formatDate, select, field, setTitle, rememberTitle, countText} from "./core.js";
+        confirmInline, formatDate, select, field, setTitle, looseKey, rememberTitle, countText} from "./core.js";
 import * as editor from "./editor.js";
+import {btn, icon, menu, filePicker, keepFocus, pageHeader, panel, badge, emptyState, skeleton, notice as noticeBox} from "./ui.js";
 import {usable, active, errorPart, attachPart, attachments, send, proposalPart} from "./proposal.js";
 import {setsDirPart, forgetSetsDirMessage} from "./settings.js";
 
 const LANGS = ["bilingual", "en", "zh-TW"];
 let listSignature = "";
-let lastMessage = null;  // {text, kind, check, extra, open, lines} shown above the list after an action (notes, not text)
+let lastMessage = null;  // {text, kind, check, extra, open, lines}: the page toast after an action (notes, not text)
+let shownToast = null;   // the toast element showing lastMessage (gone once closed or replaced)
+let barShown = false;    // the selection bar was showing at the last draw (it rises in only when it appears)
 
 // The Change with AI view: the set it is for (null: not open), the request and the revise box.
 const C = {stem: null, prompt: "", files: [], revise: "", reviseFiles: [], sending: false, msg: null, sig: "",
@@ -22,8 +25,12 @@ const F = {
   ticked: new Set(), // "set:<id>" and "folder:<path>"
   moving: null,      // the Move to… list: folder paths, or null when closed
   edit: null,        // {kind: "new" | "folder" | "set", key, value}: a name being typed
+  form: null,        // the open form under the page header: "new" (a new set), "import" or null
   missing: false,    // the question sets folder is not there
 };
+
+// The search over every folder: the words typed, and the answer for them (null while it is read).
+const Q = {text: "", result: null, seq: 0, timer: null};
 
 // Known reasons from the console (in English) for items it did not move or delete.
 const REASONS = {
@@ -50,13 +57,18 @@ export function build(main, st) {
   }
   listSignature = "";
   put(main,
-    el("section", {class: "card"},
-      el("h2", {}, t("sets.title")),
-      el("div", {id: "sets-message"}),
-      el("div", {id: "sets-list"})),
-    el("section", {class: "card"}, el("h2", {}, t("sets.new_title")), newSetForm()),
-    el("section", {class: "card"}, el("h2", {}, t("sets.import_title")), importForm()));
-  showMessage();
+    pageHeader(t("sets.title"), t("page.sets"),
+      btn(t("sets.new_folder"), {icon: "folder", id: "folder-new", onclick: openNewFolder}),
+      btn(t("sets.import_title"), {icon: "upload", id: "sets-import-open", "aria-expanded": String(F.form === "import"),
+                                   onclick: () => openForm("import")}),
+      btn(t("sets.new_title"), {icon: "plus", class: "primary", id: "sets-new-open",
+                                "aria-expanded": String(F.form === "new"), onclick: () => openForm("new")})),
+    el("div", {id: "sets-forms"}),
+    el("div", {class: "path-row", id: "sets-tools"}, el("nav", {class: "crumbs", id: "sets-path",
+                                                               "aria-label": t("sets.path_label")}), searchBox()),
+    el("div", {id: "sets-list"}));
+  drawForms();
+  if (lastMessage && shownToast?.isConnected) showMessage();  // the same toast, in the page's new language
   draw();  // the folder as last read, at once; update() reads it again
   update(main, st);
 }
@@ -96,24 +108,23 @@ function say(text, kind, extra) {
   showMessage();
 }
 
+// The message after an action is the page toast: it floats over the page, so the list never moves for it.
 function showMessage() {
-  const slot = document.getElementById("sets-message");
-  if (!slot) return;
-  if (!lastMessage) {
-    clear(slot);
+  const m = lastMessage;
+  if (!m) {
+    if (shownToast?.isConnected) S.toast("");
+    shownToast = null;
     return;
   }
-  message(slot, lastMessage.text, lastMessage.kind);
-  if (lastMessage.extra) put(slot, el("p", {class: "message info"}, noteText(lastMessage.extra)));
-  if (lastMessage.lines && lastMessage.lines.length) {
-    put(slot, el("ul", {class: "message-lines"}, lastMessage.lines.map((line) => el("li", {}, line))));
-  }
-  if (lastMessage.check) put(slot, checkBox(lastMessage.check));
-  if (lastMessage.open) {
-    const stem = lastMessage.open;
-    put(slot, el("p", {}, el("button", {class: "primary small", id: "sets-open-editor",
-                                        onclick: () => { say(null); openEditor(stem); }}, t("ai.open_in_editor"))));
-  }
+  const kind = m.kind === "error" ? "error" : m.kind === "ok" ? "ok" : "info";
+  S.toast(noteText(m.text), kind, [
+    m.extra ? el("p", {}, noteText(m.extra)) : null,
+    m.lines && m.lines.length ? el("ul", {class: "message-lines"}, m.lines.map((line) => el("li", {}, line))) : null,
+    m.check ? checkBox(m.check) : null,
+    m.open ? el("p", {class: "notice-actions"}, btn(t("ai.open_in_editor"), {class: "primary small", id: "sets-open-editor",
+                                                    icon: "edit", onclick: () => { say(null); openEditor(m.open); }})) : null,
+  ].filter(Boolean));
+  shownToast = document.querySelector("#page-message .toast");
 }
 
 // ---- the open folder -----------------------------------------------------------------------------------------
@@ -146,13 +157,12 @@ async function reload() {
   F.missing = false;
   F.listing = r.data;
   for (const s of r.data.sets) rememberTitle(s.stem, s.title);
-  const here = new Set([...r.data.folders.map((f) => "folder:" + f.path), ...r.data.sets.map((s) => "set:" + s.stem)]);
-  for (const item of [...F.ticked]) if (!here.has(item)) F.ticked.delete(item);
   draw();
 }
 
 // Open a folder ("" is the top) and keep it for the next visit.
 async function go(path) {
+  stopSearch();
   if (path !== (S.folder || "")) {
     F.ticked.clear();
     F.moving = null;
@@ -166,6 +176,7 @@ async function go(path) {
 // After an action: read the folder again, and the state (other tabs' set lists).
 async function after() {
   await reload();
+  if (searching()) await runSearch();
   S.refresh();
 }
 
@@ -178,6 +189,40 @@ async function failedAction(r) {
 function draw() {
   const box = document.getElementById("sets-list");
   if (!box) return;
+  drawPath();
+  keepFocus(box, () => drawList(box));
+  const bar = Boolean(document.getElementById("sets-bar"));
+  barShown = bar;
+  box.classList.toggle("bar-space", bar);
+  document.body.classList.toggle("bar-up", bar);
+  if (bar) watchArea();
+}
+
+// The page is drawn again for another area or the editor: the bar is gone, so the toast comes down again.
+let areaWatch = null;
+function watchArea() {
+  const app = document.getElementById("app");
+  if (areaWatch || !app) return;
+  areaWatch = new MutationObserver(() => {
+    if (!document.getElementById("sets-bar")) document.body.classList.remove("bar-up");
+  });
+  areaWatch.observe(app, {childList: true});
+}
+
+// What the list shows now: the search's answer, or the open folder.
+function shown() {
+  if (searching()) return Q.result && !Q.result.error ? Q.result : null;
+  return F.listing;
+}
+
+// Only what is shown can stay ticked.
+function keepTicks(L) {
+  const here = new Set([...L.folders.map((f) => "folder:" + f.path), ...L.sets.map((s) => "set:" + s.stem)]);
+  for (const item of [...F.ticked]) if (!here.has(item)) F.ticked.delete(item);
+  if (!F.ticked.size) F.moving = null;
+}
+
+function drawList(box) {
   clear(box);
   if (F.missing) {
     const sd = S.state?.sets_dir || {path: ""};
@@ -187,38 +232,151 @@ function draw() {
       setsDirPart(S.state, draw, false)));
     return;
   }
+  const ai = usable(S.state);
+  if (searching()) return drawResults(box, ai);
   const L = F.listing;
   if (!L) {
-    put(box, el("p", {class: "hint"}, t("msg.loading")));
+    put(box, skeleton(4));
     return;
   }
-  const ai = usable(S.state);
-  put(box, pathLine(L.path), newFolderForm(), tickBar(L), moveList());
+  keepTicks(L);
+  put(box, newFolderForm(), tickBar(L));
   if (!L.folders.length && !L.sets.length) {
-    put(box, el("p", {class: "hint", id: "sets-empty"}, L.path ? t("sets.folder_empty") : t("sets.empty")));
+    put(box, el("div", {class: "list", id: "sets-empty"},
+      emptyState(L.path ? "folder" : "sets", L.path ? t("sets.folder_empty_title") : t("sets.empty_title"),
+        L.path ? t("sets.folder_empty") : t("sets.empty"),
+        btn(t("sets.new_title"), {icon: "plus", class: "primary", onclick: () => openForm("new")}),
+        btn(t("sets.import_title"), {icon: "upload", onclick: () => openForm("import")}))));
     return;
   }
-  put(box, el("ul", {class: "item-list"}, L.folders.map(folderRow), L.sets.map((s) => setRow(s, ai))));
+  put(box, el("ul", {class: "item-list list"}, L.folders.map((f) => folderRow(f)), L.sets.map((s) => setRow(s, ai))));
 }
 
-function pathLine(path) {
+// ---- search over every folder ----------------------------------------------------------------------------------
+
+function searching() {
+  return Boolean(Q.text.trim());
+}
+
+// The search field, always in the path row (so nothing moves when typing starts). Escape clears it.
+function searchBox() {
+  const input = el("input", {type: "search", id: "sets-search", value: Q.text, autocomplete: "off", spellcheck: "false",
+                             placeholder: t("sets.search_placeholder"), "aria-label": t("sets.search_placeholder"),
+                             "aria-controls": "sets-list"});
+  const clearBtn = btn(t("sets.search_clear"), {icon: "x", iconOnly: true, class: "ghost small search-clear",
+                                                 id: "sets-search-clear", hidden: !Q.text,
+                                                 onclick: () => { stopSearch(); draw(); input.focus(); }});
+  input.addEventListener("input", () => {
+    Q.text = input.value;
+    clearBtn.hidden = !Q.text;
+    clearTimeout(Q.timer);
+    Q.timer = setTimeout(runSearch, 200);
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !input.value) return;
+    e.preventDefault();
+    stopSearch();
+    draw();
+  });
+  return el("div", {class: "search", role: "search"}, el("span", {class: "search-icon"}, icon("search", 16)), input,
+            clearBtn);
+}
+
+function stopSearch() {
+  clearTimeout(Q.timer);
+  Q.seq++;
+  Q.text = "";
+  Q.result = null;
+  const input = document.getElementById("sets-search");
+  if (input) input.value = "";
+  const clearBtn = document.getElementById("sets-search-clear");
+  if (clearBtn) clearBtn.hidden = true;
+}
+
+async function runSearch() {
+  clearTimeout(Q.timer);
+  const q = Q.text.trim();
+  const seq = ++Q.seq;
+  if (!q) {
+    Q.result = null;
+    draw();
+    return;
+  }
+  const r = await api("GET", `/api/sets/search?q=${encodeURIComponent(q)}`);
+  if (seq !== Q.seq) return;
+  Q.result = r.ok ? r.data : {error: r.data};
+  if (r.ok) for (const s of r.data.sets) rememberTitle(s.stem, s.title);
+  draw();
+}
+
+function foundText(R) {
+  const n = (key, count) => t(count === 1 ? key + "_one" : key, {n: count});
+  const sets = n("sets.n_sets", R.sets.length);
+  const what = R.folders.length ? t("sets.found_and", {a: sets, b: n("sets.n_folders", R.folders.length)}) : sets;
+  return t("sets.found", {what});
+}
+
+function drawResults(box, ai) {
+  const R = Q.result;
+  if (!R) {
+    put(box, el("p", {class: "search-line", id: "sets-search-count", role: "status"}, t("sets.searching")));
+    return;
+  }
+  if (R.error) {
+    put(box, el("p", {class: "message error", role: "alert"}, errorText(R.error)));
+    return;
+  }
+  keepTicks(R);
+  if (!R.folders.length && !R.sets.length) {
+    put(box, el("p", {class: "search-line", id: "sets-search-count", role: "status"}, t("sets.search_none", {q: R.query.trim()})),
+      el("div", {class: "list", id: "sets-search-empty"},
+        emptyState("search", t("sets.search_none", {q: R.query.trim()}), t("sets.search_none_hint"))));
+    return;
+  }
+  put(box,
+    el("p", {class: "search-line", id: "sets-search-count", role: "status"}, foundText(R)),
+    tickBar(R),
+    el("ul", {class: "item-list list", id: "sets-results"}, R.folders.map((f) => folderRow(f, true)),
+       R.sets.map((s) => setRow(s, ai, true))),
+    R.more ? el("p", {class: "hint search-more"}, t("sets.search_more", {n: R.sets.length})) : null);
+}
+
+// "Biology › Week 1", or "Top level"
+function folderName(path) {
+  return path ? path.split("/").join(" › ") : t("sets.all");
+}
+
+// The path line: where the open folder is ("Top level › Biology"), each part a way back up.
+function drawPath() {
+  const nav = document.getElementById("sets-path");
+  if (!nav) return;
+  const tools = document.getElementById("sets-tools");
+  if (tools) tools.hidden = F.missing;
+  const path = F.listing ? F.listing.path : (S.folder || "");
   const parts = path ? path.split("/") : [];
-  const crumbs = [];
   const step = (label, to, last) => (last
-    ? el("strong", {class: "crumb current", "data-path": to}, label)
+    ? el("strong", {class: "crumb current", "data-path": to, "aria-current": "location"}, label)
     : el("button", {class: "crumb link", "data-path": to, onclick: () => go(to)}, label));
-  crumbs.push(step(t("sets.all"), "", parts.length === 0));
+  const crumbs = [step(t("sets.all"), "", parts.length === 0)];
   parts.forEach((name, i) => {
-    crumbs.push(el("span", {class: "crumb-sep", "aria-hidden": "true"}, " › "));
+    crumbs.push(el("span", {class: "crumb-sep", "aria-hidden": "true"}, icon("chevron-right", 14),
+                       el("span", {class: "sr-only"}, " › ")));
     crumbs.push(step(name, parts.slice(0, i + 1).join("/"), i === parts.length - 1));
   });
-  return el("div", {class: "path-row"},
-    el("nav", {class: "crumbs", id: "sets-path", "aria-label": t("sets.path_label")}, crumbs),
-    F.edit?.kind === "new" ? null : el("button", {class: "small", id: "folder-new", onclick: () => {
-      F.edit = {kind: "new", key: "", value: ""};
-      draw();
-      document.getElementById("folder-new-name")?.focus();
-    }}, t("sets.new_folder")));
+  clear(nav);
+  put(nav, crumbs);
+}
+
+function openNewFolder() {
+  if (searching()) {  // the new folder goes into the open folder: show it
+    stopSearch();
+    F.edit = null;
+  }
+  if (F.edit?.kind !== "new") {
+    F.edit = {kind: "new", key: "", value: ""};
+    draw();
+  }
+  document.getElementById("folder-new-name")?.focus();
 }
 
 // A name being typed: an input with Save and Cancel; onSave(name) does the work.
@@ -226,6 +384,8 @@ function nameForm(id, label, onSave) {
   const input = el("input", {type: "text", id, "data-key": "new-name", maxlength: "200", value: F.edit.value,
                              "aria-label": label});
   input.addEventListener("input", () => { F.edit.value = input.value; });
+  input.addEventListener("keydown", (e) => { if (e.key === "Escape") { F.edit = null; draw(); } });
+  setTimeout(() => { if (document.activeElement === document.body) input.focus(); });
   return el("form", {class: "name-form", onsubmit: async (e) => {
     e.preventDefault();
     const name = input.value.trim();
@@ -233,15 +393,15 @@ function nameForm(id, label, onSave) {
     await onSave(name);
   }},
     input,
-    el("button", {class: "primary small", type: "submit", "data-act": "name-save"}, t("btn.save")),
-    el("button", {class: "small", type: "button", "data-act": "name-cancel", onclick: () => { F.edit = null; draw(); }},
+    el("button", {class: "primary", type: "submit", "data-act": "name-save"}, t("btn.save")),
+    el("button", {class: "ghost", type: "button", "data-act": "name-cancel", onclick: () => { F.edit = null; draw(); }},
        t("btn.cancel")));
 }
 
 function newFolderForm() {
   if (F.edit?.kind !== "new") return null;
-  return el("div", {class: "new-folder", id: "folder-new-form"},
-    el("span", {class: "field-label"}, t("sets.new_folder_name")),
+  return el("div", {class: "new-folder inline-form", id: "folder-new-form"},
+    el("label", {class: "field-label", for: "folder-new-name"}, t("sets.new_folder_name")),
     nameForm("folder-new-name", t("sets.new_folder_name"), async (name) => {
       const r = await post("/api/folders/create", {parent: F.listing.path, name});
       if (!r.ok) return failedAction(r);
@@ -251,26 +411,46 @@ function newFolderForm() {
     }));
 }
 
-// The bar shown while anything is ticked: how many, Move to…, Delete.
+// The bar shown while anything is ticked: how many, Move to…, Delete. It floats at the bottom of the window, so the
+// rows never move when it comes or goes; the Move to… list and the delete question open above it.
 function tickBar(L) {
   if (!F.ticked.size) return null;
   const slot = el("span", {class: "confirm-slot"});
   const items = [...F.ticked];
-  return el("div", {class: "tick-bar", id: "sets-bar"},
-    el("span", {id: "sets-bar-count"}, t(items.length === 1 ? "sets.ticked_one" : "sets.ticked", {n: items.length})),
-    el("button", {class: "small", id: "sets-move", onclick: openMove}, t("sets.move_to")),
-    el("button", {class: "small danger", id: "sets-delete", onclick: () => confirmInline(slot, deleteQuestion(items, L),
-                                                                                        () => removeItems(items))},
-       t("btn.delete")),
-    el("button", {class: "small", id: "sets-untick", onclick: () => { F.ticked.clear(); F.moving = null; draw(); }},
-       t("sets.untick")),
-    slot);
+  const bar = el("div", {class: `tick-bar float-bar${barShown ? "" : " enter"}`, id: "sets-bar", role: "region",
+                         "aria-label": t("sets.ticked", {n: items.length})},
+    el("span", {id: "sets-bar-count", role: "status"}, t(items.length === 1 ? "sets.ticked_one" : "sets.ticked", {n: items.length})),
+    el("span", {class: "float-bar-sep", "aria-hidden": "true"}),
+    btn(t("sets.move_to"), {class: "small ghost", icon: "move", id: "sets-move", "aria-expanded": String(Boolean(F.moving)),
+                            onclick: () => (F.moving ? closeMove() : openMove())}),
+    btn(t("btn.delete"), {class: "small ghost danger", icon: "trash", id: "sets-delete",
+                          onclick: () => { F.moving = null; draw(); confirmAbove(items, L); }}),
+    btn(t("sets.untick"), {class: "small ghost", icon: "x", id: "sets-untick",
+                           onclick: () => { F.ticked.clear(); F.moving = null; draw(); }}),
+    slot,
+    moveList(L));
+  bar.addEventListener("keydown", (e) => { if (e.key === "Escape" && F.moving) { e.stopPropagation(); closeMove(); } });
+  return bar;
+}
+
+// The delete question in the bar's slot (drawn after the bar is in the page).
+function confirmAbove(items, L) {
+  const slot = document.querySelector("#sets-bar .confirm-slot");
+  if (!slot) return;
+  say(null);  // the question opens above the bar, where the toast is: an earlier message is closed
+  confirmInline(slot, deleteQuestion(items, L), () => removeItems(items));
+}
+
+function closeMove() {
+  F.moving = null;
+  draw();
+  document.getElementById("sets-move")?.focus();
 }
 
 function deleteQuestion(items, L) {
   if (items.length === 1 && items[0].startsWith("folder:")) {
     const path = items[0].slice(7);
-    const row = L.folders.find((f) => f.path === path);
+    const row = (L?.folders || []).find((f) => f.path === path);
     return folderDeleteQuestion(row || {name: path.split("/").pop(), sets: 0});
   }
   if (items.length === 1) {
@@ -290,13 +470,15 @@ async function openMove() {
   const r = await api("GET", "/api/folders");
   if (!r.ok) return failedAction(r);
   F.moving = r.data.folders;
+  say(null);  // the list opens above the bar, where the toast is: an earlier message is closed
   draw();
 }
 
-// Every folder, indented by level, without the open folder, the ticked folders and what is inside them.
+// Every folder, indented by level, without the open folder (when the list shows it), the ticked folders and what is
+// inside them.
 function moveList() {
   if (!F.moving || !F.ticked.size) return null;
-  const here = F.listing.path;
+  const here = searching() ? null : F.listing?.path;
   const ticked = [...F.ticked].filter((i) => i.startsWith("folder:")).map((i) => i.slice(7));
   const inside = (path, folder) => path === folder || path.startsWith(folder + "/");
   const choices = F.moving.filter((p) => p !== here && !ticked.some((f) => inside(p, f)));
@@ -304,13 +486,12 @@ function moveList() {
     el("p", {class: "field-label"}, t("sets.move_where")),
     choices.length ? el("ul", {}, choices.map((p) => {
       const depth = p ? p.split("/").length : 0;
-      const button = el("button", {class: "link", "data-dest": p, onclick: () => moveItems([...F.ticked], p)},
-                        p ? p.split("/").pop() : t("sets.all"));
-      const li = el("li", {}, button);
-      li.style.paddingLeft = `${depth * 1.25}em`;
-      return li;
+      const button = btn(p ? p.split("/").pop() : t("sets.all"), {class: "ghost", icon: p ? "folder" : "sets",
+                         "data-dest": p, onclick: () => moveItems([...F.ticked], p)});
+      button.style.paddingLeft = `calc(var(--sp-2) + ${depth} * var(--sp-5))`;
+      return el("li", {}, button);
     })) : el("p", {class: "hint"}, t("sets.move_nowhere")),
-    el("button", {class: "small", id: "sets-move-cancel", onclick: () => { F.moving = null; draw(); }}, t("btn.cancel")));
+    btn(t("btn.cancel"), {class: "small", id: "sets-move-cancel", onclick: closeMove}));
 }
 
 // The name a refused item is shown with, and the reason in the page's language when it is a known one.
@@ -327,7 +508,7 @@ async function moveItems(items, dest) {
   F.moving = null;
   if (!r.ok) return failedAction(r);
   F.ticked.clear();
-  const where = dest ? dest.split("/").join(" › ") : t("sets.all");
+  const where = folderName(dest);
   outcome(r.data, note(r.data.done.length === 1 ? "sets.moved_one" : "sets.moved", {n: r.data.done.length, where}));
   await after();
 }
@@ -359,70 +540,120 @@ function tickBox(item, label, disabled) {
   return box;
 }
 
-function folderRow(f) {
+// A folder row; in search results (found) its meta line also says where the folder is.
+function folderRow(f, found) {
   const slot = el("span", {class: "confirm-slot"});
   const editing = F.edit?.kind === "folder" && F.edit.key === f.path;
-  return el("li", {class: "item folder-row", "data-folder": f.path},
+  const ticked = F.ticked.has("folder:" + f.path);
+  return el("li", {class: `item list-row folder-row${ticked ? " selected" : ""}`, "data-folder": f.path},
     el("span", {class: "tick"}, tickBox("folder:" + f.path, f.name, f.locked)),
-    el("div", {class: "item-main"},
+    el("span", {class: "row-icon folder-icon"}, icon("folder", 20)),
+    el("div", {class: "item-main row-main"},
       editing ? nameForm("folder-rename-name", t("sets.rename"), async (name) => {
         const r = await post("/api/folders/rename", {path: f.path, name});
         if (!r.ok) return failedAction(r);
         F.edit = null;
         say(note("sets.renamed", {name}), "ok");
         await after();
-      }) : el("button", {class: "folder-name link", "data-act": "open", onclick: () => go(f.path)}, f.name),
-      el("div", {class: "hint"}, t("sets.folder_label"), " · ", t(f.sets === 1 ? "sets.n_sets_one" : "sets.n_sets", {n: f.sets}),
-         f.locked ? el("span", {class: "tag"}, t("sets.in_class")) : null)),
-    el("div", {class: "actions"},
-      editing ? null : el("button", {class: "small", "data-act": "rename", disabled: f.locked, onclick: () => {
-        F.edit = {kind: "folder", key: f.path, value: f.name};
-        draw();
-      }}, t("sets.rename")),
-      el("button", {class: "small danger", "data-act": "delete", disabled: f.locked,
-                    onclick: () => confirmInline(slot, folderDeleteQuestion(f), () => removeItems(["folder:" + f.path]))},
-         t("btn.delete")),
-      slot));
+      }) : el("button", {class: "folder-name row-title row-link", "data-act": "open", onclick: () => go(f.path)}, f.name),
+      el("div", {class: "row-meta"}, found ? whereLabel(f.path.split("/").slice(0, -1).join("/")) : t("sets.folder_label"),
+         " · ", t(f.sets === 1 ? "sets.n_sets_one" : "sets.n_sets", {n: f.sets}),
+         f.locked ? badge(t("sets.in_class"), "ok", {class: "tag"}) : null)),
+    el("div", {class: "actions row-actions"},
+      editing ? null : btn(t("sets.open_folder"), {class: "ghost small", icon: "chevron-right", iconOnly: true,
+                                                    tabindex: "-1", onclick: () => go(f.path)}),
+      editing ? null : menu(t("btn.more"), [
+        {label: t("sets.rename"), icon: "rename", act: "rename", disabled: f.locked, onclick: () => {
+          F.edit = {kind: "folder", key: f.path, value: f.name};
+          draw();
+        }},
+        "-",
+        {label: t("btn.delete"), icon: "trash", act: "delete", danger: true, disabled: f.locked,
+         onclick: () => confirmInline(slot, folderDeleteQuestion(f), () => removeItems(["folder:" + f.path]))},
+      ], {small: true})),
+    slot);
 }
 
-function setRow(s, ai) {
+// A set row; in search results (found) its meta line starts with the folder it is in.
+function setRow(s, ai, found) {
   const confirmSlot = el("span", {class: "confirm-slot"});
   const editing = F.edit?.kind === "set" && F.edit.key === s.stem;
   const lang = t("lang." + (LANGS.includes(s.language) ? s.language : "bilingual"));
-  const actions = el("div", {class: "actions"},
-    el("button", {class: "primary small", "data-act": "edit", onclick: () => openEditor(s.stem)}, t("btn.edit")),
-    ai && !s.locked ? el("button", {class: "small", "data-act": "change-ai", onclick: () => openChange(s.stem)},
-                         t("sets.change_ai")) : null,
-    el("button", {class: "small", "data-act": "class", onclick: () => startClassFor(s.stem)}, t("sets.use_in_class")),
-    el("a", {class: "button small", href: `/api/export?stem=${encodeURIComponent(s.stem)}`, download: "",
-             "data-act": "export"}, t("btn.export")),
-    el("button", {class: "small", "data-act": "duplicate", onclick: () => duplicate(s.stem)}, t("btn.duplicate")),
-    editing ? null : el("button", {class: "small", "data-act": "rename-file", disabled: s.locked, onclick: () => {
-      F.edit = {kind: "set", key: s.stem, value: s.name};
-      draw();
-    }}, t("sets.rename_file")),
-    el("button", {class: "small danger", "data-act": "delete", disabled: s.locked,
-                  onclick: () => confirmInline(confirmSlot, t("sets.delete_q", {title: s.title, bin: bin()}),
-                                               () => remove(s.stem))}, t("btn.delete")),
-    confirmSlot);
-  return el("li", {class: "item set-row", "data-stem": s.stem},
+  const actions = el("div", {class: "actions row-actions"},
+    btn(t("sets.use_in_class"), {class: "ghost small use-in-class", icon: "play", "data-act": "class",
+                                 "aria-label": t("sets.use_in_class"), title: t("sets.use_in_class"),
+                                 onclick: () => startClassFor(s.stem)}),
+    btn(t("btn.edit"), {class: "ghost small", icon: "edit", "data-act": "edit", onclick: () => openEditor(s.stem)}),
+    menu(t("btn.more"), [
+      ai && !s.locked ? {label: t("sets.change_ai"), icon: "ai", act: "change-ai", onclick: () => openChange(s.stem)} : null,
+      {label: t("btn.export"), icon: "download", act: "export", href: `/api/export?stem=${encodeURIComponent(s.stem)}`},
+      {label: t("btn.duplicate"), icon: "duplicate", act: "duplicate", onclick: () => duplicate(s.stem)},
+      editing ? null : {label: t("sets.rename_file"), icon: "rename", act: "rename-file", disabled: s.locked, onclick: () => {
+        F.edit = {kind: "set", key: s.stem, value: s.name};
+        draw();
+      }},
+      "-",
+      {label: t("btn.delete"), icon: "trash", act: "delete", danger: true, disabled: s.locked,
+       onclick: () => confirmInline(confirmSlot, t("sets.delete_q", {title: s.title, bin: bin()}), () => remove(s.stem))},
+    ], {small: true}));
+  const meta = [countText(s), lang, t(s.audience === "named" ? "audience.named_short" : "audience.anonymous"),
+                s.modified ? formatDate(s.modified) : null].filter(Boolean).join(" · ");
+  const ticked = F.ticked.has("set:" + s.stem);
+  return el("li", {class: `item list-row set-row${ticked ? " selected" : ""}`, "data-stem": s.stem},
     // a set in use in class has no check box
     el("span", {class: "tick"}, s.locked ? null : tickBox("set:" + s.stem, s.title, false)),
-    el("div", {class: "item-main"},
-      el("strong", {}, s.title),
-      s.locked ? el("span", {class: "tag"}, t("sets.in_class")) : null,
+    el("span", {class: "row-icon"}, icon("file", 20)),
+    el("div", {class: "item-main row-main"},
+      // the title opens the editor too (for the mouse; the Edit button is the keyboard's way)
+      el("div", {class: "row-line"}, el("button", {class: "row-title row-link", tabindex: "-1", type: "button",
+                                                  onclick: () => openEditor(s.stem)}, s.title),
+        s.locked ? badge(t("sets.in_class"), "ok", {class: "tag"}) : null),
       editing ? nameForm("set-rename-name", t("sets.rename_file"), async (name) => {
         const r = await post("/api/sets/rename", {stem: s.stem, name});
         if (!r.ok) return failedAction(r);
         F.edit = null;
         say(note("sets.renamed", {name}), "ok");
         await after();
-      }) : el("div", {class: "hint mono", "data-key": "file-name"}, s.name),
-      el("div", {class: "hint"}, [countText(s), lang,
-                                  t(s.audience === "named" ? "audience.named" : "audience.anonymous"),
-                                  s.modified ? formatDate(s.modified) : null].filter(Boolean).join(" · ")),
-      s.problem ? el("div", {class: "problem", "data-key": "problem"}, s.problem) : null),
-    actions);
+      }) : null,
+      el("div", {class: "row-meta"}, found ? [whereLabel(s.folder), " · "] : null, meta,
+         // the file name only when it says something the title does not
+         !editing && looseKey(s.name) !== looseKey(s.title) ? [" · ", el("span", {class: "file-name", "data-key": "file-name",
+                                                             title: t("sets.file_name")}, s.name)] : null),
+      s.problem ? el("div", {class: "problem", "data-key": "problem"}, icon("alert", 14), s.problem) : null),
+    actions,
+    confirmSlot);
+}
+
+function whereLabel(path) {
+  return el("span", {class: "row-where", "data-key": "where"}, icon("folder", 12), folderName(path));
+}
+
+// The New set or Import form under the page header (one at a time).
+function openForm(which) {
+  F.form = F.form === which ? null : which;
+  drawForms();
+  const focus = F.form === "new" ? "new-set-title" : null;
+  if (focus) document.getElementById(focus)?.focus();
+  else if (F.form === "import") document.querySelector("#sets-import-panel .file-picker button")?.focus();
+  else document.getElementById(which === "new" ? "sets-new-open" : "sets-import-open")?.focus();
+}
+
+function drawForms() {
+  const box = document.getElementById("sets-forms");
+  if (!box) return;
+  clear(box);
+  for (const [id, which] of [["sets-new-open", "new"], ["sets-import-open", "import"]]) {
+    document.getElementById(id)?.setAttribute("aria-expanded", String(F.form === which));
+  }
+  if (!F.form) return;
+  const close = btn(t("btn.close"), {icon: "x", iconOnly: true, class: "ghost small", onclick: () => openForm(F.form)});
+  const form = F.form === "new" ? newSetForm() : importForm();
+  const node = panel({class: "sets-form", id: F.form === "new" ? "sets-new-panel" : "sets-import-panel"},
+    el("div", {class: "panel-head"},
+      el("h3", {}, F.form === "new" ? t("sets.new_title") : t("sets.import_title")), close),
+    form);
+  node.addEventListener("keydown", (e) => { if (e.key === "Escape") openForm(F.form); });
+  put(box, node);
 }
 
 function newSetForm() {
@@ -430,16 +661,20 @@ function newSetForm() {
   let lang = S.lang === "zh-TW" ? "zh-TW" : "en";
   const langMenu = select(LANGS.map((l) => [l, t("lang." + l)]), lang, (v) => { lang = v; }, {id: "new-set-language"});
   const slot = el("div");
-  const form = el("form", {class: "row", onsubmit: async (e) => {
+  const create = el("button", {class: "primary", type: "submit", id: "new-set-create"}, t("sets.create"));
+  const form = el("form", {class: "new-set-row", onsubmit: async (e) => {
     e.preventDefault();
+    create.classList.add("busy");
     const r = await post("/api/sets/create", {title: title.value.trim(), language: lang, folder: S.folder || ""});
+    create.classList.remove("busy");
     if (!r.ok) return message(slot, errorText(r.data), "error");
+    F.form = null;
     await S.refresh();
     openEditor(r.data.stem);
   }},
-    field(t("sets.new_name"), title), field(t("set.language"), langMenu),
-    el("button", {class: "primary", type: "submit", id: "new-set-create"}, t("sets.create")));
-  return el("div", {}, form, el("p", {class: "hint"}, t("sets.new_hint")), slot);
+    field(t("sets.new_name"), title), field(t("set.language"), langMenu), create);
+  return el("div", {class: "stack"}, form, el("p", {class: "hint"}, t("sets.new_hint"),
+    S.folder ? [" ", t("sets.goes_into", {folder: S.folder.split("/").join(" › ")})] : null), slot);
 }
 
 function importForm() {
@@ -453,11 +688,16 @@ function importForm() {
     input.value = "";
     clear(slot);
     if (!r.ok) return failedAction(r);
+    F.form = null;
+    drawForms();
     await after();
     say(note("sets.imported", {title: setTitle(r.data.stem)}), "ok",
         {extra: r.data.had_comments ? note("sets.comments_note") : null, check: r.data.check});
   });
-  return el("div", {}, field(t("sets.import_label"), input), el("p", {class: "hint"}, t("sets.import_hint")), slot);
+  return el("div", {class: "stack"},
+    el("div", {class: "field"}, el("span", {class: "field-label"}, t("sets.import_label")),
+      filePicker(input, t("file.choose"), {class: "primary"}), el("span", {class: "hint"}, t("sets.import_hint"))),
+    slot);
 }
 
 async function duplicate(stem) {
@@ -514,8 +754,8 @@ const ui = {
     const title = String(S.state?.proposal?.set?.title ?? setTitle(stem));  // the new title (the list is not reloaded yet)
     rememberTitle(stem, title);
     Object.assign(C, {stem: null, root: null, msg: null, prompt: "", files: [], revise: "", reviseFiles: []});
-    lastMessage = {text: note("change.accepted", {title}), kind: "ok", open: stem};
     S.rebuild();
+    say(note("change.accepted", {title}), "ok", {open: stem});
   },
 };
 
@@ -533,12 +773,13 @@ function drawChange(main, st, info) {
   const scroll = window.scrollY;
   clear(main);
   const title = setTitle(C.stem);
-  put(main,
-    el("div", {class: "toolbar"},
-      el("button", {id: "change-back", onclick: closeChange}, t("editor.back")),
-      el("h2", {class: "grow"}, t("change.title", {title}))),
+  put(main, el("div", {class: "subpage"},
+    el("div", {class: "toolbar sticky editor-bar"},
+      btn(t("editor.back"), {class: "ghost small", icon: "chevron-left", id: "change-back", onclick: closeChange}),
+      el("span", {class: "editor-bar-sep", "aria-hidden": "true"}),
+      el("h2", {}, t("change.title", {title}))),
     el("div", {id: "change-message"}),
-    put(el("section", {class: "card", id: "change-card"}), changeBody(st, info)));
+    put(el("section", {class: "panel", id: "change-card"}), changeBody(st, info))));
   ui.say(C.msg?.text, C.msg?.kind);
   window.scrollTo(0, scroll);
 }
@@ -577,6 +818,6 @@ function changeForm() {
     field(t("change.prompt"), prompt, t("change.prompt_hint")),
     attachPart(C.files, ui.redraw),
     el("div", {class: "row"},
-      el("button", {class: "primary", type: "submit", id: "change-send", disabled: C.sending},
-         C.sending ? t("ai.sending") : t("ai.send"))));
+      el("button", {class: "primary big", type: "submit", id: "change-send", disabled: C.sending},
+         icon("ai"), C.sending ? t("ai.sending") : t("ai.send"))));
 }

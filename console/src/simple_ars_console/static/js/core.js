@@ -1,6 +1,8 @@
 // Shared helpers for the console page: text in two languages, building elements, calling the console's API.
 // User text always goes in with textContent (never parsed as HTML).
 
+import {icon} from "./icons.js";
+
 export const S = {
   state: null,     // the last GET /api/state answer
   lang: "en",      // "en" or "zh-TW"
@@ -184,21 +186,24 @@ export function checkList(items, kind) {
   }));
 }
 
+// The engine's check of a set, the same everywhere (editor, AI proposal, import message): one line with an icon
+// when the set is fine; errors and warnings listed in full; the pictures summary folded under "Pictures".
 export function checkBox(check) {
   if (!check) return el("div", {class: "check"});
-  const box = el("div", {class: `check ${check.ok ? "ok" : "bad"}`});
-  if (check.ok) box.append(el("p", {class: "check-title ok"}, t("check.ok")));
-  else box.append(el("p", {class: "check-title bad"}, t("check.errors", {n: check.errors.length})),
-                  checkList(check.errors, "errors"));
-  if (check.warnings && check.warnings.length) {
-    box.append(el("p", {class: "check-title warn"}, t("check.warnings", {n: check.warnings.length})),
-               checkList(check.warnings, "warnings"));
-  }
+  const warnings = check.warnings && check.warnings.length ? check.warnings : null;
+  const box = el("div", {class: `check ${check.ok ? (warnings ? "ok warn" : "ok") : "bad"}`});
+  const title = (kind, text) => el("p", {class: `check-title ${kind}`},
+    icon(kind === "ok" ? "check-circle" : "alert"), el("span", {}, text));
+  if (check.ok) box.append(title("ok", t("check.ok")));
+  else box.append(title("bad", t("check.errors", {n: check.errors.length})), checkList(check.errors, "errors"));
+  if (warnings) box.append(title("warn", t("check.warnings", {n: warnings.length})), checkList(warnings, "warnings"));
   if (check.pictures) {
     // question pictures and info-page pictures: one Chinese line for each line that has one
     const lines = String(check.pictures).split("\n").map(engineLine).filter(Boolean);
-    box.append(el("div", {class: "check-pictures"}, el("p", {class: "check-title"}, t("check.pictures")),
-      el("p", {class: "engine-text pre"}, check.pictures), lines.map((line) => el("p", {class: "engine-zh"}, line))));
+    box.append(el("details", {class: "check-more"},
+      el("summary", {}, icon("chevron-right", 14), t("check.pictures")),
+      el("div", {class: "check-pictures"},
+        el("p", {class: "engine-text pre"}, check.pictures), lines.map((line) => el("p", {class: "engine-zh"}, line)))));
   }
   return box;
 }
@@ -218,11 +223,15 @@ export function aiName(name) {
 }
 
 // Inline "Are you sure? [Yes] [No]" in place of a dialog.
+// Escape answers No; Yes gets the focus.
 export function confirmInline(slot, question, onYes) {
   clear(slot);
-  slot.append(el("span", {class: "confirm"}, question, " ",
-    el("button", {class: "danger small", onclick: () => { clear(slot); onYes(); }}, t("btn.yes")), " ",
-    el("button", {class: "small", onclick: () => clear(slot)}, t("btn.no"))));
+  const yes = el("button", {type: "button", class: "danger small", onclick: () => { clear(slot); onYes(); }}, t("btn.yes"));
+  const box = el("span", {class: "confirm", role: "group"}, el("span", {class: "confirm-q"}, question), yes,
+    el("button", {type: "button", class: "small", onclick: () => clear(slot)}, t("btn.no")));
+  box.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); clear(slot); } });
+  slot.append(box);
+  yes.focus({preventScroll: true});
 }
 
 export function formatTime(seconds) {
@@ -232,8 +241,16 @@ export function formatTime(seconds) {
   return h ? `${h}:${two(m)}:${two(r)}` : `${m}:${two(r)}`;
 }
 
+// "Dec 18, 1:09 AM" this year, "Dec 18, 2025, 1:09 AM" before (zh-TW: 12月18日 上午1:09).
 export function formatDate(epochSeconds) {
   const d = new Date(epochSeconds * 1000);
-  return d.toLocaleString(S.lang === "zh-TW" ? "zh-TW" : "en-US",
-                          {year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"});
+  const opts = {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"};
+  if (d.getFullYear() !== new Date().getFullYear()) opts.year = "numeric";
+  return d.toLocaleString(S.lang === "zh-TW" ? "zh-TW" : "en-US", opts);
+}
+
+// "Week 3 review: plants" and the file "Week 3 review plants" are the same name to a reader: compare letters and
+// digits only, so a list shows a set's file name only when it really says something else.
+export function looseKey(text) {
+  return String(text || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 }

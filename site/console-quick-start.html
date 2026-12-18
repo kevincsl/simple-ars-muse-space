@@ -86,11 +86,11 @@ Installing uv for this user. This happens only once and needs the internet.
 Starting the console. The first start installs Python and the packages and takes a few minutes.
 Downloading cloudflared, which the audience needs to join over the internet. This happens only once.
 http://127.0.0.1:8300/
-Keep this window open during class; close it to quit.
+Keep this window open during class. Stop the class first, then close this window to quit.
 cloudflared is ready.</code></pre></li>
       <li><b>Keep the window open.</b>
         <ul>
-          <li>Keep it open during class. Close it to quit the console.</li>
+          <li>Keep it open during class. To quit the console, press <b>Stop class</b> on <b>Class</b> first, then close the window. On Windows, closing the window during a class leaves the class without its results files and report (press <b>Make report</b> in <b>Results</b> to finish it later).</li>
           <li>During a class, simple-ars's own messages show there too; they start with <code>[simple-ars]</code>.</li>
           <li>Closed the browser tab? Double-click the app (or the start file) again. While the console is running, this only opens its page.</li>
           <li>If the window says <code>Port 8300 is already used by another program</code>, another program is using the console's address. Close that program and start again, or ask for help (see <a href="#help">If something goes wrong</a>).</li>
@@ -102,8 +102,8 @@ cloudflared is ready.</code></pre></li>
     <h2>First steps in the console</h2>
     <p class="sub">Set these once. They are kept for every class, even in another browser.</p>
     <ol class="steps">
-      <li><b>Choose the language.</b> The console asks on the first start: <b>English</b> or <b>中文</b>. The <b>Language</b> menu at the top right changes it later.</li>
-      <li><b>Add the samples (optional).</b> The console also offers the sample question sets in that language whenever you have no sets. Press <b>Add the samples</b> to get them.</li>
+      <li><b>Choose the language.</b> The console asks on the first start: <b>English</b> or <b>中文</b>. The language menu (globe icon) at the bottom of the sidebar changes it later.</li>
+      <li><b>Add the samples (optional).</b> The console also offers the sample question sets in that language whenever you have no sets. Press <b>Add the samples</b> to get them, in a folder named <b>Samples</b>.</li>
       <li><b>Choose the AI (optional).</b> Open <b>Settings</b> → <b>AI</b>. Choose one and press <b>Save</b>:
         <ul>
           <li><b>Claude Code (recommended)</b>: install Claude Code and sign in once (commands below). It can also read pictures and PDFs.</li>
@@ -138,11 +138,11 @@ codex login    # sign in with your ChatGPT account</code></pre>
         <p>Then press <b>Check again</b> in <b>Settings</b> → <b>AI</b>.</p>
         <figure><img class="shot narrow" src="img/en/console-settings-ai.png" width="1052" height="435" loading="lazy"
              alt="Settings, AI: Claude Code (recommended) is ready; Gemini (Antigravity), ChatGPT (Codex, experimental), API key and No AI are the other choices."></figure></li>
-      <li><b>Choose how the audience joins.</b> Open <b>Settings</b> → <b>How the audience joins</b>, choose one and press <b>Save</b>:
+      <li><b>Choose how the audience joins.</b> Open <b>Settings</b> → <b>How the audience joins</b>, choose one (an option's own fields show once you choose it) and press <b>Save</b>:
         <ul>
           <li><b>Quick Tunnel (internet)</b>, the default: works on any network, with a new address for every class. It needs Cloudflare's <code>cloudflared</code>, which the console downloads by itself at the first start. If that download fails (for example, a network that blocks GitHub):
             <ul>
-              <li>The <b>Class</b> tab shows a <b>Download cloudflared</b> button. Click it to try again.</li>
+              <li>The <b>Class</b> page shows a <b>Download cloudflared</b> button. Click it to try again.</li>
               <li>Or install it yourself. Windows (PowerShell): <code>winget install --id Cloudflare.cloudflared -e</code>. macOS (Terminal, with <a href="https://brew.sh/">Homebrew</a>): <code>brew install cloudflared</code>.</li>
             </ul></li>
           <li><b>My Cloudflare named tunnel</b>: a fixed address from your own Cloudflare tunnel, which was much faster than the Quick Tunnel in our tests. The console starts the tunnel when a class starts and stops it when the class ends. To set one up, see the <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel guide</a>.
@@ -163,7 +163,7 @@ codex login    # sign in with your ChatGPT account</code></pre>
     <h2>Make a question set</h2>
     <p class="sub">Use one of these ways, or all of them.</p>
     <ol class="steps">
-      <li><b>By hand.</b> In <b>Question sets</b>, under <b>New set</b>, type a title and press <b>Create</b>. The editor opens: add questions with <b>Add multiple choice</b> or <b>Add free text</b>, fill in the fields and press <b>Save</b>. The <b>Check</b> box says when the set is ready for class.
+      <li><b>By hand.</b> In <b>Question sets</b>, press <b>New set</b> at the top right, type a title and press <b>Create</b>. The editor opens: add questions with <b>Add multiple choice</b> or <b>Add free text</b>, fill in the fields and press <b>Save</b>. <b>Cancel</b> drops the changes since the last save. The check line at the top says when the set is ready for class.
         <ul>
           <li><b>Select all that apply</b> lets the audience tick several options. The correct answers become tick boxes: tick every correct one, or none for a poll. At least one option must be ticked, so add an option such as "None of these" if that can be the answer.</li>
           <li>On a free text question, <b>Show answers as a list</b> lists the answers on the projector instead of drawing a word cloud, and <b>Several answers per person</b> lets each phone send any number of answers.</li>
@@ -173,30 +173,30 @@ codex login    # sign in with your ChatGPT account</code></pre>
         </ul>
         <figure><img class="shot narrow" src="img/en/console-editor.png" width="1034" height="1565" loading="lazy"
              alt="The set editor: a multiple choice question with Select all that apply ticked and Saturn and Uranus ticked as correct answers, then an info page showing text."></figure></li>
-      <li><b>From a file.</b> Under <b>Import a set</b>, choose a question file (.yaml) or a zip with pictures, for example one written with the <a href="./#make-ars-questions">make-ars-questions skill</a> in claude.ai.</li>
+      <li><b>From a file.</b> In <b>Question sets</b>, press <b>Import a set</b> at the top right and choose a question file (.yaml) or a zip with pictures, for example one written with the <a href="./#make-ars-questions">make-ars-questions skill</a> in claude.ai.</li>
       <li><b>With AI.</b> Open <b>Write with AI</b>, say the topic, how many questions and anything else, and press <b>Write the proposal</b>. It can take a few minutes.
         <ul>
           <li>To convert a quiz sheet, attach it as a PDF or a photo (PNG, JPEG, HEIC and other pictures; up to 4 files) and write "Convert this quiz sheet into a question set." The AI cuts out each figure a question needs. Word and PowerPoint files: save them as PDF first. This needs Claude Code.</li>
           <li>Check every question and picture in the preview. To fix something, write it under <b>Change the proposal</b> (for example "the picture for question 2 cuts off the battery") and press <b>Send</b>, without attaching the sheet again.</li>
-          <li>Press <b>Accept: save as a new set</b>, or <b>Reject</b>.</li>
+          <li>In the bar at the top of the proposal, press <b>Accept: save as a new set</b>, or <b>Reject</b>.</li>
         </ul>
         <figure><img class="shot" src="img/en/console-ai-write.png" width="1280" height="760" loading="lazy"
              alt="Write with AI: Claude Code is in use, the request reads Convert this quiz sheet into a question set, and a PDF is attached."></figure></li>
-      <li><b>Change a set with AI.</b> In <b>Question sets</b>, press <b>Change with AI</b> next to the set, write what should change, and accept the proposal. The earlier version is kept in the backups folder.</li>
+      <li><b>Change a set with AI.</b> In <b>Question sets</b>, open the <b>⋯</b> menu of the set, choose <b>Change with AI</b>, write what should change, and accept the proposal. The earlier version is kept in the backups folder.</li>
     </ol>
     <h3>Folders</h3>
-    <p>The line at the top of <b>Question sets</b> shows the open folder (<b>All sets</b> is the top). Click a folder to open it, and a part of that line to go back up. <b>New folder</b> makes a folder in the open folder, and <b>New set</b>, <b>Import a set</b> and <b>Write with AI</b> put new sets there. Folder rows have <b>Rename</b> and <b>Delete</b>, set rows have <b>Rename file</b>. Tick sets and folders, then press <b>Move to…</b> or <b>Delete</b>; deleted items go to the Trash (the Recycle Bin on Windows). A deleted set's pictures go there too, as separate files: put them back with the set. A set moves with its pictures.</p>
+    <p>A line above the list shows the open folder (<b>Top level</b> is the top). Click a folder to open it, and a part of that line to go back up. <b>New folder</b>, <b>Import a set</b> and <b>New set</b> are at the top right of the page. <b>New folder</b> makes a folder in the open folder, and <b>New set</b>, <b>Import a set</b> and <b>Write with AI</b> put new sets there. Each set row has <b>Use in class</b> and <b>Edit</b>, and a <b>⋯</b> menu with <b>Change with AI</b>, <b>Export</b>, <b>Duplicate</b>, <b>Rename file</b> and <b>Delete</b>. Folder rows have a <b>⋯</b> menu with <b>Rename</b> and <b>Delete</b>. Tick sets and folders, then press <b>Move to…</b> or <b>Delete</b>; deleted items go to the Trash (the Recycle Bin on Windows). A deleted set's pictures go there too, as separate files: put them back with the set. A set moves with its pictures.</p>
     <figure><img class="shot" src="img/en/console-sets.png" width="1280" height="760" loading="lazy"
-         alt="The Question sets tab at All sets: the folders Biology and Earth science, then three question sets with their buttons."></figure>
+         alt="The Question sets page at the top level: the folders Biology and Earth science, then three question sets with their buttons."></figure>
     <p>Each set is a <code>.yaml</code> file in the question sets folder, and the folders are real folders there: a question file you put there yourself shows up in the list. To keep your sets in Dropbox, Google Drive or iCloud, open <b>Settings</b> → <b>Question sets folder</b>, press <b>Choose folder…</b>, pick a folder, then press <b>Move my sets there</b> or <b>Use this folder as it is</b>. <b>Open folder</b> shows the folder on your computer.</p>
   </section>
 
   <section id="run">
     <h2>Run a class</h2>
     <ol class="steps">
-      <li><b>Start.</b> Open the <b>Class</b> tab, choose the <b>Question set</b> and press <b>Start class</b>. The console checks the audience link; this takes a few seconds.
+      <li><b>Start.</b> Open <b>Class</b> in the sidebar, choose the <b>Question set</b> (open its folders, or type part of its name to search every folder) and press <b>Start class</b>. The console checks the audience link; this takes a few seconds.
         <figure><img class="shot narrow" src="img/en/console-class-start.png" width="1052" height="266" loading="lazy"
-             alt="The Class tab with a question set chosen and the Start class button."></figure></li>
+             alt="The Class page with a question set chosen and the Start class button."></figure></li>
       <li><b>Open the presenter page.</b>
         <ul>
           <li>On the projector: press <b>Open presenter page</b> and show that page.</li>
@@ -208,9 +208,16 @@ codex login    # sign in with your ChatGPT account</code></pre>
       <li><b>Stop.</b> Press <b>Stop class</b>, then <b>Yes</b>. The console makes the report, then shows <b>Open results folder</b>, <b>Open report</b> and <b>Open results file (CSV zip)</b>.</li>
     </ol>
     <h3>Results</h3>
-    <p>The <b>Results</b> tab lists your past classes, newest first. Each row has <b>Open report</b>, <b>Open folder</b> and <b>Make report</b> (<b>Make report again</b> when a report exists). If a class shows <b>Did not stop</b>, for example because the computer shut down during class, press <b>Make report</b>: the console finishes the class and makes its report. <b>Delete</b> moves a class to the Trash (the Recycle Bin on Windows); to get it back, put it back from there.</p>
+    <p>The <b>Results</b> page lists your past classes, newest first. Each row has <b>Open folder</b> and a main button, <b>Open report</b> (or <b>Make report</b> when there is no report yet); the <b>⋯</b> menu has <b>Make report again</b> and <b>Delete</b>. If a class shows <b>Did not stop</b>, for example because the computer shut down during class, press <b>Make report</b>: the console finishes the class and makes its report. <b>Delete</b> (in the <b>⋯</b> menu) moves a class to the Trash (the Recycle Bin on Windows); to get it back, put it back from there.</p>
     <figure><img class="shot" src="img/en/console-results.png" width="1280" height="520" loading="lazy"
-         alt="The Results tab with three classes: one with Open report, Open folder, Make report again and Delete (Report ready), one that did not stop with its hint and Make report, and one with no answers."></figure>
+         alt="The Results page with three classes: one with Open report and Open folder (Report ready), one that did not stop with its hint and Make report, and one with no answers; each row has a ⋯ menu, and a search field is above the list."></figure>
+    <h3>Search</h3>
+    <p>Each search ignores capital letters and shows matches as you type.</p>
+    <ul>
+      <li><b>Question sets</b>: the field next to the folder line searches every folder. It finds the sets that have all the words you type, in any order, in their title, file name, folder name or the questions and options inside the set, and the folders whose name has them. Each match shows its folder. It shows at most 200 matches: type more words to narrow them down. Press Escape or empty the field to go back to the open folder.</li>
+      <li><b>Class</b>: in the <b>Question set</b> picker, type in the field at the top to find a set in any folder by its title, file name or folder name. Here the text must appear as you typed it.</li>
+      <li><b>Results</b>: the field above the list keeps the classes whose title, question file name, date and time as shown on the row (for example "Dec 18, 9:28 AM") or folder name (for example <code>20261218-092812</code>) has the text as you typed it. It does not search the questions or the audience's answers. Press Escape or × to clear it.</li>
+    </ul>
   </section>
 
   <section id="update">

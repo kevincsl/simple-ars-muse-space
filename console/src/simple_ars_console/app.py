@@ -28,7 +28,6 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, Literal
 
-import simple_ars
 import yaml
 from simple_ars.questions import LANGUAGES as QUESTION_LANGUAGES
 from simple_ars.apirunners import (
@@ -53,6 +52,7 @@ from .settings import ENV_KEYS, LANGUAGES, TUNNELS, Settings, log, mask, read_en
 
 MAX_BODY = 120 * 1024 * 1024
 MAX_PICTURE_BYTES = 20 * 1024 * 1024
+SEARCH_LIMIT = 200  # the most sets (and folders) one search answers with
 STATIC = Path(__file__).parent / "static"
 SAFE_METHODS = ("GET", "HEAD")
 RUN_FOLDER = re.compile(r"^\d{8}-\d{6}")  # the engine names each run folder %Y%m%d-%H%M%S
@@ -123,13 +123,6 @@ def _versions() -> dict:
     core = core_version()
     return {"version": __version__, "core_version": core, "core_ok": version_at_least(core, MIN_CORE_VERSION),
             "min_core_version": MIN_CORE_VERSION}
-
-
-def tokens_css() -> str:
-    """The first `:root { ... }` block of the core's app.css: the shared design tokens."""
-    text = (Path(simple_ars.__file__).parent / "static" / "app.css").read_text(encoding="utf-8")
-    m = re.search(r":root\s*\{[^{}]*\}", text)
-    return (m.group(0) if m else ":root {}") + "\n"
 
 
 # ---- opening files with the system ------------------------------------------------------------------------------
@@ -760,7 +753,6 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
     if samples_dir is _DEFAULT:
         samples_dir = samples.default_dir()
     con = Console(data, detect, classrun, proposals, update_notice, samples_dir)
-    tokens = tokens_css()
     if isinstance(con.proposals, aiq.Proposals) and con.proposals.log is None:
         con.proposals.log = lambda msg: log(data, msg)
     api = FastAPI(title="simple-ars-console", docs_url=None, redoc_url=None, openapi_url=None)
@@ -808,10 +800,6 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
     @api.get("/api/state")
     def state():
         return con.state()
-
-    @api.get("/core/tokens.css")
-    def core_tokens():
-        return Response(tokens, media_type="text/css")
 
     # -- settings ----------------------------------------------------------------------------------------------
 
@@ -1007,6 +995,18 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         if not con.store.available():
             return {"folders": [""]}
         return {"folders": con.store.folders()}
+
+    @api.get("/api/sets/search")
+    def search_sets(q: str = ""):
+        """Sets and folders in every folder that have all the words of `q`: titles, file names, folder names and
+        the sets' text. At most SEARCH_LIMIT of each; `more` says some were left out."""
+        folders, found, more = con.store.search(q, SEARCH_LIMIT)
+        out = {"query": q, "folders": [asdict(f) for f in folders], "sets": [asdict(s) for s in found], "more": more}
+        for one in out["sets"]:
+            one["locked"] = con.store.locked(one["stem"])
+        for one in out["folders"]:
+            one["locked"] = con.store.folder_locked(one["path"])
+        return out
 
     @api.post("/api/sets/open_folder")
     def save_open_folder(body: OpenFolderBody):

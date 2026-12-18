@@ -128,15 +128,6 @@ def test_version_compare():
     assert not app_module.version_at_least("unknown", "1.6.0")
 
 
-def test_tokens_css_is_root_block_only(client):
-    r = client.get("/core/tokens.css")
-    assert r.status_code == 200 and r.headers["content-type"].startswith("text/css")
-    text = r.text.strip()
-    assert text.startswith(":root {") and text.endswith("}")
-    assert text.count("{") == 1 and text.count("}") == 1
-    assert "--surface-slide" in text
-
-
 def test_index_served(client):
     r = client.get("/")
     assert r.status_code == 200 and "<html" in r.text.lower()
@@ -974,8 +965,10 @@ def test_add_samples_route(data, folder):
     c = samples_client(data, folder)
     r = post(c, "/api/samples/add", {"language": "zh-TW"})
     assert r.status_code == 200
-    assert sorted(r.json()["added"]) == ["sample-party.zh-TW", "sample-pictures.zh-TW", "sample.zh-TW"]
-    assert [s["folder"] for s in c.get("/api/state").json()["sets"]] == ["", "", ""]
+    assert sorted(r.json()["added"]) == ["範例題組/sample-party.zh-TW", "範例題組/sample-pictures.zh-TW",
+                                         "範例題組/sample.zh-TW"]
+    assert r.json()["folder"] == "範例題組"
+    assert [s["folder"] for s in c.get("/api/state").json()["sets"]] == ["範例題組"] * 3
     assert welcome(c)["ask_samples"] is False
 
 
@@ -1503,3 +1496,53 @@ def test_delete_says_when_pictures_went_to_the_trash_too(client, data, fake_tras
     assert not (sets / "figures" / "p" / "q1.png").exists()
     r = post(client, "/api/items/delete", {"items": ["set:plain2"]}).json()
     assert r["done"] == ["set:plain2"] and r["pictures"] is False
+
+
+# ---- search -----------------------------------------------------------------------------------------------
+
+def _set_file(c, folder, name, title, question):
+    r = post(c, "/api/import", {"filename": name + ".yaml", "folder": folder, "data": base64.b64encode((
+        f"title: {title}\nlanguage: en\nquestions:\n  - id: q1\n    type: choice\n    title: {question}\n"
+        "    options: [Yes, No]\n").encode()).decode()})
+    assert r.status_code == 200, r.text
+    return r.json()["stem"]
+
+
+def search(c, q):
+    r = c.get("/api/sets/search", params={"q": q})
+    assert r.status_code == 200
+    return r.json()
+
+
+def test_search_finds_sets_in_every_folder(client):
+    assert post(client, "/api/folders/create", {"parent": "", "name": "Biology"}).status_code == 200
+    assert post(client, "/api/folders/create", {"parent": "Biology", "name": "Week 1"}).status_code == 200
+    deep = _set_file(client, "Biology/Week 1", "cells", "Cells", "Where is the Mitochondria?")
+    top = _set_file(client, "", "plants", "Plants review", "What do roots take in?")
+    # a word only inside a question, any case
+    j = search(client, "mitochondria")
+    assert [s["stem"] for s in j["sets"]] == [deep] and j["sets"][0]["folder"] == "Biology/Week 1"
+    assert j["sets"][0]["locked"] is False and j["more"] is False
+    # the title, the file name, the folder path; all words must be there
+    assert [s["stem"] for s in search(client, "PLANTS")["sets"]] == [top]
+    assert [s["stem"] for s in search(client, "cells")["sets"]] == [deep]
+    j = search(client, "biology")
+    assert [f["path"] for f in j["folders"]] == ["Biology"] and [s["stem"] for s in j["sets"]] == [deep]
+    assert [f["path"] for f in search(client, "week")["folders"]] == ["Biology/Week 1"]
+    assert search(client, "roots cells")["sets"] == []
+    assert [s["stem"] for s in search(client, "roots  plants")["sets"]] == [top]
+    # an empty query finds nothing
+    assert search(client, "") == {"query": "", "folders": [], "sets": [], "more": False}
+    assert search(client, "   ")["sets"] == []
+
+
+def test_search_has_a_limit(client, monkeypatch):
+    monkeypatch.setattr(app_module, "SEARCH_LIMIT", 2)
+    for i in range(3):
+        _set_file(client, "", f"quiz{i}", f"Quiz {i}", "Same question")
+    j = search(client, "same question")
+    assert len(j["sets"]) == 2 and j["more"] is True
+
+
+def test_search_without_a_sets_folder(client):
+    assert search(client, "anything")["sets"] == []

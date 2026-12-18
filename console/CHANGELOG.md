@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- A new look. A sidebar on the left replaces the tabs, and the console opens on Class. Question sets has one row per set with Use in class and Edit, and the other actions in a ⋯ menu. In the editor, each question is one line until you open it. Settings shows only the chosen option's fields. Nothing was taken away: `docs/redesign/moved.md` lists where everything is now.
+- Search. Question sets has a search field that searches every folder, including the questions inside the sets. Results has one too. On Class, the question set is chosen in a picker that opens folders or searches them.
+- Ticking a set no longer moves the list: the selection bar floats at the bottom of the window, and messages show at the bottom too.
+- Add the samples puts the sample sets in their own folder, **Samples** (範例題組). The top folder is now called **Top level** (最上層) instead of All sets.
+- The credit line from simple-ars's own pages is at the bottom of every page.
+- While a class starts, the Class page lists the steps with a clock. With a Quick Tunnel it says that this takes about a minute and points to the faster named tunnel. With core 1.10.0 or newer it also shows the tunnel's own steps (address from Cloudflare, waiting until it works, and which try).
+- The set editor and the Settings sections How the audience joins and AI have a Cancel button next to Save. In the editor it asks first, then drops the changes since the last save and shows the set as saved; the editor stays open.
+- An error message stays until it is closed; before, the page closed it on its own within a second or two (for example "The question sets folder is not there any more." after Add the sample sets). Opening Move to… or Delete on the selection bar closes an earlier message, since both open where the message is.
+- Settings shows the question sets folder's whole path, never cut in the middle, and says "The console's own folder" in words when it is the default, so two folders whose paths end the same can't be mistaken for each other.
+- The console's window says to stop the class before closing the window. On Windows, closing it during a class leaves the class without its results files; Make report in Results finishes it.
+
 ## 1.4.1 (2026-12-18)
 
 ### New

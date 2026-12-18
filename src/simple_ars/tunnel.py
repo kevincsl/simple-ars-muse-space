@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import re
 import secrets
 import shutil
@@ -18,6 +19,14 @@ import yaml
 
 STARTUP_ATTEMPTS = 5  # tunnels in all at startup: no address (e.g. Cloudflare's 429) and failed echoes share it
 ECHO_RETRY_WAIT_S = 3.0  # after a Quick Tunnel failed its echo test: kill it, wait, start a new one
+
+
+def progress(stage: str, attempt: int) -> None:
+    """One machine-readable line on stdout for launchers while a Quick Tunnel starts (docs/for-ai-agents.md):
+    tunnel_starting (cloudflared started), tunnel_address (Cloudflare gave an address), tunnel_testing (waiting
+    for the echo test). Each new tunnel starts again at tunnel_starting with the next attempt number."""
+    line = {"stage": stage, "tunnel": "quick", "attempt": attempt, "attempts": STARTUP_ATTEMPTS}
+    print(f"PROGRESS_JSON {json.dumps(line)}", flush=True)
 ECHO_TIMEOUT_S = 90.0  # a new name answered 530 at Cloudflare for ~31 s after it registered (2026-12-13)
 REGISTER_TIMEOUT_S = 20.0  # wait this long for "Registered tunnel connection", then test anyway
 EDGE_HOST = "api.trycloudflare.com"  # an old name; Cloudflare's edge routes by host name
@@ -183,6 +192,7 @@ class QuickTunnel:
             self._test_failed = None
             if not self.first_url.done():
                 self._tries += 1  # this tunnel's number, shown in every progress line
+                progress("tunnel_starting", self._tries)
             found = await self._run_once()
             if self._stopping or self.fatal:
                 return
@@ -249,6 +259,7 @@ class QuickTunnel:
                         self.on_status("starting", self.url)  # QR codes can use it while we verify
                         asyncio.create_task(self._verify(self.url))
                     else:
+                        progress("tunnel_address", self._tries)
                         test = asyncio.create_task(self._test_first(m.group(0), self.proc, registered))
         await self.proc.wait()
         if test is not None:
@@ -265,6 +276,7 @@ class QuickTunnel:
             await asyncio.wait_for(registered.wait(), REGISTER_TIMEOUT_S)  # the echo test is the real proof
         print(f"Waiting for the tunnel to be ready (try {self._tries} of {STARTUP_ATTEMPTS}); a new tunnel usually needs about 30 s…",
               file=sys.stderr, flush=True)
+        progress("tunnel_testing", self._tries)
         if await echo_test(url):
             if self._stopping or proc.returncode is not None:
                 return

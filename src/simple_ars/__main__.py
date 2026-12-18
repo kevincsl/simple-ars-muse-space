@@ -291,7 +291,9 @@ def run_locked(args, qfile, pictures, page_pictures, question_file, snap, run_di
 
 def stop_signals() -> list[signal.Signals]:
     """The signals that stop simple-ars like Ctrl-C does, so the results are written: SIGTERM everywhere, SIGHUP
-    (terminal closed) on POSIX, SIGBREAK on Windows (Ctrl-Break, also what a closing console window delivers)."""
+    (terminal closed) on POSIX, SIGBREAK (Ctrl-Break) on Windows. Closing a Windows console window also sends
+    SIGBREAK, but Windows ends the process as soon as the handler returns, before Python's handler runs, so that
+    stop writes no results; `simple-ars-report` finishes such a run. On Windows, stop with Ctrl-C."""
     names = ["SIGTERM", "SIGHUP"] if sys.platform != "win32" else ["SIGTERM", "SIGBREAK"]
     return [getattr(signal, n) for n in names if hasattr(signal, n)]
 

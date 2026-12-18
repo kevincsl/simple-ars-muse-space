@@ -495,6 +495,7 @@ def run_lang(lang: str, p) -> None:
     try:
         page.goto(base + "/")
         expect(page.locator("html")).to_have_attribute("lang", lang)
+        area("sets")  # the console opens on Class
         expect(page.locator("#area .folder-row").first).to_be_visible()
 
         # Question sets
@@ -513,7 +514,7 @@ def run_lang(lang: str, p) -> None:
         for i in range(3):
             expect(pics.nth(i)).to_have_js_property("complete", True)
         page.wait_for_timeout(300)
-        shot_between(page.locator("#ai-proposal"), page.locator("#ai-decide"), "ai-sheet")
+        shot_between(page.locator("#ai-decide"), page.locator("#ai-preview .preview-doc"), "ai-sheet", pad=0)  # the bar, then the set
         page.click("#ai-accept")
         expect(page.locator("#ai-proposal")).to_contain_text(T["sheet_yaml"].split("\n")[0][7:])
 
@@ -522,6 +523,10 @@ def run_lang(lang: str, p) -> None:
         page.locator(f'.set-row[data-stem="{stems[T["editor_set"]]}"] [data-act="edit"]').click()
         expect(page.locator("#editor-save")).to_be_visible()
         cards = page.locator(".question")
+        for i in (2, 3):  # questions show as one line until opened
+            toggle = cards.nth(i).locator(".q-toggle")
+            if toggle.get_attribute("aria-expanded") != "true":
+                toggle.click()
         expect(cards.nth(2).locator('input[data-key="multiple"]')).to_be_checked()
         page.wait_for_timeout(300)
         shot_between(cards.nth(2), cards.nth(3), "editor")
@@ -542,7 +547,10 @@ def run_lang(lang: str, p) -> None:
         assert r.status_code == 200, r.text
         page.reload()
         area("class")
-        page.select_option("#class-set", stems[T["class_set"]])
+        pick = stems[T["class_set"]]  # the set picker: search for the set's file name, click the set
+        page.click("#class-set")
+        page.fill("#class-set-search", pick.rsplit("/", 1)[-1])
+        page.locator(f'#class-set-list [data-kind="set"][data-value="{pick}"]').click()
         page.wait_for_timeout(300)
         shot_of(page.locator("#class-main"), "class-start")
         page.click("#class-start")

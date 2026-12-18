@@ -154,6 +154,20 @@ Terminal warnings that come from these checks:
 
 ## Start information
 
+While a Quick Tunnel starts (often 30–60 s, sometimes longer), simple-ars prints one machine-readable line on stdout at each stage, so a launcher can show where it is:
+
+```
+PROGRESS_JSON {"stage": "tunnel_starting", "tunnel": "quick", "attempt": 1, "attempts": 5}
+PROGRESS_JSON {"stage": "tunnel_address", "tunnel": "quick", "attempt": 1, "attempts": 5}
+PROGRESS_JSON {"stage": "tunnel_testing", "tunnel": "quick", "attempt": 1, "attempts": 5}
+```
+
+- `tunnel_starting`: cloudflared was started. `tunnel_address`: Cloudflare gave the tunnel an address (usually a few seconds). `tunnel_testing`: simple-ars is waiting for a test message to come back through the tunnel; most of the wait is here.
+- A tunnel that gets no address or fails its test is replaced: the lines start again at `tunnel_starting` with the next `attempt`, up to `attempts`. After the last one fails, simple-ars ends with an error, as before.
+- The stages end with the `READY_JSON` line below. There is no percentage: nobody knows how long Cloudflare takes.
+- Only the Quick Tunnel prints these lines (the other modes are ready in a few seconds), and only at startup, not when a running tunnel restarts. A launcher should ignore stages and fields it does not know.
+- Versions 1.9.0 and earlier don't print them.
+
 Once the server is up (with the Quick Tunnel: after the tunnel passed its test), simple-ars prints one machine-readable line on stdout, right after the human `Results:` / `Resumed:` lines:
 
 ```
@@ -187,7 +201,7 @@ simple-ars 1.6.0 is available (you have 1.5.1). To update (not during a talk): r
 - **Ready line.** `simple-ars <version> (<date>) ready` is printed once the server is up and, with the Quick Tunnel, after the tunnel passed its test. The addresses follow on the next lines.
 - **Check a question file without starting anything.** `uv run simple-ars --check FILE` prints an `OK:` line (plus warnings) and exits 0, or prints errors and exits 2.
 - **Scripts that must not wait for a keypress.** With a fixed address, an earlier run of the same question file makes simple-ars ask in the terminal whether to resume. Pass `--resume-last` (resume without asking) or `--new-session` (always new) to decide it yourself. When stdin is not a terminal it never asks: it starts a new session and prints a note. `--no-browser` stops it from opening the presenter page.
-- **Stopping.** simple-ars saves the results and stops cloudflared when it gets SIGINT (Ctrl-C), SIGTERM, SIGHUP (POSIX; also sent when its terminal closes) or SIGBREAK (Windows; also what a closing console window delivers). Start it so that you can reach it with one of these:
+- **Stopping.** simple-ars saves the results and stops cloudflared when it gets SIGINT (Ctrl-C), SIGTERM, SIGHUP (POSIX; also sent when its terminal closes) or SIGBREAK (Windows, Ctrl-Break). Closing a Windows console window is not a clean stop: Windows ends simple-ars before it can write the results (run `simple-ars-report` on that run folder to finish it), so on Windows stop it with Ctrl-C or one of the ways below. Start it so that you can reach it with one of these:
   - macOS and Linux: start with `start_new_session=True` (its own process group) and stop it with `SIGINT` (or `SIGTERM`).
   - Windows: start with `creationflags=subprocess.CREATE_NEW_PROCESS_GROUP` and stop it with `os.kill(pid, signal.CTRL_BREAK_EVENT)`. `TerminateProcess` (what `Popen.terminate()` does on Windows) cannot be caught: no results are written.
 
@@ -211,6 +225,7 @@ simple-ars 1.6.0 is available (you have 1.5.1). To update (not during a talk): r
 - Tests: `tests/test_api.py` and `tests/test_tunnel.py`.
 - New version notice: `src/simple_ars/updatecheck.py`, tests in `tests/test_updatecheck.py`.
 - Start information: `ready_info` in `src/simple_ars/__main__.py` (printed as `READY_JSON`), tests in `tests/test_cli.py`.
+- Start progress: `progress` in `src/simple_ars/tunnel.py` (printed as `PROGRESS_JSON`), tests in `tests/test_tunnel.py`.
 - Stopping: `stop_signals` in `src/simple_ars/__main__.py`, tests in `tests/test_cli.py`.
 - No AI: `--ai none` in `src/simple_ars/__main__.py` (`engine.ai_off` in `src/simple_ars/state.py`), tests in `tests/test_state.py` and `tests/test_cli.py`.
-- Decisions: `docs/decisions.md` Q43 (Quick Tunnel test), Q45 (this contract), Q47 (new version notice), Q49 (Presenter Remote QR), Q50 (start information), Q51 (stopping) and Q52 (no AI).
+- Decisions: `docs/decisions.md` Q43 (Quick Tunnel test), Q45 (this contract), Q47 (new version notice), Q49 (Presenter Remote QR), Q50 (start information), Q51 (stopping), Q52 (no AI) and Q65 (start progress).

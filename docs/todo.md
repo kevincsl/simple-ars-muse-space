@@ -8,6 +8,39 @@ removed after the next release.
 Items are grouped by topic (Muse, Windows, console, next design). Changes needed in `docs/muse-space/` go under
 Muse; never edit those files here.
 
+## Since core 1.9.0 and console 1.4.1 (main at ca079e4, 2026-12-18, not released)
+
+### Windows: test of the redesigned console (merged 2026-12-18)
+
+The console's pages were redesigned (sidebar, new layout of every tab). Run the console from main, in
+English and in 中文, at a usual laptop window size, and check:
+
+- [ ] Every tab reads well: no text cut off or overlapping, the Chinese text in a proper font, the credit
+      line "Simple Audience Response System by Samson Chen, …" at the bottom of every page.
+- [ ] Settings → Question sets folder: with the console's own folder it says "The console's own folder" and
+      shows the whole `…\AppData\…` path under it, wrapping only between folder names; the same for a folder
+      you choose.
+- [ ] Question sets: Add the sample sets puts them in a folder "Samples" (範例題組). Tick sets: the selection bar
+      floats at the bottom without moving the list; Move to… and Delete work (Delete puts them in the Recycle
+      Bin), and a message shows above the bar. Search finds sets by title, file name and folder.
+- [ ] An error message stays until it is closed (for example: choose a question sets folder, quit the
+      console, delete that folder, start the console again, press Add the sample sets).
+- [ ] The set editor and Settings (How the audience joins, AI) have Cancel next to Save: in the editor it
+      asks, then shows the set as saved; in Settings it puts the section back.
+- [ ] Class: the set picker opens folders, searches, and works with the keyboard (arrows, Enter, Esc).
+      Start a class with the Quick Tunnel: the page lists the steps with a clock (Start simple-ars, Get an
+      address from Cloudflare, Wait until the address works, Check the audience link), says "(tunnel 2 of 5)"
+      when a tunnel is replaced, and shows the "Please be patient" note.
+- [ ] The console's window says "Keep this window open during class. Stop the class first, then close this
+      window to quit." (in Chinese too, without broken characters).
+- [ ] Results: search by title, file name or date.
+
+### Console follow-up
+
+- [ ] The Quick Tunnel's own steps on the Class page need the core's `PROGRESS_JSON` lines (on main since
+      c64de30, not released). With core 1.9.0 those steps tick off together when the link check starts. No need
+      to raise the console's lowest core version for it.
+
 ## Since core 1.8.3 and console 1.3.3 (main at b67dae6, 2026-12-17, not released)
 
 ### Muse: Muse space docs (`docs/muse-space/`)
@@ -316,12 +349,12 @@ Muse; never edit those files here.
 
 ### Main builder (macOS): left from the Windows test of closing the console window (2026-12-18)
 
-- [ ] On Windows, closing the console's window during a class does not stop the class: the console and the
+- [x] On Windows, closing the console's window during a class does not stop the class: the console and the
       engine are ended at once, the results files and the report are not written, and since 7cc1f7f the next
       start says "The last class ended unexpectedly…" (see the Windows item "Close the console's window").
       Left for you to decide:
-      - The console prints "Keep this window open during class; close it to quit." (`KEEP_OPEN` in
-        `console/src/simple_ars_console/__main__.py`, also in Chinese). That is right on macOS (closing
+      - The console prints "Keep this window open during class; close it to quit." (`KEEP_OPEN` in the console's
+        `__main__.py`, also in Chinese). That is right on macOS (closing
         Terminal sends SIGHUP, which the console catches and then stops the class cleanly; not checked on a
         Mac in this test) but on Windows it tells the teacher to do the one thing that skips the clean stop.
         Maybe say on Windows "stop the class first, then close this window", or "press Ctrl-C to quit", or
@@ -335,6 +368,12 @@ Muse; never edit those files here.
         `python.exe`) the launcher's kill-on-close job ends the process within about 1 s anyway. So probably
         only the comment and the docs need to change (Windows: use Ctrl-C; a run that did not stop is
         finished by `simple-ars-report`). The core is yours, so this is not changed here.
+      Done 2026-12-18 on branch console-redesign: the console's window line now says "Keep this window open during
+      class. Stop the class first, then close this window to quit." on every system, and the quick starts say to
+      press Stop class before closing the window (on Windows, closing it during a class leaves the class for Make
+      report in Results). No Quit button (that would be a new feature). Core: the `stop_signals()` comment,
+      docs/for-ai-agents.md and decisions.md Q51 now say that closing a Windows console window is not a clean
+      stop (5b0c346).
 
 ### Next design: past runs and making the report again
 

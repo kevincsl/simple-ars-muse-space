@@ -23,6 +23,7 @@ from .settings import Settings, _atomic_write, log, mask
 
 ATTEMPTS = 3
 BUSY = ("starting", "checking", "running", "stopping")
+PROGRESS_STAGES = ("tunnel_starting", "tunnel_address", "tunnel_testing")  # the core's PROGRESS_JSON stages
 # Windows: the exit code of a program ended by a console event (its window closed, a log-off)
 STATUS_CONTROL_C_EXIT = 0xC000013A
 OFFLINE_HINT = "If this file is in Dropbox, Google Drive or iCloud, make it available offline and try again."
@@ -166,7 +167,9 @@ class ClassRun:
     @staticmethod
     def _idle() -> dict:
         return {"state": "idle", "set": None, "attempt": 0, "presenter_url": None, "presenter_remote_url": None,
-                "presenter_remote_qr_url": None, "audience_url": None, "ai": None, "started_at": None, "error": None, "gate": None,
+                "presenter_remote_qr_url": None, "audience_url": None, "ai": None, "tunnel": None, "progress": None,
+                "started_at": None,
+                "error": None, "gate": None,
                 "results": {"run_dir": None, "report": None, "zip": None, "report_error": None}}
 
     def status(self) -> dict:
@@ -248,7 +251,7 @@ class ClassRun:
                 raise ClassRunError("set_has_errors", "This question set has errors: " + "; ".join(check.errors))
             self.store.lock(stem)
             ai = ai_args[ai_args.index("--ai") + 1] if "--ai" in ai_args[:-1] else None
-            self._st = {**self._idle(), "state": "starting", "set": stem, "ai": ai,
+            self._st = {**self._idle(), "state": "starting", "set": stem, "ai": ai, "tunnel": tunnel.tunnel,
                         "started_at": datetime.now().isoformat(timespec="seconds")}
             self._cancel.clear()
             self._live = False
@@ -286,7 +289,7 @@ class ClassRun:
             with self._lock:
                 if self._cancel.is_set():
                     return
-                self._st.update(attempt=attempt, state="starting", gate=None, error=None)
+                self._st.update(attempt=attempt, state="starting", gate=None, error=None, progress=None)
             why = self._one_attempt(base, rest, gate, fixed_port)
             if not why:
                 return
@@ -391,6 +394,9 @@ class ClassRun:
                         out.flush()
                     except OSError:
                         pass  # keep draining: a full pipe would freeze the engine
+                if line.startswith("PROGRESS_JSON "):
+                    self._progress(proc, line[len("PROGRESS_JSON "):])
+                    continue
                 if not line.startswith("READY_JSON "):
                     self._echo(line)
                     continue
@@ -413,6 +419,22 @@ class ClassRun:
                     pass
         proc.wait()
         self._exited(proc)
+
+    def _progress(self, proc, text: str) -> None:
+        """The engine's start progress (core 1.10.0 and later; older cores print none): keep the last stage for the
+        page. Unknown stages and bad lines are ignored."""
+        try:
+            info = json.loads(text)
+        except ValueError:
+            return
+        if not isinstance(info, dict) or info.get("stage") not in PROGRESS_STAGES:
+            return
+        attempt, attempts = info.get("attempt"), info.get("attempts")
+        if not (isinstance(attempt, int) and isinstance(attempts, int)):
+            return
+        with self._lock:
+            if proc is self._proc and self._st["state"] == "starting":
+                self._st["progress"] = {"stage": info["stage"], "attempt": attempt, "attempts": attempts}
 
     def _address_changed(self, proc, info: dict) -> None:
         """A Quick Tunnel came back with a new address: check the new link once before showing it."""

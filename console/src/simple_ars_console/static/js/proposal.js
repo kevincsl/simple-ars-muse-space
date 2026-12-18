@@ -2,6 +2,7 @@
 // attachment picker, the working line, Accept / Reject, the preview of every question and the revise form.
 // Each view keeps its own small state P = {revise, reviseFiles, sending} and passes ui = {redraw, say, accepted}.
 import {S, t, el, put, post, note, failed, checkBox, field, fileToBase64, setTitle, rememberTitle, itemCounts, countText} from "./core.js";
+import {btn, icon, notice, filePicker} from "./ui.js";
 
 export const MAX_ATTACHMENTS = 4;
 // PDF and pictures; the server reads the content, so a file the browser does not know is still checked there.
@@ -20,8 +21,8 @@ export function active(p) {
 }
 
 export function errorPart(p, key = "ai.failed") {
-  return el("div", {}, el("p", {class: "message error", role: "alert"}, t(key)),
-            el("p", {class: "hint mono"}, p.error || ""));
+  return notice("error", el("p", {class: "strong"}, t(key)),
+                p.error ? el("p", {class: "mono error-detail"}, p.error) : null);
 }
 
 export function attachPart(list, onchange) {
@@ -32,12 +33,21 @@ export function attachPart(list, onchange) {
     input.value = "";
     onchange();
   });
+  // The chosen files are listed under the button, so the picker itself only says when there are none.
+  const full = list.length >= MAX_ATTACHMENTS;
+  const picker = filePicker(input, t("file.choose_many"), {icon: "plus", empty: list.length ? "" : t("file.none")});
+  if (full) picker.querySelector("button").disabled = true;
   return el("div", {class: "attachments"},
-    field(t("ai.attachments"), input, t("ai.attachments_hint", {n: MAX_ATTACHMENTS})),
-    list.length ? el("ul", {}, list.map((f, i) => el("li", {}, f.name, " ",
-      el("button", {class: "small", type: "button", onclick: () => { list.splice(i, 1); onchange(); }},
-         t("btn.remove"))))) : null,
-    list.length && S.state.ai.picked !== "claude" ? el("p", {class: "message info"}, t("ai.attachments_need_claude")) : null);
+    el("div", {class: "field"},
+      el("span", {class: "field-label"}, t("ai.attachments")),
+      picker,
+      el("span", {class: "hint"}, t("ai.attachments_hint", {n: MAX_ATTACHMENTS}))),
+    list.length ? el("ul", {class: "file-list"}, list.map((f, i) => el("li", {},
+      icon(/\.pdf$/i.test(f.name) ? "file" : "image"),
+      el("span", {class: "grow file-name"}, f.name),
+      btn(t("btn.remove"), {icon: "x", iconOnly: true, class: "ghost small",
+                            onclick: () => { list.splice(i, 1); onchange(); }})))) : null,
+    list.length && S.state.ai.picked !== "claude" ? notice("info", t("ai.attachments_need_claude")) : null);
 }
 
 export async function attachments(list) {
@@ -64,42 +74,64 @@ export async function send(P, ui, path, body, onOk) {
 }
 
 // The proposal in progress (active(p) is true): what it is, the working line or Accept / Reject, the preview
-// and the revise form.
+// and the revise form. It sits inside one panel (Write with AI, or the Change with AI view).
 export function proposalPart(st, P, ui) {
   const p = st.proposal;
-  const box = el("div", {class: "stack"});
-  put(box, el("p", {class: "hint"}, p.mode === "modify"
-    ? t("ai.mode_modify_of", {title: setTitle(p.target)}) : t("ai.mode_create_new")));
+  const box = el("div", {class: "proposal"});
+  const what = p.mode === "modify" ? t("ai.mode_modify_of", {title: setTitle(p.target)}) : t("ai.mode_create_new");
   if (p.state === "working") {
-    put(box, el("p", {class: "status-line busy", id: "ai-working"}, t("ai.working", {n: p.round})));
+    put(box, el("div", {class: "proposal-bar"},
+      el("div", {class: "grow bar-text"}, el("p", {class: "bar-what"}, what),
+        el("p", {class: "status-line busy", id: "ai-working"}, t("ai.working", {n: p.round})))));
     if (p.set) put(box, preview(p));
     return box;
+  }
+  const locked = p.mode === "modify" && Boolean(st.sets.find((s) => s.stem === p.target)?.locked);
+  // A bar that stays at the top while the preview scrolls: what it is, the check in one line, Accept and Reject.
+  if (p.set) {
+    put(box, el("div", {class: "proposal-bar", id: "ai-decide"},
+      el("div", {class: "grow bar-text"},
+        el("p", {class: "bar-what"}, what),
+        el("h3", {class: "bar-title"}, String(p.set.title ?? "")),
+        checkLine(p.check)),
+      p.state === "ready" ? btn(p.mode === "modify" ? t("ai.accept_modify", {title: setTitle(p.target)}) : t("ai.accept_create"),
+        {icon: "check", class: "primary", id: "ai-accept", disabled: P.sending || locked,
+         onclick: () => send(P, ui, "/api/ai/accept", {folder: S.folder || ""}, (d) => {
+           if (p.set && p.set.title) rememberTitle(d.stem, p.set.title);
+           ui.accepted(d.stem);
+         })}) : null,
+      btn(t("ai.reject"), {icon: "x", id: "ai-reject", disabled: P.sending,
+                           onclick: () => send(P, ui, "/api/ai/discard", {}, () => ui.say(note("ai.rejected"), "info"))})));
+  } else {
+    put(box, el("div", {class: "proposal-bar"}, el("div", {class: "grow bar-text"}, el("p", {class: "bar-what"}, what))));
   }
   if (p.state === "error") put(box, errorPart(p));
   else if (p.error) put(box, errorPart(p, "ai.revise_failed"));  // a failed revise: the proposal below is unchanged
   if (!p.set) return box;
-  const locked = p.mode === "modify" && Boolean(st.sets.find((s) => s.stem === p.target)?.locked);
-  // The proposal first, then what to do with it: Accept or Reject at its end, then the revise form.
+  if (locked) put(box, withId(notice("info", t("change.locked_accept")), "ai-target-locked"));
   put(box, preview(p));
-  if (locked) put(box, el("p", {class: "message info", id: "ai-target-locked"}, t("change.locked_accept")));
-  put(box, el("div", {class: "row", id: "ai-decide"},
-    p.state === "ready" ? el("button", {class: "primary", id: "ai-accept", disabled: P.sending || locked,
-                                        onclick: () => send(P, ui, "/api/ai/accept", {folder: S.folder || ""}, (d) => {
-                                          if (p.set && p.set.title) rememberTitle(d.stem, p.set.title);
-                                          ui.accepted(d.stem);
-                                        })},
-      p.mode === "modify" ? t("ai.accept_modify", {title: setTitle(p.target)}) : t("ai.accept_create")) : null,
-    el("button", {id: "ai-reject", disabled: P.sending,
-                  onclick: () => send(P, ui, "/api/ai/discard", {}, () => ui.say(note("ai.rejected"), "info"))},
-       t("ai.reject"))));
   put(box, reviseForm(st, P, ui));
   return box;
+}
+
+// The check result in one line for the bar; the details stay in the check box under it.
+function checkLine(check) {
+  if (!check) return null;
+  return el("p", {class: `bar-check ${check.ok ? "ok" : "bad"}`},
+    icon(check.ok ? "check" : "alert", 14),
+    el("span", {}, check.ok ? t("check.ok") : t("check.errors", {n: check.errors.length})));
+}
+
+function withId(node, id) {
+  node.id = id;
+  return node;
 }
 
 function reviseForm(st, P, ui) {
   const prompt = el("textarea", {id: "ai-revise", rows: "3", placeholder: t("ai.revise_placeholder"), value: P.revise});
   prompt.addEventListener("input", () => { P.revise = prompt.value; });
-  return el("form", {class: "stack revise", onsubmit: async (e) => {
+  const busy = P.sending || st.proposal.state === "working";
+  return el("form", {class: "revise", onsubmit: async (e) => {
     e.preventDefault();
     if (!P.revise.trim()) return ui.say(note("ai.prompt_empty"), "error");
     const body = {prompt: P.revise, attachments: await attachments(P.reviseFiles)};
@@ -108,11 +140,11 @@ function reviseForm(st, P, ui) {
       P.reviseFiles = [];
     });
   }},
-    el("h3", {}, t("ai.revise_title")),
+    el("h4", {}, t("ai.revise_title")),
     field(t("ai.revise_label"), prompt),
     attachPart(P.reviseFiles, ui.redraw),
-    el("button", {type: "submit", id: "ai-revise-send", disabled: P.sending || st.proposal.state === "working"},
-       t("ai.revise_send")));
+    el("div", {class: "revise-foot"},
+      btn(t("ai.revise_send"), {icon: "ai", type: "submit", id: "ai-revise-send", disabled: busy})));
 }
 
 // ---- preview of every question -------------------------------------------------------------------------------
@@ -139,12 +171,16 @@ export function preview(p) {
   if (set.math === true) facts.push(t("preview.math"));
   if (set.theme && typeof set.theme === "object") facts.push(t("preview.theme"));
   return el("div", {class: "preview", id: "ai-preview"},
-    p.summary ? el("div", {class: "summary"}, el("h3", {}, t("ai.summary")), el("p", {class: "pre"}, p.summary)) : null,
-    p.check ? checkBox(p.check) : null,
-    el("h3", {}, String(set.title ?? "")),
-    set.subtitle ? el("p", {class: "hint"}, String(set.subtitle)) : null,
-    el("p", {class: "hint"}, facts.join(" · ")),
-    el("ol", {class: "preview-list"}, qs.map((q) => previewQuestion(q, p))));
+    p.summary ? notice("info", el("p", {class: "strong"}, t("ai.summary")), el("p", {class: "pre"}, p.summary)) : null,
+    // The bar says the check in one line; here only what it has beyond that (errors, warnings, pictures).
+    p.check && (!p.check.ok || p.check.warnings?.length || p.check.pictures)
+      ? el("div", {class: "preview-check"}, checkBox(p.check)) : null,
+    el("article", {class: "preview-doc"},
+      el("header", {class: "preview-set"},
+        el("h3", {}, String(set.title ?? "")),
+        set.subtitle ? el("p", {class: "preview-subtitle"}, String(set.subtitle)) : null,
+        el("p", {class: "preview-facts"}, facts.join(" · "))),
+      el("ol", {class: "preview-list"}, qs.map((q) => previewQuestion(q, p)))));
 }
 
 // Where a picture of the proposal can be seen: a picture cut by the AI (saved on Accept), or, when a set is
@@ -203,7 +239,7 @@ export function pageText(text) {
 const KNOWN_TYPES = ["choice", "text", "scoreboard", "page"];
 
 function previewQuestion(q, p) {
-  if (!q || typeof q !== "object") return el("li", {}, JSON.stringify(q));
+  if (!q || typeof q !== "object") return el("li", {class: "preview-q"}, el("div", {class: "pq-body"}, JSON.stringify(q)));
   const opts = Array.isArray(q.options) ? q.options : [];
   const letters = opts.some((o) => o && typeof o === "object" && o.image !== undefined);
   const correct = q.type === "page" ? [] : correctIndexes(q, opts);
@@ -212,18 +248,22 @@ function previewQuestion(q, p) {
   if (q.time_limit !== undefined) extra.push(timeText(q.time_limit));
   if (q.hide_results === true) extra.push(t("q.hide_results"));
   return el("li", {class: q.type === "page" ? "preview-q preview-page" : "preview-q"},
-    el("p", {class: "strong"}, String(q.title ?? "")),
-    q.subtitle ? el("p", {class: "hint"}, String(q.subtitle)) : null,
-    el("p", {class: "hint"}, extra.join(" · ")),
-    q.type === "page" && typeof q.text === "string" && q.text.trim() ? pageText(q.text) : null,
-    q.image ? picturePart(p, q.image, "preview-picture") : null,
-    opts.length ? el("ul", {class: "preview-options"}, opts.map((o, j) => {
-      const name = letters ? String.fromCharCode(65 + j) : String(j + 1);
-      const image = o && typeof o === "object" && o.image ? o.image : null;
-      const right = correct.includes(j);
-      return el("li", {class: right ? "correct" : ""}, `${name}. ${optionText(o)}`,
-                right ? el("span", {class: "tag ok"}, t("preview.correct")) : null,
-                image ? picturePart(p, image, "preview-option-picture") : null);
-    })) : null,
-    q.sort_answers ? el("p", {class: "hint"}, t("preview.sort", {text: String(q.sort_answers)})) : null);
+    el("div", {class: "pq-body"},
+      el("p", {class: "pq-title"}, String(q.title ?? "")),
+      q.subtitle ? el("p", {class: "pq-subtitle"}, String(q.subtitle)) : null,
+      el("p", {class: "pq-meta"}, extra.join(" · ")),
+      q.type === "page" && typeof q.text === "string" && q.text.trim() ? pageText(q.text) : null,
+      q.image ? picturePart(p, q.image, "preview-picture") : null,
+      opts.length ? el("ul", {class: "preview-options"}, opts.map((o, j) => {
+        const name = letters ? String.fromCharCode(65 + j) : String(j + 1);
+        const image = o && typeof o === "object" && o.image ? o.image : null;
+        const right = correct.includes(j);
+        return el("li", {class: right ? "correct" : ""},
+          el("div", {class: "opt-line"},
+            el("span", {class: "opt-label"}, `${name}.`), " ",
+            el("span", {class: "opt-text"}, optionText(o)),
+            right ? el("span", {class: "badge success opt-correct"}, icon("check", 12), t("preview.correct")) : null),
+          image ? picturePart(p, image, "preview-option-picture") : null);
+      })) : null,
+      q.sort_answers ? el("p", {class: "pq-meta"}, t("preview.sort", {text: String(q.sort_answers)})) : null));
 }

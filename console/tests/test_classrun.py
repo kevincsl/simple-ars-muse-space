@@ -117,6 +117,7 @@ def test_start_reads_ready_json_and_gates(env, tmp_path):
     assert st["audience_url"].endswith("/join?code=1234") and st["presenter_remote_url"].startswith("http://127.0.0.1:")
     assert st["presenter_remote_qr_url"].endswith("/present/qr?key=SECRETKEY")
     assert st["started_at"] and st["error"] is None
+    assert st["tunnel"] == Settings().tunnel  # how the audience joins this class (the page says what to expect)
 
     cmd, kw = fake.engine_calls()[0]
     p = cmd[cmd.index("--port") + 1]
@@ -186,6 +187,20 @@ def test_gate_no_post_retries_then_errors(env, monkeypatch):
     assert len(fake.engine_calls()) == 3
     assert all(p.poll() is not None for p in fake.procs)
     assert not store.locked(stem) and class_json(data) is None
+
+
+def test_start_progress_from_the_engine(env, monkeypatch):
+    data, store, stem, fake, make = env
+    monkeypatch.setenv("FAKE_PROGRESS", "2")
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline and not (cr.status().get("progress") or {}).get("attempt") == 2:
+        time.sleep(0.05)
+    st = cr.status()
+    assert st["state"] == "starting"
+    assert st["progress"] == {"stage": "tunnel_testing", "attempt": 2, "attempts": 5}  # the last line, the second tunnel
+    wait_state(cr, "running")
 
 
 def test_never_ready_errors(env, monkeypatch):

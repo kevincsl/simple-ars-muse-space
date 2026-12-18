@@ -20,8 +20,8 @@ from .paths import data_dir
 from .settings import Settings, log
 
 HOST = "127.0.0.1"
-KEEP_OPEN = ("Keep this window open during class; close it to quit.",
-             "上課時請保持此視窗開啟；關閉視窗即可結束。")
+KEEP_OPEN = ("Keep this window open during class. Stop the class first, then close this window to quit.",
+             "上課時請保持此視窗開啟。要結束時，請先結束上課，再關閉這個視窗。")
 PORT_TAKEN = ("Port {port} is already used by another program. Close it, or start with --port <number>.",
               "連接埠 {port} 已被其他程式使用。請關閉該程式，或以 --port <數字> 重新啟動。")
 CF_FETCHING = ("Downloading cloudflared, which the audience needs to join over the internet. This happens only once.",

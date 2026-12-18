@@ -1490,6 +1490,17 @@ def test_state_marks_folders_so_the_page_sees_a_folder_removed_on_disk(client, d
     assert client.get("/api/state").json()["folders"] == before
 
 
+def test_folder_listing_carries_the_tree_mark_the_state_shows(client, data):
+    """The page compares them: a folder read between two state polls that showed something since gone is read again."""
+    post(client, "/api/sets/create", {"title": "T", "language": "en"})
+    (data / "sets" / "Deep").mkdir()
+    listing = client.get("/api/folder").json()
+    assert listing["tree"] == client.get("/api/state").json()["folders"]
+    (data / "sets" / "Deep").rmdir()
+    client.get("/api/folder")
+    assert client.get("/api/state").json()["folders"] != listing["tree"]
+
+
 def test_a_set_that_cannot_be_opened_says_why(client, data, monkeypatch):
     sets = data / "sets"
     sets.mkdir(exist_ok=True)

@@ -1015,6 +1015,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
             one["locked"] = con.store.locked(one["stem"])
         for one in out["folders"]:
             one["locked"] = con.store.folder_locked(one["path"])
+        out["tree"] = _tree_mark(con._tree()[1])  # the state's mark of the tree as read now: the page compares it
         return out
 
     @api.get("/api/folders")

@@ -120,6 +120,8 @@ Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and
       read again. Possible fix: like `locksAgree()`, read the folder again when the sets or folders it shows
       differ from the state's (here a folder the state does not have). In real use: a folder made and removed
       within one poll by a sync client stays listed until something else changes.
+      Fixed 2026-12-18 (4d3247d): the folder listing carries the state's tree mark, and the page reads the
+      folder again when the mark or the sets it shows differ from the latest state. Mac: 3 of 3 runs OK. Retest on Windows.
 
 ### Muse
 

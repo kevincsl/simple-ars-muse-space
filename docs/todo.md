@@ -30,10 +30,6 @@ Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and
       (2026-12-18: `.env` key 5678: the presenter state answers 200 with it and 403 with another. `--presenter-key
       12` and a `.env` key `12`: "The presenter key must be at least 4 characters.", exit 2; `"ab cd"`: "The
       presenter key must not contain spaces or other whitespace.", exit 2; `ab_cd` starts.)
-- [x] `--resume`, `--resume-last` and `--new-session` each stop with the note about 2.0.0 and exit code 2; a normal start asks nothing even when an earlier run of the same file exists.
-      (2026-12-18: each says "--… was removed in 2.0.0. Start the talk again; simple-ars-report RUN_DIR makes
-      the report of an earlier run.", exit 2. Later starts in a folder with 3 to 7 earlier runs of the same file
-      asked nothing. The start banner still says version 1.10.0 on this branch.)
 - [x] Ctrl-C a run, say yes to the report: the PDF (or HTML) is made as before. `simple-ars-report` on a run folder of a process that was killed still finishes it.
       (2026-12-18, in a classic console window: Ctrl-C after one round → "simple-ars stopped. Results: …", "Make
       a PDF report of this run? [y/N]", y → `ars_report_….pdf` made. Without any round no question is asked,
@@ -79,7 +75,7 @@ Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and
       (2026-12-18: the class runs at `http://localhost:8000/present?key=2468`; `/present` without the key shows
       only the key box, 2468 opens the screen. The engine's command lines (`Get-CimInstance Win32_Process`, both
       the venv launcher and the Python it starts) hold no key: `-m simple_ars …sample-quiz.yaml --port 8000
-      --runs-dir …`, no `--presenter-key`, no `--new-session`.)
+      --runs-dir …`, no `--presenter-key`.)
 - [x] Console: stop the class and start another: same port and key; an open tab keeps working.
       (2026-12-18: the presenter tab opened in the first class, reloaded during the second, came up with its
       buttons and no key box. A new tab with `/present?q=extinguisher` asks for the key first, as a new tab has
@@ -102,8 +98,7 @@ Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and
       (2026-12-18, Windows 11 VM, Edge: core pytest 885 passed, 8 skipped; console pytest 588 passed, 26 skipped.
       `embed_check` ALL STEPS OK (27), with "info page picture loads in a frame after the key was typed in the
       box". `--presenter-key 講者1234` and `SIMPLE_ARS_PRESENTER_KEY=講者1234` stop with "The presenter key may only
-      use letters, digits and symbols on a standard keyboard, no spaces.", exit 2. `simple-ars --resume
-      sample.yaml` shows the removed note, exit 2. Settings › Presenter screen refuses 講者1234 with "This presenter
+      use letters, digits and symbols on a standard keyboard, no spaces.", exit 2. Settings › Presenter screen refuses 講者1234 with "This presenter
       key can't be used. Use only letters, digits and symbols on a standard keyboard." / "這個講者金鑰不能使用。只能
       使用標準鍵盤上的英文字母、數字和符號。", and `abc` with "… Use 4 to 200 characters." / "…請使用 4 到 200 個字元。";
       nothing saved. The busy-port message now reads once: "The port is in use by another program, or by a class
@@ -125,7 +120,7 @@ Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and
 
 ### Muse
 
-- [ ] `docs/muse-space/` (`relay.py`, `architecture.md`, `specification.md`) says the presenter side is protected by the presenter key. Since core 2.0.0 `GET /present` is served without a key (it shows only a key box); `/present/qr`, `/present/page-pic/...` and `/api/presenter/*` still answer 403 without it. Check that the relay still blocks the presenter side as intended, and that nothing there starts the engine with `--resume`, `--resume-last` or `--new-session` (a search found none). Core 2.0.0 also lets a launcher set the key with `SIMPLE_ARS_PRESENTER_KEY`.
+- [ ] `docs/muse-space/` (`relay.py`, `architecture.md`, `specification.md`) says the presenter side is protected by the presenter key. Since core 2.0.0 `GET /present` is served without a key (it shows only a key box); `/present/qr`, `/present/page-pic/...` and `/api/presenter/*` still answer 403 without it. Check that the relay still blocks the presenter side as intended. Core 2.0.0 also lets a launcher set the key with `SIMPLE_ARS_PRESENTER_KEY`.
 
 ### Next design
 
@@ -316,13 +311,6 @@ English and in 中文, at a usual laptop window size, and check:
       behavior to decide: `pictures.py` names a picture in messages with the system's path form, so Windows
       shows `figures\x\bad.png` although the question file says `figures/x/bad.png`; the test now expects the
       system's form. If messages should show the path as written, that is a core change.
-- [x] Core: two simple-ars on the same run folder (`--resume` the same run twice): the second says the run is
-      already open; and `simple-ars-report` on a running run says it is still going.
-      (2026-12-17, Windows 11, core at 2e69744, `--no-tunnel`: the second `--resume` printed "This run is
-      already open in another simple-ars." and exited 2; `simple-ars-report` printed "This run is still
-      going. Stop simple-ars first, then make the report." and exited 3; the first kept running. After the
-      first was killed with `taskkill /F`, the report no longer saw it as running and finished the run
-      from state.json, so the lock does not stay behind.)
 - [ ] Console file dialog without PowerShell (`windialog.py`, 2026-12-17): in Settings → My Cloudflare named
       tunnel, **Choose file…** and **Import tunnel file (.zip)…** should open in a few seconds (was about
       25 s), in front of Edge and Chrome, with a taskbar button that has the dialog's title. Check: the

@@ -233,7 +233,7 @@ Every run writes `runs/<YYYYMMDD-HHMMSS>/`:
 - `answers.csv`: every answer of every round, choice and text, with its AI term and theme; the last columns are `name` (blank in anonymous runs), `seconds` (Start Vote to the answer), `option` (the option number of a choice question) and `correct` (yes or no in a quiz, otherwise blank)
 - `names.csv` (named runs): every name typed, with the AI check result; `scores.csv`: the scoreboard (place, name, points, answered, correct, total seconds). Both are written when the run ends, `scores.csv` also each time a scoreboard is shown
 - `ai_calls.jsonl`: every `claude -p` call in full: prompt, model output, what the server kept, time, cost, errors
-- `state.json`: current position, for crash recovery
+- `state.json`: current position, for finishing a run that did not stop
 - `ars_report_<YYYYMMDD-HHMMSS>.pdf`: the PDF report, if you asked for one
 
 **PDF report.** When you press Ctrl-C, simple-ars asks `Make a PDF report of this run with an AI summary? [y/N]`. Enter means no. The report has every question's results, the AI themes, every text answer in the AI's order with its picks highlighted, and a short AI summary of the whole talk and of each question (one extra call with Sonnet, or Antigravity's sort model; marked in the report as AI-written). In a run with audience names, the report ends with a table for each question: every audience member's name, answer, whether it was right (quiz questions only) and how many seconds they took, fastest first. It is written in the question file's `language` (en, zh-TW or bilingual), which the run folder keeps in `state.json`. To make one later, or again:

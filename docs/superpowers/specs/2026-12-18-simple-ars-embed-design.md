@@ -14,7 +14,6 @@ runs simple-ars (localhost works with any tunnel). Name of the feature everywher
 1. A presenter key the presenter chooses, so the address in the slides works on every run.
 2. A key box on `/present` when no key is given, so the slide file need not contain the key.
 3. `/present?q=<id>` opens that question.
-4. Resume is removed: one way to start, no question at start. A crashed talk is simply started again.
 
 ## Non-goals
 
@@ -45,7 +44,7 @@ runs simple-ars (localhost works with any tunnel). Name of the feature everywher
 - The page's language follows the question file, like the rest of the presenter page (English or Traditional
   Chinese).
 - Frames on one page from the same address share `sessionStorage`, so the key is typed once per talk; this is
-  checked in the browser check (section 6).
+  checked in the browser check (section 5).
 
 ## 3. Wrong-key pause
 
@@ -78,39 +77,22 @@ runs simple-ars (localhost works with any tunnel). Name of the feature everywher
 - `present.js` reads `q` on load, sends `goto` once the key is known and before the first draw of the run's
   screen, then removes `q` from the address with `history.replaceState`.
 
-## 5. Resume removed
-
-- `--resume`, `--resume-last`, `--new-session` and the terminal question about an earlier run of the same file
-  are removed. The three flags stay known to the parser only to stop with: "`--resume` was removed in 2.0.0. Start
-  the talk again; `simple-ars-report RUN_DIR` makes the report of an earlier run." (exit code 2), like the
-  retired question-file keys.
-- Every start is a new run in a new folder.
-- `state.json`, `Engine.snapshot()` and `Engine.resume()` stay: `simple-ars-report` uses them to finish a run that
-  did not stop (`finish.py`), and the report reads `state.json`. Kept rounds (Q62) live only for one run.
-- Code, tests and messages that only serve the command-line resume go: `choose_resume_dir`, `offer_resume`,
-  `resume_address_note`, the same-address note, the "Resumed:" lines, `engine.resumed_url` if nothing else
-  needs it, and their tests. Engine-level resume tests that `finish.py` relies on stay (rename them to say
-  "finish" or "rebuild" where that is clearer).
-- Old run folders that contain `run_resumed` events still work in the report.
-
-## 6. Checks
+## 5. Checks
 
 - Unit/API tests for: key from flag/env/.env, too short/space refused, random when unset; `/present` without
   key serves the page; the pause (per visitor, total, `CF-Connecting-IP` only from loopback, reset on a right
   key, the right-key visitor keeps working); `goto` in each case above, including the final grouping pass after
-  a goto during a text vote; the removed flags' error.
+  a goto during a text vote.
 - A new browser check `tools/embed_check.py`: a page on another port with two frames to `/present?q=…`; the key
   is typed once and both frames work; a reload of the frame during a vote does not stop it; moving to the other
   frame's question stops the vote; clicks inside the frame work. Existing browser checks that open
   `/present?key=` keep passing.
 
-## 7. Decisions and docs
+## 6. Decisions and docs
 
-- New `docs/decisions.md` entry **Q66 simple-ars embed** (key, key box, pause, `goto`, resume removed). It
-  replaces Q17's "no new actions" (for `goto` only), Q27 (resume), Q62's "survives --resume", Q64's "replaced on
-  every --resume", and Q16's random-only key. Mark each with "Replaced 2026-12-18 by Q66".
+- New `docs/decisions.md` entry **Q66 simple-ars embed** (key, key box, pause, `goto`). It
+  replaces Q17's "no new actions" (for `goto` only) and Q16's random-only key. Mark each with "Replaced 2026-12-18 by Q66".
 - Update: CLAUDE.md (status, commands, persistence paragraph), README, `docs/for-ai-agents.md` (key variable,
-  `goto`, no resume), both user manuals, design-plan, product-plan and tunnel-setup where they mention resume,
-  the website (both languages), `.env.example`. The `/make-ars-questions` skill does not mention resume.
-- `docs/todo.md`: a new section for this version; a Muse item if `docs/muse-space/` mentions resume or the key;
+  `goto`), both user manuals, design-plan, product-plan and tunnel-setup, the website (both languages), `.env.example`.
+- `docs/todo.md`: a new section for this version; a Muse item if `docs/muse-space/` mentions the key;
   Windows test items.

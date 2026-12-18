@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A presenter key you set, a key box on `/present`, `/present?q=<id>` (action `goto`), a wrong-key pause, and resume removed (core 2.0.0).
+**Goal:** A presenter key you set, a key box on `/present`, `/present?q=<id>` (action `goto`), and a wrong-key pause (core 2.0.0).
 
-**Architecture:** Key settings resolved in `__main__.py` before the engine starts; the key check in `app.py` gains a small in-memory limiter; `goto` is a new engine action reusing `_stop`, leave and `_arrive("next")`; `present.js` gets a key box and sends `goto` once on load. Resume CLI code goes; `Engine.snapshot/resume` stay for `finish.py`.
+**Architecture:** Key settings resolved in `__main__.py` before the engine starts; the key check in `app.py` gains a small in-memory limiter; `goto` is a new engine action reusing `_stop`, leave and `_arrive("next")`; `present.js` gets a key box and sends `goto` once on load.
 
 **Tech Stack:** Python 3.12, FastAPI, pytest, plain ES modules, Playwright browser checks.
 
@@ -27,7 +27,7 @@
 - `goto` during a text vote must still run the final grouping/sort pass for the round it leaves.
 - The pause must not lock out the presenter who already gave the right key during a total pause.
 - `CF-Connecting-IP` must be trusted only from loopback; a LAN phone could otherwise pick any "visitor" name.
-- `simple-ars-report` must still finish a run that did not stop (it uses `Engine.resume`).
+- `simple-ars-report` must still finish a run that did not stop (it uses `Engine.rebuild`).
 
 ---
 
@@ -70,26 +70,18 @@
 - [ ] `present.js`: read `q` on load; after the key is known send `goto` once, before the first draw; unknown → short notice "No question with id "x" in this file." / 「這個檔案裡沒有 id 為「x」的題目。」; then `history.replaceState` without `q` (keep other params).
 - [ ] Commit: "/present?q=<question id> opens that question (for slides that show the presenter screen)".
 
-### Task 5: Remove resume from the command line
+### Task 5: Browser check for embed
 
-**Files:** Modify `src/simple_ars/__main__.py`, `src/simple_ars/state.py` (only resume-CLI leftovers such as `resumed_url` if unused), `src/simple_ars/storage.py` (`latest_run` if unused); Tests `tests/test_resume.py`, `tests/test_cli.py`, `tests/test_storage.py`, `tests/test_finish.py`.
-
-- [ ] Tests: `--resume X`, `--resume-last`, `--new-session` → exit 2 with "`--resume` was removed in 2.0.0. Start the talk again; `simple-ars-report RUN_DIR` makes the report of an earlier run." (name the flag used); a start never asks anything about earlier runs; `finish.py` tests still pass.
-- [ ] Remove CLI-only code and tests; keep and rename engine rebuild tests that `finish.py` needs.
-- [ ] Commit: "Resume is removed: --resume, --resume-last and --new-session now stop with a note; every start is a new run".
-
-### Task 6: Browser check for embed
-
-**Files:** Create `tools/embed_check.py`; adjust other `tools/*_check.py` only if they relied on the 403 page or resume.
+**Files:** Create `tools/embed_check.py`; adjust other `tools/*_check.py` only if they relied on the 403 page.
 
 - [ ] The check starts simple-ars `--no-tunnel --presenter-key 2468` on a free port with a sample file, serves an HTML page on another port with two iframes (`/present?q=<id1>`, `/present?q=<id2>`), types the key once in one frame and sees both frames work; starts a vote in frame 1, reloads frame 1 → still voting; clicks in frame 2 → vote 1 stopped and the run on question 2; a wrong key 8 times → the pause message.
 - [ ] Run it and `keyboard_check.py`, `phone_presenter_check.py`. Commit: "Browser check for simple-ars embed".
 
-### Task 7: Decisions and docs
+### Task 6: Decisions and docs
 
 **Files:** `docs/decisions.md`, `CLAUDE.md`, `README.md`, `docs/for-ai-agents.md`, `docs/user-manual.md`, `docs/user-manual.zh-TW.md`, `docs/design-plan.md`, `docs/product-plan.md`, `docs/tunnel-setup.md`, `docs/testing-and-releasing.md`, `site/index.html`, `site/zh-tw/index.html`, `docs/todo.md`, `CHANGELOG.md` (Unreleased).
 
-- [ ] Q66 "simple-ars embed" and "Replaced 2026-12-18 by Q66" notes on Q16, Q17 (no-new-actions part), Q27, Q62 (survives --resume), Q64 (replaced on every --resume).
-- [ ] Every mention of resume flags/prompt goes or becomes the new way (start again; report from the run folder). Manuals say what and how (an "Embed the presenter screen in slides" part: set the key, the address with `?q=`, type the key once). No prices.
-- [ ] `docs/todo.md`: new section "Since core 1.10.0 and console 1.5.0 (main at 9fb0ec8, 2026-12-18)" with Windows test items for embed and a Muse item if `docs/muse-space/` mentions resume or the presenter key (`git grep -n -i "resume\|presenter key" docs/muse-space`).
-- [ ] Commit: "Docs for simple-ars embed; resume removed from every manual".
+- [ ] Q66 "simple-ars embed" and "Replaced 2026-12-18 by Q66" notes on Q16 and Q17 (no-new-actions part).
+- [ ] Manuals say what and how (an "Embed the presenter screen in slides" part: set the key, the address with `?q=`, type the key once). No prices.
+- [ ] `docs/todo.md`: new section "Since core 1.10.0 and console 1.5.0 (main at 9fb0ec8, 2026-12-18)" with Windows test items for embed and a Muse item if `docs/muse-space/` mentions the presenter key (`git grep -n -i "presenter key" docs/muse-space`).
+- [ ] Commit: "Docs for simple-ars embed".

@@ -3,7 +3,9 @@
   /* type: five sizes */
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC",
                "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  /* Chinese in paths and file names: the same fonts as --font-sans (else Windows draws it in MingLiU) */
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "PingFang TC", "Microsoft JhengHei",
+               "Noto Sans TC", monospace;
   --fs-xs: 12px; --lh-xs: 16px;
   --fs-sm: 13px; --lh-sm: 18px;
   --fs-md: 14px; --lh-md: 20px;

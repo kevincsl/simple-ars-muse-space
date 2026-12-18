@@ -40,13 +40,15 @@ def test_other_visitor_not_paused_by_one():
     assert g.check("b", RIGHT, RIGHT) == "ok"
 
 
-def test_right_key_resets_count():
+def test_right_key_does_not_reset_count():
+    """Someone sharing the presenter's address (one school network behind a tunnel) can't guess for ever while the
+    presenter's own frames keep sending the right key."""
     g, _ = make()
     for _ in range(7):
         g.check("a", "x", RIGHT)
     assert g.check("a", RIGHT, RIGHT) == "ok"
-    for _ in range(7):
-        assert g.check("a", "x", RIGHT) == "wrong"
+    assert g.check("a", "x", RIGHT) == "wrong"
+    assert g.check("a", RIGHT, RIGHT) == "paused"
 
 
 def test_empty_key_never_counts():

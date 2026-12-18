@@ -54,7 +54,7 @@ runs simple-ars (localhost works with any tunnel). Name of the feature everywher
 - Visitor: the `CF-Connecting-IP` header when the request comes from the computer itself (cloudflared), else the
   client address.
 - 8 wrong tries from one visitor within 10 minutes: that visitor's key checks answer 429 (`Retry-After: 60`) for
-  60 seconds, whatever key they send. A right key clears the visitor's count.
+  60 seconds, whatever key they send. A right key does not clear the count (others may share that address).
 - 40 wrong tries in total within 10 minutes: for 60 seconds, key checks answer 429 for every visitor that has not
   given the right key before in this run. Visitors that have keep working.
 - Kept in memory only.

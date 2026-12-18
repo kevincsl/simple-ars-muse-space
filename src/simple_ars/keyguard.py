@@ -46,8 +46,7 @@ class KeyGuard:
         if self.total_paused_until > t and visitor not in self.known_good:
             return "paused"
         if hmac.compare_digest(given.encode(), right.encode()):
-            self.known_good.add(visitor)
-            self.tries.pop(visitor, None)
+            self.known_good.add(visitor)  # its count stays: others may share this address
             return "ok"
         if not given:
             return "wrong"  # no key given is not a try

@@ -203,8 +203,7 @@ async def main() -> int:
             cur = await wait_state(i=2)
             check("ArrowRight inside the frame goes to the next question", cur["i"] == 2, cur)
 
-            # 7. a fresh context: 8 wrong keys, then the pause. The slide page is closed first: its frames keep polling
-            # with the right key from this same address, and a right key clears that address's count of wrong ones.
+            # 7. a fresh context: 8 wrong keys, then the pause (the slide page is closed; it has done its part).
             await page.close()
             ctx2 = await browser.new_context(viewport={"width": 1280, "height": 720})
             pg = await ctx2.new_page()

@@ -15,28 +15,85 @@ Muse; never edit those files here.
 The console's pages were redesigned (sidebar, new layout of every tab). Run the console from main, in
 English and in 中文, at a usual laptop window size, and check:
 
-- [ ] Every tab reads well: no text cut off or overlapping, the Chinese text in a proper font, the credit
+- [x] Every tab reads well: no text cut off or overlapping, the Chinese text in a proper font, the credit
       line "Simple Audience Response System by Samson Chen, …" at the bottom of every page.
+      (2026-12-18, Windows 11 VM, Edge at 1366×768 and 1024×768, console 1.4.1 on main at a7bc271, through Playwright with screenshots; console tests on Windows 581 passed, 26 skipped.) All six areas in English and 中文: nothing overlaps, the credit
+      line is at the bottom of each, with the zh-tw address on Chinese pages. Chinese is drawn in Microsoft
+      JhengHei (微軟正黑體) on both pages, asked from Edge per text node. **Fixed (97db805):** Chinese in the
+      monospace font (the Settings path, set file names, code fields) was drawn in MingLiU (細明體), since
+      `--font-mono` had no Chinese font and Windows falls back to MingLiU; now `"PingFang TC", "Microsoft
+      JhengHei", "Noto Sans TC"` follow Consolas (Latin stays Consolas; a Mac falls back to PingFang as before).
+      **For the main builder:** set titles in Question sets are cut at the bottom (see the console follow-up
+      item "Set titles are cut at the bottom").
 - [ ] Settings → Question sets folder: with the console's own folder it says "The console's own folder" and
       shows the whole `…\AppData\…` path under it, wrapping only between folder names; the same for a folder
       you choose.
-- [ ] Question sets: Add the sample sets puts them in a folder "Samples" (範例題組). Tick sets: the selection bar
+      Partly checked 2026-12-18 (same setup): the own folder is named in words with the whole path under it,
+      and a chosen folder shows its path. **Wraps inside a folder name that has a space:** with
+      `…\scratchpad\教學 資料\第一學期 課程題組\普通物理 一 (週二班)` the line broke inside "第一學期 課程題組" at
+      1366 px and inside "教學 資料" at 1024 px. Not Windows only (macOS has "My Drive", "Google Drive"); see the
+      console follow-up item "Paths wrap inside a folder name".
+- [x] Question sets: Add the sample sets puts them in a folder "Samples" (範例題組). Tick sets: the selection bar
       floats at the bottom without moving the list; Move to… and Delete work (Delete puts them in the Recycle
       Bin), and a message shows above the bar. Search finds sets by title, file name and folder.
-- [ ] An error message stays until it is closed (for example: choose a question sets folder, quit the
+      (2026-12-18, Windows 11 VM, Edge at 1366×768 and 1024×768, console 1.4.1 on main at a7bc271, through Playwright with screenshots; the same for the items below.) Add the samples made `Samples` from the English page and `範例題組`
+      from the Chinese one (folder name checked on disk). Ticking two sets: the bar floats at the bottom and the
+      rows do not move (the credit line moves down under it). New folder `測試 資料夾` (Chinese and a space), Move
+      to… it: "2 items moved to Samples › 測試 資料夾." and the files moved; Delete asks "Move … to the Recycle Bin?
+      You can put it back from there.", then the set was in the Recycle Bin with its original location in that
+      folder, and "1 item moved to the Recycle Bin." showed. Search found sets by title (`plants`, `wedding
+      game`), file name (`sample-quiz`) and folder (`測試`, `資料夾`, which also lists the set inside).
+- [x] An error message stays until it is closed (for example: choose a question sets folder, quit the
       console, delete that folder, start the console again, press Add the sample sets).
-- [ ] The set editor and Settings (How the audience joins, AI) have Cancel next to Save: in the editor it
+      (2026-12-18: exactly that, on the Chinese page: the message "找不到題組資料夾。請接上磁碟，或到「設定」重新選擇資料夾。"
+      was still there 9.6 s later, with its close button. It ends with the English "(The question sets folder
+      is not there any more.)", as other error messages do.)
+- [x] The set editor and Settings (How the audience joins, AI) have Cancel next to Save: in the editor it
       asks, then shows the set as saved; in Settings it puts the section back.
+      (2026-12-18: How the audience joins: Same Wi-Fi only → Cancel → Quick Tunnel again; AI: No AI → Cancel →
+      Claude Code again. Editor: title changed, Cancel asked "Drop your changes and go back to the set as
+      saved?", Yes put the title back and took "Unsaved changes" away; the file was not touched.)
 - [ ] Class: the set picker opens folders, searches, and works with the keyboard (arrows, Enter, Esc).
       Start a class with the Quick Tunnel: the page lists the steps with a clock (Start simple-ars, Get an
       address from Cloudflare, Wait until the address works, Check the audience link), says "(tunnel 2 of 5)"
       when a tunnel is replaced, and shows the "Please be patient" note.
-- [ ] The console's window says "Keep this window open during class. Stop the class first, then close this
+      Partly checked 2026-12-18: the picker opened with focus in its search; arrows moved the highlight, Enter
+      chose a set and closed it, Enter on `測試 資料夾` opened that folder, Esc closed it with the set unchanged,
+      typing `safety` then Enter chose Safety Training Check, and `測試` found the set in that folder. Two Quick
+      Tunnel starts (English 45 s, 中文 73 s, core from main with `PROGRESS_JSON`): the four steps ticked off one
+      by one with the clock, and the note and its link showed, in both languages. Not seen: "(tunnel 2 of 5)",
+      as the first tunnel worked both times.
+- [x] The console's window says "Keep this window open during class. Stop the class first, then close this
       window to quit." (in Chinese too, without broken characters).
-- [ ] Results: search by title, file name or date.
+      (2026-12-18: read from the console window's own text: the English line as written, and
+      "上課時請保持此視窗開啟。要結束時，請先結束上課，再關閉這個視窗。" with `chcp 65001` as the start file does and also with
+      the default code page 437.)
+- [x] Results: search by title, file name or date.
+      (2026-12-18: two classes found by `wedding`, `sample-party`, `Dec 18` and the folder date `20261218`,
+      none by `xyz`; on the Chinese page by `12月18日` and `12月18`. `2026-12-18` finds nothing, which is fine as
+      the page never shows that form.)
 
 ### Console follow-up
 
+- [ ] **Set titles are cut at the bottom** (found on Windows 2026-12-18, probably on macOS too): in Question
+      sets the title is a button, and every button has `line-height: 1` (`components.css` `button, .button`),
+      while `.list-row .row-title` has `overflow: hidden` for the "…". So the box is 14 px for 16 px of text, and
+      the tails of g, y, p, Q (and Chinese) are cut off: "Electricity Quick Quiz" loses the tail of the y and the
+      Q (seen enlarged, with and without the clipping). Results titles are spans and are fine. Probably
+      `line-height: var(--lh-md)` on `.list-row .row-title`.
+- [ ] **Paths wrap inside a folder name** (found on Windows 2026-12-18, the same on macOS): `breakablePath()` in
+      `settings.js` adds a break after each `\` or `/`, but the browser still breaks at a space inside a name
+      (`word-break: keep-all` only stops breaks between Chinese characters). Maybe put each part in a span with
+      `white-space: nowrap`.
+- [ ] The browser check fails on Windows every time (5 of 5, with Edge) at "a set a class is using has no
+      Change with AI", the step already noted as flaky on macOS. What it showed: the "In class now" tag was
+      already on the Plants review row before `store.lock(plants)` (the lock step passed at once, before any
+      poll), so the list was stale from an earlier step. After `store.unlock`, `/api/state` and `/api/folder`
+      both said `locked: false`, the page polled `/api/state` every 5 s and read `/api/folder` again 20 s
+      later, yet the row kept the tag and had no Change with AI 35 s after the unlock. No search was active.
+      Steps 1–40 passed. To run the check with Edge on Windows the browser needs the real `USERPROFILE`
+      (the check points HOME and USERPROFILE at a scratch folder, and Edge then refuses to start); Playwright's
+      own Chromium was not installed here.
 - [ ] The Quick Tunnel's own steps on the Class page need the core's `PROGRESS_JSON` lines (on main since
       c64de30, not released). With core 1.9.0 those steps tick off together when the link check starts. No need
       to raise the console's lowest core version for it.

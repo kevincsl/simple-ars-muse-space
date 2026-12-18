@@ -267,7 +267,8 @@ button.sending::before {
 .revise > .field, .revise > .attachments { max-width: var(--doc-max); }
 .revise-foot { display: flex; }
 
-/* the presenter key field with its Show / Hide button, and the button back to a random key */
-.key-row { display: flex; gap: var(--sp-2); align-items: center; }
-.key-row > input { flex: 1 1 auto; min-width: 0; }
+/* the presenter key field with the eye button inside its right end, and the button back to a random key */
+.key-row { position: relative; display: block; }
+.key-row > input { padding-right: calc(var(--control-sm) + var(--sp-2) + var(--sp-1)); }
+.key-row > button { position: absolute; right: var(--sp-1); top: 50%; transform: translateY(-50%); }
 .key-random { margin-top: calc(-1 * var(--sp-2)); }

@@ -378,20 +378,24 @@ function drawPresenter(box, st) {
     draft.key = key.value;
     touched();
   });
-  // Show / Hide: reads the key as typed; the field keeps focus and the cursor.
-  const eye = btn(t("btn.show"), {class: "ghost small", type: "button", id: "presenter-key-show", "aria-pressed": "false",
+  // The eye inside the field: reads the key as typed; the field keeps focus and the cursor.
+  const eye = btn(t("settings.key_show"), {class: "ghost small", type: "button", id: "presenter-key-show", icon: "eye",
+    iconOnly: true, "aria-pressed": "false",
     onclick: () => {
       const [a, b] = [key.selectionStart, key.selectionEnd];
       const shown = key.type === "password";
       key.type = shown ? "text" : "password";
-      eye.textContent = t(shown ? "btn.hide" : "btn.show");
+      const label = t(shown ? "settings.key_hide" : "settings.key_show");
+      eye.setAttribute("aria-label", label);
+      eye.title = label;
       eye.setAttribute("aria-pressed", String(shown));
+      eye.replaceChildren(icon(shown ? "eye-off" : "eye", 16));
       key.focus();
       try { key.setSelectionRange(a, b); } catch { /* not supported for this type */ }
     }});
   // With a saved key: one button back to a new random key for each class (the section then shows what is saved).
   const random = st.settings.presenter_key
-    ? btn(t("settings.presenter_random"), {class: "ghost small", type: "button", id: "presenter-random", onclick: async () => {
+    ? btn(t("settings.presenter_random"), { type: "button", id: "presenter-random", onclick: async () => {
         const r = await post("/api/settings", {presenter_key: "", engine_port: st.settings.engine_port ?? 8000});
         if (!r.ok) return slotSay("presenter-message", errorText(r.data), "error");
         G.presenter = null;

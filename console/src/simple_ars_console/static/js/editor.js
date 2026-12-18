@@ -167,12 +167,16 @@ function draw() {
   }
 }
 
-// A set a class is using can be looked at, not changed: every control is switched off except the ones that only
-// open or close a question (and the Look and More boxes, which are not controls).
+// A set a class is using can be looked at, not changed: text boxes become read-only (the text can still be selected
+// and copied, and they send no input events), every other control is switched off, except the ones that only open
+// or close a question (and the Look and More boxes, which are not controls).
 function freeze(body) {
   body.querySelectorAll("input, select, textarea, button").forEach((c) => {
     if (c.matches(".q-toggle, [data-act='toggle-all']")) return;
-    c.disabled = true;
+    const textual = c.tagName === "TEXTAREA" ||
+      (c.tagName === "INPUT" && !["checkbox", "radio", "color", "range", "file", "button", "submit"].includes(c.type));
+    if (textual) c.readOnly = true;
+    else c.disabled = true;
   });
 }
 

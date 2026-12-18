@@ -864,12 +864,20 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(page.locator(".editor-locked")).to_contain_text("You can look at it, but not change it.")
     expect(page.locator("#editor-save")).to_be_disabled()
     expect(page.locator("#editor-change-ai")).to_have_count(0)
-    expect(page.locator("#set-fields [data-key='subtitle']")).to_be_disabled()
+    sub = page.locator("#set-fields [data-key='subtitle']")
+    assert sub.evaluate("n => n.readOnly && !n.disabled"), "text boxes are read-only, not disabled"
+    assert sub.evaluate("n => getComputedStyle(n).cursor") != "not-allowed"
+    title = page.locator("#set-fields [data-key='title']")
+    title.evaluate("n => { n.focus(); n.select(); }")
+    assert title.evaluate("n => n.selectionEnd - n.selectionStart") > 0, "the text of a read-only box can be selected"
+    steps.shot_of(page.locator(".editor-form"), "editor-readonly")
+    assert page.evaluate("[...document.querySelectorAll('.editor-form.read-only :disabled')].every(n => getComputedStyle(n).cursor !== 'not-allowed')")
     toggle = page.locator(".q-toggle").first
     was = toggle.get_attribute("aria-expanded")
     toggle.click()
     assert page.locator(".q-toggle").first.get_attribute("aria-expanded") != was
-    enabled = page.locator(".editor-form input:enabled, .editor-form select:enabled, .editor-form textarea:enabled, "
+    enabled = page.locator(".editor-form input:enabled:not([readonly]), .editor-form select:enabled, "
+                           ".editor-form textarea:enabled:not([readonly]), "
                            ".editor-form button:enabled:not(.q-toggle):not([data-act='toggle-all'])").count()
     assert enabled == 0, enabled
     page.click("#editor-back")
@@ -1422,13 +1430,29 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     assert page.get_attribute("#presenter-key", "type") == "password"
     page.click("#presenter-key-show")
     assert page.get_attribute("#presenter-key", "type") == "text"
-    expect(page.locator("#presenter-key-show")).to_have_text("Hide")
+    expect(page.locator("#presenter-key-show")).to_have_attribute("aria-label", "Hide the key")
     expect(page.locator("#presenter-key-show")).to_have_attribute("aria-pressed", "true")
     assert page.evaluate("document.activeElement.id") == "presenter-key"
     page.click("#presenter-key-show")
     assert page.get_attribute("#presenter-key", "type") == "password"
-    expect(page.locator("#presenter-key-show")).to_have_text("Show")
-    steps.ok("settings: Show / Hide reads the presenter key and keeps focus")
+    expect(page.locator("#presenter-key-show")).to_have_attribute("aria-label", "Show the key")
+    assert page.evaluate("document.getElementById('presenter-key').getBoundingClientRect().width") == \
+        page.evaluate("document.getElementById('presenter-port').getBoundingClientRect().width")
+    assert page.evaluate("document.getElementById('presenter-key').getBoundingClientRect().left") == \
+        page.evaluate("document.getElementById('presenter-port').getBoundingClientRect().left")
+    steps.shot_of(page.locator("#settings-presenter"), "settings-presenter-saved-en")
+    lang("zh-TW")
+    area("settings")
+    expect(page.locator("#presenter-key-show")).to_have_attribute("aria-label", "顯示金鑰")
+    steps.shot_of(page.locator("#settings-presenter"), "settings-presenter-saved-zh-TW")
+    page.click("#presenter-key-show")
+    expect(page.locator("#presenter-key-show")).to_have_attribute("aria-label", "隱藏金鑰")
+    assert page.evaluate("document.getElementById('presenter-key').getBoundingClientRect().width") == \
+        page.evaluate("document.getElementById('presenter-port').getBoundingClientRect().width")
+    steps.shot_of(page.locator("#settings-presenter"), "settings-presenter-shown-zh-TW")
+    lang("en")
+    area("settings")
+    steps.ok("settings: the eye reads the presenter key and keeps focus")
     page.click("#presenter-random")
     expect(page.locator("#presenter-message")).to_contain_text("Saved.")
     saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))

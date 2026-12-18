@@ -10,6 +10,12 @@ Muse; never edit those files here.
 
 ## Since core 1.10.0 and console 1.5.0 (main at 9fb0ec8, 2026-12-18)
 
+### Console follow-up (needs core 2.0.0 released first)
+
+- [ ] After the core 2.0.0 release, raise the console's `MIN_CORE_VERSION` and the "Needs simple-ars" line of the
+      console README to 2.0.0. The console's Settings › Presenter screen passes the key in
+      `SIMPLE_ARS_PRESENTER_KEY`, which older cores ignore. Release the console only after that core release.
+
 ### Windows: simple-ars embed
 
 Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and note what fails:
@@ -134,11 +140,11 @@ Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and
       console rightly asked the Replace question instead of "Imported room7.example.site.yml." Fixed in b11a115
       (`newline=""`); then 6 of 6 runs ALL STEPS OK (94).
 
-- [x] Final rerun on Windows (branch at 22eb6f1, resume erased).
+- [x] Final rerun on Windows (branch at 22eb6f1, continuing a run removed).
       (2026-12-18: core pytest 880 passed, 8 skipped (888); console pytest 589 passed, 26 skipped (one run before
       had 1 failure that did not repeat in a full rerun; which test was not recorded). `embed_check` ALL STEPS OK
-      (27). `ui_check` 6 of 6 ALL STEPS OK (94) after b11a115. `uv run simple-ars sample.yaml --resume-last` →
-      "simple-ars: error: unrecognized arguments: --resume-last", exit 2.)
+      (27). `ui_check` 6 of 6 ALL STEPS OK (94) after b11a115. the old continue-a-run flags are refused:
+      "simple-ars: error: unrecognized arguments", exit 2.)
 
 ### Muse
 

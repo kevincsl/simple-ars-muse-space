@@ -172,7 +172,7 @@ Each question, while the presenter is on it, is in one of three states:
 | Platforms | Server: macOS (the presenter's laptop). Linux is tested (Quick Tunnel and Claude Code, on ARM64). Windows 10/11 is supported but less tested. Install steps for all three are in the user manual. Audience: iOS Safari, Android Chrome, the LINE in-app browser, and the Instagram/Facebook in-app browsers. |
 | Dependencies | Python 3.12+ via `uv`, `cloudflared`, Claude Code CLI. No Node build step. Front-end libraries and fonts are vendored, with no CDN at runtime. |
 | Cost | Free. |
-| Security | The presenter controls need a random key. Audience input is escaped everywhere. Answers sent to the AI are treated as data, not instructions. |
+| Security | The presenter controls need a key (random unless the presenter sets one). Audience input is escaped everywhere. Answers sent to the AI are treated as data, not instructions. |
 | Privacy | Anonymous by default: no names or accounts are collected. A file with `audience: named` collects the names guests type. Results and names stay on the laptop. |
 
 ## 7. Milestones (build in this order)

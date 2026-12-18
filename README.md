@@ -262,7 +262,7 @@ If your slides can be saved as a web page, the presenter screen can sit on a sli
 
 1. Choose a presenter key: `SIMPLE_ARS_PRESENTER_KEY=1234` in `.env`, or `--presenter-key 1234`.
 2. On a slide, add a frame (`<iframe>`) with the address `http://localhost:8000/present?q=<question id>`, where `<question id>` is the `id` of that question in your file and `8000` is the port you started simple-ars with.
-3. Play the slides in a browser on the computer that runs simple-ars. The first time, the frame shows a box for the key; type it once. Every other frame on the page uses it too.
+3. Play the slides in a browser on the computer that runs simple-ars. The first time, the frame shows a box for the key; type it once (the eye icon in the field shows what you typed). Every other frame on the page uses it too.
 
 Reloading a slide never stops a vote. Moving to the slide of another question stops the open vote and goes to that question, as Next does. Press Start Vote and the other buttons inside the frame, or use the clicker keys after clicking into it. After 8 wrong keys from one visitor (or 40 in all), the key box waits a minute.
 

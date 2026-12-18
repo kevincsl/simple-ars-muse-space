@@ -619,7 +619,7 @@ Manrope has no CJK glyphs, so Chinese falls back to PingFang TC (macOS/iOS) or N
 
 ## 13. Security
 
-- The presenter key is required for every `/present` and `/api/presenter/*` request. Compare with `hmac.compare_digest`.
+- The presenter key is required for every `/present/qr`, `/present/page-pic/…` and `/api/presenter/*` request; `GET /present` is always served and shows only a key box without a right key (decisions.md Q66). The key is random per run unless the presenter sets one (`--presenter-key`, `SIMPLE_ARS_PRESENTER_KEY`). Compare with `hmac.compare_digest`; after 8 wrong keys from one visitor (40 in all) in 10 minutes, key checks answer 429 for a minute.
 - The key travels in the presenter URL and is never shown on the projected screen. The page removes `?key=` from the address bar with `history.replaceState` after saving it to `sessionStorage`.
 - Rate limit votes: 10 per device per minute, and 60 per IP per second, as a sanity cap against scripts (not a vote rule).
 - Request body limit: 2 KB on vote endpoints.

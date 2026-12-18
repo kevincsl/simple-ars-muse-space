@@ -149,7 +149,7 @@ function draw() {
     btn(t("btn.save"), {class: E.dirty && !E.locked ? "primary small" : "small", icon: "check", id: "editor-save",
                         disabled: E.locked || !E.dirty, onclick: save}),
     backSlot, aiSlot, cancelSlot);
-  const body = el("fieldset", {class: "plain editor-form", disabled: E.locked},
+  const body = el("div", {class: `editor-form${E.locked ? " read-only" : ""}`},
     setCard(m), themeCard(m), questionsCard(m), unknownCard(m, TOP_KEYS, t("editor.set_in_file_top")));
   put(main, el("div", {class: "editor"}, toolbar,
     E.locked ? el("div", {class: "notice info editor-locked"}, icon("info"),
@@ -157,6 +157,7 @@ function draw() {
     el("div", {id: "editor-message"}),
     el("div", {id: "editor-check"}),
     body));
+  if (E.locked) freeze(body);
   showStatus();
   showMessage();
   showCheck();
@@ -164,6 +165,15 @@ function draw() {
   if (focusQ !== null && focusQ !== undefined) {
     main.querySelector(`.question[data-q="${focusQ}"] .q-toggle`)?.focus({preventScroll: true});
   }
+}
+
+// A set a class is using can be looked at, not changed: every control is switched off except the ones that only
+// open or close a question (and the Look and More boxes, which are not controls).
+function freeze(body) {
+  body.querySelectorAll("input, select, textarea, button").forEach((c) => {
+    if (c.matches(".q-toggle, [data-act='toggle-all']")) return;
+    c.disabled = true;
+  });
 }
 
 function statusText() {

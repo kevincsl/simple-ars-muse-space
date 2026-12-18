@@ -679,6 +679,8 @@ def test_class_start_stop_with_fake_engine(data):
         assert post(c, "/api/class/start", {"stem": stem}).json()["error"] == "class_running"
         r = post(c, "/api/sets/save", {"stem": stem, "data": store.get(stem)})
         assert r.status_code == 409 and r.json()["error"] == "set_locked"
+        looked = c.get(f"/api/sets/get?stem={stem}")  # a set in use can be read (the editor shows it read-only)
+        assert looked.status_code == 200 and looked.json()["locked"] is True and looked.json()["data"]
 
         t0 = time.monotonic()
         assert post(c, "/api/class/stop").status_code == 200

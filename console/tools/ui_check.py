@@ -858,6 +858,24 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     store.unlock(plants)
     expect(page.locator(f'.set-row[data-stem="{plants}"] [data-act="change-ai"]')).to_have_count(1, timeout=20000)
     steps.ok("a set a class is using has no Change with AI")
+    store.lock(plants)
+    expect(page.locator(f'.set-row[data-stem="{plants}"] .tag')).to_be_visible(timeout=20000)
+    page.locator(f'.set-row[data-stem="{plants}"] [data-act="edit"]').click()
+    expect(page.locator(".editor-locked")).to_contain_text("You can look at it, but not change it.")
+    expect(page.locator("#editor-save")).to_be_disabled()
+    expect(page.locator("#editor-change-ai")).to_have_count(0)
+    expect(page.locator("#set-fields [data-key='subtitle']")).to_be_disabled()
+    toggle = page.locator(".q-toggle").first
+    was = toggle.get_attribute("aria-expanded")
+    toggle.click()
+    assert page.locator(".q-toggle").first.get_attribute("aria-expanded") != was
+    enabled = page.locator(".editor-form input:enabled, .editor-form select:enabled, .editor-form textarea:enabled, "
+                           ".editor-form button:enabled:not(.q-toggle):not([data-act='toggle-all'])").count()
+    assert enabled == 0, enabled
+    page.click("#editor-back")
+    expect(page.locator("#sets-list .item-list")).to_be_visible()
+    store.unlock(plants)
+    steps.ok("a set a class is using opens read-only: notice, fields and Save off, questions still open")
 
     # -- folders in Question sets ------------------------------------------------------------------------------
     lang("zh-TW")
@@ -1402,6 +1420,26 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     assert saved["presenter_key"] == "slides-2026" and saved["engine_port"] == 8456, saved
     expect(page.locator("#presenter-save")).to_be_disabled()
     assert page.get_attribute("#presenter-key", "type") == "password"
+    page.click("#presenter-key-show")
+    assert page.get_attribute("#presenter-key", "type") == "text"
+    expect(page.locator("#presenter-key-show")).to_have_text("Hide")
+    expect(page.locator("#presenter-key-show")).to_have_attribute("aria-pressed", "true")
+    assert page.evaluate("document.activeElement.id") == "presenter-key"
+    page.click("#presenter-key-show")
+    assert page.get_attribute("#presenter-key", "type") == "password"
+    expect(page.locator("#presenter-key-show")).to_have_text("Show")
+    steps.ok("settings: Show / Hide reads the presenter key and keeps focus")
+    page.click("#presenter-random")
+    expect(page.locator("#presenter-message")).to_contain_text("Saved.")
+    saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
+    assert not saved.get("presenter_key") and saved["engine_port"] == 8456, saved
+    expect(page.locator("#presenter-key")).to_have_value("")
+    expect(page.locator("#presenter-random")).to_have_count(0)  # no key saved: no button
+    page.fill("#presenter-key", "slides-2026")
+    page.click("#presenter-save")
+    expect(page.locator("#presenter-message")).to_contain_text("Saved.")
+    expect(page.locator("#presenter-random")).to_have_count(1)
+    steps.ok("settings: the random-key button shows only with a saved key and clears it at once")
     page.check('input[data-tunnel="public_url"]')
     page.click("#tunnel-save")
     expect(page.locator("#tunnel-message")).to_contain_text("Saved.")
@@ -1510,6 +1548,13 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(page.locator("#class-open-presenter")).to_have_text("開啟簡報者頁面")
     steps.shot(page, "class-running-zh-TW")
     lang("en")
+    page.click("#class-look-set")
+    expect(page.locator(".editor-locked")).to_be_visible()
+    expect(page.locator("#editor-save")).to_be_disabled()
+    page.click("#editor-back")
+    area("class")
+    expect(page.locator("#class-running")).to_be_visible()
+    steps.ok("Look at the set on the running class opens the set read-only")
     page.click("#class-stop")
     page.locator("#class-running .confirm button.danger").click()
     expect(page.locator("#class-results")).to_be_visible(timeout=180000)

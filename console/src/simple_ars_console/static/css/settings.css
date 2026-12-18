@@ -266,3 +266,8 @@ button.sending::before {
 .revise h4 { font-size: var(--fs-lg); line-height: var(--lh-lg); }
 .revise > .field, .revise > .attachments { max-width: var(--doc-max); }
 .revise-foot { display: flex; }
+
+/* the presenter key field with its Show / Hide button, and the button back to a random key */
+.key-row { display: flex; gap: var(--sp-2); align-items: center; }
+.key-row > input { flex: 1 1 auto; min-width: 0; }
+.key-random { margin-top: calc(-1 * var(--sp-2)); }

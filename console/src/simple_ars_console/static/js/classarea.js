@@ -2,6 +2,7 @@
 // and open the results. Also: a class from before (reconnect, or make its report) and downloading cloudflared.
 import {S, t, el, clear, put, post, message, failed, aiName, setTitle, confirmInline,
         formatTime, formatDate, looseKey} from "./core.js";
+import {openEditor} from "./sets.js";
 import {btn, icon, pageHeader, panel, panelHead, liveDot, notice, emptyState, keepFocus} from "./ui.js";
 
 const ATTEMPTS = 3;
@@ -334,6 +335,7 @@ function runningPart(c) {
         el("div", {class: "class-status-main"},
           el("p", {class: "live-line"}, liveDot(), t("nav.running")),
           el("p", {class: "class-status-title"}, setTitle(c.set)),
+          btn(t("class.look_set"), {class: "ghost small", icon: "file", id: "class-look-set", onclick: () => openEditor(c.set)}),
           el("dl", {class: "class-facts"},
             el("div", {}, el("dt", {}, t("class.elapsed")), el("dd", {id: "class-elapsed"}, "")),
             el("div", {}, el("dt", {}, t("class.ai_in_use")), el("dd", {}, aiName(c.ai || "none"))))),

@@ -378,6 +378,27 @@ function drawPresenter(box, st) {
     draft.key = key.value;
     touched();
   });
+  // Show / Hide: reads the key as typed; the field keeps focus and the cursor.
+  const eye = btn(t("btn.show"), {class: "ghost small", type: "button", id: "presenter-key-show", "aria-pressed": "false",
+    onclick: () => {
+      const [a, b] = [key.selectionStart, key.selectionEnd];
+      const shown = key.type === "password";
+      key.type = shown ? "text" : "password";
+      eye.textContent = t(shown ? "btn.hide" : "btn.show");
+      eye.setAttribute("aria-pressed", String(shown));
+      key.focus();
+      try { key.setSelectionRange(a, b); } catch { /* not supported for this type */ }
+    }});
+  // With a saved key: one button back to a new random key for each class (the section then shows what is saved).
+  const random = st.settings.presenter_key
+    ? btn(t("settings.presenter_random"), {class: "ghost small", type: "button", id: "presenter-random", onclick: async () => {
+        const r = await post("/api/settings", {presenter_key: "", engine_port: st.settings.engine_port ?? 8000});
+        if (!r.ok) return slotSay("presenter-message", errorText(r.data), "error");
+        G.presenter = null;
+        await S.refresh();
+        drawPresenter(bodyOf("presenter"), S.state);
+        slotSay("presenter-message", t("settings.saved"), "ok");
+      }}) : null;
   const port = el("input", {type: "number", id: "presenter-port", min: 1024, max: 65535, step: 1, value: draft.port});
   port.addEventListener("input", () => {
     draft.port = port.value;
@@ -399,7 +420,8 @@ function drawPresenter(box, st) {
       drawPresenter(bodyOf("presenter"), S.state);
       slotSay("presenter-message", t("settings.saved"), "ok");
     }},
-      field(t("settings.presenter_key"), key, t("settings.presenter_key_hint")),
+      field(t("settings.presenter_key"), el("span", {class: "key-row"}, key, eye), t("settings.presenter_key_hint")),
+      random ? el("div", {class: "key-random"}, random) : null,
       field(t("settings.presenter_port"), port, t("settings.presenter_port_hint")),
       own ? el("p", {class: "hint", id: "presenter-port-own"}, own) : null,
       el("div", {class: "section-foot"}, el("div", {id: "presenter-message", class: "foot-message"}), cancel, save)));

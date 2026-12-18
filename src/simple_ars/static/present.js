@@ -10,9 +10,25 @@ if (key) {
 } else {
   try { key = sessionStorage.getItem(KEY_STORE); } catch {}
 }
-// `?q=<question id>` (a slide that shows this screen): open that question once, as soon as the key is known and
-// before the first draw, then take it off the address (a reload of the same slide would only repeat it).
-let gotoId = new URLSearchParams(location.search).get("q");
+// A key typed into the key box is kept in sessionStorage only once the server has taken it, so other frames
+// on the same slide page (they share sessionStorage) pick up right keys only.
+let keyUnsaved = false;
+function saveKey() {
+  if (!keyUnsaved || !key) return;
+  keyUnsaved = false;
+  try { sessionStorage.setItem(KEY_STORE, key); } catch {}
+}
+function dropKey() {  // the server refused this key: forget it (another frame may already have stored a newer one)
+  try { if (sessionStorage.getItem(KEY_STORE) === key) sessionStorage.removeItem(KEY_STORE); } catch {}
+  key = null;
+  keyUnsaved = false;
+}
+// `?q=<question id>` (a slide that shows this screen): open that question as soon as the key is known and before
+// the first draw, and again each time the slide comes back on screen. A deck may keep every slide (and so every
+// frame) loaded; only the frame that is on screen moves the run. `q` stays in deckQ for the life of the page; it
+// is taken off the address after the first goto (a reload of the same slide would only repeat it).
+const deckQ = new URLSearchParams(location.search).get("q");
+let gotoId = null;  // set when the frame comes on screen; sent by the next poll
 let gotoNoticeUntil = 0, gotoNoticeId = "";
 
 const stage = document.getElementById("stage");
@@ -167,7 +183,11 @@ fit();
 // ---------- network ----------
 
 async function poll(force = false) {
-  if (!key) { askKey(); return; }
+  if (!key) {
+    try { key = sessionStorage.getItem(KEY_STORE); } catch {}  // typed in another frame on the same slide page
+    if (!key) { askKey(); return; }
+    closeKeyBox();
+  }
   try {
     if (gotoId !== null && !(await sendGoto())) return;
     const headers = { "X-ARS-Key": key };
@@ -175,11 +195,11 @@ async function poll(force = false) {
     const sent = performance.now();
     const r = await fetch("/api/presenter/state", { headers, cache: "no-store" });
     if (r.status === 403 || r.status === 429) {
-      try { sessionStorage.removeItem(KEY_STORE); } catch {}
-      key = null;
+      dropKey();
       askKey(r.status === 429 ? "paused" : "wrong");
       return;
     }
+    saveKey();
     lastOk = Date.now();
     if (r.status === 304) { updateStatus(); return; }
     if (!r.ok) throw new Error(r.status);
@@ -203,13 +223,13 @@ async function sendGoto() {
     body: JSON.stringify({ action: "goto", question: id }),
   });
   if (r.status === 403 || r.status === 429) {  // the key box comes first; the goto follows once the key is right
-    try { sessionStorage.removeItem(KEY_STORE); } catch {}
-    key = null;
+    dropKey();
     askKey(r.status === 429 ? "paused" : "wrong");
     return false;
   }
+  saveKey();
   if (r.status === 404) { gotoNoticeId = id; gotoNoticeUntil = Date.now() + 10000; }
-  gotoId = null;
+  if (gotoId === id) gotoId = null;
   const rest = new URLSearchParams(location.search);
   rest.delete("q");
   history.replaceState(null, "", "/present" + (rest.toString() ? "?" + rest : ""));
@@ -344,10 +364,71 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-function loop() {
-  const run = () => poll().finally(() => setTimeout(run, keyBox ? 500 : 1000));
-  run();
+// Polling runs only while the page is on screen: in a tab that is not hidden and, inside a slide's frame, while
+// the slide is shown (like phones stop while document.hidden). A frame "comes on screen" when at least half of it
+// has been visible in the top page for SHOWN_MS (a slide change that shows two frames for a moment sends no goto
+// for the one on its way out); each time it does, it sends its `q` again. A goto to the question already shown
+// changes nothing on the server, so repeats are harmless.
+const SHOWN_MS = 300;
+let framed = true;
+try { framed = window.top !== window; } catch {}
+let inView = false, shown = false, shownTimer = null;
+let looping = false, wakeLoop = null;
+const active = () => shown && document.visibilityState === "visible";
+function wake() { if (wakeLoop) wakeLoop(); }
+async function loop() {
+  if (looping) { wake(); return; }
+  looping = true;
+  try {
+    while (active()) {
+      await poll();
+      if (!active()) break;
+      await new Promise((res) => { wakeLoop = res; setTimeout(res, keyBox ? 500 : 1000); });
+      wakeLoop = null;
+    }
+  } finally { looping = false; }
 }
+function setInView(v) {
+  inView = v;
+  if (!v) {
+    clearTimeout(shownTimer); shownTimer = null;
+    gotoId = null;  // a slide left before its goto went out does not move the run
+    if (shown) { shown = false; wake(); }
+    return;
+  }
+  if (shown || shownTimer) return;
+  const come = () => {
+    shownTimer = null;
+    shown = true;
+    if (deckQ !== null) gotoId = deckQ;
+    lastOk = Date.now();  // the time off screen is not a lost connection
+    loop();
+  };
+  if (framed) shownTimer = setTimeout(come, SHOWN_MS); else come();
+}
+document.addEventListener("visibilitychange", () => {
+  if (active()) { lastOk = Date.now(); loop(); } else wake();
+});
+function watchScreen() {
+  if (!("IntersectionObserver" in window)) { setInView(true); return; }
+  // A full-size fixed box: inside a frame the observer measures it against the top page's viewport, so a
+  // display:none frame, or one scrolled away, does not count as visible.
+  const probe = document.createElement("div");
+  probe.setAttribute("aria-hidden", "true");
+  probe.style.cssText = "position:fixed;inset:0;visibility:hidden;pointer-events:none;z-index:-1";
+  document.body.append(probe);
+  new IntersectionObserver((entries) => {
+    const e = entries[entries.length - 1];
+    setInView(e.isIntersecting && e.intersectionRatio >= 0.5);
+  }, { threshold: [0, 0.5, 1] }).observe(probe);
+}
+
+// Another frame on the same slide page took the key (it shares sessionStorage): use it here too, at once.
+addEventListener("storage", (e) => {
+  if (key || e.key !== KEY_STORE || !e.newValue) return;
+  if (e.storageArea && e.storageArea !== sessionStorage) return;
+  if (keyBox) useKey(e.newValue, false); else key = e.newValue;
+});
 
 // ---------- key box (decisions.md Q66) ----------
 // No key, or one the server refuses: only a key field and the credit line, nothing else. Polling waits
@@ -397,18 +478,27 @@ function askKey(problem) {
   form.onsubmit = (e) => {
     e.preventDefault();
     const v = input.value.trim();
-    if (!v) return;
-    key = v;
-    try { sessionStorage.setItem(KEY_STORE, v); } catch {}
-    keyBox = false;
-    document.body.classList.remove("fatal");
-    stage.textContent = "";
-    poll(true);
+    if (v) useKey(v, true);
   };
   const credit = el("div", "status keybox-credit");
   credit.append(creditSpan());
   stage.append(form, credit);
   input.focus();
+}
+
+function closeKeyBox() {
+  if (!keyBox) return;
+  keyBox = false;
+  document.body.classList.remove("fatal");
+  stage.textContent = "";
+}
+// A key typed here (kept once the server takes it) or one another frame stored: go on as if it had been typed,
+// with the slide's goto still pending.
+function useKey(v, typed) {
+  key = v;
+  keyUnsaved = typed;
+  closeKeyBox();
+  if (active()) poll(true);  // off screen: the loop polls when the slide is shown again
 }
 
 function showFatal(msg) {
@@ -1585,4 +1675,4 @@ function fillList(list, data) {
   list.scrollTop = again ? again.offsetTop - anchorGap : oldTop;  // the anchor row was hidden: same place
 }
 
-loop();
+watchScreen();

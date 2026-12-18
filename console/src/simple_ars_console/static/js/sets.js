@@ -89,9 +89,20 @@ export function update(main, st) {
   const ai = usable(st);
   // Any set or folder added, removed or locked anywhere, or another question sets folder: read the open folder again.
   const signature = JSON.stringify([st.sets, st.folders, st.sets_dir, ai, S.lang]);
-  if (signature === listSignature) return;
+  if (signature === listSignature && locksAgree(st)) return;
   listSignature = signature;
   reload();
+}
+
+// The open folder was read between two looks at the state (a class can start and stop in that time): if it shows
+// a set or folder as in use, or not, other than the state does now, it is read again.
+function locksAgree(st) {
+  const L = F.listing;
+  if (!L || !st.sets) return true;
+  const inUse = new Set(st.sets.filter((s) => s.locked).map((s) => s.stem.toLowerCase()));
+  const folderInUse = (path) => [...inUse].some((stem) => stem.startsWith(path.toLowerCase() + "/"));
+  return L.sets.every((s) => Boolean(s.locked) === inUse.has(s.stem.toLowerCase()))
+    && L.folders.every((f) => Boolean(f.locked) === folderInUse(f.path));
 }
 
 export function openEditor(stem) {

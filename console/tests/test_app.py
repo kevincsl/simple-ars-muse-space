@@ -1044,6 +1044,9 @@ def test_settings_presenter_key_and_engine_port(client, data):
     for bad in ("abc", "x" * 201):
         r = post(client, "/api/settings", {"presenter_key": bad})
         assert r.status_code == 400 and r.json()["reason"] == "length", bad
+    for bad in ("主持人1234", "caf\u00e9123", "ab\x00cd"):
+        r = post(client, "/api/settings", {"presenter_key": bad})
+        assert r.status_code == 400 and r.json()["reason"] == "characters", bad
     assert post(client, "/api/settings", {"presenter_key": None}).status_code == 400
     r = post(client, "/api/settings", {"presenter_key": "slides-2026", "engine_port": 8456})
     assert r.status_code == 200

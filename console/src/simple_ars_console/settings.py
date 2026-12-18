@@ -24,6 +24,8 @@ def key_problem(key: str) -> str | None:
         return None
     if re.search(r"\s", key):
         return "no_spaces"
+    if any(not 33 <= ord(c) <= 126 for c in key):  # a browser cannot send others in a header
+        return "characters"
     if not KEY_MIN <= len(key) <= KEY_MAX:
         return "length"
     return None

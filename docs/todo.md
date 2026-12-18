@@ -114,6 +114,8 @@ English and in 中文, at a usual laptop window size, and check:
       stays "In class now" until something else changes). Possible fixes: keep the `locked` values a folder reply
       showed in the signature `update()` compares (so a state that disagrees causes a reload), or in the check,
       wait until `/api/state` shows the lock before unlocking.
+      Fixed 2026-12-18 (cb75082): `update()` also reads the folder again when the lock tags it shows disagree with
+      the latest state. The check itself is unchanged, so it still tests this. Close after a Windows rerun passes.
 - [ ] The Quick Tunnel's own steps on the Class page need the core's `PROGRESS_JSON` lines (on main since
       c64de30, not released). With core 1.9.0 those steps tick off together when the link check starts. No need
       to raise the console's lowest core version for it.

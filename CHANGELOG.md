@@ -6,17 +6,76 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+## 2.0.0 — 2026-12-18
+
 ### New
-- simple-ars embed: put the presenter screen inside slides saved as a web page, with a frame to `http://localhost:<port>/present?q=<question id>`. A frame moves the run to its question when its slide is shown, not when it is only loaded. Reloading a slide never stops a vote; moving to the slide of another question stops the open vote first, as Next does. A question id that is not in the file is reported in the frame.
-- You can set your own presenter key with `--presenter-key` or `SIMPLE_ARS_PRESENTER_KEY` (also in `.env`): 4 to 200 letters, digits or symbols from a standard keyboard, no spaces. Without it the key is random on every run, as before.
+- `simple-ars embed`: put the presenter screen inside slides saved as a web page, with a frame to `http://localhost:<port>/present?q=<question id>`. A frame moves the run to its question when its slide is shown, not when it is only loaded. Reloading a slide never stops a vote. Moving to the slide of another question stops the open vote first, as Next does. A question id that is not in the file is reported in the frame.
+- You can set your own presenter key with `--presenter-key` or `SIMPLE_ARS_PRESENTER_KEY` (also in `.env`). It must be 4 to 200 letters, digits or symbols from a standard keyboard, with no spaces. Without it the key is random on every run, as before.
 - The presenter page asks for the key in a box when the address has none or the key is old. An eye icon in the box shows or hides what you typed. A key typed in one frame is used by the other frames on the page.
 - After 8 wrong keys from one visitor (or 40 in all) within 10 minutes, key checks pause for a minute.
+- Chinese pages call the presenter key 講者金鑰 everywhere.
 
 ### Changed
-- Every start is a new run. Earlier versions could offer to continue a run; this is gone, and every start makes a new folder and a new session. `simple-ars-report` still finishes the results of a run that did not stop.
+- Every start is a new run. Earlier versions could offer to continue a run. This is gone, and every start makes a new folder and a new session. `--resume`, `--resume-last` and `--new-session` now stop with a note. `simple-ars-report` still finishes the results of a run that did not stop.
 - A text question left right after Stop Vote still gets its final AI grouping and sort.
-- Two runs started within the same second get their own folders.
+- A round you have left no longer holds up the live round's AI call.
+- Two runs started within the same second get their own folders. The second one gets `-2`.
 - Browsers check simple-ars's scripts and styles before using a saved copy, so an update never runs with old ones.
+- The presenter console's messages for a busy port or a bad key no longer say the same thing twice.
+
+### Fixed
+- A right presenter key no longer clears the count of wrong keys from the same address. A wrong key in the address counts once, and an old saved key is not counted as a wrong try.
+- The presenter page keeps its key when a pause starts. It also rejects keys a browser cannot send, loads info-page pictures with the key, and ignores a page set to visibility hidden.
+- On Windows, the presenter key box now shows only the eye icon, not Edge's own second one.
+- The list of question sets no longer fails when its folder changes at the wrong moment.
+
+<details>
+<summary>All commits (42)</summary>
+
+- simple-ars embed: design (presenter key you set, key box, /present?q=, resume removed) (2454bb5)
+- Plans for simple-ars embed and the console's presenter key (5c714a1)
+- You can set your own presenter key with --presenter-key or SIMPLE_ARS_PRESENTER_KEY (7a5b9dd)
+- The presenter page asks for the key when the address has none, instead of an error (713056a)
+- After 8 wrong presenter keys, the presenter page pauses that visitor for a minute (c0fbf8c)
+- /present?q=<question id> opens that question (for slides that show the presenter screen) (d5d016b)
+- A text question's final AI grouping still runs when the presenter moves on right after Stop (276068f)
+- Resume is removed: --resume, --resume-last and --new-session now stop with a note; every start is a new run (ed25d37)
+- Browser check for simple-ars embed (a3f5b6d)
+- A right presenter key no longer clears the count of wrong ones from the same address (d6e4588)
+- Decisions Q66 and CLAUDE.md: simple-ars embed, resume removed (9370e87)
+- CLAUDE.md ground rules: goto is the one new presenter action (68345c8)
+- Docs for simple-ars embed; resume removed from every manual (3cdf1de)
+- To do and changelog for simple-ars embed (core 2.0.0) (5a90d9b)
+- Browser checks on Windows stop simple-ars with Ctrl-Break, since Windows can't send Ctrl-C to another program (7d9f542)
+- docs/todo.md: Windows results of simple-ars embed (core part) (8f706d2)
+- Slides with the presenter screen: a frame moves the run only when its slide is shown, and a key typed in one frame opens the others (65eca44)
+- Docs: a slide's frame moves the run when the slide is shown, and the key typed in one frame is used by the others (8e9a8c3)
+- docs/todo.md: the slide-frame fixes checked on Windows (f89fb5e)
+- Console docs: the Presenter screen settings (decision C18, quick starts, changelog) (c141a7e)
+- Two runs started within the same second no longer share a run folder: the second gets -2 (9677582)
+- Presenter key must be plain keyboard characters, a wrong key in the address counts once, a stale cookie is not a wrong try, a left round's AI call no longer holds up the live round, and --resume FILE gives the removed-flag note (936fbae)
+- docs/todo.md: Windows results of the console's presenter key and port (0ce5f73)
+- The presenter page keeps its key when a pause starts, rejects keys a browser cannot send, loads info-page pictures with the key, and ignores a page set to visibility hidden (ea446c5)
+- Chinese pages call the presenter key 講者金鑰 everywhere (96ad77f)
+- Console: the busy-port and bad-key messages no longer say the same thing twice; the key is 講者金鑰 in Chinese, as on the presenter page (90dd8e0)
+- docs/todo.md: Windows retest of the embed fixes, and a second race in the sets list (5c80088)
+- docs/todo.md: the Question sets folder race is fixed, to be confirmed on Windows (73e36ef)
+- Browsers check simple-ars's scripts and styles before using a saved copy, so an update never runs with old ones (89501f2)
+- docs/todo.md: the Question sets folder race is fixed on Windows; a new rare failure in the browser check (3c70846)
+- Engine rebuild for unfinished runs keeps its own name (c337e31)
+- Docs: only one way to start a talk (079b963)
+- Presenter key box: a Show button to read the key you typed (c2a1554)
+- Console docs: Show button, random key for each class, looking at a set during class (e8be29b)
+- docs/todo.md: final Windows rerun of simple-ars embed (753972f)
+- Presenter page key box: an eye icon inside the key field shows or hides the key (eba87cf)
+- Presenter key box on Windows: only our eye button shows, not Edge's own second one (2a5d09a)
+- docs/todo.md: Windows results of the key eye, random key and read-only set view (26f1ace)
+- Console: random-key button only empties the field, Save keeps it; clearer text marking in read-only sets (c652cee)
+- Docs for core 2.0.0: the key box's eye icon, the full changelog, the key rules in the design plan, and a to-do to raise the console's lowest core version (2f37301)
+- Console quick start pages: the eye icon shows the presenter key (d51ccde)
+- docs/todo.md: what the Muse build needs to know about core 2.0.0 (c693f28)
+
+</details>
 
 ## 1.10.0 — 2026-12-18
 

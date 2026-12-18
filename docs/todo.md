@@ -39,16 +39,16 @@ Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and
       a PDF report of this run? [y/N]", y → `ars_report_….pdf` made. Without any round no question is asked,
       as before. A run killed with `taskkill /F` after a round: `simple-ars-report RUN --no-ai` said "This run did
       not stop (the computer may have shut down). Finished it from state.json" and made the PDF.)
-- [ ] An HTML file opened from disk (`file://`) with two `<iframe src="http://localhost:8000/present?q=<id>">` frames: the key is typed once, reloading the page during a vote does not stop it, moving to the other question's frame stops the vote first.
+- [x] An HTML file opened from disk (`file://`) with two `<iframe src="http://localhost:8000/present?q=<id>">` frames: the key is typed once, reloading the page during a vote does not stop it, moving to the other question's frame stops the vote first.
       Partly checked 2026-12-18 (Edge, a `file://` page with both frames visible side by side, questions
       `opening-most-complex` and `trucks-who-pays`). Works from `file://`: the key box, the key shared through
       sessionStorage, Start inside a frame, and moving to the other frame's question stops the running vote
       first (`voting_stopped … by presenter`, then the question changes). Not as listed, the same on any system:
-      - **A frame already loaded keeps its key box** (fixed 2026-12-18, 65eca44; retest on Windows) after the key is typed in the other frame (still there 5 s
+      - **A frame already loaded keeps its key box** (fixed 2026-12-18, 65eca44; checked on Windows 2026-12-18 at 8e9a8c3) after the key is typed in the other frame (still there 5 s
         later), until it is loaded again. `embed_check` reloads frame 2 after the key, so it never sees this. If a
         deck loads all its frames at once, the presenter types the key once per frame, or reloads. Perhaps listen
         for the `storage` event, or poll sessionStorage while the key box shows.
-      - **Reloading the whole page during a vote stopped it** (fixed 2026-12-18, 65eca44; retest on Windows) here: both frames load again, each sends its
+      - **Reloading the whole page during a vote stopped it** (fixed 2026-12-18, 65eca44; checked on Windows 2026-12-18 at 8e9a8c3) here: both frames load again, each sends its
         `goto`, the last one loaded wins (here question 2's frame moved the run away from question 1's vote).
         So any deck page that keeps more than one `?q=` frame loaded (many exported decks load every slide at
         start) jumps to whichever frame loads last, at page load and on reload. Perhaps send the `goto` only
@@ -58,6 +58,18 @@ Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and
         each time it comes back on screen, and does not poll while off screen; a frame showing the key box takes
         a key another frame stored at once. `embed_check` now covers both (a deck page with one frame shown).
 
+      Retest on Windows 2026-12-18 (branch at 8e9a8c3, a visible Edge window): `embed_check` ALL STEPS OK (26).
+      Side by side from `file://`: the key typed in frame 1, frame 2's key box went away within 0.1 s by itself.
+      A deck-like `file://` page (a title slide without a frame, then 3 slides each with a `?q=` frame, every
+      frame loaded at start, one slide shown at a time with `display:none`): loading the deck moved nothing;
+      showing slide 1 moved the run there; Start Vote clicked in its frame started the vote; reloading the deck
+      during the vote (title slide shown) kept it running, and showing slide 1 again kept it too; slide 2 shown for
+      0.2 s moved nothing yet, then moved the run after about 300 ms, its question 1 vote stopped by the
+      presenter first; slide 3 and back to slide 1 brought back each round. No real exported deck tried (no
+      PowerPoint on this VM). A note for tests only: with Playwright's viewport emulation in a visible Edge on a
+      display scaled to 114 %, the cross-origin frame drew its page at 1094×616 inside a 960×540 frame, so the
+      buttons sat below the frame's visible area and clicks missed; with `no_viewport=True` (a real-size
+      window) the frame is 960×540 and clicks work. `embed_check` runs headless and is not affected.
 ### Muse
 
 - [ ] `docs/muse-space/` (`relay.py`, `architecture.md`, `specification.md`) says the presenter side is protected by the presenter key. Since core 2.0.0 `GET /present` is served without a key (it shows only a key box); `/present/qr`, `/present/page-pic/...` and `/api/presenter/*` still answer 403 without it. Check that the relay still blocks the presenter side as intended, and that nothing there starts the engine with `--resume`, `--resume-last` or `--new-session` (a search found none). Core 2.0.0 also lets a launcher set the key with `SIMPLE_ARS_PRESENTER_KEY`.

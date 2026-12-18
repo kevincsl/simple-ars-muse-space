@@ -39,6 +39,8 @@ from simple_ars_console import app as app_module
 from simple_ars_console import trash as trash_mod
 from simple_ars_console.sets import SetStore
 
+BIN = {"mac": "Trash", "windows": "Recycle Bin"}.get(trash_mod.kind(), "trash")  # the page's word for this system
+
 # This check writes sets straight to disk (as a sync client would) and waits for the page: the list of sets
 # is read again after 1 s here instead of 10 s, so those waits stay short.
 app_module.SETS_CACHE_SECONDS = 1.0
@@ -708,10 +710,10 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.click("#editor-back")
     row = page.locator(f'.set-row[data-stem="{hand_stem}"]')
     act(row, "delete")
-    expect(row.locator(".confirm")).to_contain_text("to the Trash? You can put it back from there.")
+    expect(row.locator(".confirm")).to_contain_text(f"to the {BIN}? You can put it back from there.")
     row.locator(".confirm button.danger").click()
     expect(page.locator(f'.set-row[data-stem="{hand_stem}"]')).to_have_count(0)
-    expect(page.locator("#page-message")).to_contain_text("The set was moved to the Trash.")
+    expect(page.locator("#page-message")).to_contain_text(f"The set was moved to the {BIN}.")
     assert f"{hand_stem}.yaml" in [p.name for p in trashed], trashed
     steps.ok("Delete a set: asks first, then moves it to the system trash")
 

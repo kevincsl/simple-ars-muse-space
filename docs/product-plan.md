@@ -56,7 +56,7 @@ It runs on the presenter's laptop and is exposed to the audience's phones throug
 - P8. For a question marked `hide_results: true`, I see only the response count while voting. The chart appears after **[Stop Vote]**.
 - P9. For open-text questions, I see a word cloud on the left and AI categories with counts on the right. Raw answers stay hidden unless I press **[Show answers]**. I can click a word in the cloud to hide it.
 - P10. If I edit and save the question file during the talk, the changes appear without a restart, and I stay on the question I'm on.
-- P11. If the server or laptop restarts, it resumes on the same question with the same votes.
+- P11. If the server or laptop restarts, the run's results are still on disk: `simple-ars-report` finishes them. (Until 1.10.x a restart could also resume the run; removed in 2.0.0, decisions.md Q66.)
 
 ### Audience
 

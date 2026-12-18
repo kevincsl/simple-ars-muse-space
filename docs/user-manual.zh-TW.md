@@ -283,7 +283,7 @@ Press Ctrl-C to stop. Results are saved when it stops.
 這樣手機連的是另一台電腦，會場的筆電只負責講者畫面，需要的頻寬很少。請記得：
 
 - 到了會場，你多半沒辦法在另一台電腦上重新啟動 simple-ars。請讓它能一直執行下去：插著電、用穩定的網路、終端機開著，也沒有人去用它或關機。simple-ars 會自己讓 macOS 和 Windows 保持喚醒。
-- 可以的話，安排演講時能操作那台電腦的方式：現場有人，或遠端連線。如果程式停了，必須在那台電腦上重新啟動（按 Enter 接續）。如果 tunnel 重新啟動，Quick Tunnel 的網址會改變，新的 `Presenter Remote` 連結只會印在那台電腦的終端機裡。
+- 可以的話，安排演講時能操作那台電腦的方式：現場有人，或遠端連線。如果程式停了，必須在那台電腦上重新啟動（重新啟動是新的一次執行，聽眾要掃新的 QR code）。如果 tunnel 重新啟動，Quick Tunnel 的網址會改變，新的 `Presenter Remote` 連結只會印在那台電腦的終端機裡。
 - 拿到 `Presenter Remote` 連結的人都能控制畫面。請私下傳送。
 - 想在手機上打開 `Presenter Remote` 又不想打字，可以在執行 simple-ars 的電腦上打開終端機裡的 `Presenter Remote QR` 連結，用手機掃描上面的 QR code。不要把這個頁面投影出來。
 - 講者畫面也能在橫拿的手機上使用：按鈕會移到畫面兩側。直拿時會顯示目前題目的標題，並請你把手機轉成橫向。
@@ -300,27 +300,13 @@ Press Ctrl-C to stop. Results are saved when it stops.
 | `--no-browser` | 不打開講者畫面。 |
 | `--no-update-check` | 啟動時不檢查有沒有新版 simple-ars（也可以設 `SIMPLE_ARS_NO_UPDATE_CHECK=1`）。平常 simple-ars 會到 GitHub 看一次，有新版時會印出 `simple-ars 1.6.0 is available (you have 1.5.1)` 和更新方法（在 simple-ars 資料夾執行 `git pull`）。它不會自己更新；連不到 GitHub 時什麼都不顯示。 |
 | `--runs-dir DIR` | 結果存放的位置（預設 `runs/`，在你執行指令的資料夾裡）。 |
-| `--resume RUN_DIR` | 接續之前的一次執行，例如 `--resume runs/20261204-140512`。 |
-| `--resume-last` | 不詢問，直接接續同一個題目檔最後一次的執行，就像按了 Enter。如果沒有，就開新場次。給 script 用；用 Quick Tunnel 也可以。 |
-| `--new-session` | 一律開新場次；永遠不詢問之前的執行。給 script 用。不能和 `--resume` 一起用。 |
+| `--presenter-key KEY` | 自己決定的講者 key，4 到 200 個字元，不能有空白（也可以在 `.env` 設 `SIMPLE_ARS_PRESENTER_KEY`）。沒設的話，每次執行都是隨機的 key。見 §4 的「simple-ars embed」。 |
 
 要結束：在終端機按 Ctrl-C。結果會在結束時存檔。
 
-**如果不小心停掉了**，接下來會怎樣，要看聽眾網址：
+**如果不小心停掉了**，再執行一次同樣的指令。每次啟動都是新的一次執行，放在新的資料夾，場次也是新的；手機會自己重新連上，但停掉的那次執行的票數不會帶過來。用 Quick Tunnel 的話，網址是新的，聽眾要掃新的 QR code。要取得停掉的那次執行的結果，執行 `uv run simple-ars-report runs/<資料夾>`，它會寫出 CSV 檔和報告。
 
-- **你自己的固定網址**（`--cloudflare-tunnel-config`、`--public-url`、`--no-tunnel`）：再執行一次同樣的指令。如果同一個題目檔之前跑過（不管多久以前），它會問：
-
-  ```
-  A run of this question file was active 3 min ago: runs/20261204-140512 (question 3, voting, 41 votes).
-  Do you want to [r]esume the previous session, start a [n]ew session, or [q]uit? [r/n/q, Enter to resume]
-  ```
-
-  按 Enter 就接續：一切就像從沒停過，聽眾也不會察覺（手機會自己重新連上，票數都保留，沒有人能投兩次）。按 `n` 開新場次，用於另一場演講，或測試完想從頭開始。按 `q` 直接離開，什麼都不啟動。沒有時間限制。如果是另一場演講，請按 `n`：接續的話，兩場演講的結果會放在同一個資料夾裡。
-- **Quick Tunnel（預設）：** 每次啟動都是新的場次，不會詢問。網址每次都不一樣，聽眾本來就得重新掃新的 QR code。如果要接續上一次的票數和進度，請用 `--resume runs/<資料夾>` 啟動（終端機會印出資料夾名稱）。重新掃描的手機會被當成新手機，所以接續的那一輪，有人可能會回答兩次。
-
-要接續的不是最後一次，兩種模式都請用 `--resume runs/<資料夾>`。不想被詢問（例如在 script 裡），可以加上 `--resume-last`（一律接續最後一次）或 `--new-session`（一律開新場次）。
-
-講者網址裡有一把 key。拿到這個網址的人都能控制畫面，所以不要分享。每次新的執行都會產生新的 key（接續的執行保留原本的 key）；開始新的執行後，請打開終端機裡新的 Presenter 網址。舊的講者分頁會顯示「Presenter key missing or out of date」。
+講者網址裡有一把 key。拿到這個網址的人都能控制畫面，所以不要分享。每次新的執行都會產生新的 key，除非你用 `--presenter-key` 或 `SIMPLE_ARS_PRESENTER_KEY` 自己設定；開始新的執行後，請打開終端機裡新的 Presenter 網址。講者頁面沒有 key，或 key 是舊的，就會顯示輸入 key 的欄位。
 
 ---
 
@@ -371,6 +357,16 @@ Press Ctrl-C to stop. Results are saved when it stops.
 - 按住不放只算一次。按了一個鍵之後，要等畫面變了（大約一秒）下一個鍵才有作用。
 - 同時按著 Ctrl、Cmd 或 Alt 的按鍵交給瀏覽器處理。
 
+### simple-ars embed：把講者畫面放進投影片
+
+如果你的投影片可以存成網頁（HTML），講者畫面就能放在投影片上，不必切換視窗。
+
+1. 設定講者 key：在 `.env` 加上 `SIMPLE_ARS_PRESENTER_KEY=1234`，或用 `--presenter-key 1234` 啟動。長度 4 到 200 個字元，不能有空白。
+2. 在那一題的投影片上，於網頁加一個框架，例如 `<iframe src="http://localhost:8000/present?q=my-question" width="1280" height="720"></iframe>`。`8000` 是你的 port；`my-question` 是題目檔裡那一題的 `id`。不管用哪種 tunnel，都用 `localhost`。
+3. 在執行 simple-ars 的那台電腦上，用瀏覽器播放投影片。第一個框架會顯示輸入 key 的欄位，輸入一次即可；同一頁的其他框架不會再問。
+
+重新載入投影片不會停掉投票。換到另一題的投影片，會停止進行中的投票並前往那一題，就像按「下一題」。如果 id 不在題目檔裡，框架會告訴你。同一位訪客輸入錯誤的 key 8 次（或全部加起來 40 次），輸入欄位會暫停一分鐘。
+
 <a id="timed-questions"></a>
 ### 限時題
 
@@ -381,7 +377,6 @@ Press Ctrl-C to stop. Results are saved when it stops.
 - 歸零後 1 秒，伺服器會自己停止投票，就和你按「停止投票」完全一樣；最後一刻送出的回答仍然算數。
 - 「停止投票」仍然可以提早結束投票。按「清除投票」再按「開始投票」，會重新倒數。
 - `events.jsonl` 會記錄是誰停止投票：`by` 是 `presenter` 或 `time`。
-- 用 `--resume` 時，截止時間會保留：simple_ars 關著的期間時間已經到了的題目，會立刻停止。
 
 <a id="quick-fire-questions"></a>
 ### 快問快答題
@@ -597,7 +592,7 @@ questions:
 | `events.jsonl` | 每個操作和每一票，依先後順序。 |
 | `ai_calls.jsonl` | 每次 Claude 呼叫的完整內容：prompt、輸出、時間、費用、錯誤。 |
 | `state.json` | 執行進行到哪裡，每次變更後都會儲存。 |
-| `questions/` | 題目檔和圖片的副本，是執行開始時（以及每次接續執行時）的樣子。報告會用這份副本。 |
+| `questions/` | 題目檔和圖片的副本，是執行開始時的樣子。報告會用這份副本。 |
 | `run.lock` | simple-ars 開著這個資料夾時才有。 |
 | `ars_report_<日期-時間>.pdf` | PDF 報告，如果你有產生的話（見下方）。 |
 
@@ -686,7 +681,7 @@ uv run simple-ars-report runs/20261204-140544 --ai openai      # 或 anthropic�
 | 「Tunnel failed its test; starting a new one in 3 s (try 2 of 5)」 | 不用做什麼；等一下。 |
 | 「Tunnel failed: cloudflared could not create a working tunnel after 5 tries」 | 晚一點再試：Cloudflare 可能暫時拒絕從你的網路建立新的 tunnel。或讓筆電連手機的熱點，或用 `--public-url` 搭配你自己的 tunnel，或用 `--no-tunnel`（只限同一個 Wi-Fi）。 |
 | Tunnel 一直沒有準備好 | 會場網路可能擋掉了它。讓筆電連手機的熱點，或用你自己的 tunnel（`--cloudflare-tunnel-config` 或 `--public-url`）。 |
-| 講者畫面說 key 不見了或過期了 | 程式以新的執行重新啟動了。打開終端機裡新的 Presenter 網址，或再重新啟動一次並接續（在詢問時按 Enter，或用 `--resume runs/<資料夾>`）。 |
+| 講者畫面說 key 不見了或過期了 | 程式以新的執行重新啟動了。打開終端機裡新的 Presenter 網址，或在欄位裡輸入 key。想讓每次執行都用同一個 key，請在 `.env` 設 `SIMPLE_ARS_PRESENTER_KEY`。 |
 | 「AI grouping unavailable. claude said: Not logged in」（或關於 `claude setup-token` 的訊息） | 這台筆電上的 Claude Code 沒有登入，或登入已經過期。在終端機執行 `claude` 並登入，確認 `claude -p "hi"` 會回答，然後重新啟動程式。每次失敗呼叫的詳細內容都在 `ai_calls.jsonl`。 |
 | 「AI grouping unavailable. agy -p said: … authentication required」 | 在終端機執行 `agy`，用 Google 登入，確認 `agy -p "hi"` 會回答，然後重新啟動。 |
 | 「AI grouping unavailable. codex exec said: …」（沒有安裝或沒有登入） | 用 `npm install -g @openai/codex` 安裝 Codex（這需要 Node.js；在 macOS 也可以用 `brew install codex`），執行 `codex login`，確認 `codex login status` 會印出 `Logged in using ChatGPT`，然後重新啟動。 |
@@ -709,7 +704,7 @@ uv run simple-ars-report runs/20261204-140544 --ai openai      # 或 anthropic�
 ## 10. 目前的限制
 
 - 程式執行中修改題目檔還不會生效；請重新啟動程式來載入修改。
-- 重新啟動時，即使是接續，也會拿到新的 Quick Tunnel 網址，所以聽眾必須重新掃描。
+- 重新啟動時會拿到新的 Quick Tunnel 網址，也是新的一次執行，所以聽眾必須重新掃描。
 - Cloudflare 不保證 Quick Tunnel 的可用時間。如果需要固定網址，請看 [tunnel-setup.md](tunnel-setup.md)（英文）。
 - 設計規模是同時大約 100 人。
 

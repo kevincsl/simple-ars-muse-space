@@ -102,7 +102,7 @@ Then, every time you present, one command:
 uv run simple-ars q.yaml --cloudflare-tunnel-config ~/.cloudflared/my-ars-tunnel.yml
 ```
 
-simple-ars reads the hostname from the config (the first `ingress` rule with a `hostname`), starts `cloudflared` with it, restarts it if it exits, and stops it on Ctrl-C, just like the Quick Tunnel. The address never changes, so a restart or a resume never makes the audience rescan. It refuses to start if the config is missing its `tunnel:` line or credentials file, or if the hostname doesn't go to `http://127.0.0.1:<port>`.
+simple-ars reads the hostname from the config (the first `ingress` rule with a `hostname`), starts `cloudflared` with it, restarts it if it exits, and stops it on Ctrl-C, just like the Quick Tunnel. The address never changes, so a restart never makes the audience rescan. It refuses to start if the config is missing its `tunnel:` line or credentials file, or if the hostname doesn't go to `http://127.0.0.1:<port>`.
 
 **Another computer.** The tunnel lives in your Cloudflare account, so another computer needs no login: install `cloudflared`, copy the tunnel's `<tunnel-id>.json` and your config file (`my-ars-tunnel.yml`) into its `~/.cloudflared/`, and fix the `credentials-file:` path if the user name differs. `cert.pem` is only for creating or changing tunnels; it can stay on the first computer. **Run the tunnel on one computer at a time:** if two run it, Cloudflare splits the phones between them.
 

@@ -175,6 +175,8 @@
     multiple: true</code></pre>
     <h3>鍵盤和簡報筆</h3>
     <p>講者頁面可以用按鍵操作，所以也可以用簡報筆：→ 或 Page Down 是下一題，← 或 Page Up 是上一題，Enter 是開始投票、停止投票或立即開始。清除投票沒有按鍵。大多數簡報筆送出的是 Page Down 和 Page Up。</p>
+    <h3>simple-ars embed：把講者畫面放進投影片</h3>
+    <p>如果投影片可以存成網頁，就能在投影片上放一個框架，網址是 <code>http://localhost:8000/present?q=&lt;題目 id&gt;</code>，把講者畫面放進去。先設定自己的講者 key（<code>--presenter-key</code>，或在 <code>.env</code> 設 <code>SIMPLE_ARS_PRESENTER_KEY</code>），在執行 simple-ars 的電腦上用瀏覽器播放投影片，key 輸入一次就好。重新載入投影片不會停掉投票；換到另一題的投影片，會先停止投票。</p>
   </section>
 
   <section id="start">
@@ -456,12 +458,9 @@ questions:
 
   <section id="restart">
     <h2>不小心關掉了？</h2>
-    <p class="sub">按到 Ctrl-C、關掉終端機，或筆電重開機了？再執行一次同樣的指令就好。接下來會怎樣，要看聽眾網址。</p>
-    <p><b>用自己的固定網址</b>（<code>--cloudflare-tunnel-config</code>、<code>--public-url</code> 或 <code>--no-tunnel</code>）：如果同一個題目檔之前跑過（不管多久以前），會先問你：</p>
-<pre><code>A run of this question file was active 3 min ago: runs/20261204-140512 (question 3, voting, 41 votes).
-Do you want to [r]esume the previous session, start a [n]ew session, or [q]uit? [r/n/q, Enter to resume]</code></pre>
-    <p>按 Enter 就回到原本的地方：同一題、同一輪和已經收到的票、同一個講者網址和場次代碼。聽眾不會察覺：開著的手機頁面會自己重新連上。按 <code>n</code> 則重新開始（另一場演講，或測試完想從頭開始），按 <code>q</code> 則直接離開、什麼都不啟動。沒有時間限制，所以可以在幾天前測試，上課前再接續。要接續的不是最後一次，請用 <code>--resume runs/&lt;資料夾&gt;</code>。如果不想被詢問（例如寫在 script 裡），可以加上 <code>--resume-last</code>（一律接續最後一次）或 <code>--new-session</code>（一律開新場次）。</p>
-    <p><b>用 Quick Tunnel</b>（沒有加 tunnel 選項）：每次啟動都是新的場次，不會詢問。網址每次都會變，大家本來就得重新掃 QR code。如果想接續上一次的票數和進度，請用 <code>--resume runs/&lt;資料夾&gt;</code> 啟動，終端機會顯示資料夾名稱。重新掃描的手機會被當成新手機，所以接續的那一輪，有人可能會回答兩次。</p>
+    <p class="sub">按到 Ctrl-C、關掉終端機，或筆電重開機了？再執行一次同樣的指令就好。</p>
+    <p>每次啟動都是新的一次執行，放在新的資料夾，場次也是新的。開著的手機頁面會自己重新連上，但停掉的那次執行的票數不會帶過來。用 Quick Tunnel 的話，網址是新的，大家要掃新的 QR code。</p>
+    <p>停掉的那次執行的結果不會不見：<code>uv run simple-ars-report runs/&lt;資料夾&gt;</code> 會寫出它的 CSV 檔和報告。</p>
     <p class="note">擔心中途重新啟動的話，請改用 Cloudflare named tunnel（<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel 說明</a>）：重新啟動只要幾秒，也不用重新掃描。實測也比 Quick Tunnel 快很多。</p>
   </section>
 

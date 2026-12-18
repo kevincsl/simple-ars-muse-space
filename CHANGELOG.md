@@ -6,8 +6,59 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
-- `--ai codex` is no longer marked experimental: it works with a free ChatGPT account on macOS and Windows, and a paid account uses the same login.
+## 1.10.0 — 2026-12-18
+
+### New
 - While a Quick Tunnel starts, simple-ars prints a `PROGRESS_JSON` line at each stage (tunnel started, address received, waiting for the test, with the try number), so launchers can show progress. See `docs/for-ai-agents.md`.
+- The console now offers the sample sets whenever there are no question sets. The choices are Add the samples or Don't ask again.
+- After you delete a set that has pictures, the console page tells you its pictures are in the trash too, so you can put them back with the set.
+- The set editor and Settings now have a Cancel button next to Save, to drop changes you have not saved yet.
+
+### Changed
+- `--ai codex` is no longer marked experimental: it works with a free ChatGPT account on macOS and Windows, and a paid account uses the same login. In the console, the AI choice is now "ChatGPT (Codex)".
+- The console window and the quick starts now tell you to stop the class before closing the window. On Windows, closing the console window does not let simple-ars write its results, so stop it with Ctrl-C there.
+- In the console quick start, the AI choices no longer link to the vendors' pages. The install commands below them are all you need.
+- The console manuals and website pictures show the new look: the sidebar, the row menus and the proposal bar.
+- The console manuals now explain the top level, the Samples folder, search in Question sets and the set picker on Class, and how the searches in Question sets, Class and Results work.
+
+### Fixed
+- On Windows, long paths now work.
+- On Windows, the console starts again at once after Ctrl-C.
+- Set titles and folder paths now work correctly on Windows.
+
+<details>
+<summary>All commits (28)</summary>
+
+- docs/todo.md: question sets folder checked on Windows; long paths, pictures in the Recycle Bin and moving off a USB stick left for the main builder (9086497)
+- docs/todo.md: long paths on Windows fixed (b9b22fe)
+- Console quick start: the AI choices no longer link to the vendors' pages; the install commands below are all you need (bbcb6d4)
+- docs/todo.md: console core floor raised, Windows fixes checked on macOS, trash message fixed (53a0b58)
+- Console: after deleting a set with pictures, the page says its pictures are in the trash too, to put back with the set (0be5064)
+- Console decision C16 and docs/todo.md: titles in the Class menu, pictures in the trash, moving off a USB stick (d246f22)
+- Website: the console line on the home page no longer says it is new (425d352)
+- docs/todo.md: the console browser check's flaky Change with AI step (cfbd3e9)
+- Console: the sample sets are offered whenever there are no question sets (Add the samples or Don't ask again; no Not now) (07a2af8)
+- docs/todo.md: check on Windows that the console starts again at once after Ctrl-C (349440d)
+- Console: the offer of the sample sets is always there when there are no question sets (no Don't ask again) (6b9be29)
+- docs/todo.md: the console starts again at once after Ctrl-C on Windows (73eef16)
+- Console manuals and website pictures show the new look: the sidebar, the row menus and the proposal bar (f0c9ff9)
+- docs/todo.md: closing the console's window on Windows, and what is left for the main builder (ca079e4)
+- Console manuals: Top level, the Samples folder, search in Question sets and the set picker on Class (0dad5fa)
+- Console manuals: how the searches in Question sets, Class and Results work (873a0dd)
+- While a Quick Tunnel starts, simple-ars prints a PROGRESS_JSON line at each stage, so launchers can show where it is (c64de30)
+- Docs: closing a Windows console window does not let simple-ars write its results; stop it with Ctrl-C there (5b0c346)
+- Console: the window and the quick starts say to stop the class before closing the window (d606578)
+- Console: Cancel next to Save in the set editor and in Settings, to drop changes not saved yet (e0493f3)
+- docs/todo.md: what to check on Windows in the redesigned console (f2232aa)
+- --ai codex is no longer marked experimental: it works with a free ChatGPT account on macOS and Windows (03870ca)
+- Console: the AI choice is "ChatGPT (Codex)", no longer marked experimental (6f51c0a)
+- docs/todo.md: Windows results of the redesigned console, and what is left for the main builder (8665bd6)
+- docs/todo.md: set titles and folder paths fixed; what to try next for the Windows browser-check failure (ac59b6e)
+- docs/todo.md: set titles and folder paths checked on Windows; why the browser check fails there (a7d389e)
+- docs/todo.md: the Windows browser-check race is fixed, to be confirmed on Windows (e88a967)
+- docs/todo.md: the console browser check passes on Windows (8144e00)
+
+</details>
 
 ## 1.9.0 — 2026-12-17
 

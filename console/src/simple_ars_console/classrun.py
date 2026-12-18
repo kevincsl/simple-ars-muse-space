@@ -23,6 +23,8 @@ from .settings import Settings, _atomic_write, log, mask
 
 ATTEMPTS = 3
 BUSY = ("starting", "checking", "running", "stopping")
+# Windows: the exit code of a program ended by a console event (its window closed, a log-off)
+STATUS_CONTROL_C_EXIT = 0xC000013A
 OFFLINE_HINT = "If this file is in Dropbox, Google Drive or iCloud, make it available offline and try again."
 
 
@@ -91,6 +93,11 @@ def link_gate(base: str, budget_s: float = 75, http=httpx.Client, interval_s: fl
             if time.monotonic() + interval_s >= deadline or (cancel is not None and cancel.is_set()):
                 return "no_post" if seen_get else "none"
             time.sleep(interval_s)
+
+
+def closed_by_window(returncode) -> bool:
+    """Windows: the engine was ended by a console event (its window closed), not by a crash of its own."""
+    return os.name == "nt" and returncode == STATUS_CONTROL_C_EXIT
 
 
 def pid_alive(pid: int) -> bool:
@@ -448,7 +455,11 @@ class ClassRun:
             self.store.unlock(self._st["set"])
             self._proc = None
             self._live = False
-        self._forget_class()
+        if not closed_by_window(proc.returncode):
+            self._forget_class()
+        # else the window was closed: this console is ended with it in a moment, as Windows ends the launcher
+        # (uv, the venv's python.exe) and its job with it, so it can't stop the class cleanly. The class record
+        # stays, and the next start says where the answers are.
         log(self.data, f"class: simple-ars stopped by itself (exit code {proc.returncode})")
 
     # ---- stop ---------------------------------------------------------------------------------------

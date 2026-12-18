@@ -12,9 +12,9 @@ Muse; never edit those files here.
 
 ### Console follow-up (needs core 2.0.0 released first)
 
-- [ ] After the core 2.0.0 release, raise the console's `MIN_CORE_VERSION` and the "Needs simple-ars" line of the
+- [x] After the core 2.0.0 release, raise the console's `MIN_CORE_VERSION` and the "Needs simple-ars" line of the
       console README to 2.0.0. The console's Settings › Presenter screen passes the key in
-      `SIMPLE_ARS_PRESENTER_KEY`, which older cores ignore. Release the console only after that core release.
+      `SIMPLE_ARS_PRESENTER_KEY`, which older cores ignore. Release the console only after that core release. Done 2026-12-18 (2f1affe).
 
 ### Windows: simple-ars embed
 

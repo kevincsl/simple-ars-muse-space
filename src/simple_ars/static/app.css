@@ -355,6 +355,10 @@ math { font-size: 1.1em; }
 .keybox-label .sub { font-size: 15px; font-weight: 500; color: var(--text-muted); }
 .keybox input { width: 360px; height: 52px; padding: 0 16px; border-radius: var(--radius-md); font: 400 22px var(--font-sans);
   border: 1px solid var(--border-strong); background: var(--surface-card); color: var(--text-primary); margin-top: 8px; }
+.keybox-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.keybox-row input { margin-top: 0; }
+.keybox-eye { height: 52px; min-width: 76px; }
+.keybox-eye .sub { display: block; font-size: 13px; }
 .keybox input:focus-visible { outline: 2px solid var(--blue-400); outline-offset: 2px; }
 .keybox-msg { margin: 0; text-align: center; font-size: 20px; font-weight: 600; color: var(--amber-text); }
 .keybox-msg .sub { display: block; font-size: 15px; font-weight: 500; }

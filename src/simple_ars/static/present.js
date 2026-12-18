@@ -454,6 +454,8 @@ addEventListener("storage", (e) => {
 const KEY_WORDS = {
   label: ["Presenter key", "講者金鑰"],
   go: ["Open", "開啟"],
+  show: ["Show", "顯示"],
+  hide: ["Hide", "隱藏"],
   wrong: ["That key is not right.", "金鑰不對。"],
   paused: ["Too many wrong keys. Try again in a minute.", "錯誤次數太多，請一分鐘後再試。"],
 };
@@ -482,7 +484,24 @@ function askKey(problem) {
   input.autocomplete = "off";
   input.spellcheck = false;
   input.maxLength = 200;
-  label.append(input);
+  const row = el("div", "keybox-row");
+  const eye = el("button", "btn ghost keybox-eye");
+  eye.type = "button";
+  const eyeText = () => {
+    eye.textContent = "";
+    keyWords(input.type === "password" ? "show" : "hide").forEach((t, i) => eye.append(i ? el("span", "sub", t) : document.createTextNode(t)));
+    eye.setAttribute("aria-pressed", input.type === "password" ? "false" : "true");
+  };
+  eyeText();
+  eye.onclick = () => {  // the field keeps focus and the cursor
+    const a = input.selectionStart, b = input.selectionEnd;
+    input.type = input.type === "password" ? "text" : "password";
+    eyeText();
+    input.focus();
+    try { input.setSelectionRange(a, b); } catch (e) { /* ignore */ }
+  };
+  row.append(input, eye);
+  label.append(row);
   const btn = el("button", "btn primary");
   keyWords("go").forEach((t, i) => btn.append(i ? el("span", "sub", t) : document.createTextNode(t)));
   btn.type = "submit";

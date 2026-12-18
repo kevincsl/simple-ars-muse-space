@@ -7,7 +7,7 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 ## Unreleased
 
 ### New
-- simple-ars embed: put the presenter screen inside slides saved as a web page, with a frame to `http://localhost:<port>/present?q=<question id>`. You can set your own presenter key (`--presenter-key` or `SIMPLE_ARS_PRESENTER_KEY`), the presenter page asks for the key in a box when the address has none, and 8 wrong keys from one visitor (40 in all) pause key checks for a minute. Opening a question by id never stops a vote by reloading; another question stops it first.
+- simple-ars embed: put the presenter screen inside slides saved as a web page, with a frame to `http://localhost:<port>/present?q=<question id>`. You can set your own presenter key (`--presenter-key` or `SIMPLE_ARS_PRESENTER_KEY`), the presenter page asks for the key in a box when the address has none, and 8 wrong keys from one visitor (40 in all) pause key checks for a minute. The key box has a Show / Hide button. Opening a question by id never stops a vote by reloading; another question stops it first.
 
 ## 1.10.0 — 2026-12-18
 

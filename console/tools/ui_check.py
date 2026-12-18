@@ -171,7 +171,7 @@ fake_call_ai.supports_attachments = True
 
 
 DIALOG = {"path": None, "zip": None, "folder": None}
-OPENED_DIRS: list[list[str]] = []  # what Open folder would have run
+OPENED_DIRS: list[list[str] | str] = []  # what Open folder would have run (one command line on Windows)
 
 
 def fake_choose_file(title, start_dir, kind="config"):
@@ -1526,7 +1526,8 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     assert (default_dir / f"{stem}.yaml").is_file()  # "as it is": the sets stay in the old folder
     card.locator("#sets-dir-open").click()
     page.wait_for_timeout(300)
-    assert OPENED_DIRS and str(synced.resolve()) in " ".join(OPENED_DIRS[-1]), OPENED_DIRS
+    last = OPENED_DIRS[-1] if OPENED_DIRS else ""
+    assert str(synced.resolve()) in (last if isinstance(last, str) else " ".join(last)), OPENED_DIRS
     area("sets")
     expect(page.locator("#editor-save")).to_have_count(0)  # the editor closed with the old folder
     expect(page.locator('.set-row[data-stem="From Dropbox"]')).to_contain_text("Shared quiz")

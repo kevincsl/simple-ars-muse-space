@@ -105,7 +105,7 @@ Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and
       from before. It is port 8000. You can choose another port in Settings › Presenter screen." / "這個連接埠正被
       其他程式或之前的課堂使用。這是連接埠 8000。可以到「設定 › 簡報畫面」選擇其他連接埠。" Small note: the key is 講者金鑰 but
       its hint, like the Class page, says 簡報者頁面 for the presenter page.)
-- [ ] `ui_check` on Windows: 2 of 6 runs today failed at the same step, "search finds a set in a subfolder by a
+- [x] `ui_check` on Windows: 2 of 6 runs today failed at the same step, "search finds a set in a subfolder by a
       word only in its question; Escape goes back to the open folder": after `shutil.rmtree(sets/Deep)` the
       `Deep` folder row stays (still there 20 s later); the other 4 runs and steps 1–50 pass. Likely the same
       kind of race as step 41 (from reading `sets.js`, not proven with logging): the check makes `Deep/Inner/
@@ -115,6 +115,15 @@ Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and
       read again. Possible fix: like `locksAgree()`, read the folder again when the sets or folders it shows
       differ from the state's (here a folder the state does not have). In real use: a folder made and removed
       within one poll by a sync client stays listed until something else changes.
+      Fixed (73e36ef): checked on Windows 2026-12-18, 6 runs of `ui_check` with Edge: that step passed in all 6;
+      5 runs ALL STEPS OK (93), one failed later at the step below.
+- [ ] `ui_check` on Windows, 1 of 6 runs (branch at 73e36ef): after step 66 ("settings: import a tunnel zip …"),
+      the next part chooses My own address, fills `#public-port` with 80 and presses Save, expecting "Something
+      in the request is not right."; the page said "Saved." instead (the message was empty, then "Saved."), so the
+      Save sent a valid port, not 80. This expect came with fae4442 (Presenter screen). Not looked into further;
+      a guess: the section was drawn again between the radio click, the fill and the Save (the step before
+      changes the tunnel config and refreshes the state), so the typed 80 did not reach the draft that was sent.
+      The other 5 runs passed it.
       Fixed 2026-12-18 (4d3247d): the folder listing carries the state's tree mark, and the page reads the
       folder again when the mark or the sets it shows differ from the latest state. Mac: 3 of 3 runs OK. Retest on Windows.
 

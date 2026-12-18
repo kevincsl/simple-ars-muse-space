@@ -98,6 +98,29 @@ Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and
       contain spaces."; nothing saved. Cancel after changing the key and port put back the saved values and
       greyed out Save and Cancel.)
 
+- [x] Fix wave (branch at 90dd8e0), retest on Windows.
+      (2026-12-18, Windows 11 VM, Edge: core pytest 885 passed, 8 skipped; console pytest 588 passed, 26 skipped.
+      `embed_check` ALL STEPS OK (27), with "info page picture loads in a frame after the key was typed in the
+      box". `--presenter-key 講者1234` and `SIMPLE_ARS_PRESENTER_KEY=講者1234` stop with "The presenter key may only
+      use letters, digits and symbols on a standard keyboard, no spaces.", exit 2. `simple-ars --resume
+      sample.yaml` shows the removed note, exit 2. Settings › Presenter screen refuses 講者1234 with "This presenter
+      key can't be used. Use only letters, digits and symbols on a standard keyboard." / "這個講者金鑰不能使用。只能
+      使用標準鍵盤上的英文字母、數字和符號。", and `abc` with "… Use 4 to 200 characters." / "…請使用 4 到 200 個字元。";
+      nothing saved. The busy-port message now reads once: "The port is in use by another program, or by a class
+      from before. It is port 8000. You can choose another port in Settings › Presenter screen." / "這個連接埠正被
+      其他程式或之前的課堂使用。這是連接埠 8000。可以到「設定 › 簡報畫面」選擇其他連接埠。" Small note: the key is 講者金鑰 but
+      its hint, like the Class page, says 簡報者頁面 for the presenter page.)
+- [ ] `ui_check` on Windows: 2 of 6 runs today failed at the same step, "search finds a set in a subfolder by a
+      word only in its question; Escape goes back to the open folder": after `shutil.rmtree(sets/Deep)` the
+      `Deep` folder row stays (still there 20 s later); the other 4 runs and steps 1–50 pass. Likely the same
+      kind of race as step 41 (from reading `sets.js`, not proven with logging): the check makes `Deep/Inner/
+      light.yaml` and deletes it a few seconds later. The folder read after Escape shows `Deep`, but if no
+      `/api/state` poll (every 5 s) saw `Deep` in between, `st.sets`/`st.folders` are the same before and after,
+      so `update()`'s signature does not change and `locksAgree()` only compares lock tags; the folder is never
+      read again. Possible fix: like `locksAgree()`, read the folder again when the sets or folders it shows
+      differ from the state's (here a folder the state does not have). In real use: a folder made and removed
+      within one poll by a sync client stays listed until something else changes.
+
 ### Muse
 
 - [ ] `docs/muse-space/` (`relay.py`, `architecture.md`, `specification.md`) says the presenter side is protected by the presenter key. Since core 2.0.0 `GET /present` is served without a key (it shows only a key box); `/present/qr`, `/present/page-pic/...` and `/api/presenter/*` still answer 403 without it. Check that the relay still blocks the presenter side as intended, and that nothing there starts the engine with `--resume`, `--resume-last` or `--new-session` (a search found none). Core 2.0.0 also lets a launcher set the key with `SIMPLE_ARS_PRESENTER_KEY`.

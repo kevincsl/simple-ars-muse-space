@@ -36,7 +36,7 @@ When it is ready, the console page opens in your browser. If you close the brows
 
 The first time, the console asks which language you want (**English** or **中文**), then offers to add the sample question sets in that language. Press **Add the samples** to get them, in a folder named **Samples**. The offer is there whenever you have no question sets. The language menu (globe icon) at the bottom of the sidebar changes the language later.
 
-Keep the window open during class. To quit the console, press **Stop class** on **Class** first, then close the window. On Windows, closing the window during a class leaves the class without its results files and report (press **Make report** in **Results** to finish it later).
+Keep the window open during class. To see how the running set is made, press **Look at the set** on **Class**: you can look at it, not change it. To quit the console, press **Stop class** on **Class** first, then close the window. On Windows, closing the window during a class leaves the class without its results files and report (press **Make report** in **Results** to finish it later).
 
 To run the class from your phone, open **Class** in the sidebar, click **Run the class from my phone**, scan the QR code with your phone, and hold the phone sideways.
 
@@ -53,7 +53,7 @@ Under **Settings** → **How the audience joins** you can choose another way ins
 - **My own address**: a fixed address from a tunnel you run yourself. Enter the address and the **Port on this computer** (default 8000). Keep your tunnel running during class and point it at `http://127.0.0.1` and that port.
 - **Same Wi-Fi only**: for an audience on the same Wi-Fi as your computer.
 
-Under **Settings** → **Presenter screen** you can set a **Presenter key** (at least 4 characters: letters, digits and symbols on a standard keyboard, no spaces; leave it empty for a new random key each class) and a **Port** (1024 to 65535, default 8000). With a key and a port that stay the same, the address of the presenter screen is the same in every class, so a slide that shows it keeps working. The port is used for classes with a Quick Tunnel or Same Wi-Fi only; with **My own address** or **My Cloudflare named tunnel** that choice's own port is used, and the section says which. If the port is taken by another program, the class does not start and the Class page names the port.
+Under **Settings** → **Presenter screen** you can set a **Presenter key** (at least 4 characters: letters, digits and symbols on a standard keyboard, no spaces; leave it empty for a new random key each class) and a **Port** (1024 to 65535, default 8000). **Show** next to the key lets you read it. With a key saved, **Use a random key for each class** removes it at once. With a key and a port that stay the same, the address of the presenter screen is the same in every class, so a slide that shows it keeps working. The port is used for classes with a Quick Tunnel or Same Wi-Fi only; with **My own address** or **My Cloudflare named tunnel** that choice's own port is used, and the section says which. If the port is taken by another program, the class does not start and the Class page names the port.
 
 ## 5. AI (optional)
 

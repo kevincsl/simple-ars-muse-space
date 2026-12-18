@@ -2,19 +2,87 @@
 
 ## Unreleased
 
+## 1.5.0 (2026-12-18)
+
+Comes with simple-ars core 1.10.0 (the previous console release had 1.9.0).
+
+### New
+
+- Search. Question sets has a search field that searches every folder, including the questions inside the sets. Results has one too. On Class, you choose the question set in a picker that opens folders or searches them.
+- While a class starts, the Class page lists the steps with a clock. With a Quick Tunnel, it says this takes about a minute and points to the faster named tunnel. With core 1.10.0 or newer, it also shows the tunnel's own steps (address from Cloudflare, waiting until it works, and which try).
+- The set editor and the Settings sections How the audience joins and AI have a Cancel button next to Save. In the editor, it asks first, then drops the changes since the last save and shows the set as saved. The editor stays open.
+- The credit line from simple-ars's own pages is at the bottom of every page.
+
+### Changed
+
+- A new look. A sidebar on the left replaces the tabs, and the console opens on Class. Nothing was taken away: `docs/redesign/moved.md` lists where everything is now.
+  - Question sets has one row per set with Use in class and Edit. The other actions are in a ⋯ menu.
+  - In the editor, each question is one line until you open it.
+  - Settings shows only the chosen option's fields.
+  - The sidebar shows when a class is running.
+  - File pickers use the page's language, and the audience is 聽眾 everywhere in Chinese.
+- Ticking a set no longer moves the list. The selection bar floats at the bottom of the window, and messages show at the bottom too.
+- Add the samples puts the sample sets in their own folder, **Samples** (範例題組). The top folder is now called **Top level** (最上層) instead of All sets.
 - The AI choice "ChatGPT (Codex)" is no longer marked experimental.
+- An error message stays until it is closed. Before, the page closed it on its own within a second or two (for example "The question sets folder is not there any more." after Add the sample sets). Opening Move to… or Delete on the selection bar closes an earlier message, since both open where the message is.
+- Settings shows the question sets folder's whole path, never cut in the middle. It says "The console's own folder" in words when that is the default, so two folders whose paths end the same can't be mistaken for each other.
+- The console's window says to stop the class before closing the window. On Windows, closing it during a class leaves the class without its results files. The next start says where its answers are, and Make report in Results finishes the class.
+
+### Fixed
+
 - A set no longer keeps its "In class now" tag in Question sets after a class that started and stopped within a few seconds.
 - Question sets notices a folder added or removed outside the console (in Finder or Explorer), even an empty one. Before, the list kept showing a removed empty folder.
-- A new look. A sidebar on the left replaces the tabs, and the console opens on Class. Question sets has one row per set with Use in class and Edit, and the other actions in a ⋯ menu. In the editor, each question is one line until you open it. Settings shows only the chosen option's fields. Nothing was taken away: `docs/redesign/moved.md` lists where everything is now.
-- Search. Question sets has a search field that searches every folder, including the questions inside the sets. Results has one too. On Class, the question set is chosen in a picker that opens folders or searches them.
-- Ticking a set no longer moves the list: the selection bar floats at the bottom of the window, and messages show at the bottom too.
-- Add the samples puts the sample sets in their own folder, **Samples** (範例題組). The top folder is now called **Top level** (最上層) instead of All sets.
-- The credit line from simple-ars's own pages is at the bottom of every page.
-- While a class starts, the Class page lists the steps with a clock. With a Quick Tunnel it says that this takes about a minute and points to the faster named tunnel. With core 1.10.0 or newer it also shows the tunnel's own steps (address from Cloudflare, waiting until it works, and which try).
-- The set editor and the Settings sections How the audience joins and AI have a Cancel button next to Save. In the editor it asks first, then drops the changes since the last save and shows the set as saved; the editor stays open.
-- An error message stays until it is closed; before, the page closed it on its own within a second or two (for example "The question sets folder is not there any more." after Add the sample sets). Opening Move to… or Delete on the selection bar closes an earlier message, since both open where the message is.
-- Settings shows the question sets folder's whole path, never cut in the middle, and says "The console's own folder" in words when it is the default, so two folders whose paths end the same can't be mistaken for each other.
-- The console's window says to stop the class before closing the window. On Windows, closing it during a class leaves the class without its results files; Make report in Results finishes it.
+- On Windows, Chinese in paths and file names is drawn in Microsoft JhengHei, like the rest of the page, instead of MingLiU.
+- Set titles in lists are no longer cut at the bottom.
+- A folder path in Settings no longer wraps at a space inside a folder name.
+
+<details>
+<summary>All commits (42)</summary>
+
+- Console: new look, part 1: sidebar, own design tokens and line icons, and a cleaner question sets list (551456d)
+- Console: the page message stays when you switch areas; set rows keep the In class tag (c22a682)
+- Console: own design tokens and line icons (decision C17); the core's tokens are no longer served (ee3c5c8)
+- Console: file pickers in the page's language; a lighter selection bar in Question sets (a234730)
+- Console: new look for Class, Results, About and the welcome card (6575e66)
+- Console: new look for the set editor: a toolbar that stays at the top, the check as one line, Look that opens and closes, and compact questions and options (1a80a88)
+- Console: new look for Settings and Write with AI: settings in sections with option cards, the AI as a badge, and a clearer proposal preview (55d0b60)
+- Console browser check: wait until the chosen language is saved before reading settings.json (af69086)
+- Console: quieter buttons in Results rows; unused styles removed (22b2340)
+- Console: the keyboard focus ring shows on every button, and an open menu stays open when the list refreshes (bbb4c65)
+- Console: the running class is one panel with its presenter buttons, a quieter finished class, and Start class without a gray band (4cbdd59)
+- Console: Settings shows only the chosen option's own controls and saves when something changed; the AI proposal has a bar with Accept and Reject that stays at the top (3004d3b)
+- Console: the set editor shows each question as one line until you open it, keeps subtitle, ID and picture under a fold, shows repeated hints once, and the check result looks the same everywhere (0b127dd)
+- Console: set rows stay on one line at 1024 px, the welcome card is the page when nothing else is there, Running shows in the sidebar, shorter dates, and every keyboard stop shows its focus (044f1f5)
+- Console: a Save or Start with nothing to do is quiet, the first start shows only the welcome card, and the audience is 聽眾 everywhere in Chinese (19b57ac)
+- Console: Change with AI has the same width as the set editor (06e1720)
+- Console redesign notes: review rounds with scores, every old feature's new place, and before/after screenshots (542f463)
+- Console manuals and website pictures show the new look: the sidebar, the row menus and the proposal bar (f0c9ff9)
+- Console on Windows: after the console's window is closed during a class, the next start says where its answers are (7cc1f7f)
+- Console: the credit line at the bottom of every page, and a light page message that floats over the page and can hold more (7001c3d)
+- Console: search all question sets, a selection bar that floats at the bottom, and the samples in their own folder (6b70d61)
+- Console: choose the class's question set by folder or by search, and search the results (55b2424)
+- Console: the floating selection bar no longer covers the credit line (d3eae70)
+- Console: the set picker names the top folder with the same words as Question sets (2606ba1)
+- Console: the set picker shows a set's file name only when it really differs from the title, as the set list does (b4024e9)
+- Console manuals: Top level, the Samples folder, search in Question sets and the set picker on Class (0dad5fa)
+- Console changelog: search, the set picker, the floating selection bar and the Samples folder (bf1b0a7)
+- Console manuals: how the searches in Question sets, Class and Results work (873a0dd)
+- Console: while a class starts through a Quick Tunnel, the Class page says it takes about a minute and where the faster named tunnel is chosen, with a clock since start (13f10e7)
+- Console: while a class starts, the Class page lists the steps, with the Quick Tunnel's own steps and which try from simple-ars's progress lines (d6160aa)
+- Console: the window and the quick starts say to stop the class before closing the window (d606578)
+- Console: Settings shows the question sets folder's whole path, and names the console's own folder in words (d7bac75)
+- Console: an error message stays until it is closed, instead of closing by itself a second later (2ecbe45)
+- Console: Cancel next to Save in the set editor and in Settings, to drop changes not saved yet (e0493f3)
+- Console: the AI choice is "ChatGPT (Codex)", no longer marked experimental (6f51c0a)
+- Console: Question sets notices folders added or removed outside the console, even empty ones (ad0d32d)
+- Console on Windows: Chinese in paths and file names is drawn in Microsoft JhengHei, like the rest of the page, instead of MingLiU (97db805)
+- Console browser check: expect the page's own word for the system trash (Recycle Bin on Windows) (e9c12a9)
+- Console: set titles in lists are no longer cut at the bottom, and a folder path in Settings no longer wraps at a space inside a folder name (dca373a)
+- Console browser check: when a step fails, also print the errors the page threw (406656f)
+- Console: a set no longer keeps its "In class now" tag after a class that started and stopped within a few seconds (cb75082)
+- Console browser check: Open folder's check also reads the one-line Explorer command used on Windows (92110ab)
+
+</details>
 
 ## 1.4.1 (2026-12-18)
 

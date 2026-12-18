@@ -23,6 +23,15 @@ function dropKey() {  // the server refused this key: forget it (another frame m
   key = null;
   keyUnsaved = false;
 }
+// A key the browser cannot put in a header (anything but printable ASCII) can never be right: no fetch with it.
+const sendable = (k) => /^[\x21-\x7e]+$/.test(k);
+// Too many wrong keys: the server pauses this visitor. That says nothing about the key, so keep it, say so, and
+// try again when the pause is over.
+let pausedUntil = 0;
+function pauseFor(r) {
+  pausedUntil = Date.now() + (Number(r.headers.get("Retry-After")) || 60) * 1000;
+  askKey("paused");
+}
 // `?q=<question id>` (a slide that shows this screen): open that question as soon as the key is known and before
 // the first draw, and again each time the slide comes back on screen. A deck may keep every slide (and so every
 // frame) loaded; only the frame that is on screen moves the run. `q` stays in deckQ for the life of the page; it
@@ -188,15 +197,19 @@ async function poll(force = false) {
     if (!key) { askKey(); return; }
     closeKeyBox();
   }
+  if (Date.now() < pausedUntil) return;
+  if (pausedUntil) { pausedUntil = 0; closeKeyBox(); }
+  if (!sendable(key)) { dropKey(); askKey("wrong"); return; }
   try {
     if (gotoId !== null && !(await sendGoto())) return;
     const headers = { "X-ARS-Key": key };
     if (etag && !force) headers["If-None-Match"] = etag;
     const sent = performance.now();
     const r = await fetch("/api/presenter/state", { headers, cache: "no-store" });
-    if (r.status === 403 || r.status === 429) {
+    if (r.status === 429) { pauseFor(r); return; }
+    if (r.status === 403) {
       dropKey();
-      askKey(r.status === 429 ? "paused" : "wrong");
+      askKey("wrong");
       return;
     }
     saveKey();
@@ -222,9 +235,10 @@ async function sendGoto() {
     headers: { "X-ARS-Key": key, "Content-Type": "application/json" },
     body: JSON.stringify({ action: "goto", question: id }),
   });
-  if (r.status === 403 || r.status === 429) {  // the key box comes first; the goto follows once the key is right
+  if (r.status === 429) { pauseFor(r); return false; }
+  if (r.status === 403) {  // the key box comes first; the goto follows once the key is right
     dropKey();
-    askKey(r.status === 429 ? "paused" : "wrong");
+    askKey("wrong");
     return false;
   }
   saveKey();
@@ -419,7 +433,11 @@ function watchScreen() {
   document.body.append(probe);
   new IntersectionObserver((entries) => {
     const e = entries[entries.length - 1];
-    setInView(e.isIntersecting && e.intersectionRatio >= 0.5);
+    // IntersectionObserver v2 (trackVisibility) would also catch frames hidden by opacity, but Chrome then drops
+    // mouse clicks inside a cross-origin frame (found in tools/embed_check.py), so only what this page can see
+    // itself is added: visibility:hidden on the page.
+    const seen = getComputedStyle(document.documentElement).visibility !== "hidden";
+    setInView(e.isIntersecting && e.intersectionRatio >= 0.5 && seen);
   }, { threshold: [0, 0.5, 1] }).observe(probe);
 }
 
@@ -486,6 +504,11 @@ function askKey(problem) {
   input.focus();
 }
 
+function askKeyAgain(problem) {  // the box is open and stays: show the problem under the field
+  closeKeyBox();
+  askKey(problem);
+}
+
 function closeKeyBox() {
   if (!keyBox) return;
   keyBox = false;
@@ -495,6 +518,8 @@ function closeKeyBox() {
 // A key typed here (kept once the server takes it) or one another frame stored: go on as if it had been typed,
 // with the slide's goto still pending.
 function useKey(v, typed) {
+  if (!sendable(v)) { askKeyAgain("wrong"); return; }
+  pausedUntil = 0;
   key = v;
   keyUnsaved = typed;
   closeKeyBox();
@@ -1199,7 +1224,7 @@ function buildPicturePage(q) {
   stage.classList.add("picture-page");
   const img = el("img", "page-pic");
   img.alt = "";
-  img.src = q.page_image.url;
+  img.src = q.page_image.url + (q.page_image.url.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(key); // a cookie may be missing (key box, frame, other site)
   stage.append(img, refs.banner);
 
   // Kept clean (Samson, 2026-12-14): no QR, code, logo or credit line, only the buttons and the status items.

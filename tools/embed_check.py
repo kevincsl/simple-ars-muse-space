@@ -17,8 +17,10 @@ import signal
 import socket
 import subprocess
 import sys
+import struct
 import tempfile
 import time
+import zlib
 from pathlib import Path
 
 import httpx
@@ -42,7 +44,19 @@ questions:
     type: choice
     title: Third
     options: ["Red", "Blue"]
+  - id: pic
+    type: page
+    title: A picture
+    image: pic.png
 """
+
+def tiny_png(w: int = 64, h: int = 48) -> bytes:
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    raw = b"".join(b"\x00" + b"\x30\x60\xc0" * w for _ in range(h))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
 
 results: list[bool] = []
 shot_dir = Path(tempfile.mkdtemp(prefix="embed_check_"))
@@ -100,6 +114,7 @@ async def main() -> int:
     folder = Path(tempfile.mkdtemp())
     qpath = folder / "embed.yaml"
     qpath.write_text(QUESTIONS, encoding="utf-8")
+    (folder / "pic.png").write_bytes(tiny_png())
     port, site_port = free_port(), free_port()
     proc, _ = start_server(qpath, port, folder / "runs")
     base = f"http://127.0.0.1:{port}"
@@ -285,6 +300,21 @@ async def main() -> int:
             check("a plain tab with ?q=q3 moves the run to question 3", cur["i"] == 2, cur)
             check("the plain tab's address keeps neither key nor q", pg.url.rstrip("/").endswith("/present"), pg.url)
             await ctx2.close()
+
+            # 8b. an info page with a picture in a frame of another site, the key typed in the box: the picture
+            # loads without the cookie (a cross-site frame never sends it)
+            ctx4 = await browser.new_context(viewport={"width": 1300, "height": 760})
+            pg4 = await ctx4.new_page()
+            (site / "pic.html").write_text(f"""<!doctype html><title>Pic</title><style>body{{margin:0}}</style>
+<iframe id="f1" src="{base}/present?q=pic" style="width:1280px;height:720px;border:0"></iframe>""")
+            await pg4.goto(f"http://127.0.0.1:{site_port}/pic.html")
+            fp = await (await pg4.query_selector("#f1")).content_frame()
+            await fp.wait_for_selector(".keybox input")
+            await fp.fill(".keybox input", KEY)
+            await fp.click(".keybox button[type=submit]")
+            shown_pic = await wait_until(fp, "() => { const i = document.querySelector('img.page-pic'); return !!i && i.complete && i.naturalWidth > 0; }")
+            check("info page picture loads in a frame after the key was typed in the box", shown_pic)
+            await ctx4.close()
 
             # 9. a fresh context: 8 wrong keys, then the pause
             ctx3 = await browser.new_context(viewport={"width": 1280, "height": 720})

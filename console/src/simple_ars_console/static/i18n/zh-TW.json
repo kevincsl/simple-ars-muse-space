@@ -609,5 +609,13 @@
   "sets.search_more": "只顯示前 {n} 個。多加一個詞可以縮小範圍。",
   "sets.searching": "搜尋中…",
   "class.quick_wait": "請耐心等候：Quick Tunnel 通常要一分鐘左右才能建好，有時更久。想要每次都很快開始，請在「設定」選「我的 Cloudflare 具名 tunnel」。",
-  "class.quick_faster": "打開「聽眾如何加入」"
+  "class.quick_faster": "打開「聽眾如何加入」",
+  "class.starting_head": "正在開始上課",
+  "class.step_start": "啟動 simple-ars",
+  "class.step_start_try": "啟動 simple-ars（第 {n} 次，共 {total} 次）",
+  "class.step_address": "向 Cloudflare 取得網址",
+  "class.step_test": "等這個網址可以連上",
+  "class.step_test_try": "等這個網址可以連上（第 {n} 個 tunnel，共 {total} 個）",
+  "class.step_check": "檢查聽眾連結",
+  "class.step_done": "完成"
 }

@@ -6,6 +6,8 @@ Engine: fake_engine.py <yaml> --port N --runs-dir DIR [other flags...]
   Env: FAKE_NO_POST=1 (POST /api/echo answers 404), FAKE_NEVER_READY=1 (never prints READY_JSON),
   FAKE_DIE_AFTER=<s> (exits with code 3 after s seconds, writing nothing; FAKE_DIE_CODE=<n> for another code),
   FAKE_CHANGE_AFTER=<s> (prints READY_JSON again with "changed": true after s seconds),
+  FAKE_PROGRESS=<s> (prints the Quick Tunnel PROGRESS_JSON lines, a failed first tunnel and a second one, and
+  waits s seconds at its test before READY_JSON),
   FAKE_DIE_AFTER_ECHO=1 (exits with code 3 right after answering POST /api/echo),
   FAKE_GRANDCHILD=<file> (starts a long-sleeping child in its own process group, like cloudflared, and
   appends that child's pid to <file>).
@@ -110,6 +112,13 @@ def engine(argv: list[str]) -> None:
             "presenter_remote_qr_url": f"http://localhost:{port}/present/qr?key=SECRETKEY",
             "audience_url": f"{public}/join?code=1234",
             "public_url": public, "run_dir": str(run_dir.resolve())}
+    wait = float(os.environ.get("FAKE_PROGRESS") or 0)
+    if wait:
+        for attempt in (1, 2):  # the first tunnel fails its test, the second passes
+            for stage in ("tunnel_starting", "tunnel_address", "tunnel_testing"):
+                line = {"stage": stage, "tunnel": "quick", "attempt": attempt, "attempts": 5}
+                print(f"PROGRESS_JSON {json.dumps(line)}", flush=True)
+        time.sleep(wait)
     print("simple-ars 9.9.9 ready", flush=True)
     print(f"Presenter: {info['presenter_url']}", flush=True)
     if not os.environ.get("FAKE_NEVER_READY"):

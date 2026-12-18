@@ -245,15 +245,40 @@ function startPart(st) {
         onclick: busyClick(() => act("/api/class/start", {stem: S.classSet}))})));
 }
 
+// The steps of starting a class, each done, now or still to come. A Quick Tunnel has two steps of its own, known
+// from the engine's progress lines (core 1.10.0 and later); with an older core they are passed over together.
+function startSteps(c) {
+  const checking = c.state === "checking";
+  const p = c.progress;
+  const start = {label: c.attempt > 1 ? t("class.step_start_try", {n: c.attempt, total: ATTEMPTS}) : t("class.step_start")};
+  const check = {label: t("class.step_check"), state: checking ? "now" : "todo"};
+  if (c.tunnel !== "quick") {
+    start.state = checking ? "done" : "now";
+    return [start, check];
+  }
+  const at = checking ? 3 : !p ? 0 : p.stage === "tunnel_starting" ? 1 : 2;  // the step now going on (0-based)
+  const tries = p && p.attempt > 1 ? {n: p.attempt, total: p.attempts} : null;
+  const steps = [start,
+    {label: t("class.step_address")},
+    {label: tries ? t("class.step_test_try", tries) : t("class.step_test")},
+    check];
+  steps.forEach((s, i) => { s.state = i < at ? "done" : i === at ? "now" : "todo"; });
+  return steps;
+}
+
 function startingPart(c) {
-  const step = c.state === "starting" ? 1 : 2;
+  const steps = startSteps(c);
   return panel({class: "class-start class-starting"},
     panelHead(t("class.start_title")),
     el("div", {class: "class-stack"},
-      el("p", {class: "status-line busy", id: "class-progress"}, t(c.state === "starting" ? "class.starting" : "class.checking",
-        {n: c.attempt || 1, total: ATTEMPTS}), el("span", {class: "elapsed", id: "class-elapsed"}, "")),
-      el("div", {class: "steps", "aria-hidden": "true"},
-        el("span", {class: step > 1 ? "done" : "now"}), el("span", {class: step === 2 ? "now" : ""})),
+      el("p", {class: "start-head"}, t("class.starting_head"), el("span", {class: "elapsed", id: "class-elapsed"}, "")),
+      el("ol", {class: "start-steps", "aria-label": t("class.starting_head")}, steps.map((s) =>
+        el("li", {class: `start-step ${s.state}`, "aria-current": s.state === "now" ? "step" : null,
+                  id: s.state === "now" ? "class-progress" : null},
+          el("span", {class: "start-step-mark", "aria-hidden": "true"},
+            s.state === "done" ? icon("check", 14) : null),
+          el("span", {class: "start-step-label"}, s.label),
+          s.state === "done" ? el("span", {class: "sr-only"}, t("class.step_done")) : null))),
       el("p", {class: "hint"}, t("class.set_line", {title: setTitle(c.set)})),
       // a Quick Tunnel needs about a minute: say so, and where the faster way is
       c.tunnel === "quick" ? notice("info", el("p", {id: "class-quick-wait"}, t("class.quick_wait")),

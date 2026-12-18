@@ -609,5 +609,13 @@
   "sets.search_more": "Only the first {n} are shown. Add a word to narrow the search.",
   "sets.searching": "Searching…",
   "class.quick_wait": "Please be patient: a Quick Tunnel usually takes about a minute to set up, sometimes longer. For a fast start every time, choose “My Cloudflare named tunnel” in Settings.",
-  "class.quick_faster": "Open How the audience joins"
+  "class.quick_faster": "Open How the audience joins",
+  "class.starting_head": "Starting the class",
+  "class.step_start": "Start simple-ars",
+  "class.step_start_try": "Start simple-ars (attempt {n} of {total})",
+  "class.step_address": "Get an address from Cloudflare",
+  "class.step_test": "Wait until the address works",
+  "class.step_test_try": "Wait until the address works (tunnel {n} of {total})",
+  "class.step_check": "Check the audience link",
+  "class.step_done": "done"
 }

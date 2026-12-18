@@ -493,5 +493,5 @@ body.bar-up .content { padding-bottom: calc(var(--float-bar-h) + 2 * var(--sp-6)
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: 0ms !important; }
   /* busy must still look busy: spinners turn, slowly */
-  button.busy::after, .status-line.busy::before { animation: spin 1.6s linear infinite !important; }
+  button.busy::after, .status-line.busy::before, .start-step.now .start-step-mark { animation: spin 1.6s linear infinite !important; }
 }

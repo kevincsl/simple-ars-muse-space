@@ -96,11 +96,18 @@
 .class-blocked { display: flex; align-items: flex-start; gap: var(--sp-2); color: var(--warning); font-size: var(--fs-sm); line-height: var(--lh-sm); }
 .class-blocked .icon { height: var(--lh-sm); }
 
-/* starting / checking: the two steps */
-.steps { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-1); }
-.steps span { height: var(--sp-1); border-radius: var(--r-sm); background: var(--surface-3); }
-.steps span.done { background: var(--accent); }
-.steps span.now { background: var(--accent); animation: live 1.8s var(--ease) infinite; }
+/* starting: the steps, each done (check), now (turning ring) or to come (empty ring); no percentage */
+.start-head { font-weight: var(--fw-label); }
+.start-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.start-step { display: flex; align-items: center; gap: var(--sp-3); color: var(--text-3); }
+.start-step.done { color: var(--text-2); }
+.start-step.now { color: var(--text-1); font-weight: var(--fw-label); }
+.start-step-mark {
+  flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
+  border: 1.5px solid var(--border-strong);
+}
+.start-step.done .start-step-mark { background: var(--success); border-color: var(--success); color: var(--surface); }
+.start-step.now .start-step-mark { border-color: var(--surface-3); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
 
 /* the running class: status strip, the two ways to present, the links */
 .class-running { display: flex; flex-direction: column; gap: var(--sp-4); }
@@ -213,4 +220,4 @@ button.copied .icon { color: var(--success); }
 #welcome .welcome-buttons button { height: var(--control-lg); min-width: calc(var(--control-lg) * 3.5); padding: 0 var(--sp-5); }
 #welcome .welcome #welcome-adding { margin-top: 0; }
 
-#class-progress .elapsed { margin-left: var(--sp-2); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.start-head .elapsed { margin-left: var(--sp-2); color: var(--text-3); font-variant-numeric: tabular-nums; }

@@ -148,6 +148,21 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return a
 
 
+def new_run_dir(runs_dir: Path, now: datetime) -> Path:
+    """A new, empty run folder named for the start time; a second start within the same second gets "-2", "-3"…
+    so two runs never share a folder."""
+    runs_dir.mkdir(parents=True, exist_ok=True)
+    base = now.strftime("%Y%m%d-%H%M%S")
+    n = 1
+    while True:
+        folder = runs_dir / (base if n == 1 else f"{base}-{n}")
+        try:
+            folder.mkdir()
+            return folder
+        except FileExistsError:
+            n += 1
+
+
 def presenter_key_setting(args: argparse.Namespace, environ=None) -> str | None:
     """The presenter key chosen by the user (`--presenter-key`, else SIMPLE_ARS_PRESENTER_KEY), or None.
 
@@ -228,7 +243,7 @@ def main(argv: list[str] | None = None) -> None:
         print(page_picture_line, flush=True)
 
     question_file = str(Path(args.questions).resolve())
-    run_dir = Path(args.runs_dir) / datetime.now().strftime("%Y%m%d-%H%M%S")
+    run_dir = new_run_dir(Path(args.runs_dir), datetime.now())
     lock = RunLock(run_dir)
     if not lock.acquire():
         print("This run is already open in another simple-ars.", file=sys.stderr)

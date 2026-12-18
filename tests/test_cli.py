@@ -403,3 +403,12 @@ def test_start_never_asks_about_earlier_runs(tmp_path, monkeypatch, capsys):
     with pytest.raises(Stop) as e:
         m.main([str(q), "--no-tunnel", "--no-update-check", "--runs-dir", str(tmp_path / "runs")])
     assert "20260101-000000" not in str(e.value)
+
+
+def test_two_starts_in_one_second_get_their_own_run_folders(tmp_path):
+    from datetime import datetime
+    from simple_ars.__main__ import new_run_dir
+    now = datetime(2026, 12, 18, 15, 0, 0)
+    first, second, third = (new_run_dir(tmp_path / "runs", now) for _ in range(3))
+    assert [first.name, second.name, third.name] == ["20261218-150000", "20261218-150000-2", "20261218-150000-3"]
+    assert all(f.is_dir() for f in (first, second, third))

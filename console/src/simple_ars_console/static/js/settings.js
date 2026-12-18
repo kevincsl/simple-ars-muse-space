@@ -5,10 +5,10 @@ import {hasUnsaved, closeEditor} from "./editor.js";
 import {btn, icon, pageHeader, section, badge, notice} from "./ui.js";
 
 const ENV_FIELDS = ["base_url", "model", "sort_model", "timeout", "reasoning_effort"];
-const G = {sig: "", aiSig: "", dirSig: "", checkSig: "", tunnel: null, replace: null, ai: null, logs: null, key: "", aiMsg: null, help: false};
+const G = {sig: "", aiSig: "", dirSig: "", checkSig: "", tunnel: null, presenter: null, replace: null, ai: null, logs: null, key: "", aiMsg: null, help: false};
 
 export function build(main, st) {
-  G.sig = G.aiSig = G.dirSig = "";
+  G.sig = G.aiSig = G.dirSig = G.presenterSig = "";
   forgetSetsDirMessage();
   // Each section's controls are drawn into its body slot; the titles are drawn here (again for a new language).
   const slot = (id) => el("div", {class: "settings-slot", "data-slot": id});
@@ -18,6 +18,7 @@ export function build(main, st) {
     el("div", {class: "sections settings"},
       section({id: "settings-sets-dir"}, t("setsdir.title"), t("setsdir.hint"), slot("sets-dir")),
       section({id: "settings-tunnel"}, t("settings.tunnel_title"), t("settings.tunnel_intro"), slot("tunnel")),
+      section({id: "settings-presenter"}, t("settings.presenter_title"), t("settings.presenter_intro"), slot("presenter")),
       section({id: "settings-ai"}, t("settings.ai_title"), t("settings.ai_intro"), slot("ai"), help),
       section({id: "settings-other"}, t("settings.other_title"), t("settings.other_desc"), slot("other"))));
   drawHelp(help);
@@ -37,6 +38,7 @@ export function update(main, st, all) {
     G.aiSig = aiSig;
     drawAi(bodyOf("ai"), st);
   }
+  updatePresenter(st, all);
   const sig = JSON.stringify([st.settings, st.versions, st.tunnel_check, S.lang]);
   if (sig === G.sig && !all) return;
   G.sig = sig;
@@ -46,6 +48,16 @@ export function update(main, st, all) {
   G.checkSig = checkSig;
   if (all || !G.tunnel || checkChanged) drawTunnel(bodyOf("tunnel"), st);
   drawOther(bodyOf("other"), st);
+}
+
+// The presenter screen's section keeps its draft while the state refreshes; it is drawn again only for a new
+// language, a saved change, or the tunnel's port changing.
+function updatePresenter(st, all) {
+  const sig = JSON.stringify([st.settings.presenter_key, st.settings.engine_port, st.settings.tunnel,
+                              st.settings.public_port, st.tunnel_check, S.lang]);
+  if (sig === G.presenterSig && !all) return;
+  G.presenterSig = sig;
+  drawPresenter(bodyOf("presenter"), st);
 }
 
 // The slot a section's controls are drawn in (null when Settings is not shown).
@@ -319,6 +331,58 @@ function choiceCard(input, label, hint, iconName, status, body) {
       el("span", {class: "choice-text"}, el("strong", {}, label), hint ? el("span", {class: "hint"}, hint) : null),
       status),
     parts.length ? el("div", {class: "choice-body"}, parts) : null);
+}
+
+// ---- presenter screen ------------------------------------------------------------------------------------------
+
+function drawPresenter(box, st) {
+  if (!box) return;
+  clear(box);
+  const draft = G.presenter || {key: st.settings.presenter_key || "", port: st.settings.engine_port ?? 8000};
+  const save = btn(t("btn.save"), {class: "primary", type: "submit", id: "presenter-save", disabled: !G.presenter});
+  const cancel = btn(t("btn.cancel"), {class: "ghost", id: "presenter-cancel", disabled: !G.presenter, onclick: () => {
+    G.presenter = null;
+    drawPresenter(bodyOf("presenter"), S.state);
+    slotSay("presenter-message", "", "");
+    document.getElementById("presenter-cancel")?.focus();
+  }});
+  const touched = () => {
+    G.presenter = draft;
+    save.disabled = cancel.disabled = false;
+    const msg = document.querySelector("#presenter-message .message.ok");
+    if (msg) msg.remove();
+  };
+  const key = el("input", {type: "password", id: "presenter-key", autocomplete: "off", spellcheck: "false",
+                           value: draft.key});
+  key.addEventListener("input", () => {
+    draft.key = key.value;
+    touched();
+  });
+  const port = el("input", {type: "number", id: "presenter-port", min: 1024, max: 65535, step: 1, value: draft.port});
+  port.addEventListener("input", () => {
+    draft.port = port.value;
+    touched();
+  });
+  // With the two choices that bring their own port, that port is the one used; say which.
+  const own = st.settings.tunnel === "public_url" ? t("settings.presenter_port_own", {port: st.settings.public_port})
+    : st.settings.tunnel === "named"
+      ? (st.tunnel_check?.ok ? t("settings.presenter_port_named", {port: st.tunnel_check.port})
+                             : t("settings.presenter_port_named_none")) : null;
+  put(box,
+    el("form", {class: "settings-form", novalidate: true, onsubmit: async (e) => {
+      e.preventDefault();
+      const value = parseInt(draft.port, 10);
+      const r = await post("/api/settings", {presenter_key: draft.key, engine_port: value});
+      if (!r.ok) return slotSay("presenter-message", errorText(r.data), "error");
+      G.presenter = null;
+      await S.refresh();
+      drawPresenter(bodyOf("presenter"), S.state);
+      slotSay("presenter-message", t("settings.saved"), "ok");
+    }},
+      field(t("settings.presenter_key"), key, t("settings.presenter_key_hint")),
+      field(t("settings.presenter_port"), port, t("settings.presenter_port_hint")),
+      own ? el("p", {class: "hint", id: "presenter-port-own"}, own) : null,
+      el("div", {class: "section-foot"}, el("div", {id: "presenter-message", class: "foot-message"}), cancel, save)));
 }
 
 // ---- AI ----------------------------------------------------------------------------------------------------

@@ -49,7 +49,7 @@ from .sets import SetChanged, SetLocked, SetStore, check_text, set_yaml
 from . import filedialog, layout, runs, samples, setmoves, setpaths, setsdir, support, trash
 from .tunnelcfg import named_tunnel_info
 from .tunnelzip import TunnelZip, TunnelZipError, differing, install, read_zip
-from .settings import ENV_KEYS, LANGUAGES, TUNNELS, Settings, log, mask, read_env, write_env
+from .settings import ENV_KEYS, LANGUAGES, TUNNELS, Settings, key_problem, log, mask, read_env, write_env
 
 MAX_BODY = 120 * 1024 * 1024
 MAX_PICTURE_BYTES = 20 * 1024 * 1024
@@ -68,7 +68,7 @@ ERROR_CODES = (
     "proposal_error",
     "class_running", "set_has_errors", "no_public_url", "nothing_to_reconnect", "no_pending_report", "no_class",
     "report_busy", "no_run", "trash_failed", "download_busy", "no_samples", "internal",
-    "dialog_open", "no_file_dialog", "no_tunnel_config", "tunnel_config_bad", "port_busy", "bad_tunnel_zip", "cant_write_cloudflared", "nothing_to_replace",
+    "dialog_open", "no_file_dialog", "no_tunnel_config", "tunnel_config_bad", "port_busy", "bad_key", "bad_tunnel_zip", "cant_write_cloudflared", "nothing_to_replace",
     "sets_dir_bad", "sets_dir_busy", "sets_dir_missing", "set_changed", "name_refused", "set_unreadable",
 )
 
@@ -256,6 +256,8 @@ class SettingsBody(_Body):
     tunnel: Literal["quick", "named", "public_url", "none"] | None = None
     public_url: str | None = None
     public_port: StrictInt | None = None
+    presenter_key: str | None = None
+    engine_port: StrictInt | None = None
     update_check: StrictBool | None = None
 
 
@@ -779,7 +781,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.exception_handler(ClassRunError)
     async def _class_error(request: Request, e: ClassRunError):
-        return _error(409, e.code, str(e))
+        return _error(409, e.code, str(e), **e.extra)
 
     @api.exception_handler(aiq.ProposalError)
     async def _proposal_error(request: Request, e: aiq.ProposalError):
@@ -829,14 +831,22 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
             raise ApiError(400, "bad_request", "public_url: too long")
         if "public_port" in given and (body.public_port is None or not 1024 <= body.public_port <= 65535):
             raise ApiError(400, "bad_request", "public_port: a number from 1024 to 65535")
+        if "engine_port" in given and (body.engine_port is None or not 1024 <= body.engine_port <= 65535):
+            raise ApiError(400, "bad_request", "engine_port: a number from 1024 to 65535")
+        if "presenter_key" in given:
+            if body.presenter_key is None:
+                raise ApiError(400, "bad_request", "presenter_key: text, or empty for a new key each class")
+            why = key_problem(body.presenter_key)
+            if why:
+                raise ApiError(400, "bad_key", "the presenter key needs 4 to 200 characters and no spaces", reason=why)
         with con.lock:
             for name in given:
                 value = getattr(body, name)
-                setattr(con.settings, name, "" if name == "public_url" and value is None else value)
+                setattr(con.settings, name, "" if name in ("public_url", "presenter_key") and value is None else value)
             con.settings.save(data)
             if con.settings.tunnel != "named":
                 con.pending_import = None  # a waiting Replace question belongs to the named tunnel choice
-            shown = [f"{n}={getattr(con.settings, n)}" if n in ("tunnel", "ai", "update_check", "ui_language") else n
+            shown = [f"{n}={getattr(con.settings, n)}" if n in ("tunnel", "ai", "update_check", "ui_language", "engine_port") else n
                      for n in sorted(given)]
             log(data, "settings: changed " + ", ".join(shown))
             return asdict(con.settings)

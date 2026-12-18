@@ -15,6 +15,18 @@ from simple_ars.apirunners import (
 
 ENV_KEYS = (ENV_BASE_URL, ENV_API_KEY, ENV_MODEL, ENV_SORT_MODEL, ENV_TIMEOUT, ENV_REASONING)
 LANGUAGES = ("en", "zh-TW")
+KEY_MIN, KEY_MAX = 4, 200  # the core's limits for SIMPLE_ARS_PRESENTER_KEY
+
+
+def key_problem(key: str) -> str | None:
+    """Why this presenter key is refused ("" is fine: a random key for each class), or None."""
+    if not key:
+        return None
+    if re.search(r"\s", key):
+        return "no_spaces"
+    if not KEY_MIN <= len(key) <= KEY_MAX:
+        return "length"
+    return None
 TUNNELS = ("quick", "named", "public_url", "none")
 
 
@@ -39,6 +51,8 @@ class Settings:
     public_url: str = ""
     tunnel_config: str = ""
     public_port: int = 8000
+    presenter_key: str = ""  # "": a new random key for each class
+    engine_port: int = 8000  # the engine's port for Quick Tunnel and Same Wi-Fi classes
     update_check: bool = True
     sets_dir: str = ""  # the question sets folder's full path; "" for <data>/sets
     open_folder: str = ""  # the folder last open in the Question sets tab
@@ -65,6 +79,11 @@ class Settings:
         port = data.get("public_port")
         if isinstance(port, int) and not isinstance(port, bool) and 1024 <= port <= 65535:
             s.public_port = port
+        port = data.get("engine_port")
+        if isinstance(port, int) and not isinstance(port, bool) and 1024 <= port <= 65535:
+            s.engine_port = port
+        if isinstance(data.get("presenter_key"), str) and key_problem(data["presenter_key"]) is None:
+            s.presenter_key = data["presenter_key"]
         if isinstance(data.get("update_check"), bool):
             s.update_check = data["update_check"]
         if isinstance(data.get("sets_dir"), str) and (not data["sets_dir"] or Path(data["sets_dir"]).is_absolute()):

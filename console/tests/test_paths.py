@@ -1,4 +1,5 @@
 import json
+import json
 import os
 import stat
 import sys
@@ -45,6 +46,17 @@ def test_settings_roundtrip(tmp_path):
     s.save(tmp_path)
     assert Settings.load(tmp_path) == s
     assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_settings_presenter_key_and_engine_port(tmp_path):
+    s = Settings(presenter_key="slides-key", engine_port=8456)
+    s.save(tmp_path)
+    assert Settings.load(tmp_path) == s
+    assert Settings().presenter_key == "" and Settings.__dataclass_fields__["engine_port"].default == 8000
+    for key, port in (("a b", 80), ("abc", 70000), (5, "8000"), ("x" * 201, True)):
+        (tmp_path / "settings.json").write_text(json.dumps({"presenter_key": key, "engine_port": port}))
+        got = Settings.load(tmp_path)
+        assert (got.presenter_key, got.engine_port) == ("", got.engine_port) and got.engine_port != port, (key, port)
 
 
 def test_settings_defaults_when_missing(tmp_path):

@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from simple_ars_console.settings import Settings
 from simple_ars_console import MIN_CORE_VERSION
 from simple_ars_console import app as app_module
 from simple_ars_console.aidetect import AiStatus
@@ -182,7 +183,8 @@ def test_state_shape(client):
     assert j["class"]["state"] == "idle"
     assert j["proposal"]["state"] == "idle"
     assert j["settings"] == {"ui_language": None, "ai": None, "tunnel": "quick", "public_url": "",
-                             "tunnel_config": "", "public_port": 8000, "update_check": True,
+                             "tunnel_config": "", "public_port": 8000, "presenter_key": "",
+                             "engine_port": j["settings"]["engine_port"], "update_check": True,
                              "sets_dir": "", "open_folder": ""}
     assert j["ai_env"]["key_set"] is False
     assert j["update"] is None and j["recovery"] is None
@@ -1034,6 +1036,40 @@ def test_settings_named_and_port_round_trip(client):
         r = post(client, "/api/settings", {"public_port": bad})
         assert r.status_code == 400 and r.json()["error"] == "bad_request", bad
     assert post(client, "/api/settings", {"tunnel_config": "x"}).status_code == 400
+
+
+def test_settings_presenter_key_and_engine_port(client, data):
+    r = post(client, "/api/settings", {"presenter_key": "slides 1"})
+    assert r.status_code == 400 and r.json()["error"] == "bad_key" and r.json()["reason"] == "no_spaces"
+    for bad in ("abc", "x" * 201):
+        r = post(client, "/api/settings", {"presenter_key": bad})
+        assert r.status_code == 400 and r.json()["reason"] == "length", bad
+    assert post(client, "/api/settings", {"presenter_key": None}).status_code == 400
+    r = post(client, "/api/settings", {"presenter_key": "slides-2026", "engine_port": 8456})
+    assert r.status_code == 200
+    s = client.get("/api/state").json()["settings"]
+    assert s["presenter_key"] == "slides-2026" and s["engine_port"] == 8456
+    assert Settings.load(data).presenter_key == "slides-2026"
+    assert post(client, "/api/settings", {"presenter_key": ""}).status_code == 200  # empty: a random key each class
+    assert client.get("/api/state").json()["settings"]["presenter_key"] == ""
+    for bad in (80, 70000, "8000", True, None):
+        r = post(client, "/api/settings", {"engine_port": bad})
+        assert r.status_code == 400 and r.json()["error"] == "bad_request", bad
+    assert "slides-2026" not in (data / "console.log").read_text(encoding="utf-8")
+
+
+def test_class_start_engine_port_busy_says_which_port(tmp_path, data):
+    import socket
+    c = dialog_client(data, lambda t, s: None)
+    stem = c.app.state.console.store.create("Week 1", "en")
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        sock.listen()
+        port = sock.getsockname()[1]
+        post(c, "/api/settings", {"engine_port": port, "ai": "none"})
+        r = post(c, "/api/class/start", {"stem": stem})
+    j = r.json()
+    assert r.status_code == 409 and j["error"] == "port_busy" and j["reason"] == "engine" and j["vars"] == {"port": port}
 
 
 def test_choose_saves_path_and_checks(tmp_path, data):

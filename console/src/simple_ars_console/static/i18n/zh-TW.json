@@ -619,5 +619,18 @@
   "class.step_done": "完成",
   "setsdir.default_name": "主控台自己的資料夾",
   "editor.cancel_q": "放棄修改，回到上次儲存的題組嗎？",
-  "editor.cancelled": "已放棄修改，現在是上次儲存的題組。"
+  "editor.cancelled": "已放棄修改，現在是上次儲存的題組。",
+  "settings.presenter_title": "簡報畫面",
+  "settings.presenter_intro": "簡報金鑰和連接埠每堂課都一樣，簡報檔裡嵌入的簡報畫面才能一直使用。用於下一堂課。",
+  "settings.presenter_key": "簡報金鑰",
+  "settings.presenter_key_hint": "至少 4 個字元，不可有空格。留空則每堂課使用新的隨機金鑰。",
+  "settings.presenter_port": "連接埠",
+  "settings.presenter_port_hint": "1024 到 65535 之間的數字。用於 Quick Tunnel 或只限相同 Wi-Fi 的課堂。",
+  "settings.presenter_port_own": "選「我自己的網址」時，連接埠是 {port}，在「聽眾如何加入」設定。",
+  "settings.presenter_port_named": "選「我的 Cloudflare 具名 tunnel」時，連接埠是 {port}，取自其設定檔。",
+  "error.bad_key": "簡報金鑰需要 4 到 200 個字元。",
+  "error.bad_key.no_spaces": "不可包含空格。",
+  "error.bad_key.length": "請使用 4 到 200 個字元。",
+  "error.port_busy.engine": "連接埠 {port} 正被其他程式或之前的課堂使用。請到「設定 › 簡報畫面」選擇其他連接埠。",
+  "settings.presenter_port_named_none": "選「我的 Cloudflare 具名 tunnel」時，連接埠是其設定檔中的連接埠。"
 }

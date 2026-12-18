@@ -1352,6 +1352,53 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     assert json.loads((data / "settings.json").read_text(encoding="utf-8"))["tunnel"] == "none"
     steps.ok("settings: same Wi-Fi only saved")
 
+    # -- presenter screen: key and port ---------------------------------------------------------------------
+    expect(page.locator("#settings-presenter h2, #settings-presenter h3").first).to_have_text("Presenter screen")
+    assert page.get_attribute("#presenter-key", "type") == "password"
+    expect(page.locator("#presenter-port")).to_have_value("8000")
+    expect(page.locator("#presenter-save")).to_be_disabled()
+    expect(page.locator("#presenter-cancel")).to_be_disabled()
+    expect(page.locator("#presenter-port-own")).to_have_count(0)  # Same Wi-Fi uses this port
+    page.fill("#presenter-key", "ab c")
+    page.fill("#presenter-port", "8456")
+    expect(page.locator("#presenter-cancel")).to_be_enabled()
+    page.click("#presenter-cancel")
+    expect(page.locator("#presenter-key")).to_have_value("")
+    expect(page.locator("#presenter-port")).to_have_value("8000")
+    expect(page.locator("#presenter-save")).to_be_disabled()
+    steps.ok("settings: Presenter screen Cancel puts the section back as saved")
+    page.fill("#presenter-key", "ab c")
+    page.click("#presenter-save")
+    expect(page.locator("#presenter-message")).to_contain_text("It cannot contain spaces.")
+    page.fill("#presenter-key", "abc")
+    page.click("#presenter-save")
+    expect(page.locator("#presenter-message")).to_contain_text("Use 4 to 200 characters.")
+    page.fill("#presenter-key", "slides-2026")
+    page.fill("#presenter-port", "80")
+    page.click("#presenter-save")
+    expect(page.locator("#presenter-message")).to_contain_text("Something in the request is not right.")
+    page.fill("#presenter-port", "8456")
+    steps.shot_of(page.locator("#settings-presenter"), "settings-presenter-en")
+    page.click("#presenter-save")
+    expect(page.locator("#presenter-message")).to_contain_text("Saved.")
+    saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
+    assert saved["presenter_key"] == "slides-2026" and saved["engine_port"] == 8456, saved
+    expect(page.locator("#presenter-save")).to_be_disabled()
+    assert page.get_attribute("#presenter-key", "type") == "password"
+    page.check('input[data-tunnel="public_url"]')
+    page.click("#tunnel-save")
+    expect(page.locator("#tunnel-message")).to_contain_text("Saved.")
+    expect(page.locator("#presenter-port-own")).to_contain_text("My own address")
+    expect(page.locator("#presenter-port-own")).to_contain_text("8123")
+    page.check('input[data-tunnel="named"]')
+    page.click("#tunnel-save")
+    expect(page.locator("#presenter-port-own")).to_contain_text("named tunnel")
+    page.check('input[data-tunnel="none"]')
+    page.click("#tunnel-save")
+    expect(page.locator("#tunnel-message")).to_contain_text("Saved.")
+    expect(page.locator("#presenter-port-own")).to_have_count(0)
+    steps.ok("settings: Presenter screen: password field, bad key and port refused, saved; the note names the port of my own address / named tunnel")
+
     # -- support logs ----------------------------------------------------------------------------------------
     page.click("#support-logs")
     expect(page.locator("#support-path")).to_contain_text("support-logs-")

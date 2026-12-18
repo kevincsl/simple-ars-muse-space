@@ -2,21 +2,55 @@
 
 ## Unreleased
 
+## 1.6.0 (2026-12-18)
+
+Comes with simple-ars core 2.0.0 (the previous console release had 1.10.0).
+
 Needs simple-ars core 2.0.0.
 
 ### New
 
 - Settings has a Presenter screen section with a presenter key and a port. The key and the port stay the same from class to class, so a slide that shows the presenter screen keeps working. The key is passed to the engine in its environment, never on the command line. Leave the key empty for a new random key each class.
+- The presenter key may only use letters, digits, and symbols found on a standard keyboard.
 
 ### Changed
 
-- Settings: the presenter key field has an eye icon that shows or hides the key, and with a key saved, a Use a random key for each class button empties the key field, and Save keeps that.
-- A set that a running class uses can be opened to look at it (from Question sets, or Look at the set on the Class page). Every control is off except opening and closing a question; the set can be changed again after the class.
+- Settings: the presenter key field has an eye icon that shows or hides the key. With a key saved, a Use a random key for each class button empties the key field, and Save keeps that.
+- A set that a running class uses can be opened to look at it (from Question sets, or Look at the set on the Class page). Every control is off except opening and closing a question. The set can be changed again after the class.
 - Classes with a Quick Tunnel or Same Wi-Fi only start on the port from Settings (default 8000) instead of a random one. If that port is taken, the class does not start and the Class page names the port.
+- The messages for a busy port and a bad presenter key no longer repeat themselves. In Chinese, the key is called 講者金鑰, as on the presenter page.
 
 ### Fixed
 
 - Settings: what you typed in the tunnel section (for example the port of My own address) is no longer lost when the section is drawn again after a late answer, such as a tunnel zip import.
+- A new try waits for the class's fixed port to be free again before it starts.
+- Results now lists a second run that was started in the same second as another.
+- Question sets reads a folder again when it would show folders or sets that no longer exist.
+- On Windows, the presenter key field shows only one eye button, not a second one from Edge.
+
+<details>
+<summary>All commits (18)</summary>
+
+- Console: design for the presenter key and a fixed port (8a89c8e)
+- Plans for simple-ars embed and the console's presenter key (5c714a1)
+- Console: Settings › Presenter screen sets the presenter key and the port, so slides keep working from class to class (fae4442)
+- Console docs: the Presenter screen settings (decision C18, quick starts, changelog) (c141a7e)
+- Console: a new try waits for the class's fixed port to be free again, and Results lists a second run started in the same second (1e74c00)
+- Console: the presenter key may only use letters, digits and symbols on a standard keyboard (14782fd)
+- Console: the busy-port and bad-key messages no longer say the same thing twice; the key is 講者金鑰 in Chinese, as on the presenter page (90dd8e0)
+- Console: Question sets reads a folder again when it shows folders or sets the latest state no longer has (4d3247d)
+- Console docs and support zip follow the single way to start (bc59116)
+- Settings: what is typed in the tunnel section is kept when a late answer draws it again (22eb6f1)
+- Console browser check: the tunnel file written to disk matches the zip on Windows too (no CRLF), so the late-import step runs there (b11a115)
+- Console: Show button and a random-key button for the presenter key; a set in use can be looked at, read-only, from Question sets and the Class page (d94e319)
+- Console docs: Show button, random key for each class, looking at a set during class (e8be29b)
+- Console: eye icon inside the presenter key field, a real button for a random key, read-only text boxes for a set a class is using (fa5b21b)
+- Console on Windows: the presenter key field shows only one eye button, not Edge's own second one (a960269)
+- Console: random-key button only empties the field, Save keeps it; clearer text marking in read-only sets (c652cee)
+- Console docs: the key field's eye icon, looking at a set in class from Question sets, the fixed port in the design, and a fix note in the changelog (33e2149)
+- Console needs simple-ars 2.0.0 or newer (2f1affe)
+
+</details>
 
 ## 1.5.0 (2026-12-18)
 

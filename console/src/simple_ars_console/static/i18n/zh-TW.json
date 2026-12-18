@@ -607,5 +607,7 @@
   "sets.search_none": "沒有符合「{q}」的題組",
   "sets.search_none_hint": "搜尋範圍是所有資料夾裡的標題、檔名、資料夾名稱和題目。",
   "sets.search_more": "只顯示前 {n} 個。多加一個詞可以縮小範圍。",
-  "sets.searching": "搜尋中…"
+  "sets.searching": "搜尋中…",
+  "class.quick_wait": "請耐心等候：Quick Tunnel 通常要一分鐘左右才能建好，有時更久。想要每次都很快開始，請在「設定」選「我的 Cloudflare 具名 tunnel」。",
+  "class.quick_faster": "打開「聽眾如何加入」"
 }

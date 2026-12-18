@@ -251,10 +251,13 @@ function startingPart(c) {
     panelHead(t("class.start_title")),
     el("div", {class: "class-stack"},
       el("p", {class: "status-line busy", id: "class-progress"}, t(c.state === "starting" ? "class.starting" : "class.checking",
-        {n: c.attempt || 1, total: ATTEMPTS})),
+        {n: c.attempt || 1, total: ATTEMPTS}), el("span", {class: "elapsed", id: "class-elapsed"}, "")),
       el("div", {class: "steps", "aria-hidden": "true"},
         el("span", {class: step > 1 ? "done" : "now"}), el("span", {class: step === 2 ? "now" : ""})),
-      el("p", {class: "hint"}, t("class.set_line", {title: setTitle(c.set)}))),
+      el("p", {class: "hint"}, t("class.set_line", {title: setTitle(c.set)})),
+      // a Quick Tunnel needs about a minute: say so, and where the faster way is
+      c.tunnel === "quick" ? notice("info", el("p", {id: "class-quick-wait"}, t("class.quick_wait")),
+        el("p", {}, btn(t("class.quick_faster"), {class: "link", onclick: () => S.show("settings")}))) : null),
     el("div", {class: "class-foot"}, stopButton(false)));
 }
 

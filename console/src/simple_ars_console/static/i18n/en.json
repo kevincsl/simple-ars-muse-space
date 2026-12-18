@@ -607,5 +607,7 @@
   "sets.search_none": "No sets match “{q}”",
   "sets.search_none_hint": "The search looks at titles, file names, folder names and the questions, in every folder.",
   "sets.search_more": "Only the first {n} are shown. Add a word to narrow the search.",
-  "sets.searching": "Searching…"
+  "sets.searching": "Searching…",
+  "class.quick_wait": "Please be patient: a Quick Tunnel usually takes about a minute to set up, sometimes longer. For a fast start every time, choose “My Cloudflare named tunnel” in Settings.",
+  "class.quick_faster": "Open How the audience joins"
 }

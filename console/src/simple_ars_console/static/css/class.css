@@ -212,3 +212,5 @@ button.copied .icon { color: var(--success); }
 #welcome .welcome-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); margin-top: var(--sp-3); }
 #welcome .welcome-buttons button { height: var(--control-lg); min-width: calc(var(--control-lg) * 3.5); padding: 0 var(--sp-5); }
 #welcome .welcome #welcome-adding { margin-top: 0; }
+
+#class-progress .elapsed { margin-left: var(--sp-2); color: var(--text-3); font-variant-numeric: tabular-nums; }

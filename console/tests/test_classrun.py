@@ -117,6 +117,7 @@ def test_start_reads_ready_json_and_gates(env, tmp_path):
     assert st["audience_url"].endswith("/join?code=1234") and st["presenter_remote_url"].startswith("http://127.0.0.1:")
     assert st["presenter_remote_qr_url"].endswith("/present/qr?key=SECRETKEY")
     assert st["started_at"] and st["error"] is None
+    assert st["tunnel"] == Settings().tunnel  # how the audience joins this class (the page says what to expect)
 
     cmd, kw = fake.engine_calls()[0]
     p = cmd[cmd.index("--port") + 1]

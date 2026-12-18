@@ -159,7 +159,8 @@ class ClassRun:
     @staticmethod
     def _idle() -> dict:
         return {"state": "idle", "set": None, "attempt": 0, "presenter_url": None, "presenter_remote_url": None,
-                "presenter_remote_qr_url": None, "audience_url": None, "ai": None, "started_at": None, "error": None, "gate": None,
+                "presenter_remote_qr_url": None, "audience_url": None, "ai": None, "tunnel": None, "started_at": None,
+                "error": None, "gate": None,
                 "results": {"run_dir": None, "report": None, "zip": None, "report_error": None}}
 
     def status(self) -> dict:
@@ -241,7 +242,7 @@ class ClassRun:
                 raise ClassRunError("set_has_errors", "This question set has errors: " + "; ".join(check.errors))
             self.store.lock(stem)
             ai = ai_args[ai_args.index("--ai") + 1] if "--ai" in ai_args[:-1] else None
-            self._st = {**self._idle(), "state": "starting", "set": stem, "ai": ai,
+            self._st = {**self._idle(), "state": "starting", "set": stem, "ai": ai, "tunnel": tunnel.tunnel,
                         "started_at": datetime.now().isoformat(timespec="seconds")}
             self._cancel.clear()
             self._live = False

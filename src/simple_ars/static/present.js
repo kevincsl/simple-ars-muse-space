@@ -454,8 +454,8 @@ addEventListener("storage", (e) => {
 const KEY_WORDS = {
   label: ["Presenter key", "講者金鑰"],
   go: ["Open", "開啟"],
-  show: ["Show", "顯示"],
-  hide: ["Hide", "隱藏"],
+  show: ["Show the key", "顯示金鑰"],
+  hide: ["Hide the key", "隱藏金鑰"],
   wrong: ["That key is not right.", "金鑰不對。"],
   paused: ["Too many wrong keys. Try again in a minute.", "錯誤次數太多，請一分鐘後再試。"],
 };
@@ -485,12 +485,29 @@ function askKey(problem) {
   input.spellcheck = false;
   input.maxLength = 200;
   const row = el("div", "keybox-row");
-  const eye = el("button", "btn ghost keybox-eye");
+  const eye = el("button", "keybox-eye");
   eye.type = "button";
+  // The eye: drawn here with createElementNS (no files); the slash shows while the key is readable.
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  for (const [k, v] of Object.entries({viewBox: "0 0 24 24", width: "22", height: "22", fill: "none", stroke: "currentColor",
+    "stroke-width": "1.75", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true"})) svg.setAttribute(k, v);
+  const shape = (tag, attrs) => {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    svg.append(n);
+    return n;
+  };
+  shape("path", {d: "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"});
+  shape("circle", {cx: "12", cy: "12", r: "3"});
+  const slash = shape("path", {d: "M4 4l16 16"});
+  eye.append(svg);
   const eyeText = () => {
-    eye.textContent = "";
-    keyWords(input.type === "password" ? "show" : "hide").forEach((t, i) => eye.append(i ? el("span", "sub", t) : document.createTextNode(t)));
+    const word = keyWords(input.type === "password" ? "show" : "hide").join(" / ");
+    eye.setAttribute("aria-label", word);
+    eye.title = word;
     eye.setAttribute("aria-pressed", input.type === "password" ? "false" : "true");
+    slash.style.display = input.type === "password" ? "none" : "";
   };
   eyeText();
   eye.onclick = () => {  // the field keeps focus and the cursor

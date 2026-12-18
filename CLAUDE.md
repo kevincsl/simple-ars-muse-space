@@ -55,7 +55,7 @@ Tests, changelog and releases: `docs/testing-and-releasing.md`. Releases: `uv ru
 
 ## Front-end constraints
 
-- Presenter screen: fixed 1280×720 stage scaled by CSS transform (on a touch phone held sideways the footer buttons move to side columns, held upright a turn-sideways message shows; decisions.md Q48); Course Deck tokens (design-plan §11) as CSS variables in `app.css`, **light theme** (changed from dark on 2026-12-02, see decisions.md Q30); no icons (one exception: the preload counter's download icon, decisions.md Q44)/emoji; QR visible in every state (except on picture pages, which show no QR, code, logo or credit line, Q54).
+- Presenter screen: fixed 1280×720 stage scaled by CSS transform (on a touch phone held sideways the footer buttons move to side columns, held upright a turn-sideways message shows; decisions.md Q48); Course Deck tokens (design-plan §11) as CSS variables in `app.css`, **light theme** (changed from dark on 2026-12-02, see decisions.md Q30); no icons (exceptions: the preload counter's download icon, decisions.md Q44, and the key box's show/hide eye, Q66)/emoji; QR visible in every state (except on picture pages, which show no QR, code, logo or credit line, Q54).
 - Audience page must stay tiny (<50 KB, system fonts, one CSS + one JS module) and must not disturb other tabs: no `window.open`, no redirects of other tabs, no Service Worker/push/wake lock/sound/permission prompts, no work while hidden.
 
 ## Website

@@ -140,6 +140,29 @@ Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and
       (27). `ui_check` 6 of 6 ALL STEPS OK (94) after b11a115. `uv run simple-ars sample.yaml --resume-last` →
       "simple-ars: error: unrecognized arguments: --resume-last", exit 2.)
 
+- [x] Three small changes with the design polish (branch at fa5b21b): eye in the key field, random-key button,
+      the set a class is using shown read-only.
+      (2026-12-18, Windows 11 VM, Edge: console pytest 589 passed, 26 skipped; `embed_check` ALL STEPS OK (30);
+      `ui_check` 2 of 2 ALL STEPS OK (98). By hand, in a visible Edge window, en and 中文:
+      - Eye: in Settings › Presenter screen and on the `/present` key box it switches the key between dots and
+        text ("Show the key"/"Hide the key", 顯示金鑰/隱藏金鑰), keeps focus, the cursor and a selected range. The
+        key field has the same left edge and width as Port (550/640 px). **Fixed, Windows only (2a5d09a core,
+        a960269 console):** Edge on Windows adds its own reveal eye to every password field, so both fields
+        showed two eyes side by side; `::-ms-reveal { display: none }` hides Edge's one.
+      - Random key: not shown without a saved key; with 2468 saved, "Use a random key for each class" /
+        "每堂課使用隨機金鑰" is a bordered button; it cleared the key at once with "Saved." / "已儲存。" and went away.
+      - In class: "Look at the set" on the Class page and Edit on the "In class now" row open the set with "This
+        set is in use by the class now. You can look at it, but not change it."; 0 of 14 fields editable, Save
+        off, "Choose picture" off, the 6 text boxes read-only (not disabled) with a text cursor. Ctrl+A, Ctrl+C
+        copied "Safety Training Check"; typing changed nothing. After Stop the notice went away and all 14 fields
+        were editable again.)
+- [ ] **The selection in a read-only text box cannot be seen** (found on Windows 2026-12-18, the same on macOS):
+      the text is selected (Ctrl+A gives 0–21 of 21, the box has focus) and copies, but no highlight shows in a
+      visible, focused Edge window. `components.css` paints `::selection` with `--accent-soft` (#eef3fd), and the
+      read-only box's background is `--surface-2` (#f2f3f6), nearly the same color. In the `/present` key box the
+      selection shows in strong blue. Perhaps a stronger `::selection` inside `.editor-form.read-only` (or for
+      every field), for example the accent at about 25 %.
+
 ### Muse
 
 - [ ] `docs/muse-space/` (`relay.py`, `architecture.md`, `specification.md`) says the presenter side is protected by the presenter key. Since core 2.0.0 `GET /present` is served without a key (it shows only a key box); `/present/qr`, `/present/page-pic/...` and `/api/presenter/*` still answer 403 without it. Check that the relay still blocks the presenter side as intended. Core 2.0.0 also lets a launcher set the key with `SIMPLE_ARS_PRESENTER_KEY`.

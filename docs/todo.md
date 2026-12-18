@@ -115,17 +115,30 @@ Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and
       read again. Possible fix: like `locksAgree()`, read the folder again when the sets or folders it shows
       differ from the state's (here a folder the state does not have). In real use: a folder made and removed
       within one poll by a sync client stays listed until something else changes.
-      Fixed (73e36ef): checked on Windows 2026-12-18, 6 runs of `ui_check` with Edge: that step passed in all 6;
+      Fixed 2026-12-18 (4d3247d): the folder listing carries the state's tree mark, and the page reads the
+      folder again when the mark or the sets it shows differ from the latest state. Mac: 3 of 3 runs OK.
+      Checked on Windows 2026-12-18 (73e36ef), 6 runs of `ui_check` with Edge: that step passed in all 6;
       5 runs ALL STEPS OK (93), one failed later at the step below.
-- [ ] `ui_check` on Windows, 1 of 6 runs (branch at 73e36ef): after step 66 ("settings: import a tunnel zip …"),
+- [x] `ui_check` on Windows, 1 of 6 runs (branch at 73e36ef): after step 66 ("settings: import a tunnel zip …"),
       the next part chooses My own address, fills `#public-port` with 80 and presses Save, expecting "Something
       in the request is not right."; the page said "Saved." instead (the message was empty, then "Saved."), so the
       Save sent a valid port, not 80. This expect came with fae4442 (Presenter screen). Not looked into further;
       a guess: the section was drawn again between the radio click, the fill and the Save (the step before
       changes the tunnel config and refreshes the state), so the typed 80 did not reach the draft that was sent.
       The other 5 runs passed it.
-      Fixed 2026-12-18 (4d3247d): the folder listing carries the state's tree mark, and the page reads the
-      folder again when the mark or the sets it shows differ from the latest state. Mac: 3 of 3 runs OK. Retest on Windows.
+      Fixed 2026-12-18 (22eb6f1): a late answer to the tunnel zip import cleared the draft and drew the section
+      from the saved settings; now an answer clears it only if nothing was typed since, and the focused field
+      is kept. Checked on Windows 2026-12-18: the new step ("what is typed in my own address survives a late
+      import answer") first failed in 6 of 6 runs, from a Windows-only bug in the check: it wrote the tunnel
+      file with `write_text`, which writes CRLF on Windows, so the file no longer matched the zip's copy and the
+      console rightly asked the Replace question instead of "Imported room7.example.site.yml." Fixed in b11a115
+      (`newline=""`); then 6 of 6 runs ALL STEPS OK (94).
+
+- [x] Final rerun on Windows (branch at 22eb6f1, resume erased).
+      (2026-12-18: core pytest 880 passed, 8 skipped (888); console pytest 589 passed, 26 skipped (one run before
+      had 1 failure that did not repeat in a full rerun; which test was not recorded). `embed_check` ALL STEPS OK
+      (27). `ui_check` 6 of 6 ALL STEPS OK (94) after b11a115. `uv run simple-ars sample.yaml --resume-last` →
+      "simple-ars: error: unrecognized arguments: --resume-last", exit 2.)
 
 ### Muse
 

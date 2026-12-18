@@ -1736,6 +1736,8 @@ def main() -> int:
             failed = True
             page.screenshot(path=str(shots / "FAILED.png"), full_page=True)
             print(f"FAIL after step {steps.n}: {type(e).__name__}: {e}", flush=True)
+            if problems and not str(e).startswith("errors in the page"):
+                print("errors in the page: " + "; ".join(problems), flush=True)
         finally:
             browser.close()
     app.state.console.classrun.shutdown()

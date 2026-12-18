@@ -1,6 +1,6 @@
 # Console: presenter key and a fixed port (for simple-ars embed)
 
-Approved by Samson on 2026-12-18. Needs core 2.0.0 (`SIMPLE_ARS_PRESENTER_KEY`, `/present?q=`, resume removed).
+Approved by Samson on 2026-12-18. Needs core 2.0.0 (`SIMPLE_ARS_PRESENTER_KEY`, `/present?q=`).
 
 ## Why
 
@@ -20,8 +20,7 @@ console, so the key and the port must stay the same from class to class.
    so it does not show in the process list), only when one is set.
 3. The engine always starts on the fixed port above (no more random port). If that port is busy, the class does
    not start and the Class page says which port is taken and that it can be changed in Settings › Presenter screen.
-4. The console no longer passes `--new-session` (removed in core 2.0.0).
-5. `MIN_CORE_VERSION` becomes 2.0.0, and the README's "Needs simple-ars" line, only after core 2.0.0 is released.
+4. `MIN_CORE_VERSION` becomes 2.0.0, and the README's "Needs simple-ars" line, only after core 2.0.0 is released.
 
 ## Not in this work
 
@@ -30,8 +29,7 @@ console, so the key and the port must stay the same from class to class.
 
 ## Checks
 
-- Tests: settings saved and validated (key length, spaces, port range); the engine command has no
-  `--new-session`, the environment has the key only when set; the fixed port is used per tunnel choice; a busy
+- Tests: settings saved and validated (key length, spaces, port range); the environment has the key only when set; the fixed port is used per tunnel choice; a busy
   port gives the message.
 - Browser check: the Settings section (Save, Cancel, the note for named tunnel / own address).
 - Decisions: console `docs/decisions.md` **C18** (presenter key and fixed port); console quick start (both

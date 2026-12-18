@@ -647,7 +647,7 @@ def test_presenter_key_goes_in_the_environment_only(env, monkeypatch):
     cmd, kw = fake.engine_calls()[0]
     cr.stop()
     assert kw["env"]["SIMPLE_ARS_PRESENTER_KEY"] == "slides-key"
-    assert "slides-key" not in " ".join(cmd) and "--new-session" not in cmd
+    assert "slides-key" not in " ".join(cmd)
     cr = make()
     cr.start(stem, ["--ai", "none"], Settings())
     wait_state(cr, "running")

@@ -18,7 +18,7 @@ EVENT_LINES = 5000
 
 # Events that never hold a student's text or name; the keys below are removed from them as well.
 SAFE_EVENTS = {
-    "run_started", "run_resumed", "run_stopped", "session_started", "session_ended", "reading_started",
+    "run_started", "run_stopped", "session_started", "session_ended", "reading_started",
     "voting_started", "voting_stopped", "round_recorded", "left_title_page", "back_to_title_page",
     "grouping_done", "grouping_failed", "sorting_done", "sorting_failed", "names_check_failed",
     "tunnel_status", "ai_check", "time_limit_tick_failed",

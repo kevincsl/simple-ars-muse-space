@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Needs simple-ars core 2.0.0 (the console no longer passes `--new-session`, which core 2.0.0 refuses).
+Needs simple-ars core 2.0.0.
 
 ### New
 

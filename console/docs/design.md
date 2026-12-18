@@ -229,7 +229,7 @@ Attachments and quiz sheets (C8, added 2026-12-14 (Samson)):
   `READY_JSON` line is not shown). Added 2026-12-14 (Samson).
 - Start: lock the set and start the engine as a child process on the set's own YAML file (no copy; the set
   stays locked while the class runs):
-  `simple-ars <yaml> --port <free port> --new-session --runs-dir <data>/runs --ai <chosen> --no-update-check`
+  `simple-ars <yaml> --port <free port> --runs-dir <data>/runs --ai <chosen> --no-update-check`
   (the console does its own update check), with Quick Tunnel by default. A settings page offers four
   choices (added 2026-12-15): Quick Tunnel; My Cloudflare named tunnel (`--cloudflare-tunnel-config FILE`);
   My own address (`--public-url URL`); Same Wi-Fi only (`--no-tunnel`). The named tunnel is chosen with

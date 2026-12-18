@@ -4,7 +4,7 @@ Engine: fake_engine.py <yaml> --port N --runs-dir DIR [other flags...]
   Makes a run folder with state.json, serves /api/healthz and /api/echo on 127.0.0.1:N, prints READY_JSON,
   and on SIGINT (SIGBREAK on Windows) writes sessions.csv and answers.csv and exits 0.
   Env: FAKE_NO_POST=1 (POST /api/echo answers 404), FAKE_NEVER_READY=1 (never prints READY_JSON),
-  FAKE_DIE_AFTER=<s> (exits with code 3 after s seconds, writing nothing),
+  FAKE_DIE_AFTER=<s> (exits with code 3 after s seconds, writing nothing; FAKE_DIE_CODE=<n> for another code),
   FAKE_CHANGE_AFTER=<s> (prints READY_JSON again with "changed": true after s seconds),
   FAKE_DIE_AFTER_ECHO=1 (exits with code 3 right after answering POST /api/echo),
   FAKE_GRANDCHILD=<file> (starts a long-sleeping child in its own process group, like cloudflared, and
@@ -121,7 +121,7 @@ def engine(argv: list[str]) -> None:
         time.sleep(0.05)
         if die_after and time.monotonic() - start > die_after:
             print("crashed", file=sys.stderr, flush=True)
-            os._exit(3)
+            os._exit(int(os.environ.get("FAKE_DIE_CODE") or 3))
         if change_after and time.monotonic() - start > change_after:
             change_after = 0
             info = {**info, "audience_url": f"{public}/join?code=5678", "changed": True}

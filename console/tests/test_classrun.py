@@ -357,6 +357,25 @@ def test_recover_tells_about_a_class_that_ended_unexpectedly(env):
     assert class_json(data) is None and later.recover() is None  # told once, no report offered
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows: the exit code of a program whose window was closed")
+def test_closing_the_window_keeps_the_class_for_the_next_start(env, monkeypatch):
+    """The window closed: the engine is ended with exit code 0xC000013A, and the console a moment later, without
+    stopping the class. The class record stays, so the next start says where the answers are."""
+    data, store, stem, fake, make = env
+    monkeypatch.setenv("FAKE_DIE_AFTER", "1.5")
+    monkeypatch.setenv("FAKE_DIE_CODE", str(classrun.STATUS_CONTROL_C_EXIT - 2**32))  # os._exit takes a signed int
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    st = wait_state(cr, "running")
+    run_dir = Path(st["results"]["run_dir"])
+    wait_state(cr, "error")
+    assert fake.procs[0].returncode == classrun.STATUS_CONTROL_C_EXIT
+    assert class_json(data) is not None and not (run_dir / "sessions.csv").exists()
+    later = make()
+    assert later.recover() == {"kind": "lost", "set": stem, "run_dir": str(run_dir)}
+    assert class_json(data) is None
+
+
 def test_recover_ignores_reused_pid(env):
     data, store, stem, fake, make = env
     (data / "class.json").write_text(json.dumps({

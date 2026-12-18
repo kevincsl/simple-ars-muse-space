@@ -188,10 +188,36 @@ Muse; never edit those files here.
       `C:`, **Move my sets there**. Every set and picture is in the new folder and opens, and the originals are
       gone from the stick (deleted, since the stick has no Recycle Bin). (Console after 2026-12-17.)
 
-- [ ] Start the console, open its page, press Ctrl-C, and start it again at once (30f319b): it should start
+- [x] Start the console, open its page, press Ctrl-C, and start it again at once (30f319b): it should start
       without "Port 8300 is already used by another program". On Windows the port check binds without
       `SO_REUSEADDR` (there it would let two programs share a port), as the server does; check that a port whose
       connections are closing does not block it.
+      (2026-12-18, Windows 11 VM, console 1.4.1 at 98f25f6: the console ran in its own console window, with 4
+      keep-alive connections and, the second time, Edge on its page; a real Ctrl-C was sent to that window. It
+      stopped in 0.35–0.59 s; port 8300 then held only closing connections (`TIME_WAIT`, `FIN_WAIT_2`,
+      `CLOSE_WAIT`), and a new console started at once and answered after 4.9 s, as long as a first start,
+      with no port message. Still refused, as they should be: another program listening on `127.0.0.1:8301`,
+      one on `0.0.0.0:8301`, and a socket only bound there (exit 2, "Port 8301 is already used…"). The same
+      check for a class on a fixed port (My own address, port 8400): stopping a class and starting another at
+      once passed the check while 8400 still had closing connections. Console tests on Windows: 575 passed,
+      26 skipped. Testing note: a program started from a shell that ignores Ctrl-C inherits that, and then
+      Ctrl-C does nothing; a teacher's own terminal is not like that.)
+
+- [x] Close the console's window (its X) during a class, instead of pressing Ctrl-C. (Asked by Samson
+      2026-12-18; fixed in 7cc1f7f.) Found on the Windows 11 VM, console 1.4.1, a class with "No tunnel" and three
+      text answers, the console in its own console window: closing it is not like Ctrl-C. The console and the
+      engine were gone in 0.1–1 s, the class was not stopped ("class: stopping" was never logged), and the run
+      folder had `events.jsonl` and `state.json` with the answers but no `sessions.csv`/`answers.csv`. In 4 of
+      5 tries the engine died first (exit code 3221225786, 0xC000013A), the console took that for a crash and
+      deleted `class.json`, so the next start said nothing; the Results tab listed the class as "did not
+      stop", and Make report there finishes it. Fixed for Windows only: when the engine ends with that exit
+      code the console keeps `class.json`, so the next start shows "The last class ended unexpectedly…" with
+      the folder (checked live 5 times, and with a new test; console tests 576 passed, 26 skipped). A clean stop
+      when the window closes can't be done in the console: Windows ends the process as soon as its console
+      handler returns (Python's only sets a flag), and the console's Python runs in a kill-on-close job of its
+      launcher (`uv run`, and also the venv's `python.exe`), which gets the same close event and is ended
+      within about 1 s. Tried a handler that stops the class before returning; it was cut off that way, so it
+      is not in the fix. See the main builder item below for what is left.
 
 ### Windows: test of --ai codex
 
@@ -287,6 +313,28 @@ Muse; never edit those files here.
       within 20 s). Seen 2026-12-17 four times in about a dozen runs on macOS, twice in a row once; then 4 passes
       with debug output added, so not caught. Also once at step 6. Find the cause (the page's reload after a
       lock change, or the state cache) before trusting a failure there.
+
+### Main builder (macOS): left from the Windows test of closing the console window (2026-12-18)
+
+- [ ] On Windows, closing the console's window during a class does not stop the class: the console and the
+      engine are ended at once, the results files and the report are not written, and since 7cc1f7f the next
+      start says "The last class ended unexpectedly…" (see the Windows item "Close the console's window").
+      Left for you to decide:
+      - The console prints "Keep this window open during class; close it to quit." (`KEEP_OPEN` in
+        `console/src/simple_ars_console/__main__.py`, also in Chinese). That is right on macOS (closing
+        Terminal sends SIGHUP, which the console catches and then stops the class cleanly; not checked on a
+        Mac in this test) but on Windows it tells the teacher to do the one thing that skips the clean stop.
+        Maybe say on Windows "stop the class first, then close this window", or "press Ctrl-C to quit", or
+        add a Quit button to the page.
+      - Core: `stop_signals()` in `src/simple_ars/__main__.py` says SIGBREAK is "also what a closing console
+        window delivers". Python does get it as SIGBREAK, but Windows ends the process as soon as the C
+        handler returns, before Python runs the handler: the engine the console starts died that way, exit
+        code 0xC000013A, no results written. simple-ars run in its own terminal on Windows probably does the
+        same when its window is closed (not tested). A blocking
+        `SetConsoleCtrlHandler` handler would have up to about 5 s, but under `uv run` (and a venv's
+        `python.exe`) the launcher's kill-on-close job ends the process within about 1 s anyway. So probably
+        only the comment and the docs need to change (Windows: use Ctrl-C; a run that did not stop is
+        finished by `simple-ars-report`). The core is yours, so this is not changed here.
 
 ### Next design: past runs and making the report again
 

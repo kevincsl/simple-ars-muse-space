@@ -574,6 +574,8 @@ questions:
 5. 你換到另一題時，他們的頁面會跟過去。
 6. 在排行榜或資訊頁上：顯示等待畫面。
 
+手機的網路允許時，開始投票和停止投票會立刻出現在手機上；其他手機每 2 秒檢查一次。Quick Tunnel 適合 100 人左右的聽眾；人數更多時，請使用你自己的 Cloudflare named tunnel（`--cloudflare-tunnel-config`，見 [tunnel-setup.md](tunnel-setup.md)（英文）§2）。
+
 手機永遠看不到結果。這個頁面不會開其他分頁、不會要求權限、不會發出聲音，也不會在背景執行。
 
 ---

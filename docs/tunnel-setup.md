@@ -4,12 +4,14 @@ How phones reach the server on your laptop. simple-ars has no server or domain o
 
 | Mode | Command | Account / domain | URL | Use when |
 |---|---|---|---|---|
-| **Quick Tunnel** (default) | `uv run simple-ars q.yaml` | none | random `*.trycloudflare.com`, new on every start | almost always |
-| **Your Cloudflare named tunnel** | `uv run simple-ars q.yaml --cloudflare-tunnel-config ~/.cloudflared/my-ars-tunnel.yml` | free Cloudflare account + your own domain | stable, much faster than the Quick Tunnel in our tests | big rooms, or a short, typeable URL |
+| **Quick Tunnel** (default) | `uv run simple-ars q.yaml` | none | random `*.trycloudflare.com`, new on every start | audiences of up to about 100 people |
+| **Your Cloudflare named tunnel** | `uv run simple-ars q.yaml --cloudflare-tunnel-config ~/.cloudflared/my-ars-tunnel.yml` | free Cloudflare account + your own domain | stable, much faster than the Quick Tunnel in our tests | audiences of more than about 100 people, or a short, typeable URL |
 | **Your own public URL** | `uv run simple-ars q.yaml --public-url https://vote.example.com` | depends on the tunnel you run | stable | any other tunnel you run yourself |
 | **Same Wi-Fi only** | `uv run simple-ars q.yaml --no-tunnel` | none | `http://<laptop LAN IP>:8000` | testing at home |
 
 ## 1. Quick Tunnel (default)
+
+The Quick Tunnel is for audiences of up to about 100 people. For more, use your own Cloudflare named tunnel (§2).
 
 ### One-time install
 
@@ -35,7 +37,7 @@ No Cloudflare account and no login are needed.
 ### Known limits (from Cloudflare's docs)
 
 - Meant for testing and demos, with no uptime guarantee.
-- At most 200 HTTP requests waiting for a response at the same moment, per tunnel. Requests beyond that are refused (HTTP 429), not queued. Plenty for 100 phones polling every 2s.
+- At most 200 HTTP requests waiting for a response at the same moment, per tunnel. Requests beyond that are refused (HTTP 429), not queued. Plenty for 100 phones polling every 2s. Open signal sockets (the connections that tell phones at once when voting starts or stops) count toward this limit, so on a Quick Tunnel only the first 100 phones get them; the others check every 2 s as before.
 - No Server-Sent Events. simple-ars uses polling, so this does not matter.
 - Will not start if `~/.cloudflared/config.yaml` exists. Rename that file while presenting, or use mode 2.
 

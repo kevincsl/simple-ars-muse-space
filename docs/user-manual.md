@@ -554,6 +554,8 @@ If the tunnel restarts, its address changes. The QR codes update by themselves a
 5. When you move to another question, their page follows.
 6. On a scoreboard or an info page: a waiting card.
 
+Where the phone's network allows it, voting start and stop show on phones at once. Other phones check every 2 seconds. The Quick Tunnel is for audiences of up to about 100 people; for more, use your own Cloudflare named tunnel (`--cloudflare-tunnel-config`, [tunnel-setup.md](tunnel-setup.md) §2).
+
 Phones never see results. The page doesn't open other tabs, ask for permissions, play sound, or run in the background.
 
 ---

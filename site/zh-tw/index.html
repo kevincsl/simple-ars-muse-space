@@ -472,7 +472,7 @@ questions:
       <ul>
         <li><b>講者的筆電。</b>所有手機都由同一個程式回應。每支開著頁面的手機每 2 秒問一次「有沒有新狀態？」，100 支手機大約每秒 50 個 request，500 支大約每秒 250 個。大部分回覆是「沒有變」，負擔很小。筆電記得插電、不要闔上螢幕，並關掉其他用不到的程式，把電腦資源留給 simple-ars。</li>
         <li><b>執行 simple-ars 那台電腦的網路。</b>所有手機的流量都經過它，請用你能找到最快的網路。會場的 Wi-Fi 常常是最慢的一環。</li>
-        <li><b>Quick Tunnel。</b>免費，Cloudflare 對它沒有任何保證。同時最多只能有 200 個還沒收到回應的 HTTP request，超過的會直接被拒絕，不會排隊，手機就會看到錯誤。大場地請改用自己的 Cloudflare named tunnel（<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel 說明</a>），實測也比 Quick Tunnel 快很多。</li>
+        <li><b>Quick Tunnel。</b>適合 100 人左右的聽眾。免費，Cloudflare 對它沒有任何保證。同時最多只能有 200 個還沒收到回應的 HTTP request，超過的會直接被拒絕，不會排隊，手機就會看到錯誤。超過 100 人左右，請改用自己的 Cloudflare named tunnel（<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel 說明</a>），實測也比 Quick Tunnel 快很多。</li>
         <li><b>文字雲。</b>每次 AI 呼叫都會讀目前所有的回答，回答上百筆時文字雲更新會變慢；字放不下時，最小的字會被省略。選擇題沒有這個問題：800 票的長條圖跟 80 票的看起來一樣。</li>
       </ul>
       <p><b>不一定要在會場執行。</b>如果會場網路慢或不確定，可以在網路比較好的電腦上執行 simple-ars，例如家裡或辦公室的電腦，只把連結帶去會場：</p>

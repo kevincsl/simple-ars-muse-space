@@ -119,6 +119,11 @@ class Run:
             time.sleep(0.2)
         return self.arrivals(since)
 
+    def index(self) -> int:
+        """The run's place: -1 is the title page."""
+        req = urllib.request.Request(self.base + "/api/presenter/state", headers={"X-ARS-Key": KEY})
+        return json.loads(urllib.request.urlopen(req, timeout=5).read())["current_index"]
+
     def goto(self, q: str) -> None:
         req = urllib.request.Request(self.base + "/api/presenter/action", method="POST",
                                      data=json.dumps({"action": "goto", "question": q}).encode(),
@@ -483,6 +488,28 @@ def run_checks(name: str, boxes: Boxes, run: Run, closed_port: int) -> None:
     pg = boxes.box(ctx)
     hint = pg.inner_text("#qidhint")
     check(p("13 the Question id hint names title and simple-ars 2.1.0"), "title" in hint and "2.1.0" in hint, hint)
+    ctx.close()
+
+    # 14. A box with the question id title: its slide coming up brings the run back to the title page
+    ctx = boxes.context(kept)
+    b1 = boxes.box(ctx, platform="PC", slideId=1)
+    b2 = boxes.box(ctx, platform="PC", slideId=2)
+    save_qid(b1, Q1)
+    save_qid(b2, "title")
+    run.goto(ELSEWHERE)
+    set_all([b1, b2], "__office.setSlide(1)")
+    set_all([b1, b2], "__office.setView('read')")
+    ok = wait(b1, f"document.getElementById('frame').src.includes('q={Q1}')")
+    deadline = time.monotonic() + 6
+    while time.monotonic() < deadline and run.index() < 0:
+        time.sleep(0.2)
+    check(p("14 slide 1: the run is on a question"), ok and run.index() >= 0, run.index())
+    set_all([b1, b2], "__office.setSlide(2)")
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline and run.index() != -1:
+        time.sleep(0.2)
+    check(p("14 a box with the id title: its slide brings the run back to the title page"), run.index() == -1,
+          run.index())
     ctx.close()
 
 

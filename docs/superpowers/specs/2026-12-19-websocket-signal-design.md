@@ -148,6 +148,8 @@ Quick Tunnel runs with the page reactions (2026-12-19, final review fixes; `tool
 | 300 phones, no sockets (baseline) | 14118 | 393 ms | 5058 ms | 6256 ms | none (19 vote 429s retried) | - |
 | 300 phones, sockets (with the 0 to 600 ms wait) | 8326 | 2533 ms | 9939 ms | 10702 ms | 2 ReadError, no 429 | 100 open (251 refused with 1013, 59 failed to connect); 3 signals missed by a connected socket during reconnects |
 
+The socket counts in the 300-phone row add up to more than 300 because a phone refused with 1013 tries again after its 60 s hold, and each try is counted.
+
 Reading: with 100 phones, the signal made every phone load the page in the same instant on a speed round and the Quick Tunnel answered slowly for a few seconds (p95 1.3 s, no 429s); a random 0 to 600 ms wait on the question page (the landing page still moves at once) brings the p95 back under 500 ms. With 300 phones the Quick Tunnel is past what it is meant for (up to about 100 people): even without sockets, every question change makes 300 phones load the page and p95 is 5 s. The cap of 100 stayed; no run gave a 429 on a socket run, so the planned cap of 80 was not needed. Phones that only poll at the same time (all above 100) are slower with sockets open than without (p95 about 10 s against 5 s), which is another reason for a named tunnel above about 100 people.
 
 Sockets or path? (second named-tunnel comparison, 2026-12-19, same server setup, 300 phones, 3 minutes, four runs back to back; `--no-sockets` makes the phones poll and vote the same but open no WebSocket, so delivery is not measured there):

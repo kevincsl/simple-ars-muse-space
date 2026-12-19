@@ -179,7 +179,7 @@ class Phone:
             if self.moving or time.time() < self.hold_until:
                 await asyncio.sleep(0.1)
                 continue
-            move_q = None
+            move_q, from_question = None, False
             try:
                 async with websockets.connect(self.ws_url, open_timeout=30, max_size=2**16) as ws:
                     self.ws = ws
@@ -197,8 +197,9 @@ class Phone:
                             self.stats.received[(m.get("s"), m.get("session_id"))].append(time.time())
                             if m.get("s") not in ("open", "close"):
                                 continue
-                            if m["s"] == "open" and self.token and m.get("q") != self.token:
-                                move_q = m["q"]
+                            if m["s"] == "open" and m.get("q") != self.token:
+                                move_q = m["q"]  # the landing page (no token yet) follows too, as landing.js does
+                                from_question = self.token is not None
                                 break
                             if m.get("q") == self.token:
                                 asyncio.create_task(self.confirm())
@@ -213,7 +214,8 @@ class Phone:
                             self.stats.open_now -= 1
                         self.ws = None
                 if move_q:
-                    await asyncio.sleep(random.random() * MOVE_JITTER_S)
+                    if from_question:  # only the question page waits (audience.js); the landing page moves at once
+                        await asyncio.sleep(random.random() * MOVE_JITTER_S)
                     await self.move_to(move_q)
             except asyncio.CancelledError:
                 raise

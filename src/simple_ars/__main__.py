@@ -29,6 +29,7 @@ from .grouping import ClaudeRunner, Grouper, check_available, console
 from .pictures import PagePictures, PictureStore
 from .questions import QuestionFileError, load_questions
 from .report import offer_report
+from .signals import DEFAULT_SIGNAL_CAP, QUICK_TUNNEL_SIGNAL_CAP
 from .state import Engine
 from . import updatecheck
 from .storage import QUESTION_COPY, RunLock, RunStorage, copy_questions
@@ -239,6 +240,13 @@ def main(argv: list[str] | None = None) -> None:
         lock.release()
 
 
+def signal_cap_for(args) -> int:
+    """Signal sockets allowed: 100 on the Quick Tunnel simple-ars starts itself, else the default."""
+    if args.public_url or args.cloudflare_tunnel_config or args.no_tunnel:
+        return DEFAULT_SIGNAL_CAP
+    return QUICK_TUNNEL_SIGNAL_CAP
+
+
 def run_locked(args, qfile, pictures, page_pictures, question_file, run_dir) -> None:
     storage = RunStorage(run_dir)
     question_copy = keep_question_copy(question_file, qfile, run_dir)
@@ -279,7 +287,7 @@ def run_locked(args, qfile, pictures, page_pictures, question_file, run_dir) -> 
         host = "127.0.0.1"
 
     engine.start()
-    app = create_app(engine, pictures=pictures, page_pictures=page_pictures)
+    app = create_app(engine, pictures=pictures, page_pictures=page_pictures, signal_cap=signal_cap_for(args))
 
     def on_term(signum, frame):  # another program stops us, or the terminal closes: shut down like Ctrl-C
         raise KeyboardInterrupt
@@ -427,7 +435,7 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
     async def time_limit_ticks() -> None:
         # Opens quick-fire votes and stops timed votes on time even when nobody is polling (state.py check_deadline).
         while True:
-            await asyncio.sleep(0.25)
+            await asyncio.sleep(0.1)
             try:
                 async with app.state.lock:
                     engine.check_deadline()
@@ -439,6 +447,8 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
     side_tasks.append(asyncio.create_task(time_limit_ticks()))
 
     async def shut_down() -> None:
+        with contextlib.suppress(Exception):
+            await app.state.signals.close_all()  # phones' signal sockets say goodbye before anything else stops
         if grouper is not None:
             await grouper.close()  # kills a running `claude -p` / `agy -p` and waits for it to exit
         if tunnel:

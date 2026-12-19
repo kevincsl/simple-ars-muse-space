@@ -385,3 +385,69 @@ def test_two_starts_in_one_second_get_their_own_run_folders(tmp_path):
     first, second, third = (new_run_dir(tmp_path / "runs", now) for _ in range(3))
     assert [first.name, second.name, third.name] == ["20261218-150000", "20261218-150000-2", "20261218-150000-3"]
     assert all(f.is_dir() for f in (first, second, third))
+
+
+def _args(**kw):
+    from types import SimpleNamespace
+    return SimpleNamespace(**{"public_url": None, "cloudflare_tunnel_config": None, "no_tunnel": False, **kw})
+
+
+def test_signal_cap_only_limited_on_own_quick_tunnel():
+    from simple_ars.__main__ import signal_cap_for
+    from simple_ars.signals import DEFAULT_SIGNAL_CAP, QUICK_TUNNEL_SIGNAL_CAP
+    assert signal_cap_for(_args()) == QUICK_TUNNEL_SIGNAL_CAP == 100
+    assert signal_cap_for(_args(public_url="https://x.example")) == DEFAULT_SIGNAL_CAP == 2000
+    assert signal_cap_for(_args(cloudflare_tunnel_config="t.yml")) == 2000
+    assert signal_cap_for(_args(no_tunnel=True)) == 2000
+
+
+def test_shutdown_closes_signal_sockets(tmp_path):
+    import os
+    import signal
+    import socket
+    import subprocess
+    import sys
+    import time
+    from pathlib import Path
+
+    from websockets.sync.client import connect
+
+    if sys.platform == "win32":
+        pytest.skip("SIGINT to a child is POSIX only")
+    root = Path(__file__).resolve().parent.parent
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "simple_ars", str(root / "questions" / "sample.yaml"), "--no-tunnel",
+         "--no-browser", "--port", str(port)],
+        cwd=tmp_path, env={**os.environ, "PYTHONPATH": str(root / "src"), "SIMPLE_ARS_NO_UPDATE_CHECK": "1"},
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+    socks = []
+    try:
+        deadline = time.time() + 30
+        ready = False
+        while time.time() < deadline:
+            line = proc.stdout.readline()
+            if not line:
+                break
+            if line.startswith("READY_JSON "):
+                ready = True
+                break
+        assert ready, "no READY_JSON line"
+        socks = [connect(f"ws://127.0.0.1:{port}/api/signal") for _ in range(3)]
+        time.sleep(0.3)
+        t0 = time.time()
+        proc.send_signal(signal.SIGINT)
+        proc.wait(timeout=5)
+        assert time.time() - t0 < 5
+        for ws in socks:  # the server said goodbye: recv ends with a close, not a timeout
+            from websockets.exceptions import ConnectionClosed
+            with pytest.raises(ConnectionClosed):
+                ws.recv(timeout=2)
+    finally:
+        for ws in socks:
+            ws.close()
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()

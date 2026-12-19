@@ -152,9 +152,15 @@ powerpoint/
   start (and the key too when none is set), so those presenters paste once per class; the details page
   suggests a fixed presenter key, and a named tunnel or own address to paste only once ever.
 - A saved address that no longer answers (for example last class's Quick Tunnel): the add-in checks it before
-  showing the screen (a `no-cors` request to `<address>/api/healthz`, then the frame's load) and, if it fails,
-  shows "Paste this class's presenter link in Settings" (with the Settings button) instead of an empty or
-  error screen. *Builder's call:* how the check is timed and how a Cloudflare error page (the request answers
+  showing the screen (a `no-cors` request to `<address>/api/healthz`, then the frame's load).
+- Paste box in the slide show (Samson, 2026-12-19): when there is no address, or the saved one does not answer,
+  the slide shows, instead of the screen, a box "Paste this class's presenter link" with a **Use** button
+  (Enter works too). Pasting takes the link apart as in Settings (the key shown masked, like typing); Use keeps
+  the address, and the key when the link has one, on this computer, and the slide shows its question at once.
+  Every other simple-ars box uses the new address when its slide comes up, and boxes already loaded hear of it
+  through the `storage` event. So the address box in Settings may stay empty: a presenter with a Quick Tunnel
+  pastes once per class during the show, never per question. The keyboard takeback never takes focus from
+  this box. *Builder's call:* how the check is timed and how a Cloudflare error page (the request answers
   but the tunnel is gone) is told apart, if at all.
 - A pasted `http://localhost` link: on a Mac (`Office.context.platform` is Mac) the add-in says it will not
   work there and asks for the https link (Presenter Remote link); on Windows it is accepted.

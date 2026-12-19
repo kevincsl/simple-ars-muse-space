@@ -27,7 +27,7 @@
 ## Review Focus
 
 1. A presenter key read from storage must never appear in any input value, message, URL shown, or log; a pasted key shows masked in the key box and is kept only on Save. (Task 3: `addin_check` asserts no element text contains the key and `#pin.value` is empty after load.)
-2. A stale address (last class's Quick Tunnel, nothing answering) must show "Paste this class's presenter link in Settings", not a blank frame. (Task 3: `addin_check` points the address at a closed port.)
+2. A stale address (last class's Quick Tunnel, nothing answering) must show the in-show paste box, not a blank frame, and one paste must serve every slide. (Task 3: `addin_check` points the address at a closed port.)
 3. A link pasted with extra text, trailing spaces, a `#fragment`, or `key=` percent-encoded must still split correctly. (Task 3: table test of `takeApartLink` cases.)
 4. Windows registrations left by the test script (other path, same Id) and broken values (file missing) must not break Add, Remove or status. (Task 9: console tests with a fake registry holding such values; Task 4 script mirrors the rule.)
 5. Two boxes in one deck, going backward through slides, must each send their own question exactly once per arrival. (Task 3: `addin_check` with two boxes forward then back, counting `goto` events in the run's `events.jsonl`.)
@@ -80,7 +80,7 @@
   2. Paste into the address box: key box gets the key (type password, value set), address becomes the origin, empty qid filled; storage unchanged until Save.
   3. Save: `localStorage.simple_ars_presenter_key == "test1234"`, document settings have only `qid` and `slide` (no key, no address); key box emptied, placeholder says it is kept; reload → no element's text or input value contains `test1234`.
   4. Two boxes (two pages, slide ids 1 and 2, qids `trucks-who-pays`, `compas-95`), view "read": slide 1 → 2 → 1 → 2: each arrival loads that box's frame, the other's frame is `about:blank`; the run's `events.jsonl` shows `goto` to each question once per arrival, in that order.
-  5. Stale address (a closed port): the page shows the "paste this class's presenter link" message and the Settings button, no frame.
+  5. Paste box in the show: no address (and, separately, a closed port) → the slide shows the "Paste this class's presenter link" box, no frame; paste `http://127.0.0.1:<run port>/present?key=test1234` into box 1 and press Enter → box 1 shows its question, `localStorage` has the address and key, and box 2 (already loaded) shows its question when its slide comes up, with no paste. Focus stays in the paste box while typing (no takeback).
   6. `platform = "Mac"` and a pasted `http://localhost:…` link → warning shown; `platform = "PC"` → no warning.
   7. Focus moved into the frame → within 600 ms focus is back in the page; ArrowRight → one `goToByIdAsync(Next)`; ArrowLeft → one Previous; R → frame reloaded.
   8. `displayLanguage = "zh-TW"` → Save button text is Traditional Chinese.

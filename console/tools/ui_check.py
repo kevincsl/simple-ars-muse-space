@@ -348,7 +348,7 @@ def check_powerpoint(page, data: Path, steps, area, lang) -> None:
         expect(page.locator("#powerpoint-status")).to_have_text("Added to PowerPoint")
         expect(page.locator("#powerpoint-message")).to_contain_text("Developer Add-ins")
         expect(page.locator("#powerpoint-restart")).to_contain_text("Quit PowerPoint and start it again")
-        path = data / "powerpoint" / "manifest.xml"
+        path = (data / "powerpoint" / "manifest.xml").resolve()  # registered by its absolute path
         assert path.read_bytes() == PP_MANIFEST and reg.data == {str(path): str(path)}, reg.data
         expect(page.locator("#powerpoint-remove")).to_be_enabled()
         steps.shot_of(section, "settings-powerpoint-windows-added-en")

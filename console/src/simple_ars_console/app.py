@@ -70,7 +70,7 @@ ERROR_CODES = (
     "report_busy", "no_run", "trash_failed", "download_busy", "no_samples", "internal",
     "dialog_open", "no_file_dialog", "no_tunnel_config", "tunnel_config_bad", "port_busy", "bad_key", "bad_tunnel_zip", "cant_write_cloudflared", "nothing_to_replace",
     "sets_dir_bad", "sets_dir_busy", "sets_dir_missing", "set_changed", "name_refused", "set_unreadable",
-    "not_windows", "network", "not_xml", "wrong_id", "wrong_source",
+    "not_windows", "network", "not_xml", "wrong_id", "wrong_source", "cant_write",
 )
 
 # The AI settings form's fields, and the .env keys they are kept under.
@@ -1008,8 +1008,12 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         plat = powerpoint.platform_name()
         if plat != "windows":
             return {"platform": plat, "added": None, "running": False}
-        return {"platform": plat, "added": powerpoint.status(powerpoint.Registry()),
-                "running": powerpoint.powerpoint_running()}
+        try:
+            added = powerpoint.status(powerpoint.Registry())
+        except OSError as e:  # the registry key cannot be read (for example no permission)
+            log(data, f"powerpoint: cannot read the registry: {e}")
+            added = None
+        return {"platform": plat, "added": added, "running": powerpoint.powerpoint_running()}
 
     def _windows_only() -> None:
         if powerpoint.platform_name() != "windows":

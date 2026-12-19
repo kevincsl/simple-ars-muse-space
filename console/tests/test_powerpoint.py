@@ -82,6 +82,39 @@ def test_add_writes_file_and_registers(tmp_path):
     assert pp.status(reg) is True
 
 
+def test_add_registers_the_absolute_path(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    reg = FakeRegistry()
+    pp.add(pp.Path("data"), reg, fetch_ok)
+    path = (tmp_path / "data" / "powerpoint" / "manifest.xml").resolve()
+    assert reg.values() == {str(path): str(path)}
+    assert pp.Path(next(iter(reg.values()))).is_absolute()
+
+
+def test_add_cant_write_folder_changes_nothing(tmp_path):
+    old = ours_file(tmp_path / "old.xml")
+    reg = FakeRegistry({old: old})
+    blocked = tmp_path / "data"
+    blocked.write_text("a file where the folder should be")
+    with pytest.raises(pp.PowerPointError) as e:
+        pp.add(blocked, reg, fetch_ok)
+    assert e.value.code == "cant_write"
+    assert reg.values() == {old: old}
+
+
+class ReadOnlyRegistry(FakeRegistry):
+    def set(self, name, value):
+        raise PermissionError("access denied")
+
+
+def test_add_cant_write_registry(tmp_path):
+    reg = ReadOnlyRegistry()
+    with pytest.raises(pp.PowerPointError) as e:
+        pp.add(tmp_path, reg, fetch_ok)
+    assert e.value.code == "cant_write"
+    assert reg.values() == {}
+
+
 def test_add_replaces_old_registrations_of_our_id(tmp_path):
     old = ours_file(tmp_path / "old" / "test-manifest.xml")
     other = ours_file(tmp_path / "other.xml", b"<OfficeApp><Id>SOMETHING-ELSE</Id></OfficeApp>")
@@ -267,6 +300,30 @@ def test_api_add_failures_on_windows(client, data, windows):
     r = client.post("/api/powerpoint/add", json={}, headers=H)
     assert r.status_code == 502 and r.json()["error"] == "not_xml"
     assert reg.values() == {} and not (data / "powerpoint").exists()
+
+
+def test_api_cant_write_on_windows(client, data, windows, monkeypatch):
+    monkeypatch.setattr(pp, "Registry", lambda: ReadOnlyRegistry())
+    r = client.post("/api/powerpoint/add", json={}, headers=H)
+    assert r.status_code == 502 and r.json()["error"] == "cant_write"
+
+
+def test_api_state_when_registry_cannot_be_read(client, data, windows, monkeypatch):
+    class Unreadable(FakeRegistry):
+        def values(self):
+            raise PermissionError("access denied")
+    monkeypatch.setattr(pp, "Registry", lambda: Unreadable())
+    r = client.get("/api/powerpoint")
+    assert r.status_code == 200
+    assert r.json() == {"platform": "windows", "added": None, "running": False}
+
+
+def test_cant_write_message_in_both_languages():
+    import json
+    from importlib.resources import files
+    for lang in ("en", "zh-TW"):
+        strings = json.loads(files("simple_ars_console").joinpath(f"static/i18n/{lang}.json").read_text("utf-8"))
+        assert strings.get("error.cant_write"), lang
 
 
 def test_api_needs_console_header(client, windows):

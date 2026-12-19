@@ -654,5 +654,6 @@
   "error.network": "無法從 simple-ars 網站下載增益集。請檢查網路連線後再試一次。沒有做任何變更。",
   "error.not_xml": "從 simple-ars 網站下載的檔案不是有效的增益集資訊清單。沒有做任何變更。",
   "error.wrong_id": "從 simple-ars 網站下載的檔案不是 simple-ars 增益集的資訊清單。沒有做任何變更。",
-  "error.wrong_source": "下載的資訊清單指向 simple-ars 網站以外的網址。沒有做任何變更。"
+  "error.wrong_source": "下載的資訊清單指向 simple-ars 網站以外的網址。沒有做任何變更。",
+  "error.cant_write": "無法儲存增益集：主控台無法寫入它的資料夾或 Windows 登錄。沒有加入任何東西。"
 }

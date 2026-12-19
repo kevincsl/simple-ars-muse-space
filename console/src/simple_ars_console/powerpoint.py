@@ -27,7 +27,7 @@ FETCH_TIMEOUT = 15.0
 
 
 class PowerPointError(Exception):
-    """code: "network", or one of manifest_problem()'s codes."""
+    """code: "network", "cant_write" (the folder or the registry), or one of manifest_problem()'s codes."""
 
     def __init__(self, code: str, detail: str = ""):
         super().__init__(detail or code)
@@ -141,16 +141,23 @@ def _delete_all(reg, names: list[str]) -> None:
 
 
 def add(data_dir: Path, reg, fetch: Callable[[str], bytes] = fetch_manifest) -> None:
-    """Download and check the manifest, then register it. Nothing is changed when the download or check fails."""
+    """Download and check the manifest, then register it (by its absolute path). Nothing is changed when the
+    download or check fails, or when the file cannot be written."""
     data = fetch(MANIFEST_URL)
     problem = manifest_problem(data)
     if problem:
         raise PowerPointError(problem)
+    path = manifest_path(data_dir).resolve()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)  # as downloaded (UTF-8), unchanged
+    except OSError as e:
+        raise PowerPointError("cant_write", str(e)) from None
     _delete_all(reg, ours(reg))
-    path = manifest_path(data_dir)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)  # as downloaded (UTF-8), unchanged
-    reg.set(str(path), str(path))
+    try:
+        reg.set(str(path), str(path))
+    except OSError as e:
+        raise PowerPointError("cant_write", str(e)) from None
 
 
 def remove(data_dir: Path, reg) -> None:

@@ -66,6 +66,16 @@ Use a clean Windows user account or machine without uv.
       `tests/test_cli.py`).
 - [ ] Start the file a second time while the console runs: it only opens the browser page.
 - [ ] Try the same checks once with a standard (non-admin) user.
+- [ ] Settings > PowerPoint on real Windows:
+  - [ ] Add, then Add again: still one value under `HKCU\Software\Microsoft\Office\16.0\WEF\Developer`
+        (the data folder's `powerpoint\manifest.xml`, an absolute path); Remove: the value and the file are gone.
+  - [ ] An old test registration (added by the add-in page's test script, other path, same Id) is removed by Add.
+  - [ ] After Remove the status says "Not added to PowerPoint"; after Add, "Added to PowerPoint".
+  - [ ] Add while PowerPoint is open: done, and the note to quit and restart PowerPoint shows.
+  - [ ] Add with the network off: the network message, nothing changed in the registry or the data folder.
+  - [ ] After Add from the console, `install-windows.ps1` sees the add-in as added (it reports the registration it
+        replaces); after the script adds it, the console shows "Added to PowerPoint".
+  - [ ] After restarting PowerPoint, simple-ars is listed under Home > Add-ins, Developer Add-ins.
 
 ## Before releasing
 

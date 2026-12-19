@@ -654,5 +654,6 @@
   "error.network": "The add-in could not be downloaded from the simple-ars website. Check the network connection and try again. Nothing was changed.",
   "error.not_xml": "The file downloaded from the simple-ars website is not a valid add-in manifest. Nothing was changed.",
   "error.wrong_id": "The file downloaded from the simple-ars website is not the simple-ars add-in's manifest. Nothing was changed.",
-  "error.wrong_source": "The downloaded manifest points to an address other than the simple-ars website. Nothing was changed."
+  "error.wrong_source": "The downloaded manifest points to an address other than the simple-ars website. Nothing was changed.",
+  "error.cant_write": "The add-in could not be saved: the console cannot write to its folder or to the Windows registry. Nothing was added."
 }

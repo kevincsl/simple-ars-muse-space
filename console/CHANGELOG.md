@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+
+- The Quick Tunnel choice in Settings says it is for up to about 100 people, and to use your Cloudflare named tunnel for more. The quick start says the same.
 - Settings has a PowerPoint section. On Windows, **Add simple-ars to PowerPoint** adds the simple-ars add-in to PowerPoint (it shows the presenter screen inside a slide), and **Remove from PowerPoint** takes it away. On a Mac, **How to add simple-ars to PowerPoint** opens the steps on the add-in's page. On Linux the section is not shown.
 - The editor's hint for a question's id says that `title` cannot be used (it means the title page). With core 2.1.0 or newer, Check and Save refuse a question with the id `title`.
 

@@ -6,6 +6,8 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+- Phones see voting start and stop at once, also on speed rounds, where their network allows; phones that cannot do this keep checking every 2 seconds as before. On the Quick Tunnel, the first 100 phones get this. The Quick Tunnel is for audiences of up to about 100 people; for more, use your own Cloudflare named tunnel.
+
 ## 2.0.0 — 2026-12-18
 
 ### New

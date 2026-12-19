@@ -13,7 +13,7 @@ Thanks for helping. Fixes, new features, translations, and versions of simple-ar
 
 simple-ars has some decisions that look strange until you know why. They are in [docs/decisions.md](docs/decisions.md). Please don't change them in a pull request; open an issue to discuss first. The ones people run into most:
 
-- Phones **poll**: no WebSockets or Server-Sent Events.
+- Phones **poll**, and polling stays the source of truth: no Server-Sent Events, and no WebSocket carrying state. The one WebSocket (`/api/signal`) only tells phones that voting started or stopped; everything works without it.
 - No Supabase, AWS or other cloud backend for the main app (a variant may use one, see below).
 - No results on phones, except a guest's own quiz result after Stop.
 - No keyboard shortcuts, no `confirm()` dialogs, no add-question screen.

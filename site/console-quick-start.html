@@ -140,7 +140,7 @@ codex login    # sign in with your ChatGPT account</code></pre>
              alt="Settings, AI: Claude Code (recommended) is ready; Gemini (Antigravity), ChatGPT (Codex), API key and No AI are the other choices."></figure></li>
       <li><b>Choose how the audience joins.</b> Open <b>Settings</b> → <b>How the audience joins</b>, choose one (an option's own fields show once you choose it) and press <b>Save</b>:
         <ul>
-          <li><b>Quick Tunnel (internet)</b>, the default: works on any network, with a new address for every class. It needs Cloudflare's <code>cloudflared</code>, which the console downloads by itself at the first start. If that download fails (for example, a network that blocks GitHub):
+          <li><b>Quick Tunnel (internet)</b>, the default: works on any network, with a new address for every class. It is for up to about 100 people; for more, use your Cloudflare named tunnel. It needs Cloudflare's <code>cloudflared</code>, which the console downloads by itself at the first start. If that download fails (for example, a network that blocks GitHub):
             <ul>
               <li>The <b>Class</b> page shows a <b>Download cloudflared</b> button. Click it to try again.</li>
               <li>Or install it yourself. Windows (PowerShell): <code>winget install --id Cloudflare.cloudflared -e</code>. macOS (Terminal, with <a href="https://brew.sh/">Homebrew</a>): <code>brew install cloudflared</code>.</li>

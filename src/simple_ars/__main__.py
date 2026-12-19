@@ -14,7 +14,7 @@ import socket
 import subprocess
 import sys
 import webbrowser
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from datetime import datetime
 from pathlib import Path
 
@@ -29,10 +29,12 @@ from .grouping import ClaudeRunner, Grouper, check_available, console
 from .pictures import PagePictures, PictureStore
 from .questions import QuestionFileError, load_questions
 from .report import offer_report
+from .signals import DEFAULT_SIGNAL_CAP, QUICK_TUNNEL_SIGNAL_CAP
 from .state import Engine
 from . import updatecheck
 from .storage import QUESTION_COPY, RunLock, RunStorage, copy_questions
 from .tunnel import NamedTunnel, QuickTunnel, TunnelSetupError, preflight, read_named_config, self_test, NO_POST_WARNING
+from .winfix import patch_connection_lost
 
 QUICK_TUNNEL_STARTUP_S = 720  # fits 5 tunnels with their back-off, registration wait and echo test
 
@@ -239,6 +241,21 @@ def main(argv: list[str] | None = None) -> None:
         lock.release()
 
 
+def signal_cap_for(args) -> int:
+    """Signal sockets allowed: 100 on the Quick Tunnel simple-ars starts itself, else the default."""
+    if args.public_url:  # a Quick Tunnel started by hand has the same limit
+        host = (urlsplit(args.public_url).hostname or "").lower()
+        return QUICK_TUNNEL_SIGNAL_CAP if host.endswith(".trycloudflare.com") else DEFAULT_SIGNAL_CAP
+    if args.cloudflare_tunnel_config or args.no_tunnel:
+        return DEFAULT_SIGNAL_CAP
+    return QUICK_TUNNEL_SIGNAL_CAP
+
+
+def ws_limits() -> dict:
+    """uvicorn settings for /api/signal: phones send nothing, so frames stay tiny and uncompressed."""
+    return {"ws_max_size": 4096, "ws_per_message_deflate": False}
+
+
 def run_locked(args, qfile, pictures, page_pictures, question_file, run_dir) -> None:
     storage = RunStorage(run_dir)
     question_copy = keep_question_copy(question_file, qfile, run_dir)
@@ -279,13 +296,14 @@ def run_locked(args, qfile, pictures, page_pictures, question_file, run_dir) -> 
         host = "127.0.0.1"
 
     engine.start()
-    app = create_app(engine, pictures=pictures, page_pictures=page_pictures)
+    app = create_app(engine, pictures=pictures, page_pictures=page_pictures, signal_cap=signal_cap_for(args))
 
     def on_term(signum, frame):  # another program stops us, or the terminal closes: shut down like Ctrl-C
         raise KeyboardInterrupt
 
     for sig in stop_signals():  # uvicorn restores these and re-raises after its own shutdown (SIGHUP it leaves to us)
         signal.signal(sig, on_term)
+    patch_connection_lost()  # Windows: a phone's reset connection must not hang Ctrl-C
     code = 0
     try:
         code = asyncio.run(serve(app, engine, host, args, run_dir, cloudflared))
@@ -349,7 +367,7 @@ def keep_awake() -> None:
 
 
 async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_dir: Path, cloudflared: str | None) -> int:
-    config = uvicorn.Config(app, host=host, port=args.port, log_level="warning", access_log=False, workers=1)
+    config = uvicorn.Config(app, host=host, port=args.port, log_level="warning", access_log=False, workers=1, **ws_limits())
     server = uvicorn.Server(config)
     if args.ai == "none":  # deliberate: no warnings about missing AI anywhere (state.py ai_off)
         engine.ai_off, engine.ai_available = True, False
@@ -427,7 +445,7 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
     async def time_limit_ticks() -> None:
         # Opens quick-fire votes and stops timed votes on time even when nobody is polling (state.py check_deadline).
         while True:
-            await asyncio.sleep(0.25)
+            await asyncio.sleep(0.1)
             try:
                 async with app.state.lock:
                     engine.check_deadline()
@@ -439,6 +457,8 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
     side_tasks.append(asyncio.create_task(time_limit_ticks()))
 
     async def shut_down() -> None:
+        with contextlib.suppress(Exception):
+            await app.state.signals.close_all()  # phones' signal sockets say goodbye before anything else stops
         if grouper is not None:
             await grouper.close()  # kills a running `claude -p` / `agy -p` and waits for it to exit
         if tunnel:

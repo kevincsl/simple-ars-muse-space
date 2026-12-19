@@ -47,6 +47,8 @@ macOS：
 - Windows（PowerShell）：`winget install --id Cloudflare.cloudflared -e`
 - macOS（終端機，需要 [Homebrew](https://brew.sh/)）：`brew install cloudflared`
 
+預設的「Quick Tunnel（網路）」任何網路都可以用，適合 100 人左右；人更多時請用你的 Cloudflare 具名 tunnel。
+
 到「設定」→「聽眾如何加入」也可以改選其他方式（選了某個方式，才會顯示它自己的欄位）：
 
 - 「我的 Cloudflare 具名 tunnel」：你自己的 Cloudflare tunnel 的固定網址。按「選擇檔案…」，在檔案對話框選這個 tunnel 的設定檔；主控台會顯示它找到的網址，或說明這個檔案為什麼不能用。如果你拿到的是 tunnel 的 zip 檔，按「匯入 tunnel 檔案（.zip）…」並選擇它；主控台會把裡面的檔案放進 `.cloudflared` 資料夾（沒有這個資料夾就會建立），並選好設定檔。再次匯入時，如果有不同的檔案要被取代，會先問你。主控台會在課程開始時啟動這個 tunnel，課程結束時停止它。設定方法請看 [tunnel 說明](https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md)。在 Mac 上，於檔案對話框按 ⌘⇧. 可以顯示隱藏的資料夾，例如 `.cloudflared`。

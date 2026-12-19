@@ -47,6 +47,8 @@ The audience joins through Cloudflare's `cloudflared`. The console downloads it 
 - Windows (PowerShell): `winget install --id Cloudflare.cloudflared -e`
 - macOS (Terminal, with [Homebrew](https://brew.sh/)): `brew install cloudflared`
 
+The default, **Quick Tunnel (internet)**, works on any network and is for up to about 100 people; for more, use your Cloudflare named tunnel.
+
 Under **Settings** → **How the audience joins** you can choose another way instead (an option's own fields show once you choose it):
 
 - **My Cloudflare named tunnel**: a fixed address from your own Cloudflare tunnel. Press **Choose file…** and pick the tunnel's config file in the file dialog; the console shows the address it found, or says why the file can't be used. If you were given a tunnel zip, press **Import tunnel file (.zip)…** and choose it; the console puts its files in the `.cloudflared` folder (it makes the folder if needed) and chooses the config file. Importing again asks before replacing a different file. The console starts the tunnel when a class starts and stops it when the class ends. To set one up, see the [tunnel guide](https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md). On a Mac, press ⌘⇧. in the file dialog to show hidden folders such as `.cloudflared`.

@@ -11,7 +11,7 @@ Success: when voting opens or closes, every connected phone shows it within its 
 ## Goals
 
 - A WebSocket from each audience phone that carries **signals only**: voting opened, voting closed.
-- A phone already on the question applies the change at once, without waiting for a poll; a phone on another page moves to the question at once.
+- A phone already on the question applies the change at once, without waiting for a poll; a phone on another page moves to the question at once from the title page, and within a random 0 to 0.6 s from a question page (Samson, 2026-12-19).
 - Polling stays exactly as it is today and remains the source of truth. If the WebSocket is blocked, fails or drops, the phone behaves exactly as today.
 - Works on macOS, Linux and Windows.
 
@@ -75,8 +75,8 @@ On the question page:
 - After the first successful poll, open `ws(s)://<host>/api/signal`. On close or error, reconnect with back-off (e.g. 1 s, 2 s, 5 s, then every 10 s); polling goes on regardless.
 - While the tab is hidden: close the socket; reopen when visible (the page already polls once on becoming visible). No work while hidden.
 - On `open`:
-  - if `q` is this page's token: set `S.status = "voting"`, `S.session_id`, `has_voted = false` when the session id is new, sync the countdown from `time_left_ms`, render, then poll once to confirm;
-  - otherwise: `location.replace("/q/" + q)` at once (the new page polls as today).
+  - if `q` is this page's token: set `S.status = "voting"`, `S.session_id`, `has_voted = false` when the session id is new, sync the countdown from `time_left_ms`, render, then poll once to confirm, after a random 300 to 1500 ms;
+  - otherwise: `location.replace("/q/" + q)` after a random 0 to 600 ms wait (the new page polls as today). **Decided by Samson, 2026-12-19:** the wait spreads the page loads of a speed round, which otherwise came all at once and slowed the Quick Tunnel (see the load check below); a phone may lose up to 0.6 s of answering time, still far less than the up to 2 s of polling alone.
 - On `close`: if `q` is this page's token and `session_id` matches, set `S.status = "stopped"`, render, then poll once (the quiz result arrives with that poll). Otherwise ignore it.
 - A poll answer older than the last signal applied (its `v` lower than the signal's `v`) is ignored, so a poll sent just before Start and answered just after the signal cannot flip the phone back to waiting. Any poll answer with the same or a higher `v` wins over the signal.
 - The audience page stays under 50 KB.
@@ -147,6 +147,8 @@ Quick Tunnel runs with the page reactions (2026-12-19, final review fixes; `tool
 | 100 phones, sockets, 0 to 600 ms wait before following a speed round | 12114 | 34 ms | 419 ms | 1287 ms | none, no 429 | 100 open, every signal reached every socket (slowest 0.5 s while sockets reconnect, otherwise under 130 ms) |
 | 300 phones, no sockets (baseline) | 14118 | 393 ms | 5058 ms | 6256 ms | none (19 vote 429s retried) | - |
 | 300 phones, sockets (with the 0 to 600 ms wait) | 8326 | 2533 ms | 9939 ms | 10702 ms | 2 ReadError, no 429 | 100 open (251 refused with 1013, 59 failed to connect); 3 signals missed by a connected socket during reconnects |
+
+The socket counts in the 300-phone row add up to more than 300 because a phone refused with 1013 tries again after its 60 s hold, and each try is counted.
 
 Reading: with 100 phones, the signal made every phone load the page in the same instant on a speed round and the Quick Tunnel answered slowly for a few seconds (p95 1.3 s, no 429s); a random 0 to 600 ms wait on the question page (the landing page still moves at once) brings the p95 back under 500 ms. With 300 phones the Quick Tunnel is past what it is meant for (up to about 100 people): even without sockets, every question change makes 300 phones load the page and p95 is 5 s. The cap of 100 stayed; no run gave a 429 on a socket run, so the planned cap of 80 was not needed. Phones that only poll at the same time (all above 100) are slower with sockets open than without (p95 about 10 s against 5 s), which is another reason for a named tunnel above about 100 people.
 

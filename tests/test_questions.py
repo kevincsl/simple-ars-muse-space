@@ -36,6 +36,7 @@ def test_cloud_language_is_retired_with_a_warning():
         ("questions: []", "1 to 200"),
         ("questions:\n  - {id: A_B, type: text, title: T}", "id must match"),
         ("questions:\n  - {id: a, type: text, title: T}\n  - {id: a, type: text, title: U}", "duplicate id"),
+        ("questions:\n  - {id: title, type: text, title: T}", "is reserved"),
         ("questions:\n  - {id: a, type: poll, title: T}", "type must be"),
         ("questions:\n  - {id: a, type: text, title: ''}", "title is required"),
         ("questions:\n  - {id: a, type: choice, title: T, options: [x]}", "2–8 options"),

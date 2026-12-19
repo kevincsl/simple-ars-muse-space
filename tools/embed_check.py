@@ -6,7 +6,7 @@ that frame 2 (already loaded) picks up by itself, Start Vote inside a frame, a r
 of the other frame that moves the run (and stops the vote), keys inside the frame. A deck-like page with the same
 two frames, only one shown at a time: loading or reloading it does not move the run to the hidden frame's
 question, a hidden frame does not poll, and showing the other frame moves the run there (stopping the vote).
-Then a plain tab with ?q=, and the pause after 8 wrong keys.
+Then a plain tab with ?q=, ?q=title (the title page), and the pause after 8 wrong keys.
 
     uv run --with playwright python tools/embed_check.py
 """
@@ -305,6 +305,25 @@ async def main() -> int:
             cur = await wait_state(i=2)
             check("a plain tab with ?q=q3 moves the run to question 3", cur["i"] == 2, cur)
             check("the plain tab's address keeps neither key nor q", pg.url.rstrip("/").endswith("/present"), pg.url)
+
+            # 8a. ?q=title during a vote on question 3: the vote is stopped and kept, the run is on the title page
+            await api.post("/api/presenter/action", json={"action": "start", "session_id": cur["sid"]})
+            cur = await wait_state(st="voting")
+            title_sid = cur["sid"]
+            await pg.goto(f"{base}/present?q=title")
+            cur = await wait_state(i=-1)
+            check("?q=title moves the run to the title page", cur["i"] == -1 and cur["sid"] is None, cur)
+            check("?q=title stopped question 3's vote first", any(e.get("by") == "presenter" for e in stops_of(title_sid)))
+            check("the title page is shown", await wait_until(pg, "() => !!document.querySelector('#stage .title-page')"))
+            n_events = len(stops_of(title_sid))
+            await pg.goto(f"{base}/present?q=title")
+            await screen_up(pg)
+            await asyncio.sleep(1.5)
+            cur = await state()
+            check("?q=title again on the title page changes nothing", cur["i"] == -1 and len(stops_of(title_sid)) == n_events, cur)
+            await api.post("/api/presenter/action", json={"action": "goto", "question": "q3"})
+            cur = await wait_state(i=2)
+            check("question 3's round comes back after the title page", cur["sid"] == title_sid and cur["st"] == "stopped", cur)
             await ctx2.close()
 
             # 8b. an info page with a picture in a frame of another site, the key typed in the box: the picture

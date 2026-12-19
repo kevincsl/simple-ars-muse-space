@@ -1555,6 +1555,63 @@ def test_goto_a_quick_fire_question_starts_reading(engine_quick):
     assert e.current.id == "q2" and e.session.state == "reading"
 
 
+def test_goto_title_page_is_the_same_as_stop_then_previous(qfile):
+    from simple_ars.state import Engine
+    from simple_ars.storage import NullStorage
+
+    def run(move):
+        sink = NullStorage()
+        e = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=sink)
+        e.public_url = "http://test.local"
+        e.start()
+        e.action("next", None)
+        act(e, "start")
+        vote(e, "d1", option=2)
+        move(e)
+        return [(x["type"], x.get("reason"), x.get("by")) for x in sink.events], e.on_title, e.session, sorted(e.kept)
+
+    def stop_prev(e):
+        act(e, "stop")
+        act(e, "prev")
+    got = run(lambda e: goto(e, "title"))
+    assert got == run(stop_prev)
+    assert got[1] is True and got[2] is None and got[3] == ["q1"]
+
+
+def test_goto_title_page_from_a_later_question_keeps_the_round(engine, sink):
+    act(engine, "next")
+    act(engine, "next")
+    assert engine.current.id == "q3"
+    sid = engine.session.id
+    goto(engine, "title")
+    assert engine.on_title and engine.session is None and engine.kept["q3"].id == sid
+    assert sink.events[-1] == {"type": "back_to_title_page"}
+    goto(engine, "q3")  # its round comes back
+    assert engine.current.id == "q3" and engine.session.id == sid
+
+
+def test_goto_title_page_on_the_title_page_changes_nothing(qfile, sink):
+    e = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=sink)
+    e.public_url = "http://test.local"
+    e.start()
+    n, v = len(sink.events), e.v
+    goto(e, "title")
+    assert e.on_title and len(sink.events) == n and e.v == v
+
+
+def test_goto_title_page_while_reading_does_not_keep_the_read_round(engine_quick):
+    e = engine_quick
+    assert e.session.state == "reading"
+    goto(e, "title")
+    assert e.on_title and e.kept == {}
+
+
+def test_goto_title_word_is_a_reserved_id():
+    from simple_ars.questions import RESERVED_IDS
+    from simple_ars.state import GOTO_TITLE
+    assert GOTO_TITLE == "title" and GOTO_TITLE in RESERVED_IDS
+
+
 def test_goto_unknown_question(engine, sink):
     n = len(sink.events)
     for bad in ("nope", "", None, 5):

@@ -126,6 +126,16 @@ def test_goto_while_voting_sends_close_then_open(sink):
     assert sigs[0]["v"] == sigs[1]["v"] == e.v
 
 
+def test_goto_title_page_while_voting_sends_only_close(sink):
+    e, sigs = build(SAMPLE, sink)
+    act(e, "start")
+    first = e.session
+    sigs.clear()
+    e.action("goto", None, question="title")
+    assert e.on_title
+    only(e, sigs, "close", "q1", first.id)
+
+
 def test_no_signal_for_other_changes(sink):
     e, sigs = build(SAMPLE, sink)
     act(e, "next")  # q2, a plain text question

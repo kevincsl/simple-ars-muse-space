@@ -289,7 +289,7 @@
   "settings.tunnel_title": "How the audience joins",
   "settings.tunnel_intro": "Used for the next class.",
   "settings.tunnel_quick": "Quick Tunnel (internet)",
-  "settings.tunnel_quick_hint": "Works on any network. A new address for every class.",
+  "settings.tunnel_quick_hint": "Works on any network. A new address for every class. For up to about 100 people; for more, use your Cloudflare named tunnel.",
   "settings.tunnel_named": "My Cloudflare named tunnel",
   "settings.tunnel_named_hint": "A fixed address from your own Cloudflare tunnel. The console starts and stops the tunnel with each class.",
   "settings.tunnel_config": "Config file",

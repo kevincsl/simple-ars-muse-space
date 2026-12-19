@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, WebSocket
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
@@ -22,6 +22,7 @@ from .keyguard import KeyGuard, visitor_of
 from .pictures import PagePictures, PictureStore
 from .preload import PreloadTracker, next_key
 from .qr import qr_svg
+from .signals import SignalHub
 from .state import ActionError, Engine, VoteError
 from .theme import theme_css
 
@@ -133,7 +134,7 @@ def _not_modified(request: Request, etag: str) -> bool:
 
 
 def create_app(engine: Engine, pictures: PictureStore | None = None,
-               page_pictures: PagePictures | None = None) -> FastAPI:
+               page_pictures: PagePictures | None = None, signal_cap: int = 2000) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     store = pictures if pictures is not None else PictureStore.load(engine.qfile.questions)[0]
     pages = page_pictures if page_pictures is not None else PagePictures.load(engine.qfile.questions)[0]
@@ -142,6 +143,14 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
     app.state.preload = tracker
     lock = asyncio.Lock()
     app.state.lock = lock
+
+    hub = SignalHub(engine.sink, cap=signal_cap)
+    app.state.signals = hub
+    engine.on_signal = hub.push
+
+    @app.websocket("/api/signal")
+    async def signal_socket(ws: WebSocket):
+        await hub.serve(ws)
 
     app.mount("/static", RevalidatedStatic(directory=STATIC), name="static")
 

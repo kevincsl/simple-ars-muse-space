@@ -140,7 +140,7 @@ codex login    # 用 ChatGPT 帳號登入</code></pre>
              alt="設定的 AI：Claude Code（建議）可以使用；其他選項是 Gemini（Antigravity）、ChatGPT（Codex）、API 金鑰和不使用 AI。"></figure></li>
       <li><b>選擇聽眾如何加入。</b>打開「設定」→「聽眾如何加入」，選一個（選了某個方式，才會顯示它自己的欄位），再按「儲存」：
         <ul>
-          <li>「Quick Tunnel（網路）」是預設值：任何網路都可以用，每堂課的網址都不同。它需要 Cloudflare 的 <code>cloudflared</code>，主控台第一次啟動時會自己下載。如果下載失敗（例如網路擋住了 GitHub）：
+          <li>「Quick Tunnel（網路）」是預設值：任何網路都可以用，每堂課的網址都不同。適合 100 人左右；人更多時請用你的 Cloudflare 具名 tunnel。它需要 Cloudflare 的 <code>cloudflared</code>，主控台第一次啟動時會自己下載。如果下載失敗（例如網路擋住了 GitHub）：
             <ul>
               <li>「上課」頁面會出現「下載 cloudflared」按鈕，按一下再試一次。</li>
               <li>或自己安裝。Windows（PowerShell）：<code>winget install --id Cloudflare.cloudflared -e</code>。macOS（終端機，需要 <a href="https://brew.sh/">Homebrew</a>）：<code>brew install cloudflared</code>。</li>

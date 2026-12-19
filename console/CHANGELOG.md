@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+
+- The Quick Tunnel choice in Settings says it is for up to about 100 people, and to use your Cloudflare named tunnel for more. The quick start says the same.
 - The editor's hint for a question's id says that `title` cannot be used (it means the title page). With core 2.1.0 or newer, Check and Save refuse a question with the id `title`.
 
 ## 1.6.1 (2026-12-18)

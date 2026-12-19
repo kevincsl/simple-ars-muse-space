@@ -168,8 +168,8 @@ powerpoint/
   through the `storage` event). Any box seeing the editor again clears the mark. For presenters whose address
   stays the same but whose key changes each class, which the add-in cannot detect.
 - An empty address box in Settings keeps the address already kept (Save never erases it).
-- Question id `_title` opens the title page (QR code) and goes back there when the slide returns (core 2.1.0,
-  Q66 amendment, on core main at 93d8b9f). The Question id box's hint names it ("`_title` for the title page,
+- Question id `title` opens the title page (QR code) and goes back there when the slide returns (core 2.1.0,
+  Q66 amendment, on core main at 4a14e8f; a question file with `id: title` is an error). The Question id box's hint names it ("`title` for the title page,
   empty for wherever the run is"); the details page says it needs simple-ars 2.1.0 or newer, the rest 2.0.0. *Builder's call:* how the check is timed and how a Cloudflare error page (the request answers
   but the tunnel is gone) is told apart, if at all.
 - A pasted `http://localhost` link: on a Mac (`Office.context.platform` is Mac) the add-in says it will not

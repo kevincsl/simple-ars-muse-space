@@ -1,11 +1,14 @@
-// The Settings area: how students join (tunnel), which AI to use (API settings go in .env in the data folder),
-// the update check, the data folder and support logs. Everything is saved by the console in its data folder.
-import {S, t, el, clear, put, post, errorText, message, field, aiName, note, failed, noteText} from "./core.js";
+// The Settings area: how students join (tunnel), the presenter screen, PowerPoint, which AI to use (API settings
+// go in .env in the data folder), the update check, the data folder and support logs. Everything is saved by the console in its data folder.
+import {S, t, el, clear, put, api, post, errorText, message, field, aiName, note, failed, noteText} from "./core.js";
 import {hasUnsaved, closeEditor} from "./editor.js";
 import {btn, icon, pageHeader, section, badge, notice} from "./ui.js";
 
 const ENV_FIELDS = ["base_url", "model", "sort_model", "timeout", "reasoning_effort"];
-const G = {sig: "", aiSig: "", dirSig: "", checkSig: "", tunnel: null, edits: 0, presenter: null, replace: null, ai: null, logs: null, key: "", aiMsg: null, help: false};
+const G = {sig: "", aiSig: "", dirSig: "", checkSig: "", tunnel: null, edits: 0, presenter: null, replace: null, ai: null, logs: null, key: "", aiMsg: null, help: false,
+           pp: null, ppBusy: "", ppMsg: null, ppRestart: false};
+// The PowerPoint add-in's page (powerpoint.py's HOME_URL); its Mac part has the steps for a Mac.
+const POWERPOINT_HOME = "https://samsonchen.github.io/simple-ars/powerpoint/";
 
 export function build(main, st) {
   G.sig = G.aiSig = G.dirSig = G.presenterSig = "";
@@ -19,10 +22,14 @@ export function build(main, st) {
       section({id: "settings-sets-dir"}, t("setsdir.title"), t("setsdir.hint"), slot("sets-dir")),
       section({id: "settings-tunnel"}, t("settings.tunnel_title"), t("settings.tunnel_intro"), slot("tunnel")),
       section({id: "settings-presenter"}, t("settings.presenter_title"), t("settings.presenter_intro"), slot("presenter")),
+      section({id: "settings-powerpoint", hidden: !shownPowerPoint()}, t("settings.powerpoint_title"),
+              t("settings.powerpoint_intro"), slot("powerpoint")),
       section({id: "settings-ai"}, t("settings.ai_title"), t("settings.ai_intro"), slot("ai"), help),
       section({id: "settings-other"}, t("settings.other_title"), t("settings.other_desc"), slot("other"))));
   drawHelp(help);
   update(main, st, true);
+  drawPowerPoint();
+  loadPowerPoint();
 }
 
 // Forms the teacher is changing are drawn again only when the whole area is built (new language).
@@ -432,6 +439,73 @@ function drawPresenter(box, st) {
       field(t("settings.presenter_port"), port, t("settings.presenter_port_hint")),
       own ? el("p", {class: "hint", id: "presenter-port-own"}, own) : null,
       el("div", {class: "section-foot"}, el("div", {id: "presenter-message", class: "foot-message"}), cancel, save)));
+}
+
+// ---- PowerPoint ------------------------------------------------------------------------------------------------
+
+// Asked once each time Settings is built (not with every state refresh: on Windows it looks for PowerPoint).
+async function loadPowerPoint() {
+  const r = await api("GET", "/api/powerpoint");
+  if (r.ok) G.pp = r.data;
+  drawPowerPoint();
+}
+
+// Windows and Mac only; on other systems (or before the answer) the section is hidden.
+function shownPowerPoint() {
+  return Boolean(G.pp) && (G.pp.platform === "windows" || G.pp.platform === "mac");
+}
+
+function drawPowerPoint() {
+  const box = bodyOf("powerpoint");
+  const sec = document.getElementById("settings-powerpoint");
+  if (!box || !sec) return;
+  sec.hidden = !shownPowerPoint();
+  clear(box);
+  if (sec.hidden) return;
+  const pp = G.pp;
+  const linkHint = el("p", {class: "hint", id: "powerpoint-link-hint"},
+    t("settings.powerpoint_link_hint", {link: t("class.presenter_remote_link"), tab: t("tab.class")}));
+  if (pp.platform === "mac") {
+    const href = POWERPOINT_HOME + (S.lang === "zh-TW" ? "zh-tw/#mac" : "#mac");
+    put(box,
+      el("div", {class: "setting-line"},
+        el("p", {class: "hint grow"}, t("settings.powerpoint_mac_hint")),
+        el("a", {class: "button", id: "powerpoint-mac", href, target: "_blank", rel: "noopener"},
+          icon("external", 16), t("settings.powerpoint_mac"))),
+      linkHint);
+    return;
+  }
+  const act = async (what) => {
+    G.ppBusy = what;
+    G.ppMsg = null;
+    drawPowerPoint();
+    const r = await post(`/api/powerpoint/${what}`, {});
+    G.ppBusy = "";
+    if (r.ok) {
+      G.pp = r.data;
+      G.ppRestart = Boolean(r.data.running);
+      G.ppMsg = {text: note(what === "add" ? "settings.powerpoint_done_add" : "settings.powerpoint_done_remove"), kind: "ok"};
+    } else {
+      G.ppRestart = false;
+      G.ppMsg = {text: failed(r.data), kind: "error"};
+    }
+    drawPowerPoint();
+  };
+  const busy = (what) => G.ppBusy === what ? " busy" : "";
+  const msg = el("div", {id: "powerpoint-message", class: "settings-message"});
+  put(box,
+    el("div", {class: "setting-line"},
+      badge(t(pp.added ? "settings.powerpoint_added" : "settings.powerpoint_not_added"), pp.added ? "success" : "",
+            {id: "powerpoint-status"})),
+    el("div", {class: "actions"},
+      btn(t("settings.powerpoint_add"), {class: (pp.added ? "" : "primary") + busy("add"), id: "powerpoint-add",
+                                          disabled: Boolean(G.ppBusy), onclick: () => act("add")}),
+      btn(t("settings.powerpoint_remove"), {class: busy("remove").trim() || null, id: "powerpoint-remove",
+                                            disabled: Boolean(G.ppBusy) || !pp.added, onclick: () => act("remove")})),
+    G.ppRestart && pp.running ? withId(notice("warn", t("settings.powerpoint_restart")), "powerpoint-restart") : null,
+    msg,
+    linkHint);
+  if (G.ppMsg) message(msg, G.ppMsg.text, G.ppMsg.kind);
 }
 
 // ---- AI ----------------------------------------------------------------------------------------------------

@@ -46,7 +46,7 @@ from .aidetect import AiStatus
 from .bundle import ImportRefused, export_set, import_file
 from .classrun import BUSY, OFFLINE_HINT, ClassRun, ClassRunError
 from .sets import SetChanged, SetLocked, SetStore, check_text, set_yaml
-from . import filedialog, layout, runs, samples, setmoves, setpaths, setsdir, support, trash
+from . import filedialog, layout, powerpoint, runs, samples, setmoves, setpaths, setsdir, support, trash
 from .tunnelcfg import named_tunnel_info
 from .tunnelzip import TunnelZip, TunnelZipError, differing, install, read_zip
 from .settings import ENV_KEYS, LANGUAGES, TUNNELS, Settings, key_problem, log, mask, read_env, write_env
@@ -70,6 +70,7 @@ ERROR_CODES = (
     "report_busy", "no_run", "trash_failed", "download_busy", "no_samples", "internal",
     "dialog_open", "no_file_dialog", "no_tunnel_config", "tunnel_config_bad", "port_busy", "bad_key", "bad_tunnel_zip", "cant_write_cloudflared", "nothing_to_replace",
     "sets_dir_bad", "sets_dir_busy", "sets_dir_missing", "set_changed", "name_refused", "set_unreadable",
+    "not_windows", "network", "not_xml", "wrong_id", "wrong_source",
 )
 
 # The AI settings form's fields, and the .env keys they are kept under.
@@ -998,6 +999,45 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
             raise ApiError(400, "bad_request", str(e).replace(values.get(ENV_API_KEY) or "\0", "***")) from None
         log(data, "settings: AI settings changed: " + ", ".join(sorted(body.model_fields_set)) + " (values not logged)")
         return {"ok": True, "key_set": bool(values.get(ENV_API_KEY))}
+
+    # -- PowerPoint (Settings › PowerPoint) --------------------------------------------------------------------
+
+    pp_lock = threading.Lock()  # one Add or Remove at a time
+
+    def _powerpoint_state() -> dict:
+        plat = powerpoint.platform_name()
+        if plat != "windows":
+            return {"platform": plat, "added": None, "running": False}
+        return {"platform": plat, "added": powerpoint.status(powerpoint.Registry()),
+                "running": powerpoint.powerpoint_running()}
+
+    def _windows_only() -> None:
+        if powerpoint.platform_name() != "windows":
+            raise ApiError(409, "not_windows", "PowerPoint add-ins are added by the console on Windows only.")
+
+    @api.get("/api/powerpoint")
+    def powerpoint_state():
+        return _powerpoint_state()
+
+    @api.post("/api/powerpoint/add")
+    def powerpoint_add(body: _Body):
+        _windows_only()
+        with pp_lock:
+            try:
+                powerpoint.add(data, powerpoint.Registry(), powerpoint.fetch_manifest)
+            except powerpoint.PowerPointError as e:
+                log(data, f"powerpoint: add failed: {e.code} {e.detail}".rstrip())
+                raise ApiError(502, e.code, e.detail) from None
+            log(data, "powerpoint: added the add-in")
+            return _powerpoint_state()
+
+    @api.post("/api/powerpoint/remove")
+    def powerpoint_remove(body: _Body):
+        _windows_only()
+        with pp_lock:
+            powerpoint.remove(data, powerpoint.Registry())
+            log(data, "powerpoint: removed the add-in")
+            return _powerpoint_state()
 
     # -- sets --------------------------------------------------------------------------------------------------
 

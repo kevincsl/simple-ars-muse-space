@@ -1,0 +1,74 @@
+import pytest
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+from simple_ars.app import create_app
+
+KEY = "k" * 24
+
+
+def act(c, action, **kw):
+    sid = c.get("/api/presenter/state").json()["session"]["id"]
+    return c.post("/api/presenter/action", json={"action": action, "session_id": sid, **kw})
+
+
+@pytest.fixture
+def client(engine):
+    with TestClient(create_app(engine), headers={"X-ARS-Key": KEY}) as c:
+        yield c
+
+
+def test_socket_gets_open_and_close(client, engine):
+    with client.websocket_connect("/api/signal") as a, client.websocket_connect("/api/signal") as b:
+        assert act(client, "start").status_code == 200
+        for ws in (a, b):
+            m = ws.receive_json()
+            assert m["s"] == "open" and m["q"] == engine.token_for("q1")
+            opened_v = m["v"]
+            assert isinstance(opened_v, int) and opened_v > 0
+        assert act(client, "stop").status_code == 200
+        for ws in (a, b):
+            m = ws.receive_json()
+            assert m["s"] == "close" and m["v"] > opened_v
+
+
+def test_messages_from_phone_are_ignored(client):
+    with client.websocket_connect("/api/signal") as ws:
+        ws.send_text("hello")
+        act(client, "start")
+        assert ws.receive_json()["s"] == "open"  # first thing received is the signal, no echo
+
+
+def test_cap_refuses_extra_socket(engine):
+    with TestClient(create_app(engine, signal_cap=2), headers={"X-ARS-Key": KEY}) as c:
+        with c.websocket_connect("/api/signal") as a, c.websocket_connect("/api/signal") as b:
+            with c.websocket_connect("/api/signal") as third:
+                with pytest.raises(WebSocketDisconnect) as exc:
+                    third.receive_json()
+                assert exc.value.code == 1013
+            act(c, "start")
+            assert a.receive_json()["s"] == "open"
+            assert b.receive_json()["s"] == "open"
+
+
+def test_signal_sent_event(engine, sink):
+    with TestClient(create_app(engine), headers={"X-ARS-Key": KEY}) as c:
+        with c.websocket_connect("/api/signal") as a, c.websocket_connect("/api/signal") as b:
+            act(c, "start")
+            sid = a.receive_json()["session_id"]
+            b.receive_json()
+        sent = [e for e in sink.events if e["type"] == "signal_sent"]
+        assert sent and sent[0]["kind"] == "open" and sent[0]["sockets"] == 2
+        assert sent[0]["session_id"] == sid
+
+
+def test_closed_socket_is_dropped(engine):
+    app = create_app(engine)
+    with TestClient(app, headers={"X-ARS-Key": KEY}) as c:
+        a = c.websocket_connect("/api/signal").__enter__()
+        with c.websocket_connect("/api/signal") as b:
+            a.close()
+            a.__exit__(None, None, None)
+            act(c, "start")
+            assert b.receive_json()["s"] == "open"
+            assert app.state.signals.count == 1

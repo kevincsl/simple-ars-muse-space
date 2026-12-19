@@ -210,6 +210,9 @@ class Engine:
         self.question_copy: str | None = None  # path of the question file's copy inside the run folder, once made
         self.clock: Callable[[], datetime] = lambda: datetime.now().astimezone()  # tests replace it
         self.v = 1
+        # Called from _changed() once per moment voting opened or closed (see SignalHub); None = nobody listens.
+        self.on_signal: Callable[[dict], None] | None = None
+        self._pending_signals: list[dict] = []
         # Shown on the presenter screen; set by tunnel / AI / reload code.
         self.public_url: str | None = None
         self.tunnel_status = "none"
@@ -438,6 +441,16 @@ class Engine:
     def _changed(self) -> None:
         self.v += 1
         self.sink.save_state(self.snapshot())
+        pending, self._pending_signals = self._pending_signals, []
+        for sig in pending:
+            if sig["s"] == "open":
+                sig["time_left_ms"] = self.time_left_ms() if sig.pop("_timed") else None
+            sig["v"] = self.v
+            if self.on_signal is not None:
+                try:
+                    self.on_signal(sig)
+                except Exception as exc:  # a broken listener must never break the vote
+                    self.sink.event("signal_failed", error=repr(exc))
 
     def bump(self) -> None:
         """Mark a display-only change (tunnel URL, AI status) so pollers refresh."""
@@ -630,6 +643,8 @@ class Engine:
         limit = self.current.time_limit if self.current is not None else None
         s.deadline = (start + timedelta(seconds=limit)).isoformat(timespec="milliseconds") if limit else None
         self.sink.event("voting_started", session_id=s.id, question_id=s.question_id, by=by)
+        self._pending_signals.append({"s": "open", "q": self.token_for(s.question_id), "session_id": s.id,
+                                      "_timed": bool(s.deadline)})
 
     def _stop(self, by: str) -> None:
         """End the vote (by "presenter" or "time"). The caller calls _changed()."""
@@ -638,6 +653,7 @@ class Engine:
         s.state = "stopped"
         s.stopped_at = now_iso()
         self.sink.event("voting_stopped", session_id=s.id, question_id=s.question_id, total=len(s.votes), by=by)
+        self._pending_signals.append({"s": "close", "q": self.token_for(s.question_id), "session_id": s.id})
         if self.players.record_round(s):
             self.sink.event("round_recorded", session_id=s.id, question_id=s.question_id, entries=len(s.first_votes()))
 

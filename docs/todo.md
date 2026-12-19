@@ -8,6 +8,14 @@ removed after the next release.
 Items are grouped by topic (Muse, Windows, console, next design). Changes needed in `docs/muse-space/` go under
 Muse; never edit those files here.
 
+## Since core 2.0.0 and console 1.6.1 (main at e521647, 2026-12-19)
+
+### Muse
+
+- [ ] **`title` is a reserved question id:** `/present?q=title` (goto with `"question": "title"`) goes to the
+      title page, stopping an open vote first. A question file with `id: title` is now an error. If the Muse
+      build writes or checks question ids, it should never make `title`, and its docs may mention `?q=title`.
+
 ## Since core 1.10.0 and console 1.5.0 (main at 9fb0ec8, 2026-12-18)
 
 ### Console follow-up (needs core 2.0.0 released first)

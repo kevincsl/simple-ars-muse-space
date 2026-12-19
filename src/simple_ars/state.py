@@ -28,7 +28,7 @@ TEXT_MAX = 140
 MAX_SORT_TRIES = 2  # a sort call and one retry, then "Couldn't sort"
 GRACE_SECONDS = 1.0  # votes are still accepted this long after a timed question's deadline (slow phones)
 TITLE = -1  # current_index of the title page (no question, no session)
-GOTO_TITLE = "_title"  # goto target for the title page; never a question id (ids match [a-z0-9-]{1,40})
+GOTO_TITLE = "title"  # goto target for the title page; a reserved word, never a question id (questions.RESERVED_IDS)
 
 
 class Sink(Protocol):
@@ -563,7 +563,7 @@ class Engine:
         """Open the question with this id, whatever the state (a slide that shows the presenter screen sends it
         when it loads). The question already shown: nothing happens, so a reload never stops a vote. Another one:
         an open vote is stopped as by Stop Vote, a read round ends without being kept, then it is arrived at as by
-        Next. Needs no session_id: the target says what is meant. `_title` (GOTO_TITLE) goes to the title page the
+        Next. Needs no session_id: the target says what is meant. `title` (GOTO_TITLE) goes to the title page the
         same way, arriving there as Previous from the first question does."""
         if question == GOTO_TITLE:
             target = TITLE

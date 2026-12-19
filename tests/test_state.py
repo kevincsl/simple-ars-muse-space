@@ -1573,7 +1573,7 @@ def test_goto_title_page_is_the_same_as_stop_then_previous(qfile):
     def stop_prev(e):
         act(e, "stop")
         act(e, "prev")
-    got = run(lambda e: goto(e, "_title"))
+    got = run(lambda e: goto(e, "title"))
     assert got == run(stop_prev)
     assert got[1] is True and got[2] is None and got[3] == ["q1"]
 
@@ -1583,7 +1583,7 @@ def test_goto_title_page_from_a_later_question_keeps_the_round(engine, sink):
     act(engine, "next")
     assert engine.current.id == "q3"
     sid = engine.session.id
-    goto(engine, "_title")
+    goto(engine, "title")
     assert engine.on_title and engine.session is None and engine.kept["q3"].id == sid
     assert sink.events[-1] == {"type": "back_to_title_page"}
     goto(engine, "q3")  # its round comes back
@@ -1595,21 +1595,21 @@ def test_goto_title_page_on_the_title_page_changes_nothing(qfile, sink):
     e.public_url = "http://test.local"
     e.start()
     n, v = len(sink.events), e.v
-    goto(e, "_title")
+    goto(e, "title")
     assert e.on_title and len(sink.events) == n and e.v == v
 
 
 def test_goto_title_page_while_reading_does_not_keep_the_read_round(engine_quick):
     e = engine_quick
     assert e.session.state == "reading"
-    goto(e, "_title")
+    goto(e, "title")
     assert e.on_title and e.kept == {}
 
 
-def test_goto_title_word_can_never_be_a_question_id():
-    from simple_ars.questions import ID_RE
+def test_goto_title_word_is_a_reserved_id():
+    from simple_ars.questions import RESERVED_IDS
     from simple_ars.state import GOTO_TITLE
-    assert GOTO_TITLE == "_title" and not ID_RE.match(GOTO_TITLE)
+    assert GOTO_TITLE == "title" and GOTO_TITLE in RESERVED_IDS
 
 
 def test_goto_unknown_question(engine, sink):

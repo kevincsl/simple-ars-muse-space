@@ -1560,7 +1560,7 @@ def test_goto_unknown_question_is_404(app, engine):
 
 def test_goto_title_page(app, engine):
     p = presenter(app)
-    assert p.post("/api/presenter/action", json={"action": "goto", "question": "_title"}).json() == {"ok": True}
+    assert p.post("/api/presenter/action", json={"action": "goto", "question": "title"}).json() == {"ok": True}
     assert engine.on_title
     assert p.get("/api/presenter/state").json()["question"] is None
 

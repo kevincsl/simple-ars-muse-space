@@ -195,7 +195,7 @@ questions:
 ### 5.2 Validation (startup and every reload)
 
 - `questions` is a list of 1 to 200 items.
-- `id` is unique and matches `^[a-z0-9-]{1,40}$`.
+- `id` is unique and matches `^[a-z0-9-]{1,40}$`; `title` is reserved (`/present?q=title` is the title page, decisions.md Q66).
 - `code` (top level only): if present, a string matching `^[0-9]{4}$`. An unquoted YAML number such as `0123` is rejected with the hint "quote the code". Without it, the engine makes up a random 4-digit code at start (`Engine.join_code`). Questions have no `code` (decisions.md Q6); an old per-question `code` is ignored with one warning.
 - `type: choice` requires 2–8 non-empty `options`. `type: text` must not have `options`.
 - `title` is 1–200 characters. `subtitle` is 0–200. Options are 1–80 characters each.

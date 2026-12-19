@@ -192,6 +192,7 @@ async function refreshSafe() {
   try {
     await refresh();
     failedPolls = 0;
+    connectSignals(); // after the first good answer; does nothing when already open or waiting to retry
     if (noteKey === "reconnecting") setNote(null);
   } catch {
     failedPolls++;
@@ -255,6 +256,7 @@ async function refresh() {
   if (!r.ok && r.status !== 404) throw new Error(`HTTP ${r.status}`); // e.g. a Cloudflare 429/5xx page: try again next poll
   const data = await r.json();
   if (data.ui) { UI = data.ui; haveUI = true; }
+  if (r.status === 200 && data.v < signalV) return; // a poll answered before a signal we already applied
   if (r.status === 404) { $("title").textContent = ""; titleKey = null; S = null; syncDeadline(null, 0); showOnly("unknown_question"); return; }
   if (data.device) saveDevice(data.device);
   etag = r.headers.get("ETag");
@@ -516,3 +518,51 @@ async function submit(payload, btn) {
 }
 
 const poll = visiblePoll(refreshSafe, 2000);
+
+// ---------- signals: voting start and stop arrive at once over a WebSocket; polling stays as the safety net ----------
+// The socket only carries {s: "open"|"close", v, q, session_id, time_left_ms}. If it cannot be had (a network or
+// tunnel without WebSocket, too many listeners), it retries quietly and the 2 s polls do all the work.
+let signalV = 0, sock = null, sockTimer = null, sockTries = 0;
+function connectSignals() {
+  if (sock || sockTimer || document.hidden) return;
+  let ws;
+  try { ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/signal`); } catch { return retrySignals(); }
+  sock = ws;
+  ws.onopen = () => { sockTries = 0; };
+  ws.onmessage = (e) => { try { applySignal(JSON.parse(e.data)); } catch {} };
+  ws.onclose = () => { if (sock === ws) { sock = null; retrySignals(); } };
+  ws.onerror = () => { try { ws.close(); } catch {} };
+}
+function retrySignals() {
+  if (sockTimer) return;
+  const wait = [1000, 2000, 5000][sockTries++] || 10000;
+  sockTimer = setTimeout(() => { sockTimer = null; connectSignals(); }, wait);
+}
+// No work while hidden: close the socket, open it again when the tab is visible.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    clearTimeout(sockTimer); sockTimer = null; sockTries = 0;
+    const ws = sock; sock = null;
+    if (ws) try { ws.close(); } catch {}
+  } else if (S) connectSignals();
+});
+// Two signals of one change share a `v` (both are applied, in order); an older one is dropped.
+function applySignal(m) {
+  if (!m || typeof m.v !== "number" || m.v < signalV || !S) return;
+  signalV = m.v;
+  if (m.s === "open" && m.q !== token) { location.replace(`/q/${m.q}`); return; }
+  if (m.q !== token) return;
+  if (m.s === "open") {
+    S.status = "voting";
+    if (m.session_id !== S.session_id) {
+      S.session_id = m.session_id; S.has_voted = false; delete S.you;
+      if (typeof S.sent === "number") S.sent = 0;
+    }
+    syncDeadline(m.time_left_ms, 0);
+  } else if (m.s === "close" && m.session_id === S.session_id) {
+    S.status = "stopped";
+    syncDeadline(null, 0);
+  } else return;
+  render();
+  poll();
+}

@@ -34,6 +34,7 @@ from .state import Engine
 from . import updatecheck
 from .storage import QUESTION_COPY, RunLock, RunStorage, copy_questions
 from .tunnel import NamedTunnel, QuickTunnel, TunnelSetupError, preflight, read_named_config, self_test, NO_POST_WARNING
+from .winfix import patch_connection_lost
 
 QUICK_TUNNEL_STARTUP_S = 720  # fits 5 tunnels with their back-off, registration wait and echo test
 
@@ -302,6 +303,7 @@ def run_locked(args, qfile, pictures, page_pictures, question_file, run_dir) -> 
 
     for sig in stop_signals():  # uvicorn restores these and re-raises after its own shutdown (SIGHUP it leaves to us)
         signal.signal(sig, on_term)
+    patch_connection_lost()  # Windows: a phone's reset connection must not hang Ctrl-C
     code = 0
     try:
         code = asyncio.run(serve(app, engine, host, args, run_dir, cloudflared))

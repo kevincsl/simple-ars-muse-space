@@ -16,13 +16,13 @@ and re-verify each assumption with the checklists in
 
 | File | Installs to | Role |
 |---|---|---|
-| `relay.py` | `~/workspace/ars-muse-space/relay/relay.py` | Relay daemon: localhost control API (8100), question-set → YAML conversion (`math`, `nameCheck`→`name_check` explicit for named/omitted for anonymous, picture/logo asset refs), `GET /version` (cached venv engine version), YAML + zip-bundle import/export (`/yaml/export`, `/yaml/import`, `/bundle/export`, `/bundle/import`, `/bundle/send`; upstream layout root `<stem>.yaml` + `figures/<stem>/...` + `logos/...`, no manifest), content-addressed asset store (`POST /assets`, `POST /assets/get`, `GET /assets/<sha256>.<ext>`), tunnel materialization of `figures/questions/` + `logos/`, tunnel/AI request files (AI proposal `assets` mapping, preserved-proposal assets). Runs in the venv (PyYAML is a simple-ars dependency); no JSON import/export |
+| `relay.py` | `~/workspace/ars-muse-space/relay/relay.py` | Relay daemon: localhost control API (8100), question-set → YAML conversion (`math`, `aiModeration`→`ai_moderation` written explicitly, `multiple`, `wordCloud`→`word_cloud`, open-ended `[0,0]`/`[R,0]` timing, legacy YAML migration with warnings, picture/logo asset refs), `GET /version` (cached venv engine version), YAML + zip-bundle import/export (`/yaml/export`, `/yaml/import`, `/bundle/export`, `/bundle/import`, `/bundle/send`; upstream layout root `<stem>.yaml` + `figures/<stem>/...` + `logos/...`, no manifest), content-addressed asset store (`POST /assets`, `POST /assets/get`, `GET /assets/<sha256>.<ext>`), tunnel materialization of `figures/questions/` + `logos/`, tunnel/AI request files (AI proposal `assets` mapping, preserved-proposal assets). Runs in the venv (PyYAML is a simple-ars dependency); no JSON import/export |
 | `ars-relay.service` | workspace copy + `/etc/systemd/system/` | systemd unit for the relay. Replace `/home/USER` with the real home |
 | `muse_ai_bridge.py` | `~/workspace/ars-muse-space/muse_ai_bridge.py` | OpenAI-compatible AI bridge (8200) queuing prompts for Muse workers; always-answer failure contract + stale-pending sweep (504) per specification.md §5 |
 | `muse-ai-bridge.service` | workspace copy + `/etc/systemd/system/` | systemd unit for the bridge. Replace `/home/USER` |
 | `launch_tunnel.py` | `~/workspace/ars-muse-space/launch_tunnel.py` | Tunnel (Cloudflare named if configured, else Pinggy free TCP / Pro HTTPS; `ARS_TUNNEL=auto|cloudflare|pinggy`) + engine launcher with **healthz+echo tunnel link gate** (`GET /api/healthz` ok+version AND `POST /api/echo` fresh-nonce round-trip through the public URL, 1.5.1+ contract; modes ok/no_post/none, ≤1.5.0 plain-`/healthz` fallback; retries/rebuilds ≤3 attempts within ~90 s; links published only after a pass; `link_gate` diagnosis logged, host only); engine update check left ON (raw.githubusercontent.com; `UPDATE_AVAILABLE_JSON` recorded to `tunnel/update-available.json`); `--check` mode verifies without opening anything |
 | `cf_tunnel.py` | `~/workspace/ars-muse-space/cf_tunnel.py` | Cloudflare named-tunnel plumbing for the Muse VM: TCP DNS shim for cloudflared SRV edge discovery + egress-proxy CONNECT forwarder to the edge, `--protocol http2`; config/credentials in `~/.cloudflared/` (600, never in chat), cloudflared binary in `~/.local/bin` |
-| `tunnel_session.py` | `~/workspace/ars-muse-space/tunnel_session.py` | Worker entry point: start/stop session (instance-scoped process cleanup only), publish links only after the link gate passes (failure → `state:"error"` + `link_gate`, no links), parse links/code, final report (simple-ars-report + WeasyPrint from a MathML→styled-spans copy, HTML untouched; `update_available` from the session log); empty/no-vote session → zip only + `report_skipped_reason`), zip + notify |
+| `tunnel_session.py` | `~/workspace/ars-muse-space/tunnel_session.py` | Worker entry point: start/stop session (instance-scoped process cleanup only), publish links only after the link gate passes (failure → `state:"error"` + `link_gate`, no links), parse links/code, final report (simple-ars-report finishes an unfinished run, then WeasyPrint from a MathML→styled-spans copy, HTML untouched; `update_available` from the session log); empty/no-vote session → zip only + `report_skipped_reason`; recursive result zip including `questions/`, excluding `.ars-reported`; same-second `-2` run folders accepted), zip + notify |
 | `proxy_connect.py` | `~/workspace/ars-muse-space/proxy_connect.py` | ssh ProxyCommand: HTTP CONNECT through the egress proxy, auth read from env (never in argv) |
 | `hooks/*.sh` | `~/hooks/scripts/` | The five hook polling scripts |
 | `hooks/HOOKS.md` | — | Poll intervals and worker prompt for each hook |
@@ -34,7 +34,7 @@ and re-verify each assumption with the checklists in
   spawning, sheet sync, vote injection) was removed. What remains —
   healthz, tunnel endpoints, AI endpoints, `build_yaml`, plus the
   1.5.0 math/picture/zip-bundle/asset-store surface — is exactly
-  the documented system. Engine target is simple-ars **1.8.1**
+  the documented system. Engine target is simple-ars **2.0.0**
   (simple-ars is not on PyPI; always install from the git clone,
   never `pip install simple-ars`; deps include
   `latex2mathml`/`Pillow`). The Pinggy Pro HTTPS link gate path is
@@ -65,6 +65,32 @@ and re-verify each assumption with the checklists in
   instance's adapted skill): merge, or point the AI-questions
   hook at this instance's repo copy with parameterized
   path/port.
+
+Presenter access in 2.0.0: `GET /present` without a key serves only the
+key box; `/present/qr`, `/present/page-pic/...`, and `/api/presenter/*`
+still return 403 without the key. After 8 wrong keys from one visitor, or
+40 wrong keys in total, within 10 minutes, key checks pause for one minute
+and return `429` with `Retry-After: 60`. The relay does not proxy presenter
+traffic: Cloudflare connects directly to the engine, so the engine receives
+the real visitor address through Cloudflare headers. If a future relay ever
+proxies presenter traffic, it must pass the real visitor address in
+`CF-Connecting-IP` and pass `429`/`Retry-After: 60` through unchanged.
+A launcher-set key (`SIMPLE_ARS_PRESENTER_KEY` or `--presenter-key`) must be
+4–200 printable ASCII keyboard characters with no spaces; otherwise the
+engine stops at startup. `/present?q=<question id>` opens that question, and
+the presenter page may be embedded in an `<iframe>`; a key typed in the key
+box is kept only for that browser tab. The space must not display or store
+the presenter key.
+
+Run folders in 2.0.0 contain a `questions/` copy of the question file and
+pictures plus `run.lock`. Two runs started in the same second get separate
+folders, the later one with a `-2` suffix (then `-3`, and so on); discovery
+must accept those suffixes (the reference `glob("20*")` does). Result zips
+are packaged recursively so `questions/` is included, excluding the local
+`.ars-reported` marker. `simple-ars-report` finishes a run that did not stop
+cleanly before reporting it. Engine `/static/*` responses carry
+`Cache-Control: no-cache` with an ETag; the relay must not cache or rewrite
+those headers, so phones and the presenter never run stale scripts.
 
 ## Adapting safely
 

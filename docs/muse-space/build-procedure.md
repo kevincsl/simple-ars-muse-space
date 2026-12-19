@@ -61,12 +61,14 @@ cd ~/workspace/ars-muse-space
 git clone https://github.com/samsonchen/simple-ars
 python3 -m venv venv
 ./venv/bin/pip install -e ./simple-ars weasyprint
-./venv/bin/simple-ars --version   # expect 1.8.1
+./venv/bin/simple-ars --version   # expect 2.0.0
 ```
 
-simple-ars must be **1.8.1** (presenter page on a phone held sideways, Presenter Remote QR, math formulas, picture
-questions/options, zip bundles, healthz+echo self-test contract; includes the 1.2+ `--ai openai`
-provider and the 1.2.1 localhost proxy fix). Install from the git
+simple-ars must be **2.0.0** (presenter key box/wrong-key pause,
+`/present?q=<id>` and iframe embedding, `multiple`, `word_cloud: false`,
+open-ended `[0, 0]`/`[R, 0]` timing, `ai_moderation`, run-folder
+`questions/` copies, math formulas, picture questions/options, zip
+bundles, healthz+echo self-test contract). Install from the git
 clone as above. simple-ars is not on PyPI; always install from the
 git clone — never `pip install simple-ars`, which could fetch an
 unrelated package of the same name. If the clone is older, pull. Its dependencies
@@ -77,10 +79,10 @@ they import in the venv. `weasyprint` is for report PDF rendering
 
 Verify:
 - [ ] `./venv/bin/simple-ars --check simple-ars/questions/sample.yaml`
-      prints `OK: ... 7 questions, 1 info page` with no warnings
-      (its break page sits between the two parts). Likewise
-      sample-pictures.yaml (coffee-break picture page + text page)
-      and sample-quiz.yaml (a select-all question) check clean and
+      prints OK with 8 questions and 1 info page, no warnings
+      (its final text question is the open-ended audience-questions
+      item: `[0, 0]`, `word_cloud: false`, `multiple: true`). Likewise
+      sample-pictures.yaml and sample-quiz.yaml check clean and
       import into the space with page/select-all intact.
 - [ ] `./venv/bin/simple-ars-report --help` works.
 - [ ] A scratch math set (`math: true`, a `$...$` formula) passes
@@ -208,7 +210,7 @@ Create a fullstack space (name it in the UI language, e.g.
   `link_gate` diagnosis and **no links** (links publish only after
   the public audience page verifies through the tunnel). Running
   panel shows the latency hint: AI
-  grouping/name checks update in ~15–35 s steps, placeholder
+  grouping/AI moderation updates in ~15–35 s steps, placeholder
   names resolve on their own.
 - **No joining information in the space:** do not render an audience QR code or join code in the running panel, and do not
   return code or audience QR data from `tunnelstatus` (the presenter
@@ -268,17 +270,19 @@ Verify:
 - [ ] **Exported/stored field types match the schema**, not just
       round-trip equality: `sortAnswers` is a string (`""`, never
       `false`/`null`), `answer` integer, list of integers
-      (select-all) or null, `selectMany` boolean, `text` string
+      (select-all) or null, `multiple`/`wordCloud` booleans, `text` string
       (info pages), `readTimeSec` integer-or-null,
       `hideResults`/`math` boolean, `image`/`theme.logo` string,
       `optionImages` parallel string array.
-- [ ] **Select-all + info-page round trip**: a select-all choice
-      question (`selectMany`, list answer) and info pages (text
-      page with `- ` bullets, picture page) export to YAML
-      (`select: many`, `answer: [1, 3]`, `type: page`), pass
-      `--check`, and import back unchanged; a one-entry answer
-      list imports as an integer answer (plus `selectMany` with
-      `select: many`).
+- [ ] **2.0.0 field round trip**: `aiModeration`, select-all choice
+      (`multiple`, list answer), text several-answers (`multiple`),
+      answer list (`wordCloud: false`), open-ended `[0, 0]` and
+      `[R, 0]` timing, and info pages export to YAML
+      (`ai_moderation`, `multiple: true`, `word_cloud: false`,
+      `time_limit: [0, 0]`/`[R, 0]`, `type: page`), pass `--check`,
+      and import back unchanged. Legacy YAML (`name_check`,
+      `select: many`) imports with migration warnings and re-exports
+      only the new keys.
 - [ ] Running panel contains no audience QR code or join code, but does show clickable presenter, presenter-phone-QR and audience URLs for sharing; open `presenter_qr_url` and confirm a QR code page loads;
       its primary action opens the original presenter page, and the
       presenter first page shows QR/code plus, for the party sample (named, added through the welcome card), joined audience.
@@ -306,8 +310,8 @@ cp -r simple-ars/.claude/skills/make-ars-questions ~/workspace/custom-skills/
 ```
 
 Append to its `SKILL.md` an adaptation section stating: the
-question creator is the ARS space; the four settings map to space
-set fields; write YAML under `~/workspace/ars-muse-space/questions/`
+question creator is the ARS space; the five settings (audience/AI
+check, language, look, timing, particular topics) map to space set/question fields (`aiModeration`, `multiple`, `wordCloud`, `readTimeSec`/`timeLimitSec`); write YAML under `~/workspace/ars-muse-space/questions/`
 and run `venv/bin/simple-ars --check` until clean; closing
 instructions point to the space tunnel button, not laptop commands.
 The adaptation must also carry the **1.5.0 math/picture rules** (an
@@ -337,7 +341,7 @@ first. State explicitly that the proposal-only rule overrides the
 chat import step whenever both seem to apply. (Exact text used in
 the reference build is summarized in HOOKS.md's ars-ai-questions
 prompt; the in-space AI panel uses describe-it mode, chat use can
-use the full four-settings flow.)
+use the full five-settings flow.)
 
 Verify:
 - [ ] Skill is discoverable (or the hook reads the repo copy); a
@@ -443,11 +447,25 @@ always sets `SIMPLE_ARS_NO_UPDATE_CHECK=1`.
    the original presenter UI, and no screening page on the phone.
    (Scripted/local votes supplement this; they do not replace it.
    If no phone is available, say so and mark this leg partial.)
+2b. **Presenter access + static caching**: open `/present` without a
+   key and confirm only the key box shows; `/present/qr`,
+   `/present/page-pic/...`, and `/api/presenter/*` without a key
+   return 403. Confirm wrong-key pause behavior is documented as
+   `429` + `Retry-After: 60` (do not hammer a live class to test it).
+   The relay must not proxy presenter traffic; Cloudflare connects
+   directly to the engine. If a launcher key is set via
+   `SIMPLE_ARS_PRESENTER_KEY`, it must be 4–200 printable ASCII
+   keyboard characters with no spaces. Check `/present?q=<id>` and
+   iframe embedding only as engine features; the space neither
+   displays nor stores the key. Fetch a `/static/*` file and confirm
+   `Cache-Control: no-cache` + ETag survive unchanged.
 3. **AI grouping**: submit several synonymous text answers
    (e.g. math / Maths / 音樂 / music). Expect merged terms +
    themes within ~15–35 s, placeholder names resolving on
    their own.
-4. **Stop + report**: stop from the space. Expect report PDF +
+4. **Stop + report**: stop from the space. Expect the run folder to contain `questions/` + `run.lock`
+   (same-second `-2` suffix accepted), the recursive results zip to
+   include `questions/` and exclude `.ars-reported`, and report PDF +
    CSV zip to **arrive in the main chat** within ~1 min (check
    the chat, not just `exports/`), status back to idle, engine
    port free.
@@ -607,6 +625,9 @@ answer, its sets and skill unchanged).
 | Formulas show as raw `$...$` or `--check` rejects the set | `math: true` missing, or LaTeX in double-quoted YAML mangling backslashes, or broken LaTeX | Set the math toggle / `math: true`; single-quoted/unquoted `$...$` values, `\$` for a literal dollar; fix LaTeX until `--check` is clean — never drop formulas silently |
 | AI proposal preview errors / dangling `figures/...` | Worker returned `proposal_yaml` without a matching `assets` entry (or didn't upload via `POST /assets`) | Worker contract violation (HOOKS.md hook 3): every `figures/...` path needs an `assets` entry; revision rounds preserve untouched assets |
 | Grouping hangs ~280 s, stale `ai-bridge/pending/` file | Worker refused and wrote no answer | Always-answer contract + safe fallback; bridge stale sweep log-and-drop + 504 (specification.md §5) |
+| Presenter key box appears instead of lobby | `/present` opened without key (2.0.0 behavior) | Use the teacher presenter link/QR; do not store the key in the space |
+| Wrong presenter keys pause checks | 8 wrong keys/visitor or 40 total in 10 min | Wait for `429` `Retry-After: 60`; relay must not proxy presenter traffic or must pass `CF-Connecting-IP` + preserve 429 |
+| Stale presenter/audience scripts | Relay/tunnel cached or rewrote `/static/*` headers | Preserve `Cache-Control: no-cache` + ETag; never cache static responses |
 | Report lands in the wrong chat | Hook delivery chat unspecified | Always the teacher's main chat; button/hint/success copy says main chat (Stage 4 check) |
 | Build/test leg stalls silently | Approval card timed out unattended | Teacher stays present; report the leg unverified, don't claim success |
 
@@ -652,7 +673,7 @@ on 2026-12-11/12. Treat the pieces as follows:
   scrape audience-page markup), and `simple-ars-report`. If log
   wording, flags, schema, or bundle layout change, update the
   parser/launcher/relay and re-run Stage 7. Pin the tested version
-  (1.8.1) in your report to the teacher.
+  (2.0.0) in your report to the teacher.
 - **When something breaks after a platform upgrade**, check in
   this order: healthz endpoints → hook enablement/logs → relay
   status files → `tunnel/session.log` → space action errors. Most

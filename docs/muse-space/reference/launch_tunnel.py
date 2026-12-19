@@ -482,9 +482,9 @@ def package_latest_run() -> None:
     out = ROOT / "exports" / f"simple-ars-{latest.name}.zip"
     out.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for f in latest.iterdir():
-            if f.is_file():
-                z.write(f, f"{latest.name}/{f.name}")
+        for f in sorted(latest.rglob("*")):
+            if f.is_file() and f.name != ".ars-reported":
+                z.write(f, f"{latest.name}/{f.relative_to(latest).as_posix()}")
     print(f"Results packaged: {out}")
 
 def main() -> int:

@@ -26,9 +26,9 @@ ars-relay.service does), POST /bundle/export / /bundle/import /
 figures/<stem>/... + logos/...; plain YAML when a set has no
 pictures/logo), and a content-addressed asset store under assets/
 (POST /assets, GET /assets/<sha256>.<ext>, POST /assets/get) holding
-question/option pictures and theme logos. Sets carry `math: bool`, `nameCheck: bool` (space default
-false for school teachers; YAML `name_check`, written explicitly
-for named sets, omitted for anonymous),
+question/option pictures and theme logos. Sets carry `math: bool`, `aiModeration: bool` (space default
+false for school teachers; YAML `ai_moderation`, written explicitly;
+legacy `nameCheck`/`name_check` imports are migrated),
 question `image` / `optionImages` asset refs ("asset:<sha256>.<ext>"),
 and theme `logo` asset refs. The relay deliberately has no QR
 endpoint: audience QR/join code belong on the original presenter
@@ -41,8 +41,11 @@ with this file in relay/).
 
 SECURITY: this API is unauthenticated. Bind loopback only and NEVER
 tunnel port 8100 (or the AI bridge on 8200) to the public internet.
-Only the simple-ars engine port (8000), whose presenter side is
-protected by its presenter key, is ever exposed.
+Only the simple-ars engine port (8000) is ever exposed. The relay does
+not proxy presenter traffic; Cloudflare connects directly to the engine.
+`GET /present` without a key shows only the key box, while presenter
+QR/page pictures and `/api/presenter/*` require the key (403 without it)
+and wrong-key pause returns 429 with `Retry-After: 60`.
 """
 
 from __future__ import annotations
@@ -340,7 +343,7 @@ def _yaml_image_path(ref_or_path, stem, *, logo=False):
     return str(ref_or_path)
 
 
-def build_yaml(title, subtitle, language, code, questions, audience="named", theme=None, append_scoreboard=True, math=False, stem="ars-set", name_check=False) -> str:
+def build_yaml(title, subtitle, language, code, questions, audience="named", theme=None, append_scoreboard=True, math=False, stem="ars-set", ai_moderation=False) -> str:
     """Render a space question set as a simple-ars YAML question file.
 
     Space answers are 0-based; YAML answers are 1-based. A final
@@ -348,12 +351,12 @@ def build_yaml(title, subtitle, language, code, questions, audience="named", the
     ends with one. Picture/logo asset refs become upstream paths
     figures/<stem>/<hash>.<ext> / logos/<hash>.<ext> (the caller
     materializes the files next to the YAML); math emits `math: true`.
-    Named sets write `name_check: true/false` explicitly either way
+    `ai_moderation: true/false` is written explicitly either way
     (space default false, simple-ars default true — the file must say
-    which); anonymous sets omit it (upstream ignores it with a warning).
+    which); it controls both name checking and text-answer moderation.
     """
-    if not isinstance(name_check, bool):
-        raise ValueError("name_check must be true or false")
+    if not isinstance(ai_moderation, bool):
+        raise ValueError("ai_moderation must be true or false")
     lines = [f"title: {yaml_str(title)}"]
     if subtitle:
         lines.append(f"subtitle: {yaml_str(subtitle)}")
@@ -361,8 +364,7 @@ def build_yaml(title, subtitle, language, code, questions, audience="named", the
         lines.append(f"code: {yaml_str(code)}")
     lines.append(f"language: {language}")
     lines.append(f"audience: {audience}")
-    if audience == "named":
-        lines.append(f"name_check: {'true' if name_check else 'false'}")
+    lines.append(f"ai_moderation: {'true' if ai_moderation else 'false'}")
     if math:
         lines.append("math: true")
     if theme and (any(theme.get(k) for k in ("accent", "background", "text", "logo")) or theme.get("font") not in (None, "", "sans")):
@@ -417,11 +419,11 @@ def build_yaml(title, subtitle, language, code, questions, audience="named", the
             else:
                 opts = ", ".join(yaml_str(o) for o in q["options"])
                 lines.append(f"    options: [{opts}]")
-            # Select-all (Q53): selectMany and/or list answer (0-based
-            # here, 1-based in YAML). select: many with no answer is a
-            # poll; with one answer that option alone is the right set.
-            if q.get("selectMany") or q.get("select_many"):
-                lines.append("    select: many")
+            # Select-all: multiple/selectMany and/or list answer
+            # (0-based here, 1-based in YAML). multiple with no answer
+            # is a poll; with one answer that option alone is right.
+            if q.get("multiple") or q.get("selectMany") or q.get("select_many"):
+                lines.append("    multiple: true")
             if isinstance(q.get("answer"), list):
                 lines.append("    answer: [" + ", ".join(
                     str(int(a) + 1) for a in q["answer"]) + "]")
@@ -430,16 +432,22 @@ def build_yaml(title, subtitle, language, code, questions, audience="named", the
         # sort_answers is text ("" = default); normalize defensively —
         # a space that stored boolean false must not emit `sort_answers: "False"`.
         sort_answers = q.get("sort_answers")
-        if q["type"] == "text" and isinstance(sort_answers, str) and sort_answers:
-            lines.append(f"    sort_answers: {yaml_str(sort_answers)}")
+        if q["type"] == "text":
+            if q.get("multiple") or q.get("multipleAnswers"):
+                lines.append("    multiple: true")
+            if q.get("wordCloud", q.get("word_cloud", True)) is False:
+                lines.append("    word_cloud: false")
+            if isinstance(sort_answers, str) and sort_answers:
+                lines.append(f"    sort_answers: {yaml_str(sort_answers)}")
         if q["type"] not in ("scoreboard", "page") and q.get("hide_results"):
             lines.append("    hide_results: true")
         if q["type"] not in ("scoreboard", "page"):
             read = q.get("read_time_sec", q.get("readTimeSec"))
-            tl = q.get("time_limit_sec") or q.get("timeLimitSec") or 0
-            if read is not None and tl:
-                # [read, answer]: quick-fire, or speed round when read == 0
-                lines.append(f"    time_limit: [{max(0, min(60, int(read)))}, {max(5, min(600, int(tl)))}]")
+            tl = q.get("time_limit_sec", q.get("timeLimitSec")) or 0
+            if read is not None:
+                # [read, answer]; answer 0 = opens and runs until Stop.
+                answer = 0 if int(tl) == 0 else max(5, min(600, int(tl)))
+                lines.append(f"    time_limit: [{max(0, min(60, int(read)))}, {answer}]")
             elif tl:
                 lines.append(f"    time_limit: {max(5, min(600, int(tl)))}")
     if append_scoreboard and audience == "named" and (not questions or questions[-1].get("type") != "scoreboard"):
@@ -452,10 +460,10 @@ _LANGUAGES = ("en", "zh-TW", "bilingual")
 _AUDIENCES = ("anonymous", "named")
 _QUESTION_TYPES = ("choice", "text", "scoreboard", "page")
 _TOP_KEYS = {"title", "subtitle", "code", "language", "audience", "theme",
-             "questions", "math", "name_check"}
+             "questions", "math", "ai_moderation", "name_check"}
 _QUESTION_KEYS = {"id", "type", "title", "subtitle", "options", "answer",
                   "hide_results", "sort_answers", "time_limit", "image",
-                  "select", "text"}
+                  "multiple", "word_cloud", "select", "text"}
 _THEME_KEYS = {"accent", "background", "text", "font", "logo"}
 
 
@@ -562,13 +570,13 @@ def _validate_time_limit(value, label):
         return None, value
     if isinstance(value, list) and len(value) == 2 and all(_is_int(v) for v in value):
         read, answer = value
-        if not 0 <= read <= 60 or not 5 <= answer <= 600:
-            raise ValueError(f"{label}.time_limit must be [read 0-60, answer 5-600]")
+        if not 0 <= read <= 60 or not (answer == 0 or 5 <= answer <= 600):
+            raise ValueError(f"{label}.time_limit must be [read 0-60, answer 0 or 5-600]")
         return read, answer
     raise ValueError(f"{label}.time_limit must be seconds or [read, answer]")
 
 
-def parse_yaml_set(text, assets=None, *, name_check_default=True):
+def parse_yaml_set(text, assets=None, *, ai_moderation_default=True):
     """simple-ars YAML -> (space set dict, warnings).
 
     Raises ValueError with a teacher-readable message. Missing
@@ -580,12 +588,10 @@ def parse_yaml_set(text, assets=None, *, name_check_default=True):
     to asset refs through `assets` ({relative_path: asset_ref} or a
     [{path, asset_ref}] list); a referenced picture with no supplied
     asset is a clear error naming it, never a silent drop.
-    `name_check` absent uses `name_check_default`: True for imports
-    (the simple-ars default, preserved so an imported talk keeps its
-    name check), False for AI proposals (space-created sets default
-    to no name check for school teachers). An explicit true/false is
-    always preserved as `nameCheck`; anonymous + name_check warns,
-    exactly like upstream.
+    `ai_moderation` absent uses `ai_moderation_default`: True for
+    imports (the simple-ars default), False for AI proposals
+    (space-created sets default to no AI moderation for school
+    teachers). Legacy `name_check` is migrated with a warning.
     """
     assets = normalize_assets_mapping(assets)
     missing = []
@@ -627,12 +633,13 @@ def parse_yaml_set(text, assets=None, *, name_check_default=True):
     math = data.get("math", False)
     if not isinstance(math, bool):
         raise ValueError("math must be true or false")
-    name_check = data.get("name_check", name_check_default)
-    if not isinstance(name_check, bool):
-        raise ValueError("name_check must be true or false")
-    if "name_check" in data and audience != "named":
-        warnings.append("name_check only matters with `audience: named`; "
-                        "it is ignored here")
+    if "ai_moderation" in data and "name_check" in data:
+        raise ValueError("use ai_moderation only; name_check is the old name")
+    if "name_check" in data:
+        warnings.append("name_check is the old name; migrated to ai_moderation")
+    ai_moderation = data.get("ai_moderation", data.get("name_check", ai_moderation_default))
+    if not isinstance(ai_moderation, bool):
+        raise ValueError("ai_moderation must be true or false")
     theme = _validate_theme(data.get("theme"), warnings,
                             assets=assets, missing=missing)
 
@@ -669,14 +676,16 @@ def parse_yaml_set(text, assets=None, *, name_check_default=True):
             if audience != "named":
                 raise ValueError("scoreboard questions require audience: named")
             for key in ("options", "answer", "hide_results", "sort_answers",
-                        "time_limit", "image", "select", "text"):
+                        "time_limit", "image", "multiple", "word_cloud",
+                        "select", "text"):
                 if q.get(key) not in (None, "", [], False):
                     raise ValueError(f"{label}.{key} is not allowed on a scoreboard")
             questions.append({"slug": slug, "type": qtype, "title": qtitle,
                               "subtitle": qsubtitle, "options": [], "answer": None,
                               "image": "", "optionImages": [],
                               "hideResults": False, "sortAnswers": "",
-                              "selectMany": False, "text": "",
+                              "multiple": False, "selectMany": False,
+                              "wordCloud": True, "text": "",
                               "readTimeSec": None, "timeLimitSec": 0})
             continue
 
@@ -685,8 +694,8 @@ def parse_yaml_set(text, assets=None, *, name_check_default=True):
             # image, never both; title-only allowed; picture pages
             # may not have a subtitle and their picture is never
             # shrunk / presenter-only (engine behavior).
-            for key in ("options", "answer", "select", "hide_results",
-                        "sort_answers", "time_limit"):
+            for key in ("options", "answer", "multiple", "word_cloud",
+                        "select", "hide_results", "sort_answers", "time_limit"):
                 if key in q:  # engine refuses even hide_results: false
                     raise ValueError(f"{label}.{key} is not allowed on an info page")
             page_text = q.get("text") or ""
@@ -707,7 +716,8 @@ def parse_yaml_set(text, assets=None, *, name_check_default=True):
                               "subtitle": qsubtitle, "options": [],
                               "answer": None, "image": page_image,
                               "optionImages": [], "hideResults": False,
-                              "sortAnswers": "", "selectMany": False,
+                              "sortAnswers": "", "multiple": False,
+                              "selectMany": False, "wordCloud": True,
                               "text": page_text,
                               "readTimeSec": None, "timeLimitSec": 0})
             continue
@@ -748,11 +758,17 @@ def parse_yaml_set(text, assets=None, *, name_check_default=True):
                     raise ValueError(f"{olabel} must not be empty")
                 options.append(text if text.strip() else "")
                 option_images.append(ref)
-            select_many = False
+            multiple = q.get("multiple", False)
+            if not isinstance(multiple, bool):
+                raise ValueError(f"{label}.multiple must be true or false")
             if q.get("select") is not None:
                 if q["select"] != "many":
                     raise ValueError(f"{label}.select must be 'many'")
-                select_many = True
+                warnings.append(f"{label}.select is the old name; migrated to multiple: true")
+                multiple = True
+            if q.get("word_cloud") is not None:
+                raise ValueError(f"{label}.word_cloud is only allowed on text questions")
+            select_many = multiple
             if isinstance(answer, list):
                 # Select-all (Q53): 2+ entries, 1-based numbers or
                 # exact option texts; picture-only options by number.
@@ -774,8 +790,8 @@ def parse_yaml_set(text, assets=None, *, name_check_default=True):
                     raise ValueError(f"{label}.answer lists an option twice")
                 if len(resolved) == 1:
                     # One-entry list: alone a normal single answer;
-                    # with select: many, select-all with one right
-                    # option — stored as integer + selectMany.
+                    # with multiple: true, select-all with one right
+                    # option — stored as integer + multiple.
                     answer = resolved[0]
                 else:
                     answer, select_many = sorted(resolved), True
@@ -789,13 +805,16 @@ def parse_yaml_set(text, assets=None, *, name_check_default=True):
                 else:
                     raise ValueError(f"{label}.answer must be 1-{len(options)} or an exact option text")
         else:  # text
+            multiple = q.get("multiple", False)
+            if not isinstance(multiple, bool):
+                raise ValueError(f"{label}.multiple must be true or false")
+            if q.get("select") is not None:
+                raise ValueError(f"{label}.select is only allowed on choice questions")
             select_many = False
             if raw_options:
                 raise ValueError(f"{label}.options is only allowed on choice questions")
             if answer is not None:
                 raise ValueError(f"{label}.answer is only allowed on choice questions")
-            if q.get("select") is not None:
-                raise ValueError(f"{label}.select is only allowed on choice questions")
         if q.get("text"):
             raise ValueError(f"{label}.text is only allowed on info pages")
         hide = q.get("hide_results", False)
@@ -806,20 +825,29 @@ def parse_yaml_set(text, assets=None, *, name_check_default=True):
             raise ValueError(f"{label}.sort_answers is only allowed on text questions")
         if not isinstance(sort_answers, str) or len(sort_answers) > 200:
             raise ValueError(f"{label}.sort_answers must be text up to 200 characters")
+        word_cloud = q.get("word_cloud", True)
+        if not isinstance(word_cloud, bool):
+            raise ValueError(f"{label}.word_cloud must be true or false")
+        if qtype != "text" and q.get("word_cloud") is not None:
+            raise ValueError(f"{label}.word_cloud is only allowed on text questions")
         read, time_limit = _validate_time_limit(q.get("time_limit"), label)
-        if read == 0 and time_limit < 10:
+        if read == 0 and 0 < time_limit < 10:
             warnings.append(f"{label} is a speed round with under 10 seconds to answer")
         questions.append({"slug": slug, "type": qtype, "title": qtitle,
                           "subtitle": qsubtitle, "options": options, "answer": answer,
                           "image": image, "optionImages": option_images,
                           "hideResults": hide, "sortAnswers": sort_answers,
-                          "selectMany": select_many, "text": "",
+                          "multiple": multiple if qtype == "text" else select_many,
+                          "selectMany": select_many,
+                          "wordCloud": word_cloud if qtype == "text" else True,
+                          "text": "",
                           "readTimeSec": read, "timeLimitSec": time_limit})
     if missing:
         raise _missing_pictures_error(missing)
     return ({"name": title, "subtitle": subtitle, "code": code,
              "language": language, "audience": audience, "math": math,
-             "nameCheck": name_check,
+             "aiModeration": ai_moderation,
+             "nameCheck": ai_moderation,
              "theme": theme, "questions": questions}, warnings)
 
 
@@ -894,17 +922,13 @@ def _validate_set_payload(payload):
     math = payload.get("math", False)
     if not isinstance(math, bool):
         raise ValueError("math must be true or false")
-    # Space payloads: absent nameCheck means the space default false
-    # (school teachers; existing stored sets without the field export
-    # as false). Unlike YAML import, never default true here.
-    if "nameCheck" in payload:
-        name_check = payload["nameCheck"]
-    elif "name_check" in payload:
-        name_check = payload["name_check"]
-    else:
-        name_check = False
-    if not isinstance(name_check, bool):
-        raise ValueError("nameCheck must be true or false")
+    # Space payloads: absent aiModeration means the space default
+    # false. Legacy nameCheck/name_check payloads are accepted.
+    ai_moderation = next((payload[k] for k in
+                          ("aiModeration", "ai_moderation", "nameCheck", "name_check")
+                          if k in payload), False)
+    if not isinstance(ai_moderation, bool):
+        raise ValueError("aiModeration must be true or false")
     theme = _validate_theme(payload.get("theme"), [], for_export=True)
     if theme.get("logo"):
         require_asset_file(theme["logo"], logo=True, label="theme.logo")
@@ -972,15 +996,24 @@ def _validate_set_payload(payload):
             if option_images and any(option_images):
                 raise ValueError(f"{label}.optionImages is only allowed on choice questions")
             options, option_images = [], []
-        select_many = bool(q.get("selectMany", q.get("select_many")))
-        if select_many and qtype != "choice":
-            raise ValueError(f"{label}.selectMany is only allowed on choice questions")
+        multiple = q.get("multiple", q.get("multipleAnswers",
+                           q.get("selectMany", q.get("select_many", False))))
+        if not isinstance(multiple, bool):
+            raise ValueError(f"{label}.multiple must be true or false")
+        if multiple and qtype not in ("choice", "text"):
+            raise ValueError(f"{label}.multiple is only allowed on choice/text questions")
+        select_many = multiple if qtype == "choice" else False
         if isinstance(answer, list) and len(answer) >= 2:
-            select_many = True
+            multiple = select_many = True
+        word_cloud = q.get("wordCloud", q.get("word_cloud", True))
+        if not isinstance(word_cloud, bool):
+            raise ValueError(f"{label}.wordCloud must be true or false")
+        if qtype != "text" and word_cloud is False:
+            raise ValueError(f"{label}.wordCloud is only allowed on text questions")
         page_text = q.get("text") or ""
         if qtype == "page":
-            if options or answer is not None or select_many:
-                raise ValueError(f"{label}.options/answer/selectMany are not allowed on an info page")
+            if options or answer is not None or multiple or word_cloud is False:
+                raise ValueError(f"{label}.options/answer/multiple/wordCloud are not allowed on an info page")
             if (q.get("hideResults", q.get("hide_results"))
                     or q.get("sortAnswers", q.get("sort_answers"))):
                 raise ValueError(f"{label}.hideResults/sortAnswers are not allowed on an info page")
@@ -1010,8 +1043,8 @@ def _validate_set_payload(payload):
         elif read is None:
             if not _is_int(time_limit) or not (time_limit == 0 or 5 <= time_limit <= 600):
                 raise ValueError(f"{label}.timeLimitSec must be 0 or 5-600")
-        elif not _is_int(read) or not 0 <= read <= 60 or not _is_int(time_limit) or not 5 <= time_limit <= 600:
-            raise ValueError(f"{label} timing must be read 0-60 and answer 5-600")
+        elif not _is_int(read) or not 0 <= read <= 60 or not _is_int(time_limit) or not (time_limit == 0 or 5 <= time_limit <= 600):
+            raise ValueError(f"{label} timing must be read 0-60 and answer 0 or 5-600")
         questions.append({"slug": q.get("slug"), "type": qtype, "title": qtitle,
                           "subtitle": q.get("subtitle") or "", "options": options,
                           "answer": answer, "image": image,
@@ -1019,12 +1052,13 @@ def _validate_set_payload(payload):
                           "hide_results": bool(q.get("hideResults", q.get("hide_results")))
                           if qtype != "page" else False,
                           "sort_answers": sort_answers,
-                          "selectMany": select_many, "text": page_text,
+                          "multiple": multiple, "selectMany": select_many,
+                          "wordCloud": word_cloud, "text": page_text,
                           "read_time_sec": read,
                           "time_limit_sec": time_limit})
     return {"title": title, "subtitle": subtitle, "language": language,
             "audience": audience, "code": code, "math": math,
-            "name_check": name_check,
+            "ai_moderation": ai_moderation,
             "theme": theme, "questions": questions,
             "picture_refs": collect_picture_refs(questions),
             "logo_ref": theme.get("logo") or ""}
@@ -1036,7 +1070,7 @@ def _render_validated(validated, stem):
                       validated["questions"], audience=validated["audience"],
                       theme=validated["theme"], append_scoreboard=False,
                       math=validated["math"], stem=stem,
-                      name_check=validated["name_check"])
+                      ai_moderation=validated["ai_moderation"])
 
 
 def export_yaml(payload, stem=None):
@@ -1228,15 +1262,11 @@ def tunnel_request(payload):
     math = payload.get("math", False)
     if not isinstance(math, bool):
         return {"ok": False, "error": "math must be true or false"}
-    # Absent nameCheck = space default false (see _validate_set_payload).
-    if "nameCheck" in payload:
-        name_check = payload["nameCheck"]
-    elif "name_check" in payload:
-        name_check = payload["name_check"]
-    else:
-        name_check = False
-    if not isinstance(name_check, bool):
-        return {"ok": False, "error": "nameCheck must be true or false"}
+    ai_moderation = next((payload[k] for k in
+                          ("aiModeration", "ai_moderation", "nameCheck", "name_check")
+                          if k in payload), False)
+    if not isinstance(ai_moderation, bool):
+        return {"ok": False, "error": "aiModeration must be true or false"}
     theme = payload.get("theme") or {}
     # The engine resolves figures/<stem>/ and logos/ relative to the
     # YAML file, which is always tunnel/questions.yaml, so the stem
@@ -1254,7 +1284,7 @@ def tunnel_request(payload):
                                payload.get("code"), questions,
                                audience=payload.get("audience") or "named",
                                theme=theme, math=math, stem=stem,
-                               name_check=name_check)
+                               ai_moderation=ai_moderation)
     except ValueError as e:
         return {"ok": False, "error": str(e)}
     TUNNEL_DIR.mkdir(parents=True, exist_ok=True)
@@ -1417,11 +1447,11 @@ class Handler(BaseHTTPRequestHandler):
                 # [{path, asset_ref}] mapping YAML paths to store refs.
                 if status.get("state") == "proposal_ready" and status.get("proposal_yaml"):
                     try:
-                        # AI proposal: absent name_check is the space
+                        # AI proposal: absent ai_moderation is the space
                         # default false, not the import default true.
                         proposal_set, warnings = parse_yaml_set(
                             status["proposal_yaml"], assets=status.get("assets"),
-                            name_check_default=False)
+                            ai_moderation_default=False)
                         status = {**status, "proposal_set": proposal_set,
                                   "warnings": warnings}
                     except ValueError as e:
@@ -1434,7 +1464,7 @@ class Handler(BaseHTTPRequestHandler):
                         pset, pwarn = parse_yaml_set(
                             preserved["proposal_yaml"],
                             assets=preserved.get("assets") or status.get("assets"),
-                            name_check_default=False)
+                            ai_moderation_default=False)
                         status["preserved_proposal_set"] = pset
                         status["preserved_warnings"] = pwarn
                     except ValueError:

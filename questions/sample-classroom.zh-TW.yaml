@@ -1,0 +1,58 @@
+# simple_ars 課堂範例（你認識的班級）繁體中文版。`audience: named` 讓每位聽眾輸入名字；
+# `ai_moderation: false` 不用 AI 檢查名字，聽眾一輸入，名字就馬上出現在投影畫面，不用等待。
+# 有不認識的人加入時（例如派對），請保留 AI 名字檢查（不要寫 `ai_moderation:`）：questions/sample-party.zh-TW.yaml
+# 複製一份、修改、再用你的版本啟動：cp questions/sample-classroom.zh-TW.yaml questions/my-class.yaml
+#   uv run simple-ars questions/my-class.yaml
+# 不啟動、只檢查檔案：uv run simple-ars --check questions/my-file.yaml
+# 每個設定的說明：https://samsonchen.github.io/simple-ars/zh-tw/question-file.html
+
+title: "植物小複習"
+subtitle: "先輸入名字，再用手機作答"
+code: "0901"            # 場次代碼，每個畫面都會顯示
+language: zh-TW         # en | zh-TW | bilingual（中英並列）
+audience: named         # 聽眾輸入名字；標題頁會顯示已加入的人
+ai_moderation: false    # 名字馬上顯示，不經 AI 檢查
+# 刪掉上面這一行，或在前面加上 # 變成註解，就會恢復名字檢查：預設是開啟的。
+
+questions:
+  - id: plant-food
+    type: choice
+    title: "植物需要什麼來製造自己的養分？"
+    options:
+      - "陽光"
+      - "月光"
+      - "音樂"
+      - "鹽"
+    answer: 1           # 正確選項的編號（第一個是 1）
+    time_limit: 20      # 秒數；時間到自動停止投票
+
+  - id: water-in
+    type: choice
+    title: "植物用哪個部位從土裡吸收水分？"
+    options:
+      - "葉"
+      - "根"
+      - "花"
+      - "種子"
+    answer: "根"        # 也可以寫正確選項的完整文字
+    time_limit: 20
+
+  - id: gas-out
+    type: choice
+    title: "植物照到陽光時會放出哪一種氣體？"
+    options:
+      - "二氧化碳"
+      - "氧氣"
+      - "氦氣"
+    answer: 2
+    time_limit: [5, 15] # 快問快答：5 秒讀題，然後 15 秒作答
+
+  - id: still-unclear
+    type: text
+    title: "用一兩個詞說說：哪裡還不太懂？"
+    subtitle: "AI 會把回答分組成文字雲"
+
+  - id: top-of-class
+    type: scoreboard
+    title: "本班前幾名"
+    subtitle: "誰答對最多題？"

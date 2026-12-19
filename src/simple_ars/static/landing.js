@@ -93,7 +93,17 @@ async function loadMeta() {
   const r = await fetch("/api/meta", { cache: "no-store", credentials: "same-origin", headers: getDevice() ? { "X-ARS-Device": getDevice() } : {} });
   const m = await r.json();
   UI = m.ui || {};
-  $("title").textContent = m.title || "";
+  const t = $("title");
+  t.textContent = m.title_rich ? "" : m.title || "";
+  // `math: true` (decisions.md Q41): text and MathML segments, built node by node (never parsed as HTML).
+  const mathNode = (n) => {
+    if (typeof n === "string") return document.createTextNode(n);
+    const e = document.createElementNS("http://www.w3.org/1998/Math/MathML", n[0]);
+    for (const [k, v] of Object.entries(n[1])) e.setAttribute(k, v);
+    for (const c of n[2]) e.append(mathNode(c));
+    return e;
+  };
+  if (m.title_rich) t.append(...m.title_rich.map((x) => ("m" in x ? mathNode(x.m) : document.createTextNode(x.t))));
   if (m.title) document.title = m.title;
   say($("lbl"), "enter_code");
   if (new URLSearchParams(location.search).get("joined") === "1") {
@@ -114,8 +124,11 @@ async function pollCurrent() {
     const c0 = new AbortController();
     const t = setTimeout(() => c0.abort(), 10000); // give up after 10s; the next poll tries again
     const h = getDevice() ? { "X-ARS-Device": getDevice() } : {};
+    if (next.key && next.urls.every((u) => loaded.has(u))) h["X-ARS-Ready"] = next.key;
     const r = await fetch("/api/current", { cache: "no-store", credentials: "same-origin", headers: h, signal: c0.signal }).finally(() => clearTimeout(t));
     const c = await r.json();
+    if (c.device) saveDevice(c.device);
+    next = { key: c.next_key || null, urls: c.next_pictures || [] };
     if (named && "me" in c) {
       me = c.me || null;
       if (!(me && me.can_change)) editing = false;
@@ -124,7 +137,26 @@ async function pollCurrent() {
     }
     // Follow the presenter, but a guest still without a usable name stays here to type it first.
     if (c.token && !needsName()) location.replace(`/q/${c.token}`);
+    else loadPictures(next.urls); // on the title page: Q1's pictures
   } catch {}
+}
+
+// Pictures ahead (decisions.md Q42, Q44): one at a time, none while the tab is hidden; the browser cache keeps them.
+// A failed one is tried again only when a later poll asks for it. Once every one of them is in, polls carry
+// `X-ARS-Ready: <next_key>`.
+const loaded = new Set();
+let toLoad = [], loading = false, inFlight = null, next = { key: null, urls: [] };
+async function loadPictures(urls) {
+  toLoad = [...new Set(urls)].filter((u) => u && u !== inFlight && !loaded.has(u));
+  if (loading) return;
+  loading = true;
+  while (toLoad.length) {
+    while (document.hidden) await new Promise((res) => document.addEventListener("visibilitychange", res, { once: true }));
+    const u = inFlight = toLoad.shift();
+    if (await new Promise((res) => { const i = new Image(); i.onload = () => res(true); i.onerror = () => res(false); i.src = u; })) loaded.add(u);
+    inFlight = null;
+  }
+  loading = false;
 }
 
 let timer = null;

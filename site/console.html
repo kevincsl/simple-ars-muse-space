@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>simple-ars console — simple-ars</title>
+<meta name="description" content="Make question sets, write them with AI and run simple-ars classes from a page in your browser, with no terminal.">
+<link rel="alternate" hreflang="zh-Hant-TW" href="zh-tw/console.html">
+<link rel="alternate" hreflang="en" href="console.html">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="console.css">
+<script src="menu.js" defer></script>
+<script data-goatcounter="https://simple-ars.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./">simple-ars</a>
+    <nav id="site-nav">
+      <a class="sec" href="#what">What you can do</a>
+      <a class="sec" href="#needs">What it needs</a>
+      <a class="sec" href="#download">Download</a>
+      <a href="console-quick-start.html">Quick start</a>
+      <a class="gh" href="https://github.com/samsonchen/simple-ars">GitHub</a>
+    </nav>
+    <button class="menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><span></span><span></span><span></span></button>
+    <a class="lang" href="zh-tw/console.html" hreflang="zh-Hant-TW" lang="zh-Hant-TW">中文</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <p class="badge"><b>Free</b> · <b>Open source</b> · Windows and macOS</p>
+    <h1>simple-ars console: run your classes from a browser page.</h1>
+    <p class="lead">The console is <a href="./">simple-ars</a> with a page instead of a terminal. Make question sets, write or change them with AI, and run a class with one button. The audience answers on their phones, as always: they scan a QR code, with no app and no account.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/samsonchen/simple-ars/releases">Download</a>
+      <a class="btn" href="console-quick-start.html">Quick start</a>
+      <a class="btn" href="./">simple-ars website</a>
+    </div>
+    <img class="shot" src="img/en/console-sets.png" width="1280" height="760"
+         alt="The console page with the Question sets tab open: two folders and three question sets.">
+  </div>
+
+  <section id="what">
+    <h2>What you can do</h2>
+    <p class="sub">Everything happens on one page in your browser. Double-click the app or the start file, and the page opens.</p>
+    <ul class="points four">
+      <li><b>Make question sets</b>Multiple choice, select-all, word clouds, info pages, quizzes and party games, with pictures, time limits and your own colors, kept in folders. Or start from the sample sets the console offers the first time.</li>
+      <li><b>Write them with AI</b>Say what you want, check the preview, accept. Or turn a quiz sheet PDF or photo into a set.</li>
+      <li><b>Run a class</b>Choose a set, press Start class, and open the presenter page on the projector or on your phone. The audience joins by Quick Tunnel, your own Cloudflare named tunnel, or the same Wi-Fi.</li>
+      <li><b>Keep the results</b>Each class has its own results folder, a CSV file and a report. The Results tab lists past classes and makes a report again, also for a class that did not stop.</li>
+    </ul>
+  </section>
+
+  <section id="shots">
+    <div class="shots">
+      <figure>
+        <img class="shot" src="img/en/console-ai-sheet.png" width="1084" height="1455" loading="lazy"
+             alt="A proposal made from a quiz sheet PDF: questions with cut-out pictures, and the Accept and Reject buttons.">
+        <figcaption><b>From a quiz sheet.</b> Attach a PDF or a photo; the AI writes the questions and cuts out the figures.</figcaption>
+      </figure>
+      <figure>
+        <img class="shot" src="img/en/console-class-running.png" width="1052" height="501" loading="lazy"
+             alt="A running class with the buttons Open presenter page and Run the class from my phone, and the links.">
+        <figcaption><b>A class running.</b> Open the presenter page on the projector, or run the class from your phone.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="needs">
+    <h2>What it needs</h2>
+    <ul class="needs">
+      <li><b>Windows or macOS</b>Windows 10 or 11, or a recent macOS, with a browser.</li>
+      <li><b>The internet, at first</b>The first start installs uv, Python and the packages for your user account. It takes a few minutes.</li>
+      <li><b>The internet, for Quick Tunnel and Cloudflare named tunnel classes</b>A class on the same Wi-Fi works without it.</li>
+      <li><b>An AI, if you want one</b>Claude Code, Gemini (Antigravity), ChatGPT (Codex) or an API key. Everything except AI writing and word-cloud grouping works without one.</li>
+    </ul>
+    <div class="dl" id="download">
+      <h3>Download</h3>
+      <p>Get the newest console from the Releases page on GitHub: the files are named <code>simple-ars-console-X.Y.Z-mac.zip</code> and <code>simple-ars-console-X.Y.Z-windows.zip</code>, where X.Y.Z is the version. Unzip the one for your computer and double-click the app (Mac) or the start file (Windows); the <a href="console-quick-start.html">quick start</a> shows each step.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/samsonchen/simple-ars/releases">Download from Releases</a>
+        <a class="btn" href="console-quick-start.html">Quick start</a>
+      </div>
+    </div>
+    <p class="note">Prefer a terminal? simple-ars itself runs from the command line: see the <a href="./#start">simple-ars quick start</a> and the <a href="question-file.html">question file reference</a>.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">simple-ars by Samson Chen · Free and open source, MIT License · <a href="https://github.com/samsonchen/simple-ars">github.com/samsonchen/simple-ars</a></div>
+</footer>
+</body>
+</html>

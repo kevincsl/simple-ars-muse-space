@@ -14,7 +14,11 @@ def make_session(question_id="q1", offsets=None, session_id=1):
     s = Session(id=session_id, question_id=question_id, state="stopped",
                 started_at=iso(t0), stopped_at=iso(t0 + timedelta(seconds=60)))
     for dev, (sec, option) in (offsets or {}).items():
-        s.votes[dev] = Vote(device_id=dev, at=iso(t0 + timedelta(seconds=sec)), option=option)
+        at = iso(t0 + timedelta(seconds=sec))
+        if isinstance(option, list):  # a select-all vote
+            s.votes[dev] = Vote(device_id=dev, at=at, options=option)
+        else:
+            s.votes[dev] = Vote(device_id=dev, at=at, option=option)
     return s
 
 
@@ -173,7 +177,7 @@ def test_fastest_top_n():
     s = make_session(offsets=offs)
     rows = p.fastest(s)
     assert rows == [("d0", 1.0), ("d1", 2.0), ("d2", 3.0), ("d3", 4.0), ("d4", 5.0)]
-    assert p.fastest(s, option=1) == [("d1", 2.0), ("d3", 4.0), ("d5", 6.0)]
+    assert p.fastest(s, correct=lambda v: v.option == 1) == [("d1", 2.0), ("d3", 4.0), ("d5", 6.0)]
 
 
 def test_round_trip():
@@ -228,3 +232,55 @@ def test_quiz_ranking_text_and_unkeyed_questions_never_correct():
     rows = p.ranking({"q1", "txt", "nokey"}, {"q1": 1})
     assert rows[0]["points"] == 1 and rows[0]["correct"] == 1
     assert rows[0]["answered"] == 3 and rows[0]["seconds"] == 2.0
+
+
+def test_multi_record_entries_carry_options():
+    p = Players()
+    p.record_round(make_session("q1", {"d1": (1.0, [0, 2]), "d2": (2.0, 1)}))
+    entries = p.records["q1"]["entries"]
+    assert entries["d1"] == {"option": None, "options": [0, 2], "seconds": 1.0}
+    assert entries["d2"] == {"option": 1, "seconds": 2.0}
+
+
+def test_multi_ranking_exact_match_only():
+    p = Players()
+    p.record_round(make_session("q1", {"d1": (1.0, [1]), "d2": (2.0, [0, 1])}))
+    points = {r["device_id"]: r["points"] for r in p.ranking({"q1"}, {"q1": (1,)})}
+    assert points == {"d1": 1, "d2": 0}
+    p = Players()
+    p.record_round(make_session("q1", {"d1": (1.0, [0, 2]), "d2": (2.0, [2]), "d3": (3.0, [0, 1, 2])}))
+    rows = p.ranking({"q1"}, {"q1": (0, 2)})
+    assert {r["device_id"]: r["points"] for r in rows} == {"d1": 1, "d2": 0, "d3": 0}
+    assert all(r["answered"] == 1 for r in rows)
+
+
+def test_multi_ranking_mixed_with_single():
+    p = Players()
+    p.record_round(make_session("q1", {"d1": (1.0, [0, 2])}))
+    p.record_round(make_session("q2", {"d1": (2.0, 1)}))
+    rows = p.ranking({"q1", "q2"}, {"q1": (0, 2), "q2": 1})
+    assert rows[0]["points"] == 2 and rows[0]["seconds"] == 3.0
+
+
+def test_fastest_multi_exact_only():
+    p = Players()
+    s = make_session("q1", {"d1": (3.0, [0, 2]), "d2": (1.0, [0]), "d3": (2.0, [0, 1, 2]), "d4": (4.0, [0, 2])})
+    assert p.fastest(s, correct=lambda v: v.options == [0, 2]) == [("d1", 3.0), ("d4", 4.0)]
+
+
+def test_record_round_counts_a_guest_once_with_several_answers():
+    p = Players()
+    s = make_session(offsets={"d1": (2.0, None), "d2": (3.0, None)})
+    t0 = datetime.fromisoformat(s.started_at)
+    s.votes["d1#2"] = Vote(device_id="d1", at=(t0 + timedelta(seconds=9)).isoformat(timespec="milliseconds"), text="x")
+    assert p.record_round(s) is True
+    assert p.records["q1"]["entries"] == {"d1": {"option": None, "seconds": 2.0},
+                                          "d2": {"option": None, "seconds": 3.0}}
+
+
+def test_fastest_lists_a_guest_once():
+    p = Players()
+    s = make_session(offsets={"d1": (2.0, None), "d2": (3.0, None)})
+    t0 = datetime.fromisoformat(s.started_at)
+    s.votes["d2#2"] = Vote(device_id="d2", at=(t0 + timedelta(seconds=9)).isoformat(timespec="milliseconds"), text="x")
+    assert p.fastest(s) == [("d1", 2.0), ("d2", 3.0)]

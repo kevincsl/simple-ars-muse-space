@@ -1,0 +1,10 @@
+"""simple-ars-console: runs simple-ars classes without a terminal."""
+
+from importlib.metadata import PackageNotFoundError, version
+
+try:
+    __version__ = version("simple-ars-console")
+except PackageNotFoundError:
+    __version__ = "unknown"
+
+MIN_CORE_VERSION = "2.0.0"

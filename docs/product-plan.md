@@ -30,7 +30,7 @@ It runs on the presenter's laptop and is exposed to the audience's phones throug
 - More than about 100 concurrent participants.
 - Accounts, authentication of the audience, or strong anti-fraud. One vote per phone is enforced by cookie only. See §5.4.
 - Showing results on audience phones (except a guest's own result on a quiz question, added 2026-12-08; see decisions.md Q35).
-- Q&A upvoting, surveys, slide integration, or keyboard and clicker control.
+- Q&A upvoting, surveys, or slide integration. (Keyboard and clicker control was a non-goal until 2026-12-17; see decisions.md Q17.)
 - Editing questions from the web UI. The YAML file is the only source of truth.
 - Hosting on AWS, Supabase, or any other cloud service.
 
@@ -52,11 +52,11 @@ It runs on the presenter's laptop and is exposed to the audience's phones throug
 - P4. When I press **[Start Vote]**, the screen shows the question and live results. Prev and Next disappear. Only **[Stop Vote]** is available.
 - P5. When I press **[Stop Vote]**, voting closes. The final results stay on screen. I see **[Clear Vote]**, **[Previous]**, and **[Next]**.
 - P6. **[Clear Vote]** needs a second tap. It returns the same question to its initial state, and everyone can vote again.
-- P7. If I leave a question and come back later, it starts fresh, and everyone can vote again.
+- P7. ~~If I leave a question and come back later, it starts fresh, and everyone can vote again.~~ Changed 2026-12-17 (decisions.md Q62): if I leave a question and come back later, it shows its last round as I left it. [Clear Vote] starts a fresh round.
 - P8. For a question marked `hide_results: true`, I see only the response count while voting. The chart appears after **[Stop Vote]**.
 - P9. For open-text questions, I see a word cloud on the left and AI categories with counts on the right. Raw answers stay hidden unless I press **[Show answers]**. I can click a word in the cloud to hide it.
 - P10. If I edit and save the question file during the talk, the changes appear without a restart, and I stay on the question I'm on.
-- P11. If the server or laptop restarts, it resumes on the same question with the same votes.
+- P11. If the server or laptop restarts, the run's results are still on disk: `simple-ars-report` finishes them.
 
 ### Audience
 
@@ -96,19 +96,20 @@ Each question, while the presenter is on it, is in one of three states:
 | **Voting** | Question, live results (or count only if `hide_results`), response count, QR code + session code in a right-hand column | [Stop Vote] |
 | **Stopped** | Question, final results, response count, QR code + session code in a right-hand column | [Clear Vote] (tap twice) · [Previous] · [Next] |
 
-- The QR code and the session code are the same on every screen and visible in **every** state, so people still opening the link can join at any time. It's largest in Idle and moves to a right-hand column, still scannable from the back of the room, once results are on screen.
+- The QR code and the session code are the same on every screen and visible in **every** state (except picture info pages, decisions.md Q54), so people still opening the link can join at any time. It's largest in Idle and moves to a right-hand column, still scannable from the back of the room, once results are on screen.
 
 - [Previous] is hidden on the first question. [Next] is hidden on the last.
 - The server enforces these rules too. A Next request while voting is rejected, even if a stale screen sends it.
 - Repeated taps are harmless. Start on a question that is already voting does nothing.
-- There are no keyboard shortcuts.
+- ~~There are no keyboard shortcuts.~~ Changed 2026-12-17 (decisions.md Q17): → or Page Down is Next, ← or Page Up is Previous, Enter is Start Vote / Stop Vote / Start now, ↑ and ↓ scroll the answer list. Clear Vote has no key. Most presentation clickers send Page Down and Page Up.
 
 ### 5.3 Sessions
 
 - A **session** is one round of voting on one question. A new session starts (empty, in Idle) whenever:
-  - the presenter arrives at a question, by Previous, Next, startup, or hot reload, or
+  - the presenter arrives at a question that has no round yet, by Previous, Next, startup, or hot reload, or
   - the presenter presses [Clear Vote].
-- Votes belong to a session. Each session is written to the results log when it ends.
+- Arriving at a question that already has a round brings that round back as it was left (changed 2026-12-17, decisions.md Q62).
+- Votes belong to a session. Each session is written to the results log once: when it is cleared, or when the run ends.
 - Phones on the question see the new session and can vote again.
 
 ### 5.4 Voting rules
@@ -116,7 +117,7 @@ Each question, while the presenter is on it, is in one of three states:
 - One vote per phone per session. "Phone" means the device ID cookie (see [design-plan.md §7](design-plan.md#7-device-identity)).
 - Votes are accepted only while the session is in Voting. Votes sent from a stale page (old session, other question) are rejected with a message telling the person to refresh.
 - Choice questions: single choice. A vote can't be changed after sending.
-- Text questions: 1 to 140 characters after trimming whitespace. One answer per phone per session.
+- Text questions: 1 to 140 characters after trimming whitespace. One answer per phone per session, or any number with `multiple: true` (added 2026-12-17, decisions.md Q59).
 - Known and accepted limit: someone who deletes cookies or uses a private tab can vote again.
 
 ### 5.5 Audience navigation
@@ -171,7 +172,7 @@ Each question, while the presenter is on it, is in one of three states:
 | Platforms | Server: macOS (the presenter's laptop). Linux is tested (Quick Tunnel and Claude Code, on ARM64). Windows 10/11 is supported but less tested. Install steps for all three are in the user manual. Audience: iOS Safari, Android Chrome, the LINE in-app browser, and the Instagram/Facebook in-app browsers. |
 | Dependencies | Python 3.12+ via `uv`, `cloudflared`, Claude Code CLI. No Node build step. Front-end libraries and fonts are vendored, with no CDN at runtime. |
 | Cost | Free. |
-| Security | The presenter controls need a random key. Audience input is escaped everywhere. Answers sent to the AI are treated as data, not instructions. |
+| Security | The presenter controls need a key (random unless the presenter sets one). Audience input is escaped everywhere. Answers sent to the AI are treated as data, not instructions. |
 | Privacy | Anonymous by default: no names or accounts are collected. A file with `audience: named` collects the names guests type. Results and names stay on the laptop. |
 
 ## 7. Milestones (build in this order)
@@ -193,7 +194,7 @@ M1–M3 are required for 12/04. M4 is strongly wanted. M5 items can slip except 
 1. Start with `questions.sample.yaml`. Open the presenter URL on the laptop, and one QR on each of three phones (iPhone Safari, Android Chrome, LINE in-app browser), all on 4G.
 2. Voting before Start is impossible. After Start, each phone votes once. A second vote is refused.
 3. Stop, Clear (two taps), Start again: the same phones can vote again.
-4. Next → Previous: the question is fresh, and phones can vote again.
+4. Next → Previous: the question shows its last round as it was left; Clear Vote makes it fresh, and phones can vote again (changed 2026-12-17).
 5. While the presenter is on Q3, a phone still on Q1 moves to Q3 by itself within about 2 seconds. (Changed 2026-12-02.)
 6. Entering the session code on the base URL opens the presenter's current question. A wrong code shows an error.
 7. A text question with answers like "cheap", "lower cost", 「便宜」 groups into one cloud entry within about 10s.
@@ -209,5 +210,5 @@ M1–M3 are required for 12/04. M4 is strongly wanted. M5 items can slip except 
 | Venue Wi-Fi blocks or throttles | Phones can use 4G/5G. The laptop can tether to a phone. |
 | `claude -p` slow, rate-limited, or logged out | Startup check, 30s timeout, raw-cloud fallback. Log in before the talk. |
 | Prompt injection in an answer | Answers passed as JSON data, no tools, schema-checked output, server computes counts from IDs. See [design-plan.md §8](design-plan.md#8-ai-grouping). |
-| Accidental taps | No keyboard mapping, two-tap Clear, server-side state rules, idempotent actions. |
+| Accidental taps | Two-tap Clear (no key for Clear), keys held down ignored, one key action at a time, server-side state rules, idempotent actions. Going back to a question by mistake keeps its round. |
 | Cookie loss in in-app browsers | localStorage backup of the device ID. |

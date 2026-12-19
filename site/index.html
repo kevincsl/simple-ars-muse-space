@@ -4,26 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>simple-ars — Free, open-source audience response from your laptop</title>
-<meta name="description" content="A free, open-source (MIT), self-hosted audience response system: live multiple-choice polls, AI-grouped word clouds and party games with guest names and scoreboards, run from your laptop and joined by phones.">
+<meta name="description" content="A free, open-source (MIT) audience response system that runs entirely on your own laptop: live multiple-choice polls, AI-grouped word clouds and party games with audience names and scoreboards, joined by phones. No server to set up, no accounts, no IT department needed.">
 <link rel="alternate" hreflang="zh-Hant-TW" href="zh-tw/">
 <link rel="alternate" hreflang="en" href="./">
 <link rel="stylesheet" href="style.css">
+<script src="menu.js" defer></script>
 <script data-goatcounter="https://simple-ars.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
 <header class="top">
   <div class="wrap">
     <a class="brand" href="./">simple-ars</a>
-    <nav>
+    <nav id="site-nav">
       <a class="sec" href="#types">Question types</a>
       <a class="sec" href="#start">Quick start</a>
       <a class="sec" href="#make-ars-questions">Make questions</a>
       <a class="sec" href="#presenter">Presenter</a>
       <a class="sec" href="#audience">Audience</a>
-      <a class="sec" href="#party">Party games</a>
-      <a href="https://github.com/samsonchen/simple-ars">GitHub</a>
+      <a href="console.html">Console</a>
+      <a href="#no-computer">Run in Muse</a>
       <a class="coffee" href="#coffee">Buy me a coffee</a>
     </nav>
+    <button class="menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><span></span><span></span><span></span></button>
     <a class="lang" href="zh-tw/" hreflang="zh-Hant-TW" lang="zh-Hant-TW">中文</a>
   </div>
 </header>
@@ -32,10 +34,14 @@
   <div class="hero">
     <p class="badge"><b>Free</b> · <b>Open source</b> · MIT License</p>
     <h1>Live polls and word clouds for your talk, run from your laptop.</h1>
-    <p class="lead">simple-ars is a free, open-source audience response system for talks, classes and meetups of up to about 100 people (<a href="#bigger">more is fine</a>), and for <a href="#party">party games</a> such as a wedding quiz. Put the presenter screen on the projector; people scan a QR code and answer on their phones. No accounts, no app to install, no cloud database, no subscription.</p>
+    <p class="lead">simple-ars is a free, open-source audience response system for talks, classes and meetups of up to about 100 people (<a href="#bigger">more is fine</a>), and for <a href="#party">party games</a> such as a wedding quiz. Put the presenter screen on the projector; people scan a QR code and answer on their phones. No accounts, no app to install, no server, no IT department needed, no subscription.</p>
     <p class="lead">Try it in five minutes with a sample. Then, for your own event, <a href="#make-ars-questions">tell Claude what you want</a>, and it writes the question file. No YAML to learn.</p>
+    <p class="lead"><b>No terminal needed.</b> The <a href="console.html">simple-ars console</a> runs simple-ars from a page in your browser, on Windows or macOS: make question sets, write them with AI, and start a class with one button.</p>
     <div class="cta">
       <a class="btn primary" href="#start">Quick start</a>
+      <a class="btn primary" href="console.html">Console: no terminal</a>
+      <a class="btn" href="https://youtu.be/iLRpIm3qRHE" target="_blank" rel="noopener">Intro video</a>
+      <a class="btn" href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.md">User manual</a>
       <a class="btn" href="https://github.com/samsonchen/simple-ars">Source on GitHub</a>
     </div>
     <img class="shot" src="img/en/presenter-text-cloud.png" width="1920" height="1080"
@@ -47,38 +53,135 @@
     <p class="sub">Ask the room a question and show the answers live, without sending anyone's data to a third-party service.</p>
     <ul class="points four">
       <li><b>Multiple-choice polls</b>2–8 options, with a live bar chart on the projector.</li>
-      <li><b>Word clouds</b>Open answers in English or Chinese, grouped by AI into circled terms and themes.</li>
-      <li><b>Quizzes</b>Mark the correct option. After Stop, each phone shows whether it got it right.</li>
-      <li><b>Party games</b>Guests type a name. The fastest guests and a scoreboard count down to first place.</li>
-      <li><b>Phones follow you</b>Move to the next question and every phone moves with you.</li>
+      <li><b>Word clouds and answer lists</b>Open answers in English or Chinese, grouped by AI into circled terms and themes, or listed as they arrive, for questions from the audience.</li>
+      <li><b>Quizzes</b>Mark the correct option, or several. After Stop, each phone shows whether it got it right.</li>
+      <li><b>Party games</b>The audience types a name. The fastest and a scoreboard count down to first place.</li>
+      <li><b>Phones follow you</b>Move to the next question and every phone moves with you. Use the keyboard or a presentation clicker.</li>
       <li><b>Questions by Claude</b>Describe your event, and <code>/make-ars-questions</code> writes the question file.</li>
-      <li><b>Runs on your laptop</b>Phones reach it through a free Cloudflare Quick Tunnel. No cloud database.</li>
+      <li><b>Yours alone to run</b>It runs on your laptop, and phones reach it through a free Cloudflare Quick Tunnel. No server, no cloud database, nobody else to set anything up. For an online talk, share your screen: people scan the QR code or open the link you post in the chat.</li>
       <li><b>Results to keep</b>CSV files that open in Excel, and an optional PDF report with an AI summary.</li>
-      <li class="free"><b>Free and open source</b>MIT License: use it, change it and share it at no cost. No paid plan. Word-cloud grouping runs through your own Claude Code or Antigravity login; simple-ars never asks for an API key.</li>
+      <li class="free"><b>Free and open source</b>MIT License: use it, change it and share it at no cost. No paid plan. Word-cloud grouping runs through your own Claude Code, Antigravity or Codex login, or an AI API you choose, such as a model on your own server.</li>
     </ul>
+  </section>
+
+  <section id="console">
+    <h2>No terminal? Use the console</h2>
+    <p class="sub">The simple-ars console is simple-ars with a page instead of a terminal. Double-click a start file, and the page opens in your browser. The audience answers on their phones, as always.</p>
+    <div class="grid2">
+      <div class="callout">
+        <ul>
+          <li><b>Make question sets</b>: multiple choice, word clouds, quizzes and party games, with pictures, time limits and your own colors.</li>
+          <li><b>Write them with AI</b>: say what you want, check the preview, accept. Or turn a quiz sheet PDF or photo into a set.</li>
+          <li><b>Run a class</b>: choose a set, press Start class, and open the presenter page on the projector or on your phone.</li>
+          <li><b>Keep the results</b>: each class has its own results folder, a CSV file and a report.</li>
+        </ul>
+        <p>Windows 10 or 11, or a recent macOS. The first start installs what it needs by itself.</p>
+        <div class="cta">
+          <a class="btn primary" href="console.html">About the console</a>
+          <a class="btn" href="console-quick-start.html">Console quick start</a>
+        </div>
+      </div>
+      <figure>
+        <img class="shot" src="img/en/console-sets.png" width="1280" height="760" loading="lazy"
+             alt="The console page with the Question sets tab open: two folders and three question sets.">
+        <figcaption><b>The console.</b> Your question sets, AI writing and classes, on one page.</figcaption>
+      </figure>
+    </div>
   </section>
 
   <section id="types">
     <h2>Question types</h2>
-    <p class="sub">Each question in your file is one of four types. A few optional settings change how a question runs. <a href="#make-ars-questions">Claude</a> can set all of them for you.</p>
-    <ul class="points four">
+    <p class="sub">Each item in your file is one of these: a question, a scoreboard or an info page. A few optional settings change how a question runs. <a href="#make-ars-questions">Claude</a> can set all of them for you.</p>
+    <ul class="points three">
       <li><b>Multiple choice</b><code>type: choice</code>, 2–8 options. The projector shows a live bar chart as votes come in.</li>
-      <li><b>Open answer</b><code>type: text</code>. Short answers in English or Chinese become a word cloud, grouped by AI. Add <code>sort_answers</code> and the AI picks or ranks the answers after Stop.</li>
+      <li><b>Open answer</b><code>type: text</code>. Short answers in English or Chinese become a word cloud, grouped by AI, or with <code>word_cloud: false</code> a list of the answers, newest first. Add <code>sort_answers</code> and the AI picks or ranks the answers. Add <code>multiple: true</code> and each person can send several.</li>
       <li><b>Quiz question</b>A multiple-choice question with <code>answer:</code>. The options stay on the projector, the results wait until Stop, and each phone then shows whether it was right.</li>
-      <li><b>Scoreboard</b><code>type: scoreboard</code>, in party games with guest names. A slide with the ranking so far, counting down to first place.</li>
+      <li><b>Select all that apply</b>A multiple-choice question with <code>multiple: true</code>, or more than one answer (<code>answer: [1, 3]</code>). Each person ticks every option that applies; in a quiz, a point only for exactly the right set.</li>
+      <li><b>Scoreboard</b><code>type: scoreboard</code>, in party games with audience names. A slide with the ranking so far, counting down to first place.</li>
+      <li><b>Info page</b><code>type: page</code>. A break, a section title or a slide on the projector between questions, with text or a full-screen picture. Phones just wait.</li>
     </ul>
     <h3>Ways to run a question</h3>
-    <ul class="points four">
+    <ul class="points three">
       <li><b>Hidden results</b><code>hide_results: true</code>. The room sees the options and how many have answered, but not the votes, until you press Stop.</li>
       <li><b>Timed</b><code>time_limit: 20</code>. You press Start, a countdown shows on the projector and every phone, and the vote stops by itself.</li>
       <li><b>Quick-fire</b><code>time_limit: [5, 20]</code>. The Next button says "Quick-fire". Everyone reads for 5 seconds, then voting opens and stops by itself after 20.</li>
       <li><b>Speed round</b><code>time_limit: [0, 20]</code>. The Next button says "Speed round", so you can announce it before anyone sees the question. Voting opens at once: a race.</li>
+      <li><b>Opens at once, no time limit</b><code>time_limit: [0, 0]</code>. The Next button says "Next: answering opens". Answering opens as soon as the question is shown and stays open until you press Stop Vote.</li>
+      <li><b>Several answers each</b><code>multiple: true</code> on a text question. Each person can send as many answers as they like; the projector shows "12 answers · 8 people".</li>
     </ul>
+    <h3>Math formulas</h3>
+    <p>Add <code>math: true</code> at the top of the file and write LaTeX between <code>$...$</code> in titles, subtitles and options, for example <code>'What is $\int_0^2 3x^2\,dx$ ?'</code>. Formulas show as real math on the projector, on phones and in the report, inside the sentence. The audience never types formulas. See <a href="question-file.html#math-details">Math formulas</a> in the reference.</p>
+    <div class="grid2">
+      <figure>
+        <img class="shot" src="img/en/math-present.png" width="1920" height="1080" loading="lazy"
+             alt="Presenter screen after Stop: the question 'What is d/dx sin(x squared)?' drawn as a real fraction, four formula options with bars, and the correct one, 2x cos(x squared), in green and marked Correct.">
+        <figcaption><b>Projector, after Stop.</b> The question from <code>sample-math.yaml</code>, with the correct answer in green.</figcaption>
+      </figure>
+      <figure class="phone-cell">
+        <div class="phone"><img src="img/en/math-phone.png" width="780" height="1360" loading="lazy" alt="Phone showing the same question with a real fraction, and four options written as formulas, one selected."></div>
+        <figcaption><b>On the phone.</b> The same formulas, drawn by the phone's browser.</figcaption>
+      </figure>
+    </div>
+    <h3>Pictures</h3>
+    <p>A question can have a picture (<code>image:</code>), and options can be pictures, with or without text. Phones show them big enough to read. simple_ars shrinks large pictures by itself, but every phone downloads every picture, so use fewer pictures or a fast network (info-page pictures go only to the presenter screen, as they are). See <a href="question-file.html#pictures">Pictures</a> in the reference.</p>
+    <div class="grid2">
+      <figure>
+        <img class="shot" src="img/en/pictures-present.png" width="1920" height="1080" loading="lazy"
+             alt="Presenter screen after Stop: the question 'In which circuit does the bulb light up?', bars for options A to D with a small circuit drawing beside each letter, and option B in green marked Correct.">
+        <figcaption><b>Projector, after Stop.</b> The circuit question from <code>sample-pictures.yaml</code>, with a small copy of each option's picture.</figcaption>
+      </figure>
+      <figure class="phone-cell">
+        <div class="phone"><img src="img/en/pictures-phone.png" width="780" height="1360" loading="lazy" alt="Phone showing four circuit drawings in two columns, lettered A to D, with B selected."></div>
+        <figcaption><b>On the phone.</b> Picture options with letters.</figcaption>
+      </figure>
+    </div>
+    <h3>Select all that apply</h3>
+    <p>Add <code>multiple: true</code> to a choice question for a poll such as "Which of these tools have you tried?", or give a quiz question more than one answer, <code>answer: [1, 3]</code>. Phones show "Select all that apply"; each person ticks every option that applies and presses Send vote. Each bar is the share of voters who ticked that option, so the bars can add up to more than 100%. See <a href="question-file.html#multiple">multiple</a> in the reference.</p>
+    <div class="grid2">
+      <figure>
+        <img class="shot" src="img/en/presenter-select-all.png" width="1920" height="1080" loading="lazy"
+             alt="Presenter screen after Stop: 'Which AI tools have you tried?' with 'Select all that apply' under it, 37 responses, and five bars with percentages that add up to more than 100%.">
+        <figcaption><b>Projector, after Stop.</b> Each bar is the share of the 37 people who answered.</figcaption>
+      </figure>
+      <figure class="phone-cell">
+        <div class="phone"><img src="img/en/phone-select-all.png" width="780" height="1360" loading="lazy" alt="Phone showing the same question with 'Select all that apply', two of five options ticked, and a Send vote button."></div>
+        <figcaption><b>On the phone.</b> Tick every option that applies, then Send vote.</figcaption>
+      </figure>
+    </div>
+    <h3>Info pages</h3>
+    <div class="grid2">
+      <figure>
+        <img class="shot" src="img/en/presenter-page.png" width="1920" height="1080" loading="lazy"
+             alt="Presenter screen showing an info page titled 'Part 2: Tools' with three bullet points, the QR code, and Previous and Next buttons.">
+        <figcaption><b>A text page.</b> A section title with a few bullet points; the QR code stays on screen.</figcaption>
+      </figure>
+      <div>
+        <p>An item <code>type: page</code> shows a break, a section title or a slide on the projector, between questions. Give it a <code>title</code> and either <code>text</code> (lines starting with <code>- </code> are bullets) or an <code>image</code>.</p>
+        <p>A picture page fills the screen with your picture, as it is, never shrunk, with no QR code. Previous, Next and two small status boxes show when you move the mouse. Phones keep the waiting card and never download the picture. "Question n of m" counts only the questions. See <a href="question-file.html#info-pages">Info pages</a> in the reference.</p>
+<pre><code>  - id: break
+    type: page
+    title: "Break · back at 10:30"
+    text: |
+      - Coffee is in room 204</code></pre>
+      </div>
+    </div>
+    <h3>Questions from the audience</h3>
+    <p>For a Q&amp;A, make one text question with <code>time_limit: [0, 0]</code>, <code>word_cloud: false</code> and <code>multiple: true</code>, like the last question of <code>questions/sample.yaml</code>. Answering opens as soon as you reach it. The projector lists the questions as they arrive, newest on top, and you scroll the list with the mouse wheel, a finger or ↑ and ↓. Tap a question to hide it. With <code>ai_moderation</code> on, a question shows only after the AI has checked it. Add <code>sort_answers</code>, for example <code>"most asked first"</code>, and the AI sorts the list while people are still sending, at most every 20 seconds. See <a href="question-file.html#word_cloud">word_cloud</a> in the reference.</p>
+<pre><code>  - id: audience-questions
+    type: text
+    title: "Any questions?"
+    time_limit: [0, 0]
+    word_cloud: false
+    multiple: true</code></pre>
+    <h3>Keyboard and clicker</h3>
+    <p>The presenter page takes keys, so a presentation clicker works too: → or Page Down for Next, ← or Page Up for Previous, Enter for Start Vote, Stop Vote or Start now. Clear Vote has no key. Most clickers send Page Down and Page Up.</p>
+    <h3>simple-ars embed: the presenter screen in your slides</h3>
+    <p>If your slides can be saved as a web page, put the presenter screen on a slide with a frame to <code>http://localhost:8000/present?q=&lt;question id&gt;</code>. Set your own presenter key (<code>--presenter-key</code> or <code>SIMPLE_ARS_PRESENTER_KEY</code> in <code>.env</code>), play the slides in a browser on the computer that runs simple-ars, and type the key once. Reloading a slide never stops a vote; moving to another question's slide stops it first.</p>
   </section>
 
   <section id="start">
     <h2>Quick start</h2>
-    <p class="sub">About five minutes, on macOS, Windows 10/11 or Linux.</p>
+    <p class="sub">About five minutes, on macOS, Windows 10/11 or Linux. Rather not use a terminal? See the <a href="console-quick-start.html">console quick start</a>. No computer? See <a href="#no-computer">No computer? Run it in Muse</a>.</p>
     <ol class="steps">
       <li><b>Install the tools.</b>
         <a href="https://docs.astral.sh/uv/">uv</a> (it installs Python for you), <code>cloudflared</code> (gives phones a public address to your laptop) and <code>git</code>.
@@ -115,7 +218,13 @@ irm https://antigravity.google/cli/install.ps1 | iex
 
 # (Windows: open a new PowerShell window first)
 agy       # choose Google OAuth, log in, then quit</code></pre>
-        <p class="note">Antigravity can't switch its tools off by itself, so simple-ars always runs it with every tool blocked and tests that lock at startup. If the test fails, it isn't used.</p></li>
+        <p class="note">Antigravity can't switch its tools off by itself, so simple-ars always runs it with every tool blocked and tests that lock at startup. If the test fails, it isn't used.</p>
+        <div class="os">Option C: OpenAI Codex CLI <span>uses your ChatGPT account</span></div>
+<pre><code>npm install -g @openai/codex    # npm needs Node.js; on macOS also: brew install codex
+codex login</code></pre>
+        <p class="note">simple-ars runs Codex with its tools switched off and tests that at startup. If the test fails, it isn't used. A free account works; it has a lower usage limit than a paid one.</p>
+        <p class="note">No CLI login on this computer, or want to use a model on your own server? Use an OpenAI-compatible API (OpenAI, Gemini, OpenRouter, Ollama, vLLM…) with <code>--ai openai</code>, or the Anthropic API with <code>--ai anthropic</code>. Set it up with environment variables: <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.md#or-an-ai-api-openai-compatible-or-anthropic">user manual</a>.</p>
+        <p class="note">Running simple-ars in Muse? You don't need any of these: Muse Spark, Muse's own AI, is set up for you automatically. See <a href="#no-computer">No computer? Run it in Muse</a>.</p></li>
       <li><b>Get the code.</b>
 <pre><code>git clone https://github.com/samsonchen/simple-ars.git
 cd simple-ars</code></pre></li>
@@ -124,14 +233,17 @@ cd simple-ars</code></pre></li>
 uv run simple-ars questions/sample.yaml
 
 # or with Google Antigravity
-uv run simple-ars questions/sample.yaml --ai antigravity</code></pre>
+uv run simple-ars questions/sample.yaml --ai antigravity
+
+# or with OpenAI Codex
+uv run simple-ars questions/sample.yaml --ai codex</code></pre>
         <p class="note">Testing at home on one Wi-Fi network? Add <code>--no-tunnel</code>. Stop with Ctrl-C. Full guide: <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.md">user manual</a>.</p></li>
-      <li><b>Write your own questions.</b> The easiest way is to ask Claude: see <a href="#make-ars-questions">Make your questions with Claude</a> below. To do it by hand, pick the sample that fits, copy it, edit it, and run your file the same way: <code>questions/sample.yaml</code> for a talk or class, <code>questions/sample-party.yaml</code> for a <a href="#party">party game</a>, <code>questions/sample-quiz.yaml</code> for an anonymous quiz, <code>questions/sample-pop-culture.yaml</code> for a fast quiz night where every question is quick-fire or a speed round.
+      <li><b>Write your own questions.</b> The easiest way is to ask Claude: see <a href="#make-ars-questions">Make your questions with Claude</a> below. To do it by hand, pick the sample that fits, copy it, edit it, and run your file the same way: <code>questions/sample.yaml</code> for a talk or class, <code>questions/sample-party.yaml</code> for a <a href="#party">party game</a>, <code>questions/sample-quiz.yaml</code> for an anonymous quiz, <code>questions/sample-pop-culture.yaml</code> for a fast quiz night where every question is quick-fire or a speed round, <code>questions/sample-classroom.yaml</code> for a class you know, where names show at once.
 <pre><code>cp questions/sample.yaml questions/my-talk.yaml
 uv run simple-ars questions/my-talk.yaml</code></pre>
         A question file looks like this:
 <pre><code>title: "My talk"
-code: "2000"              # one code for the whole talk, on every screen
+code: "2000"              # one code for the whole talk, shown with the QR code
 language: en              # en | zh-TW | bilingual
 questions:
   - id: how-often
@@ -148,9 +260,9 @@ questions:
     </ol>
     <div class="callout" id="no-ai">
       <h3>Without an AI CLI</h3>
-      <p>Claude Code (or Antigravity) is optional and only needed on the presenter's laptop. Without it, <b>polls work exactly the same</b> and text questions still work, with a plain word cloud. What you don't get:</p>
+      <p>Claude Code (or Antigravity or Codex) is optional and only needed on the presenter's laptop. Without it, <b>polls work exactly the same</b> and text questions still work, with a plain word cloud. What you don't get:</p>
       <ul>
-        <li><b>Grouping of similar answers.</b> Only identical answers merge, so "coding" and "寫程式" stay separate words.</li>
+        <li><b>Grouping of similar answers.</b> Only identical answers merge, so "coding" and "programar" stay separate words.</li>
         <li><b>The themes list</b> beside the cloud.</li>
         <li><b>Sorting the revealed answers</b> (<code>sort_answers</code>): they stay in the order they came in.</li>
         <li><b>The AI summary in the PDF report.</b> The report still has every result and answer.</li>
@@ -171,7 +283,7 @@ questions:
     <p>Two ways, and you can switch at any time: <b>describe it</b> in a few sentences and Claude drafts the whole file, then asks only what is missing (such as the correct answers); or go <b>step by step</b>, one question at a time.</p>
 <pre><code>You:    Make a wedding game for Amy and Ben: four questions about how
         they met, a scoreboard halfway and one at the end.
-Claude: Here is a draft: guests type their names, language English,
+Claude: Here is a draft: the audience types names, language English,
         session code 0520. Which option is correct for each question?
         I won't guess facts about Amy and Ben.
 You:    1 Through friends, 2 Taipei, 3 2019, 4 Ben
@@ -182,7 +294,7 @@ Claude: Title: Amy and Ben's Wedding Game
         Save as questions/amy-ben-wedding.yaml?
 You:    Yes
 Claude: Saved and checked:
-        OK: questions/amy-ben-wedding.yaml: 6 questions (party, quiz), language en
+        OK: questions/amy-ben-wedding.yaml: 4 questions, 2 scoreboards (party, quiz), language en
         Try it on your laptop and phone on the same Wi-Fi:
         uv run simple-ars questions/amy-ben-wedding.yaml --no-tunnel</code></pre>
     <div class="callout">
@@ -193,6 +305,27 @@ Claude: Saved and checked:
       </ul>
       <p class="note">Upload steps from Claude's help page <a href="https://support.claude.com/en/articles/12512180-use-skills-in-claude">Use skills in Claude</a>. On a Team or Enterprise plan, an owner may need to allow skills first.</p>
     </div>
+  </section>
+
+  <section id="question-file">
+    <h2>The question file</h2>
+    <p class="sub">Each talk, party game or quiz is one YAML text file in the <code>questions/</code> folder. Claude can write it for you, or you can copy a sample and edit it. Every key it can use, explained in plain words, is on one page.</p>
+    <div class="cta">
+      <a class="btn primary" href="question-file.html">Question file reference</a>
+    </div>
+<pre><code>title: "Calculus check"
+code: "0314"            # the session code, in quotes
+language: en            # en | zh-TW | bilingual
+math: true              # $...$ is a LaTeX formula
+
+questions:
+  - id: limit
+    type: choice
+    title: 'What is $\lim_{x\to 2}\frac{x^2-4}{x-2}$ ?'
+    options: ['$0$', '$2$', '$4$']
+    answer: 3           # makes it a quiz question
+    time_limit: 30      # seconds to answer</code></pre>
+    <p>Check a file without starting anything: <code>uv run simple-ars --check questions/my-file.yaml</code>. It prints an <code>OK:</code> line, or what is wrong and where.</p>
   </section>
 
   <section id="theme">
@@ -215,7 +348,7 @@ Claude: Saved and checked:
   background: "#f4f8f7"    # page background
   font: rounded            # sans (default) | serif | rounded
   logo: logos/riverside.svg  # PNG, JPEG, WebP or SVG, at most 1 MB</code></pre>
-    <p>Every line is optional, the logo too. Colors that are hard to read, such as light text on a light background, give a warning when the app starts or with <code>simple-ars --check</code>, but the app always starts. The QR code stays black on white and the correct-answer green never changes. Full rules are in the <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.md#2-write-your-question-file">user manual</a>.</p>
+    <p>Every line is optional, the logo too. Colors that are hard to read, such as light text on a light background, give a warning when the app starts or with <code>simple-ars --check</code>, but the app always starts. The QR code stays black on white and the correct-answer green never changes. Full rules are in the <a href="question-file.html#theme">question-file reference</a>.</p>
     <p class="note">The teal above suits a plain poll; in a quiz or party file with <code>answer</code>, teal, green and brown accents can look like the correct-answer green or the error red and give a warning. Without <code>theme:</code> nothing changes: the screens keep the standard look.</p>
   </section>
 
@@ -231,7 +364,7 @@ Claude: Saved and checked:
       <figure>
         <img class="shot" src="img/en/presenter-choice-idle.png" width="1920" height="1080" loading="lazy"
              alt="A choice question before voting, showing a QR code, the options and a Start Vote button.">
-        <figcaption><b>Question, before voting.</b> The same QR code and session code are on every screen, so latecomers land on this question. Press Start Vote.</figcaption>
+        <figcaption><b>Question, before voting.</b> The same QR code and session code are on every question, so latecomers land on this question. Press Start Vote.</figcaption>
       </figure>
       <figure>
         <img class="shot" src="img/en/presenter-choice-voting.png" width="1920" height="1080" loading="lazy"
@@ -274,37 +407,37 @@ Claude: Saved and checked:
 
   <section id="party">
     <h2>Party games</h2>
-    <p class="sub">For a wedding, a year-end party or a team night: guests play under their own names, and the fastest make the scoreboard.</p>
+    <p class="sub">For a wedding, a year-end party or a team night: the audience plays under their own names, and the fastest make the scoreboard.</p>
     <div class="grid2">
       <figure>
         <img class="shot" src="img/en/presenter-party-lobby.png" width="1920" height="1080" loading="lazy"
-             alt="Title page of a wedding game listing 15 guests by name under the QR code and session code.">
-        <figcaption><b>Who's here.</b> Names appear on the title page as guests join.</figcaption>
+             alt="Title page of a wedding game listing 15 audience members by name under the QR code and session code.">
+        <figcaption><b>Who's here.</b> Names appear on the title page as the audience joins.</figcaption>
       </figure>
       <figure>
         <img class="shot" src="img/en/presenter-party-fastest.png" width="1920" height="1080" loading="lazy"
-             alt="Poll results after Stop, with a Fastest list of five guests and their times beside a smaller QR code.">
-        <figcaption><b>Fastest guests.</b> After Stop, the five fastest appear one by one, from 5th to 1st.</figcaption>
+             alt="Poll results after Stop, with a Fastest list of five audience members and their times beside a smaller QR code.">
+        <figcaption><b>Fastest five.</b> After Stop, the five fastest appear one by one, from 5th to 1st.</figcaption>
       </figure>
       <figure>
         <img class="shot" src="img/en/presenter-party-scoreboard.png" width="1920" height="1080" loading="lazy"
-             alt="Halftime scoreboard with the top 10 guests, their points and total time, first place highlighted.">
+             alt="Halftime scoreboard with the top 10 audience members, their points and total time, first place highlighted.">
         <figcaption><b>Scoreboard.</b> Put one in the question list wherever you like; it counts down to first place.</figcaption>
       </figure>
       <figure class="phone-cell">
-        <div class="phone"><img src="img/en/phone-party-name.png" width="780" height="1360" loading="lazy" alt="Phone asking for the guest's name, with a Join button and the note: Your name will be shown on the screen."></div>
-        <figcaption><b>On the phone.</b> Guests type a name once and can change it while the title page is up.</figcaption>
+        <div class="phone"><img src="img/en/phone-party-name.png" width="780" height="1360" loading="lazy" alt="Phone asking for a name, with a Join button and the note: Your name will be shown on the screen."></div>
+        <figcaption><b>On the phone.</b> Audience members type a name once and can change it while the title page is up.</figcaption>
       </figure>
       <figure class="phone-cell">
-        <div class="phone"><img src="img/en/phone-party-result.png" width="780" height="1360" loading="lazy" alt="Phone after voting closed, showing the guest's own result: Correct, with the time taken, and the guest's place and points."></div>
-        <figcaption><b>Their own result.</b> When a question has a correct answer, each phone shows only that guest's result after Stop.</figcaption>
+        <div class="phone"><img src="img/en/phone-party-result.png" width="780" height="1360" loading="lazy" alt="Phone after voting closed, showing that phone's own result: Correct, with the time taken, and its place and points."></div>
+        <figcaption><b>Their own result.</b> When a question has a correct answer, each phone shows only its own result after Stop.</figcaption>
       </figure>
     </div>
-    <p>Add <code>audience: named</code> to the question file, and <code>type: scoreboard</code> items where you want the standings. Add <code>answer:</code> to a choice question to give it a correct answer: the projector marks it after Stop, and each phone shows only its own result, never counts or other guests' names. Points are the correct answers (or, in a file with no <code>answer:</code>, the questions a guest answered); ties go to the faster total time. Each name is checked by the same AI as the word cloud, so a rude name never reaches the projector. Names stay in <code>runs/</code> on your laptop. Try it with <code>questions/sample-party.yaml</code>:</p>
+    <p>Add <code>audience: named</code> to the question file, and <code>type: scoreboard</code> items where you want the standings. Add <code>answer:</code> to a choice question to give it a correct answer: the projector marks it after Stop, and each phone shows only its own result, never counts or other people's names. Points are the correct answers (or, in a file with no <code>answer:</code>, the questions each person answered); ties go to the faster total time. Each name is checked by the same AI as the word cloud, so a rude name never reaches the projector (on by default, <code>ai_moderation: true</code>); for a class you know, <code>ai_moderation: false</code> skips the check so names show at once. Names stay in <code>runs/</code> on your laptop. Try it with <code>questions/sample-party.yaml</code>:</p>
 <pre><code>title: "Amy and Ben's Wedding Game"
 code: "0520"
 language: en
-audience: named           # guests type a name before they answer
+audience: named           # the audience types a name before answering
 questions:
   - id: how-we-met
     type: choice
@@ -312,7 +445,7 @@ questions:
     options: ["At university", "At work", "Through friends", "On a trip"]
     answer: 3             # the correct option (first = 1); phones show their own result
   - id: halftime
-    type: scoreboard      # the top 10 guests so far
+    type: scoreboard      # the top 10 so far
     title: "Halftime standings"</code></pre>
     <p class="note">Without <code>audience: named</code> nothing changes: no names are asked for and answers stay anonymous.</p>
   </section>
@@ -326,13 +459,10 @@ questions:
 
   <section id="restart">
     <h2>If it stops by accident</h2>
-    <p class="sub">Pressed Ctrl-C, closed the terminal, or the laptop restarted? Run the same command again. What happens next depends on the audience address.</p>
-    <p><b>With your own fixed address</b> (<code>--cloudflare-tunnel-config</code>, <code>--public-url</code> or <code>--no-tunnel</code>): if there is an earlier run of the same question file, however long ago, it asks first:</p>
-<pre><code>A run of this question file was active 3 min ago: runs/20261204-140512 (question 3, voting, 41 votes).
-Do you want to [r]esume the previous session, start a [n]ew session, or [q]uit? [r/n/q, Enter to resume]</code></pre>
-    <p>Press Enter and you are back where you were: same question, same round with its votes, same presenter link and session code. The audience doesn't notice: open phone pages reconnect by themselves. Press <code>n</code> to start a new run (for a different talk, or a clean start after testing), or <code>q</code> to quit without starting anything. There is no time limit, so you can test days before the talk and still resume right before it. To continue a run other than the last one, use <code>--resume runs/&lt;folder&gt;</code>. To skip the question in a script, add <code>--resume-last</code> (always resume the last run) or <code>--new-session</code> (always start a new session).</p>
-    <p><b>With the Quick Tunnel</b> (no tunnel option): every start is a new session, without asking. The address is new each time, so everyone has to scan the new QR code anyway. To continue the earlier run's votes and position, start with <code>--resume runs/&lt;folder&gt;</code>; the terminal prints the folder. A phone that rescans counts as a new phone, so someone could answer twice in the resumed round.</p>
-    <p class="note">If restarts worry you, use a Cloudflare named tunnel (<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel guide</a>): a restart then costs a few seconds and nobody rescans.</p>
+    <p class="sub">Pressed Ctrl-C, closed the terminal, or the laptop restarted? Run the same command again.</p>
+    <p>Every start is a new run in a new folder, with a new session. Open phone pages reconnect by themselves, but the votes of the stopped run are not carried over. With the Quick Tunnel the address is new, so everyone scans the new QR code.</p>
+    <p>The results of the run that stopped are not lost: <code>uv run simple-ars-report runs/&lt;folder&gt;</code> writes its CSV files and the report.</p>
+    <p class="note">If restarts worry you, use a Cloudflare named tunnel (<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel guide</a>): a restart then costs a few seconds and nobody rescans. It was also much faster than the Quick Tunnel in our tests.</p>
   </section>
 
   <section id="bigger">
@@ -343,17 +473,45 @@ Do you want to [r]esume the previous session, start a [n]ew session, or [q]uit? 
       <ul>
         <li><b>The presenter's laptop.</b> One program answers every phone. Each open phone page asks "anything new?" every 2 seconds, so 100 phones make about 50 requests a second and 500 phones about 250. Most replies are "nothing changed", which is cheap. Keep the laptop on power, keep the lid open, and close other programs you don't need, so simple-ars has the computer to itself.</li>
         <li><b>The internet connection of the computer running simple-ars.</b> Every phone's traffic goes through it, so give it the fastest connection you can. Venue Wi-Fi is often the slowest part.</li>
-        <li><b>The Quick Tunnel.</b> It's free, and Cloudflare promises nothing about it. It allows at most 200 HTTP requests waiting for a response at the same moment. Requests beyond that are refused, not queued, so phones see errors. For a big room, set up your own Cloudflare named tunnel (<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel guide</a>).</li>
+        <li><b>The Quick Tunnel.</b> It's free, and Cloudflare promises nothing about it. It allows at most 200 HTTP requests waiting for a response at the same moment. Requests beyond that are refused, not queued, so phones see errors. For a big room, set up your own Cloudflare named tunnel (<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel guide</a>); it was also much faster than the Quick Tunnel in our tests.</li>
         <li><b>The word cloud.</b> Each AI call reads all the answers so far, so with hundreds of answers the cloud updates less often, and when the words don't all fit, the smallest ones are left out. Polls don't have this problem: a bar chart of 800 votes looks the same as one of 80.</li>
       </ul>
       <p><b>You don't have to run it at the venue.</b> If the venue's network is slow or unknown, run simple-ars on a computer with a better connection, for example your home or office computer, and only take the links to the talk:</p>
       <ol>
         <li>On that computer, start simple-ars as usual and add <code>--no-browser</code>.</li>
-        <li>Copy the <code>Presenter Remote</code> and <code>Audience</code> links from its terminal. Open <code>Presenter Remote</code> on another device and send a test vote from your phone before you leave.</li>
+        <li>Copy the <code>Presenter Remote</code> and <code>Audience</code> links from its terminal. Open <code>Presenter Remote</code> on another device and send a test vote from your phone before you leave. You can also open it on a phone held sideways; the buttons then sit at the sides of the screen.</li>
         <li>At the venue, open <code>Presenter Remote</code> on the laptop connected to the projector and put it full screen. The QR code on that screen points to the other computer, so phones join as usual. You can also put the <code>Audience</code> link or its QR code in your slides.</li>
       </ol>
+      <p>To open <code>Presenter Remote</code> on your phone without typing the link, open the <code>Presenter Remote QR</code> link from the terminal on the computer running simple-ars and scan the QR code with your phone. Don't show that page on the projector.</p>
       <p>The venue laptop then only carries the presenter page, which needs very little bandwidth. Once you are at the venue, you probably can't restart simple-ars on the other computer, so set it up to keep running: plugged in, on a reliable connection, terminal left open, and nobody using or shutting down that computer (simple-ars keeps macOS and Windows awake by itself). If you can, arrange a way to reach it: someone on site, or remote access. Send the <code>Presenter Remote</code> link only to yourself: anyone who has it controls the screen. Results are saved on the computer running simple-ars.</p>
       <p>Nobody has measured the real ceiling yet. If you run it with 300 people, please <a href="https://github.com/samsonchen/simple-ars/issues">open an issue</a> and tell us how it went. If it fell over, tell us too; that one is more useful.</p>
+    </div>
+  </section>
+
+  <section id="no-computer">
+    <h2>No computer? Run it in Muse</h2>
+    <p class="sub">simple-ars normally runs on your own computer. If you don't have one, it can run in a Muse space instead: Muse keeps it running on the internet, and you use it from a tablet or any browser. Nothing to install, no commands to type.</p>
+    <div class="grid2">
+      <div class="callout">
+        <ol>
+          <li>Open the build prompt. It is in a separate file on GitHub:<br>
+            <a class="btn primary prompt-file" href="https://github.com/samsonchen/simple-ars/blob/main/docs/muse-space/prompts/build-en.md">Open the build prompt (build-en.md)</a><br>
+            Copy the text box in that file and paste it into a Muse conversation. Muse builds everything by itself and tests it. This takes a while; you only answer if it asks you something.</li>
+          <li>In the space, make a question set yourself, or describe what you want and let AI write a new set or change one you already have (you can attach slides, textbook pages or a PDF). You see AI's suggestion first: ask for more changes as often as you like, then accept or reject it. Nothing is saved until you accept. Check the questions and answers before class.</li>
+          <li>Press the start button, then open the presenter page on a tablet connected to the projector. Its first page shows the QR code and the session code. The audience scans the QR code and answers on their phones. The space also shows the link for the audience, if you want to share it another way.</li>
+          <li>When you stop, the report (PDF) and the result files arrive in your Muse chat.</li>
+        </ol>
+        <p class="note">Good to know: phones reach the space through a free Pinggy tunnel (<a href="https://pinggy.io/">https://pinggy.io/</a>), so a class can last about an hour, the address changes every time you start, and answers travel without encryption (don't ask for private information). For classes with no time limit, buy Pinggy Pro, which also gives a fixed, encrypted address; then ask Muse how to make your space use it. Or use your own Cloudflare named tunnel (below). How it works, for the curious: <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/muse-space/README.md">docs/muse-space</a>.</p>
+        <p class="note"><b>Pinggy Pro and permission cards.</b> On the free Pinggy tier, every class session gets a new tunnel address (host and port), so Muse asks for network permission again each time you start a class. Approve the card promptly — choose "always allow" or the widest scope offered — or the start will stall and time out.</p>
+        <p class="note">With Pinggy Pro, your class address is a fixed subdomain under Pinggy's domain (no domain purchase needed; a custom domain is optional). Grant that domain "always allow" once, and the tunnel permission card will not come back on later sessions.</p>
+        <p class="note"><b>Your own Cloudflare named tunnel.</b> Instead of Pinggy Pro, you can use a Cloudflare named tunnel if you have a domain on Cloudflare DNS. It is free, has no time limit, gives a fixed, encrypted address, and was much faster than Pinggy in our tests (Pinggy was very slow). Starting a class in Muse still takes longer than on your own computer, depending on how busy Muse's cloud is. Grant it "always allow" once. Set it up once on your own computer as in the <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md#option-a-cloudflare-named-tunnel-free-needs-a-domain-on-cloudflare-dns">tunnel guide</a> (Option A), with the tunnel pointing to <code>http://127.0.0.1:8000</code>. Make a tunnel and hostname just for Muse: if the same tunnel also runs on another computer at the same time, the phones are split between the two. Then ask Muse to hook it up, and give it the config file (for example <code>simple-ars.yml</code>) and the credentials file it names (<code>&lt;tunnel id&gt;.json</code>) the way Muse asks for them, not pasted into the chat. Never give Muse your <code>cert.pem</code>.</p>
+        <p class="note">Thanks to Kevin, a math teacher (<a href="https://github.com/kevincsl">@kevincsl</a>), who first showed that simple-ars can run in Muse.</p>
+      </div>
+      <figure>
+        <img class="shot" src="img/en/muse-space.png" width="1514" height="1680" loading="lazy"
+             alt="The simple-ars space in Muse after a class: the engine version Simple-ARS core 1.6.0 at the top, a Last session finished panel with a Send to the main chat button for the report and results zip, the Start class panel with a question set to pick, and the Create or modify with AI panel with a description box, attachments and a Generate proposal button.">
+        <figcaption><b>The space in Muse.</b> Start a class, let AI write or change questions, and get the report when you stop.</figcaption>
+      </figure>
     </div>
   </section>
 

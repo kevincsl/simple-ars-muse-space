@@ -5,7 +5,7 @@ How phones reach the server on your laptop. simple-ars has no server or domain o
 | Mode | Command | Account / domain | URL | Use when |
 |---|---|---|---|---|
 | **Quick Tunnel** (default) | `uv run simple-ars q.yaml` | none | random `*.trycloudflare.com`, new on every start | almost always |
-| **Your Cloudflare named tunnel** | `uv run simple-ars q.yaml --cloudflare-tunnel-config ~/.cloudflared/my-ars-tunnel.yml` | free Cloudflare account + your own domain | stable | big rooms, or a short, typeable URL |
+| **Your Cloudflare named tunnel** | `uv run simple-ars q.yaml --cloudflare-tunnel-config ~/.cloudflared/my-ars-tunnel.yml` | free Cloudflare account + your own domain | stable, much faster than the Quick Tunnel in our tests | big rooms, or a short, typeable URL |
 | **Your own public URL** | `uv run simple-ars q.yaml --public-url https://vote.example.com` | depends on the tunnel you run | stable | any other tunnel you run yourself |
 | **Same Wi-Fi only** | `uv run simple-ars q.yaml --no-tunnel` | none | `http://<laptop LAN IP>:8000` | testing at home |
 
@@ -27,8 +27,10 @@ No Cloudflare account and no login are needed.
 
 1. Starts `cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8000`.
 2. Reads the `https://….trycloudflare.com` URL that cloudflared prints.
-3. Checks `<url>/healthz`, then puts the URL in every QR code and on the presenter screen.
-4. If cloudflared dies, the app restarts it. **The URL changes**: the presenter screen and QR codes update automatically, but phones on the old URL must rescan.
+3. Tests the tunnel before anyone sees it: waits for cloudflared's "Registered tunnel connection" line (up to 20 s), then sends a random word to `<url>/api/echo` (a POST, like a vote) through Cloudflare and checks that the same word comes back, for up to 90 s. It reaches Cloudflare at the address of `api.trycloudflare.com` and never looks up the new name on the laptop, whose own lookup can take a minute on macOS. A brand-new tunnel usually answers after about 30 s. The terminal shows `Waiting for the tunnel to be ready (try 1 of 5); a new tunnel usually needs about 30 s…`.
+4. If the test fails, it stops that cloudflared, waits 3 s and starts a new tunnel: `Tunnel failed its test; starting a new one in 3 s (try 2 of 5)`. At most 5 tunnels in all; a tunnel that never prints an address (for example Cloudflare's 429 "too many requests") counts too and waits 2, 4, 8 s… before the next try. After 5 failures the app stops with `Try again, or use --public-url / --no-tunnel.`: try again later (Cloudflare may be refusing new tunnels from your network for a while), use your phone's hotspot, or use mode 2 or 3 below.
+5. Only after a pass does it print the Presenter and Audience addresses, open the presenter screen and put the URL in every QR code. After that first pass the app never tests or replaces the tunnel by itself.
+6. If cloudflared dies later, the app restarts it. **The URL changes**: the presenter screen and QR codes update automatically, but phones on the old URL must rescan.
 
 ### Known limits (from Cloudflare's docs)
 
@@ -45,9 +47,11 @@ simple-ars does not care how the public URL is made. Start any tunnel that forwa
 uv run simple-ars q.yaml --public-url https://vote.example.com
 ```
 
-The app starts no tunnel of its own and checks `<public-url>/healthz` at startup.
+The app starts no tunnel of its own. At startup it checks that `<public-url>/healthz` answers and that a POST (like a vote) comes back unchanged through it; if not, it prints a warning and keeps running.
 
 ### Option A: Cloudflare named tunnel (free, needs a domain on Cloudflare DNS)
+
+It was very fast in our tests: much faster than the Quick Tunnel on a laptop, and much faster than Pinggy in Muse, which was very slow. In Muse a class still takes longer to start than on a laptop, depending on how busy Muse's cloud is.
 
 The setup below is done once. After that, `--cloudflare-tunnel-config` runs the tunnel for you.
 
@@ -98,9 +102,11 @@ Then, every time you present, one command:
 uv run simple-ars q.yaml --cloudflare-tunnel-config ~/.cloudflared/my-ars-tunnel.yml
 ```
 
-simple-ars reads the hostname from the config (the first `ingress` rule with a `hostname`), starts `cloudflared` with it, restarts it if it exits, and stops it on Ctrl-C, just like the Quick Tunnel. The address never changes, so a restart or a resume never makes the audience rescan. It refuses to start if the config is missing its `tunnel:` line or credentials file, or if the hostname doesn't go to `http://127.0.0.1:<port>`.
+simple-ars reads the hostname from the config (the first `ingress` rule with a `hostname`), starts `cloudflared` with it, restarts it if it exits, and stops it on Ctrl-C, just like the Quick Tunnel. The address never changes, so a restart never makes the audience rescan. It refuses to start if the config is missing its `tunnel:` line or credentials file, or if the hostname doesn't go to `http://127.0.0.1:<port>`.
 
 **Another computer.** The tunnel lives in your Cloudflare account, so another computer needs no login: install `cloudflared`, copy the tunnel's `<tunnel-id>.json` and your config file (`my-ars-tunnel.yml`) into its `~/.cloudflared/`, and fix the `credentials-file:` path if the user name differs. `cert.pem` is only for creating or changing tunnels; it can stay on the first computer. **Run the tunnel on one computer at a time:** if two run it, Cloudflare splits the phones between them.
+
+**Keep Bot Fight Mode off for this domain.** In a classroom, many phones often reach the internet through one shared address, so to Cloudflare they can look like one very busy visitor. With Bot Fight Mode on (the domain → Security → Bots; the menu name may differ in your dashboard), Cloudflare may show phones a "checking your browser" page or block their votes. It is off by default on a new domain; leave it off, and don't add rate limiting rules to the domain either. The setting is per domain, so on a shared domain ([shared-domain.md](shared-domain.md)) it covers every presenter at once.
 
 **Running the tunnel yourself instead.** If you'd rather keep `cloudflared` running on its own (for example so it survives simple-ars restarts), run it in another terminal and pass the address:
 

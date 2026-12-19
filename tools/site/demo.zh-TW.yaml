@@ -12,3 +12,15 @@ questions:
     type: text
     title: "你最常用 AI 做什麼？"
     subtitle: "幾個字就好。"
+  - id: part-2
+    type: page
+    title: "第二部分：工具"
+    text: |
+      - 大家用哪些工具
+      - 學起來要花多少時間
+      - 現場提問
+  - id: which-tools
+    type: choice
+    title: "你用過哪些 AI 工具？"
+    multiple: true
+    options: ["ChatGPT", "Claude", "Gemini", "Microsoft Copilot", "其他"]

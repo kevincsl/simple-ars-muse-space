@@ -1,71 +1,11 @@
 # simple_ars sample question file. Copy it, edit it, and run your copy:
 #   cp questions/sample.yaml questions/my-talk.yaml
 #   uv run simple-ars questions/my-talk.yaml
-#
-# ----------------------------------------------------------------------------------------------------
-# Every key a question file can use. Full reference: docs/user-manual.md §2.
-# Not used in this sample: audience, theme, type: scoreboard, answer, time_limit.
+# An info page between questions (a break or a new part): see `part-2` below.
+# Audience questions at the end (open at once, several per person, listed live): see `your-questions` below.
+# A quiz with pictures (figures, picture options): questions/sample-pictures.yaml
 # Check a file without starting anything: uv run simple-ars --check questions/my-file.yaml
-#
-# Top level
-#   title:       required. Shown on the title page and at the top of every phone page.
-#   subtitle:    optional. A second line on the title page.
-#   code:        the session code, 4 digits, IN QUOTES ("0520"; without quotes YAML reads it as a number).
-#                One code for the whole event, shown with the QR code on every screen. Typing it, or
-#                scanning the QR code, joins; phones then follow the presenter from question to question.
-#                Left out: a random code is made up at each start, so set it if you print it anywhere.
-#   language:    the fixed text on phones and the presenter screen, and the language of AI word-cloud
-#                labels: en | zh-TW | bilingual (the default: English and Chinese together).
-#   audience:    anonymous (the default) | named. Named: each guest types a name (1 to 20 characters)
-#                before answering, and can change it only while the title page is up (latecomers type
-#                theirs when they join). The AI checks each name; one that fails shows as "Guest 7".
-#                The title page lists who has joined, and after Stop the 5 fastest guests are shown.
-#   theme:       optional. Your own colors, font style and logo; every key below is optional, and a file
-#                without theme: keeps the standard look. The layout never changes.
-#     accent:      a hex color IN QUOTES, "#rrggbb" or "#rgb". Buttons, bars, highlights. Default "#2c5ea8".
-#     background:  page background, same format. Default "#f7f6f3" (warm white).
-#     text:        titles and body text. Left out: near-black or near-white, whichever reads better.
-#     font:        sans (the default) | serif (book-like) | rounded (friendly). Fonts already on every
-#                  laptop and phone; nothing is downloaded.
-#     logo:        a .png, .jpg, .jpeg, .webp or .svg file, at most 1 MB (under 200 KB loads faster),
-#                  relative to this file. Shown above the title, small next to the code on other
-#                  screens, and at the top of the phone pages.
-#                Hard-to-read colors, and accents that look like the quiz's green or red, only give a
-#                warning; the app always starts. Safe picks: a light background with navy, indigo,
-#                plum or deep blue.
-#   questions:   required. The list of questions, in presentation order.
-#
-# Each question
-#   id:            required. Unique; lowercase letters, digits and hyphens.
-#   type:          required. One of:
-#                    choice      2 to 8 options; the projector shows bars.
-#                    text        free answers up to 140 characters; the AI groups them into a word
-#                                cloud and keeps each answer in its own language.
-#                    scoreboard  named files only. No voting: the top 10 guests with a countdown.
-#                                Takes only id, type, title and subtitle.
-#   title:         required. The question.
-#   subtitle:      optional. A second line, e.g. a translation.
-#   options:       choice only, required there. 2 to 8 options.
-#   hide_results:  true: until Stop Vote the presenter screen shows the options and the number of
-#                  answers, but not the votes for each option.
-#   time_limit:    optional (choice and text). One number, 20: whole seconds to answer, 5 to 600.
-#                  A countdown shows on the screen and on phones; at zero the vote stops by
-#                  itself. [Stop Vote] still ends it early. Two numbers, [5, 20]: quick-fire.
-#                  Seconds to read (0 to 60), then seconds to answer (5 to 600). Press
-#                  [Next: Quick-fire] and the question is shown for the reading time, then
-#                  voting opens and stops by itself. [0, 20]: a speed round, with no
-#                  reading time. [Next: Speed round] opens voting at once, so the host can
-#                  announce it before anyone sees the question. [Clear Vote] runs the
-#                  question again from the reading time.
-#   answer:        choice only. The correct option, by number (2 = the second option) or its exact
-#                  text. Makes it a quiz question: after Stop each phone shows its own result, and
-#                  points count correct answers only.
-#   sort_answers:  text only, up to 200 characters. After Stop the AI orders the answers by this
-#                  instruction, for [Show answers]. Two kinds:
-#                    a pick:    "pick the 3 most innovative answers"  the picks come first, highlighted
-#                    a ranking: "most practical first"                all answers numbered
-#                  The AI only orders the answers; it never adds, drops or rewords one.
-# ----------------------------------------------------------------------------------------------------
+# Every key explained: https://samsonchen.github.io/simple-ars/question-file.html
 
 title: "AI and the Future of Work"
 subtitle: "Sample questions for simple_ars"
@@ -105,6 +45,14 @@ questions:
       - "No"
       - "Only with a human check"
 
+  - id: part-2
+    type: page                  # an info page: projector only, phones show the waiting card
+    title: "Part 2: Money and Rules"
+    subtitle: "Short break · back in 5 minutes"
+    text: |                     # lines starting with "- " are bullets
+      - Stretch your legs
+      - Next: who pays for AI, and who writes its rules
+
   - id: bubble-or-infrastructure
     type: choice
     title: "AI spending: bubble, or the price of building infrastructure?"
@@ -125,3 +73,12 @@ questions:
     type: text
     title: "Will AI push your future forward, or hold it back?"
     subtitle: "One word, then one sentence why."
+
+  - id: your-questions
+    type: text
+    title: "Your questions"
+    subtitle: "Send as many as you like."
+    time_limit: [0, 0]          # answering opens as soon as you get here, with no time limit
+    word_cloud: false           # a list of the answers instead of a word cloud
+    multiple: true              # each person may send several
+    sort_answers: "most asked first; put questions that ask the same thing next to each other"   # a ranking

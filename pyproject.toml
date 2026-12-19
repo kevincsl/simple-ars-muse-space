@@ -1,6 +1,6 @@
 [project]
 name = "simple-ars"
-version = "1.1.0"
+version = "2.0.0"
 description = "Small self-hosted audience response system: polls and AI-grouped word clouds"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -10,6 +10,9 @@ dependencies = [
     "pyyaml>=6.0",
     "segno>=1.6",
     "httpx>=0.27",
+    "anthropic>=2.20.0",
+    "latex2mathml>=3.77",
+    "pillow>=11",
 ]
 
 [project.scripts]

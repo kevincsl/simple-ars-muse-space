@@ -1,0 +1,58 @@
+# simple_ars sample for a class you know: `audience: named` so each audience member types a name, and
+# `ai_moderation: false` so names show on the projector the moment they are typed (no AI name check, no wait).
+# Keep the AI name check (leave `ai_moderation:` out) when strangers join, for example at a party: questions/sample-party.yaml
+# Copy it, edit it, run your copy: cp questions/sample-classroom.yaml questions/my-class.yaml
+#   uv run simple-ars questions/my-class.yaml
+# Check a file without starting anything: uv run simple-ars --check questions/my-file.yaml
+# Every key explained: https://samsonchen.github.io/simple-ars/question-file.html
+
+title: "Plants Review"
+subtitle: "Type your name, then answer on your phone"
+code: "0901"            # session code, shown on every screen
+language: en            # en | zh-TW (Traditional Chinese) | bilingual (both on every screen)
+audience: named         # the audience types a name; the title page shows who has joined
+ai_moderation: false    # names show at once, without the AI name check
+# Delete the line above or comment it out (put # in front) to turn the name check back on: it is ON by default.
+
+questions:
+  - id: plant-food
+    type: choice
+    title: "What do plants need to make their own food?"
+    options:
+      - "Sunlight"
+      - "Moonlight"
+      - "Music"
+      - "Salt"
+    answer: 1           # the number of the correct option (first = 1)
+    time_limit: 20      # seconds; the vote stops by itself
+
+  - id: water-in
+    type: choice
+    title: "Which part of a plant takes in water from the soil?"
+    options:
+      - "Leaves"
+      - "Roots"
+      - "Flowers"
+      - "Seeds"
+    answer: "Roots"     # or write the correct option's text exactly
+    time_limit: 20
+
+  - id: gas-out
+    type: choice
+    title: "Which gas do plants give off in sunlight?"
+    options:
+      - "Carbon dioxide"
+      - "Oxygen"
+      - "Helium"
+    answer: 2
+    time_limit: [5, 15] # quick-fire: 5 s to read, then 15 s to answer
+
+  - id: still-unclear
+    type: text
+    title: "In a word or two: what is still unclear?"
+    subtitle: "Answers are grouped by AI into a word cloud"
+
+  - id: top-of-class
+    type: scoreboard
+    title: "Top of the class"
+    subtitle: "Who answered the most correctly?"

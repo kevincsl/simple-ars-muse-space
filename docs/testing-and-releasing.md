@@ -15,6 +15,14 @@ uv run pytest tests/test_state.py::test_name    # one test
 
 No network needed. AI calls use a fake runner; the tunnel tests use a fake `cloudflared`.
 
+### simple-ars embed check
+
+```bash
+uv run --with playwright python tools/embed_check.py
+```
+
+Runs the app and a second page on another port that holds two frames of `/present?q=<id>`, in a headless browser. It passes when the key is typed once for both frames, a reload of a frame during a vote does not stop it, moving to the other frame's question stops the vote, and clicks inside a frame work. Exits with an error if any check fails.
+
 ### Phone page recovery check
 
 ```bash
@@ -35,7 +43,7 @@ Not written yet (milestone M5): 100 simulated phones through the public URL, pas
 
 - Start with `--no-tunnel` and vote from your own phone on the same Wi-Fi.
 - Start with the Quick Tunnel and vote from your phone on mobile data.
-- Press Ctrl-C mid-vote, run the same command again, press Enter at the resume question, and check the votes are still there.
+- Press Ctrl-C mid-vote, run `uv run simple-ars-report runs/<folder>`, and check the votes are in the results.
 - The full pre-talk checklist is in [user-manual.md §8](user-manual.md#8-before-every-talk).
 
 ### Running tests from Claude Code
@@ -81,6 +89,7 @@ The script stops, changing nothing, unless:
 
 - you are on `main`,
 - only `CHANGELOG.md` has uncommitted edits,
+- your `main` has every commit GitHub's `main` has. After merging a pull request on GitHub, run `git pull --rebase` first. The script fetches to check; if it can't (offline), it only warns.
 - there are commits since the last release, or notes under `## Unreleased`,
 - the new version is not already in the changelog,
 - it knows where the release starts: the last `Release X.Y.Z` commit. Before the first release made by the script there is none, so give the last commit of the previous version: `--since <commit>` (for 0.2.0: `--since 7ead28b`, the end of 0.1.0).
@@ -90,6 +99,6 @@ Then it:
 1. sets the new version in `pyproject.toml` and `uv.lock` (via `uv lock`),
 2. renames `## Unreleased` to `## <version> — <today>`, puts the AI summary and the folded commit list there (or the notes and `### Commits`), and puts an empty `## Unreleased` above it,
 3. commits `Release <version>`,
-4. pushes `main` as its last step: the release commit and every earlier commit not yet on GitHub. Before asking, it lists those commits; after pushing, it checks none is left behind.
+4. pushes `main` as its last step: the release commit and every earlier commit not yet on GitHub. Before asking, it lists those commits; after pushing, it checks none is left behind, then prints a reminder that the console may need a patch release, with its command.
 
 It does not make git tags.

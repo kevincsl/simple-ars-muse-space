@@ -6,6 +6,840 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+## 2.0.0 — 2026-12-18
+
+### New
+- `simple-ars embed`: put the presenter screen inside slides saved as a web page, with a frame to `http://localhost:<port>/present?q=<question id>`. A frame moves the run to its question when its slide is shown, not when it is only loaded. Reloading a slide never stops a vote. Moving to the slide of another question stops the open vote first, as Next does. A question id that is not in the file is reported in the frame.
+- You can set your own presenter key with `--presenter-key` or `SIMPLE_ARS_PRESENTER_KEY` (also in `.env`). It must be 4 to 200 letters, digits or symbols from a standard keyboard, with no spaces. Without it the key is random on every run, as before.
+- The presenter page asks for the key in a box when the address has none or the key is old. An eye icon in the box shows or hides what you typed. A key typed in one frame is used by the other frames on the page.
+- After 8 wrong keys from one visitor (or 40 in all) within 10 minutes, key checks pause for a minute.
+- Chinese pages call the presenter key 講者金鑰 everywhere.
+
+### Changed
+- Every start is a new run. Earlier versions could offer to continue a run. This is gone, and every start makes a new folder and a new session. `--resume`, `--resume-last` and `--new-session` now stop with a note. `simple-ars-report` still finishes the results of a run that did not stop.
+- A text question left right after Stop Vote still gets its final AI grouping and sort.
+- A round you have left no longer holds up the live round's AI call.
+- Two runs started within the same second get their own folders. The second one gets `-2`.
+- Browsers check simple-ars's scripts and styles before using a saved copy, so an update never runs with old ones.
+- The presenter console's messages for a busy port or a bad key no longer say the same thing twice.
+
+### Fixed
+- A right presenter key no longer clears the count of wrong keys from the same address. A wrong key in the address counts once, and an old saved key is not counted as a wrong try.
+- The presenter page keeps its key when a pause starts. It also rejects keys a browser cannot send, loads info-page pictures with the key, and ignores a page set to visibility hidden.
+- On Windows, the presenter key box now shows only the eye icon, not Edge's own second one.
+- The list of question sets no longer fails when its folder changes at the wrong moment.
+
+<details>
+<summary>All commits (42)</summary>
+
+- simple-ars embed: design (presenter key you set, key box, /present?q=, resume removed) (2454bb5)
+- Plans for simple-ars embed and the console's presenter key (5c714a1)
+- You can set your own presenter key with --presenter-key or SIMPLE_ARS_PRESENTER_KEY (7a5b9dd)
+- The presenter page asks for the key when the address has none, instead of an error (713056a)
+- After 8 wrong presenter keys, the presenter page pauses that visitor for a minute (c0fbf8c)
+- /present?q=<question id> opens that question (for slides that show the presenter screen) (d5d016b)
+- A text question's final AI grouping still runs when the presenter moves on right after Stop (276068f)
+- Resume is removed: --resume, --resume-last and --new-session now stop with a note; every start is a new run (ed25d37)
+- Browser check for simple-ars embed (a3f5b6d)
+- A right presenter key no longer clears the count of wrong ones from the same address (d6e4588)
+- Decisions Q66 and CLAUDE.md: simple-ars embed, resume removed (9370e87)
+- CLAUDE.md ground rules: goto is the one new presenter action (68345c8)
+- Docs for simple-ars embed; resume removed from every manual (3cdf1de)
+- To do and changelog for simple-ars embed (core 2.0.0) (5a90d9b)
+- Browser checks on Windows stop simple-ars with Ctrl-Break, since Windows can't send Ctrl-C to another program (7d9f542)
+- docs/todo.md: Windows results of simple-ars embed (core part) (8f706d2)
+- Slides with the presenter screen: a frame moves the run only when its slide is shown, and a key typed in one frame opens the others (65eca44)
+- Docs: a slide's frame moves the run when the slide is shown, and the key typed in one frame is used by the others (8e9a8c3)
+- docs/todo.md: the slide-frame fixes checked on Windows (f89fb5e)
+- Console docs: the Presenter screen settings (decision C18, quick starts, changelog) (c141a7e)
+- Two runs started within the same second no longer share a run folder: the second gets -2 (9677582)
+- Presenter key must be plain keyboard characters, a wrong key in the address counts once, a stale cookie is not a wrong try, a left round's AI call no longer holds up the live round, and --resume FILE gives the removed-flag note (936fbae)
+- docs/todo.md: Windows results of the console's presenter key and port (0ce5f73)
+- The presenter page keeps its key when a pause starts, rejects keys a browser cannot send, loads info-page pictures with the key, and ignores a page set to visibility hidden (ea446c5)
+- Chinese pages call the presenter key 講者金鑰 everywhere (96ad77f)
+- Console: the busy-port and bad-key messages no longer say the same thing twice; the key is 講者金鑰 in Chinese, as on the presenter page (90dd8e0)
+- docs/todo.md: Windows retest of the embed fixes, and a second race in the sets list (5c80088)
+- docs/todo.md: the Question sets folder race is fixed, to be confirmed on Windows (73e36ef)
+- Browsers check simple-ars's scripts and styles before using a saved copy, so an update never runs with old ones (89501f2)
+- docs/todo.md: the Question sets folder race is fixed on Windows; a new rare failure in the browser check (3c70846)
+- Engine rebuild for unfinished runs keeps its own name (c337e31)
+- Docs: only one way to start a talk (079b963)
+- Presenter key box: a Show button to read the key you typed (c2a1554)
+- Console docs: Show button, random key for each class, looking at a set during class (e8be29b)
+- docs/todo.md: final Windows rerun of simple-ars embed (753972f)
+- Presenter page key box: an eye icon inside the key field shows or hides the key (eba87cf)
+- Presenter key box on Windows: only our eye button shows, not Edge's own second one (2a5d09a)
+- docs/todo.md: Windows results of the key eye, random key and read-only set view (26f1ace)
+- Console: random-key button only empties the field, Save keeps it; clearer text marking in read-only sets (c652cee)
+- Docs for core 2.0.0: the key box's eye icon, the full changelog, the key rules in the design plan, and a to-do to raise the console's lowest core version (2f37301)
+- Console quick start pages: the eye icon shows the presenter key (d51ccde)
+- docs/todo.md: what the Muse build needs to know about core 2.0.0 (c693f28)
+
+</details>
+
+## 1.10.0 — 2026-12-18
+
+### New
+- While a Quick Tunnel starts, simple-ars prints a `PROGRESS_JSON` line at each stage (tunnel started, address received, waiting for the test, with the try number), so launchers can show progress. See `docs/for-ai-agents.md`.
+- The console now offers the sample sets whenever there are no question sets. The choices are Add the samples or Don't ask again.
+- After you delete a set that has pictures, the console page tells you its pictures are in the trash too, so you can put them back with the set.
+- The set editor and Settings now have a Cancel button next to Save, to drop changes you have not saved yet.
+
+### Changed
+- `--ai codex` is no longer marked experimental: it works with a free ChatGPT account on macOS and Windows, and a paid account uses the same login. In the console, the AI choice is now "ChatGPT (Codex)".
+- The console window and the quick starts now tell you to stop the class before closing the window. On Windows, closing the console window does not let simple-ars write its results, so stop it with Ctrl-C there.
+- In the console quick start, the AI choices no longer link to the vendors' pages. The install commands below them are all you need.
+- The console manuals and website pictures show the new look: the sidebar, the row menus and the proposal bar.
+- The console manuals now explain the top level, the Samples folder, search in Question sets and the set picker on Class, and how the searches in Question sets, Class and Results work.
+
+### Fixed
+- On Windows, long paths now work.
+- On Windows, the console starts again at once after Ctrl-C.
+- Set titles and folder paths now work correctly on Windows.
+
+<details>
+<summary>All commits (28)</summary>
+
+- docs/todo.md: question sets folder checked on Windows; long paths, pictures in the Recycle Bin and moving off a USB stick left for the main builder (9086497)
+- docs/todo.md: long paths on Windows fixed (b9b22fe)
+- Console quick start: the AI choices no longer link to the vendors' pages; the install commands below are all you need (bbcb6d4)
+- docs/todo.md: console core floor raised, Windows fixes checked on macOS, trash message fixed (53a0b58)
+- Console: after deleting a set with pictures, the page says its pictures are in the trash too, to put back with the set (0be5064)
+- Console decision C16 and docs/todo.md: titles in the Class menu, pictures in the trash, moving off a USB stick (d246f22)
+- Website: the console line on the home page no longer says it is new (425d352)
+- docs/todo.md: the console browser check's flaky Change with AI step (cfbd3e9)
+- Console: the sample sets are offered whenever there are no question sets (Add the samples or Don't ask again; no Not now) (07a2af8)
+- docs/todo.md: check on Windows that the console starts again at once after Ctrl-C (349440d)
+- Console: the offer of the sample sets is always there when there are no question sets (no Don't ask again) (6b9be29)
+- docs/todo.md: the console starts again at once after Ctrl-C on Windows (73eef16)
+- Console manuals and website pictures show the new look: the sidebar, the row menus and the proposal bar (f0c9ff9)
+- docs/todo.md: closing the console's window on Windows, and what is left for the main builder (ca079e4)
+- Console manuals: Top level, the Samples folder, search in Question sets and the set picker on Class (0dad5fa)
+- Console manuals: how the searches in Question sets, Class and Results work (873a0dd)
+- While a Quick Tunnel starts, simple-ars prints a PROGRESS_JSON line at each stage, so launchers can show where it is (c64de30)
+- Docs: closing a Windows console window does not let simple-ars write its results; stop it with Ctrl-C there (5b0c346)
+- Console: the window and the quick starts say to stop the class before closing the window (d606578)
+- Console: Cancel next to Save in the set editor and in Settings, to drop changes not saved yet (e0493f3)
+- docs/todo.md: what to check on Windows in the redesigned console (f2232aa)
+- --ai codex is no longer marked experimental: it works with a free ChatGPT account on macOS and Windows (03870ca)
+- Console: the AI choice is "ChatGPT (Codex)", no longer marked experimental (6f51c0a)
+- docs/todo.md: Windows results of the redesigned console, and what is left for the main builder (8665bd6)
+- docs/todo.md: set titles and folder paths fixed; what to try next for the Windows browser-check failure (ac59b6e)
+- docs/todo.md: set titles and folder paths checked on Windows; why the browser check fails there (a7d389e)
+- docs/todo.md: the Windows browser-check race is fixed, to be confirmed on Windows (e88a967)
+- docs/todo.md: the console browser check passes on Windows (8144e00)
+
+</details>
+
+## 1.9.0 — 2026-12-17
+
+### New
+
+- New AI choice `--ai codex` (experimental): group text answers with OpenAI's Codex CLI logged in with a ChatGPT account (a free one works). Tested on macOS and Windows with a free account; not yet confirmed with paid accounts or on Linux. Setup is in the user manual §1.
+- Questions from the audience: `time_limit: [0, 0]` opens answering as soon as you reach the question, with no time limit. `word_cloud: false` lists the answers on the projector instead of a word cloud. `multiple: true` on a text question lets each person send several answers. The last item of `questions/sample.yaml` shows all three.
+- Text questions that take several answers each show both counts on the projector and in the report, for example "12 answers · 8 people".
+- Answer lists show an answer only after the AI check. You can hide single answers from the presenter page. Hiding single answers is not available on word-cloud questions, where you hide terms instead.
+- The presenter page takes keys and presentation clickers: → / Page Down for Next, ← / Page Up for Previous, Enter for Start Vote and Stop Vote.
+- Each run folder now keeps a copy of the question file and its pictures in `questions/`, and the report is made from that copy, so editing or moving the question file afterwards no longer changes the report.
+- `simple-ars-report` now finishes a run that did not stop (for example after the computer shut down) from `state.json`, then makes the report. No AI call is needed for that step. Votes are never lost and `state.json` is not rewritten, even if the question file changed after the talk.
+- A running simple-ars locks its run folder: a second simple-ars on the same run (`--resume` twice) is refused, and `simple-ars-report` on a running run says it is still going.
+- The console's Results tab, and folders in the Question sets tab under a folder you choose in Settings.
+- Scripts to create and delete a presenter's Cloudflare named tunnel and pack its files into a zip. The delete script also removes the tunnel's DNS record when a Cloudflare API token is set up.
+
+### Changed
+
+- **Two keys are renamed. A question file that still uses an old key no longer loads**, and the error says what to write instead:
+  - `select: many` → `multiple: true`
+  - `name_check: false` → `ai_moderation: false` (it now also stops the AI from hiding text answers)
+- Going back to a question now shows its last round. Only Clear Vote starts a new one.
+- The AI sort of an answer list keeps running while people answer, keeps its numbers and brief, and leaves out answers you hid.
+- Enter and Space on the presenter page no longer click a focused button such as an armed Clear.
+- The `/make-ars-questions` skill now asks how the questions are timed and whether the AI checks answers.
+- Console Results tab: Delete moves a class to the Trash (Recycle Bin on Windows), so it can be put back.
+- **simple-ars-console users:** wait for the next console release before updating simple-ars. Question sets saved by console 1.2.0 or older may use `select` or `name_check` and would not load.
+
+### Fixed
+
+- A crash no longer loses the results of questions you have moved past. Each round is written when you leave it.
+- Answer lists no longer show unchecked answers in the first seconds after start, while the AI is still being tested.
+- Answers the AI check hid can no longer be tapped in the presenter's Hidden list, where a tap did nothing.
+- The PDF report no longer asks macOS for a keychain, so there is no "Keychain Not Found" message when the report runs in an AI agent's sandbox or a remote login.
+- The PDF report is now also written when the run folder is given as a relative path (Windows).
+- On Windows, the console's file dialog now opens in a few seconds.
+- A failed copy of the question file no longer destroys the run's earlier copy.
+- Test runs on Windows now pass.
+
+<details>
+<summary>All commits (83)</summary>
+
+- Design: questions that open by themselves, answer list without a word cloud, several answers per person, one AI moderation switch, and keeping a question's round (4c66baf)
+- Design: keyboard and clicker control for the presenter page (7f5a775)
+- Plan: open-ended questions, answer lists, several answers, ai_moderation, kept rounds, keyboard control (b901714)
+- Question files: `multiple: true` replaces `select: many` and also works on text questions; `ai_moderation` replaces `name_check`; `word_cloud: false`; `time_limit` answer 0 means no time limit (4a9a9b2)
+- Text questions with `multiple: true` take several answers from each person (d161f68)
+- Add scripts that create and delete a presenter's Cloudflare named tunnel and pack its files into a zip (26ca45c)
+- Phones can send another answer on `multiple: true` text questions (dbd7f41)
+- Going back to a question shows its last round again; only Clear Vote starts a new one (b7ed162)
+- Rounds are written to sessions.csv in round order at shutdown (bcb6ebf)
+- Answer lists show an answer only after the AI check; the presenter can hide single answers; `ai_moderation: false` turns every AI check off (b8d0834)
+- Answer lists keep unchecked answers off the projector's word data too (af5bc3e)
+- AI sorting of an answer list keeps running while people answer (5c2774d)
+- An answer list keeps its numbers and brief while the AI sorts it again (4592206)
+- Text questions with `word_cloud: false` list the answers on the presenter screen as they arrive (5ebf1d9)
+- Phone presenter check: going back to the last question now shows its stopped round (c564bfd)
+- The Next button onto a question that opens at once gets the same arrow as the other Next labels (8a634a0)
+- The presenter page takes keyboard and clicker keys: arrows or Page Up/Down for Previous/Next, Enter for Start/Stop (96ef64f)
+- Enter and Space on the presenter page no longer click a focused button such as an armed Clear (997f4ee)
+- Docs, samples and the question-file skill for open-ended questions, answer lists, `multiple`, `ai_moderation`, kept rounds and keyboard control (d79c1cb)
+- A crash no longer loses the results of questions the presenter has moved past: a round is written when it is left and taken out again when it comes back (5190905)
+- The round_recorded log line counts people, not answers, on questions that take several answers each (ea09078)
+- Hiding single answers is refused on word-cloud questions, where terms are hidden instead (b2b95a7)
+- The AI sort of an answer list leaves out answers the presenter hid (9e9327a)
+- Answers the AI check hid can no longer be tapped in the presenter's Hidden list, where a tap did nothing (48b6049)
+- CLAUDE.md: the open questions list is on main (5d15d0e)
+- Answer lists no longer show answers unchecked in the first seconds after start, while the AI is still being tested (5193c11)
+- The /make-ars-questions skill asks how the questions are timed and whether the AI checks answers, also for anonymous files with open questions (4a9955f)
+- Text questions that take several answers each show both counts on the projector and in the report, for example "12 answers · 8 people" (7997e0e)
+- Website: questions from the audience, questions that open at once with no time limit, several answers each, and keyboard and clicker control (3f36c02)
+- Design notes no longer name paths inside the console folder (1e6462a)
+- Tunnel create script: check the new address at Cloudflare's nameserver, so the local network does not remember it as missing for 30 minutes (06bda1f)
+- Tunnel delete script: put "yes" in quotes in its confirmation prompt, so it is clear what to type (a2e7976)
+- Tunnel delete script: also remove the tunnel's DNS record when a Cloudflare API token is set up, and explain the token in the README (1f8087b)
+- Console docs: importing a named tunnel's zip (cc546c9)
+- Add docs/todo.md: open work and messages for others, by version; Kevin now maintains the Muse space docs (31522f2)
+- docs/todo.md groups items by topic (Muse, Windows), not by person (7769ec5)
+- docs/todo.md: results of the Windows console test, and what is still open (084216e)
+- docs/todo.md: what the main builder on macOS should pick up after the Windows test (378295c)
+- Designs: a copy of the questions in every run, reports for runs that did not stop, and the console's Results tab (b18398a)
+- Plans: question copy, run lock and finishing runs (core); Results tab and renamed keys (console) (01e4986)
+- Core plan for finishing runs no longer names the console sub-project (ca28193)
+- Each run folder keeps a copy of its question file and pictures, and the report reads that copy (498ae1e)
+- A failed copy of the question file no longer destroys the run's earlier copy (42025b9)
+- A running simple-ars locks its run folder, so nothing else changes it meanwhile (2f24b6b)
+- simple-ars-report finishes a run that did not stop (for example after a shutdown) and then makes its report (7125981)
+- run_summary for launchers, and docs for run copies, the run lock and finishing runs (c35e987)
+- Finishing a run never loses votes or rewrites state.json, even when the question file changed after the talk (60bcb0c)
+- Design: OpenAI's Codex CLI as an AI choice (--ai codex) (c075d3e)
+- Plan: --ai codex in the core and the console (a88f824)
+- Codex CLI support, part 1: locked-down command line and output reading (166d076)
+- Codex CLI support, part 2: the runner (prompt on stdin, whole process tree stopped on Windows) (445c9e8)
+- Codex runner: no quotes on its command line, safer stop on Windows, clearer error messages (f394794)
+- New AI choice --ai codex (experimental): OpenAI's Codex CLI with a ChatGPT login, tools locked and tested at start (922c458)
+- Docs: --ai codex (experimental) in the README, manuals, website and decisions (1efeeea)
+- Docs: fix Codex links and its check command (f542608)
+- Console: ChatGPT through Codex as an AI choice (experimental) (cd2d795)
+- Plans: the console part of the Codex plan moves into the console's docs (df7ad5e)
+- Console pages: keep the Settings screenshot text matching the picture; retake it later (c923ef8)
+- Codex: stop the whole program on a timeout, clearer hints, Node.js only for npm (45b015b)
+- Console: Codex question writing at medium effort; starts with an older core (1c037f1)
+- Console docs: the Results tab and the new question options (93033dc)
+- Console Results: a busy report no longer sticks, a report made there clears the Class tab's offer, fuller screenshots and notes (a90b43e)
+- PDF report: the browser no longer asks macOS for a keychain, so no "Keychain Not Found" message when the report runs in an AI agent's sandbox or a remote login (57599c9)
+- Console Results tab: Delete moves a class to the Trash (Recycle Bin on Windows), so it can be put back; new screenshots (8580b03)
+- CLAUDE.md: question copy, run lock, finishing runs and the console's Results tab (7f8e504)
+- Console on Windows: the file dialog opens in a few seconds (system dialog through a small Python helper instead of PowerShell) (6aeda99)
+- docs/todo.md: the core test failures on Windows are for the Windows session to fix (2e69744)
+- docs/todo.md: console tests on macOS after the Windows changes pass (72f218c)
+- docs/todo.md: check on Windows that deleting a question set goes to the Recycle Bin (28f82d4)
+- Core tests pass on Windows: a Python fake cloudflared, and paths written so Windows reads them (12748bb)
+- docs/todo.md: core tests on Windows done (0f342bb)
+- docs/todo.md: the Windows file dialog without PowerShell, partly checked (51f77a1)
+- docs/todo.md: Results tab Delete and Restore checked on Windows (d6324bf)
+- docs/todo.md: run lock checked on Windows (70f5db9)
+- Ignore the .superpowers/ scratch folder (0bc731d)
+- docs/todo.md: --ai codex checked on Windows; report PDF fails on Windows with a relative run folder (edbba94)
+- Report: the PDF is written also when the run folder is given as a relative path (Windows) (d6e8e5d)
+- docs/todo.md: macOS tests pass after the Windows test changes; report PDF path fixed (45d987e)
+- Console web pages: folders in the Question sets tab and the question sets folder, with new screenshots (cb8ffd0)
+- To do: Windows tests for the console's question sets folder (1765139)
+- CLAUDE.md: the console keeps question sets in folders under a folder chosen in Settings (ae71c0d)
+- To do: more Windows tests for the question sets folder (Documents, Chinese folder names, long paths, a comma in the path) (4b49101)
+- docs/todo.md: tunnel import polish done; the old PowerShell dialog item replaced by the newer one (0adadbd)
+
+</details>
+
+## 1.8.3 — 2026-12-16
+
+### Changed
+
+- Phone pages: the credit line now links to the simple-ars website. For `zh-TW` question files, the link goes to the Chinese version of the site.
+
+<details>
+<summary>All commits (2)</summary>
+
+- The release script ends with a reminder that the console may need a patch release, and its command (a230810)
+- Phone pages: the credit line links to the simple-ars website, in Chinese for zh-TW question files (b6c7bb7)
+
+</details>
+
+## 1.8.2 — 2026-12-16
+
+### New
+- The Muse version offers the sample question sets on a welcome card when the space has none. It now starts with no question sets, so teachers see this card first.
+- The Muse version now works with a Cloudflare named tunnel. Classes start much faster than with Pinggy, but slower than on your own computer.
+- The console has a named tunnel choice, a port setting for your own address, and a 中文 menu choice.
+- The Muse version follows simple-ars 1.8.1. It adds select-all questions, info pages and "audience" wording.
+- The title page now shows how many phones have joined, even when the audience gives no names.
+
+### Changed
+- Both console zips unzip to a folder named `simple-ars-console`. Keep this folder and replace it when you update.
+- On a Mac, the quick start now says to download the app zip, double-click it and click Open.
+- The quick start explains how to remove the console completely, on Mac and Windows.
+- The shared-domain guide now covers listing tunnels and addresses from Cloudflare, and getting lost files back. It also says to keep each presenter's files in `~/.cloudflared/`, with the key file named after its tunnel.
+
+### Fixed
+- The Muse version no longer asks for a permission card for the update check.
+- Browsers no longer offer to translate the audience and presenter pages in Chinese talks. The pages now declare the talk's language.
+
+<details>
+<summary>All commits (18)</summary>
+
+- Muse version follows simple-ars 1.8.1: select-all questions, info pages, and "audience" wording (24de900)
+- Shared-domain guide: list tunnels and addresses from Cloudflare, and how to get lost files back (e78306a)
+- Console docs: the welcome card with the sample sets, and the 中文 menu choice (ce47881)
+- Console docs: the named tunnel choice and the port for my own address (a050f5e)
+- Console page: mention the sample sets and the Cloudflare named tunnel; CLAUDE.md notes console 1.2.0 (d27f614)
+- Muse version offers the sample question sets when the space has none (48d431a)
+- Muse version starts with no question sets, so the welcome card offering the samples is the first thing teachers see (c12def8)
+- Muse version starts classes faster on a Cloudflare named tunnel and no longer asks for a permission card for the update check (0db2cf5)
+- Docs: with a Cloudflare named tunnel, a class in Muse starts much faster than with Pinggy but slower than on your own computer (ab040a1)
+- Quick starts: on a Mac, download the app zip, double-click and click Open (0af4e79)
+- Console docs: tighter quick-start checks; CLAUDE.md names both downloads (7f85ed1)
+- Both console zips unzip to a folder named simple-ars-console, which teachers keep and replace on update (54d5d4a)
+- Quick start explains how to remove the console completely, on Mac and Windows (a3c2423)
+- Quick start: the removal steps just name the data folder to delete (371d35c)
+- Shared-domain guide: keep each presenter's files in ~/.cloudflared/, key file named after its tunnel (5230b5d)
+- Chinese talks no longer make browsers offer to translate the audience and presenter pages: the pages now declare the talk's language (802f272)
+- The title page now shows how many phones have joined, also when the audience gives no names (0700100)
+- Website: title-page screenshots show the number of phones that have joined (c2e244c)
+
+</details>
+
+## 1.8.1 — 2026-12-15
+
+### New
+- Select-all questions and info pages can now be added in the set editor in the console.
+
+### Changed
+- Screens, the report and the docs now say "audience" instead of "guest" or "student". Names not yet checked show as "Audience 7", and the title page says "12 in the audience".
+- In the docs, a select-all question needs at least one tick. Use a "None of these" option for that answer.
+
+### Fixed
+- In the presenter view, a question with a long title, a picture and 8 options now shows all 8 options.
+
+<details>
+<summary>All commits (11)</summary>
+
+- Website: select-all questions and info pages on the home page, with new screenshots (3de349f)
+- README, manuals and question-file pages: 1.8.0 select-all questions and info pages (a66a7a2)
+- Docs for AI agents: the READY_JSON example shows a version that prints it (f758193)
+- English docs: word-cloud examples use a Spanish word instead of a Chinese one (23313c8)
+- Docs: select-all questions need at least one tick; use a "None of these" option for that answer (5785a13)
+- Console screenshots: a select-all question and an info page in the demo sets, and a new set editor picture (6df8c2c)
+- Console web pages: select-all questions and info pages in the set editor, with the editor picture (79d4e7e)
+- Screens and docs say "audience" instead of "guest" or "student" (34f24c3)
+- Console pages and docs say "audience" instead of "guest" or "student" (f943d8c)
+- Chinese talk sample: add the closing question the English sample has (a0d11b9)
+- Presenter: a question with a long title, a picture and 8 options shows all 8 (80d1b85)
+
+</details>
+
+## 1.8.0 — 2026-12-14
+
+### New
+
+- Choice questions can be select-all. Use `select: many`, or give more than one `answer:` (`answer: [1, 3]`). Each guest ticks every option that applies and presses Send vote. Send stays off until something is ticked. The presenter screen shows "Select all that apply" and marks every right answer. Each bar shows the share of voters who ticked it. A quiz point needs exactly the right set. The report says which questions are select-all. The quiz samples, the question-file pages, the user manual and the question-making skill explain it.
+- Info pages: an item `type: page` shows a text page (a break, a section title, a few bullet points) or a full-screen picture (a slide or a diagram) on the projector, between questions. Phones keep the waiting card, and latecomers can still type their name.
+- Picture pages are shown full size and never sent to phones. They stay clean: no QR code, code or credit line. Only Previous, Next, the tunnel status and the download counter appear. They show briefly when the page opens and when you move the mouse, and they stay while the mouse is on them. On a touch screen, a tap shows them for 3 seconds. They stay up while the server is not responding.
+- The report lists info pages by title. Each break is listed once, with no blank PDF pages. You get a warning for huge pictures and long text.
+- New samples: the talk samples have a break page between the two parts, and the picture sample has a coffee break photo as its picture page. The picture sample, the question-file pages, the manuals and the question-making skill explain info pages.
+- The simple-ars console is linked from the website home page: in the menu, at the top of the page, in its own section and in the quick start. This is in English and Chinese.
+- The console quick start explains how to install and sign in to Claude Code or Gemini (Antigravity) on Windows and macOS. It also explains how to get cloudflared, which the start file does not install.
+- The console downloads cloudflared by itself at the first start when students join over the internet. The Download cloudflared button stays for when that fails.
+- New docs on sharing one domain among many presenters, each address pointing to its own Cloudflare named tunnel. Only the domain owner can add presenters. The docs give the owner's steps to set up, add a presenter, what to send them, and how to list and remove presenters.
+- On phones and tablets, the website has a menu button that opens every menu link, on all pages in English and Chinese.
+
+### Changed
+
+- "Question n of m" now counts only choice and text questions. Scoreboards and info pages are skipped, in the report too. `--check` on a file with one question and a picture page says "1 question".
+- In the report, select-all percentages are of the people who answered.
+- The home page menu is shorter. It no longer has Question file, Party games or GitHub.
+- The docs and website say that a Cloudflare named tunnel was much faster than the Quick Tunnel and Pinggy in our tests, wherever named tunnels come up.
+- New doc tip: keep Cloudflare's Bot Fight Mode off on a named-tunnel domain, or a classroom's phones may be challenged or blocked.
+- Muse version: the launcher also holds back the new READY_JSON line, which carries the presenter key, so it never reaches the log.
+
+### Fixed
+
+- Muse version: the space's starting and running panels now follow the tunnel in use. A Cloudflare named tunnel or Pinggy Pro shows fixed-address https wording instead of the free-Pinggy hint.
+
+<details>
+<summary>All commits (44)</summary>
+
+- Website: link the new simple-ars console from the home page (menu, top of the page, its own section, and the quick start), in English and Chinese (07d24e2)
+- Website: shorter menu on the home page, without Question file, Party games and GitHub (9defbd1)
+- Website: a menu button on phones and tablets that opens every menu link, on all pages in English and Chinese (d9a2e14)
+- Website tests: Question file is no longer in the home page menu; check the console links and the menu button on every page (82aac0e)
+- Project notes: console 1.0.0 is released, which files outside console/ may mention it, and the console check and release commands (07a95d8)
+- Console quick start: how to install and sign in to Claude Code or Gemini (Antigravity) on Windows and macOS, and how to get cloudflared, which the start file does not install (bcd4f4e)
+- Docs: how one shared domain serves many presenters, each address pointing to its own Cloudflare named tunnel (32b1fdd)
+- Console downloads cloudflared by itself at the first start when students join over the internet; the Download cloudflared button stays for when that fails (115cadc)
+- Docs: sharing one domain now says only the owner can add presenters, and gives the owner's steps to set up, add a presenter, what to send them, list and remove presenters (04cd3ac)
+- Muse version docs follow simple-ars 1.7.2: the launcher also holds back the new READY_JSON line, which carries the presenter key, so it never reaches the log (fe35995)
+- Muse version: the space's starting and running panels follow the tunnel in use, so a Cloudflare named tunnel or Pinggy Pro shows fixed-address https wording instead of the free-Pinggy hint (issue #3) (12ce303)
+- Docs and website: a Cloudflare named tunnel was much faster than the Quick Tunnel and Pinggy in our tests, said wherever named tunnels come up (1842125)
+- Docs: keep Cloudflare's Bot Fight Mode off on a named-tunnel domain, or a classroom's phones may be challenged or blocked (be42237)
+- Design for select-all-that-apply choice questions (e59b7d6)
+- Build plan for select-all-that-apply choice questions (fd59a6c)
+- Question files: a choice question can be select-all, with `select: many` or more than one `answer` (5a07a45)
+- Select-all questions take several ticks per phone and score a point only for an exact match (f798d98)
+- Phones tick every option that applies and press Send; the presenter shows "Select all that apply" and marks every right answer (5318348)
+- Select-all polish: Send stays off with no ticks, Chinese answers joined with 、 (44501dd)
+- Report: select-all questions say so, and their percentages are of the people who answered (89ea86a)
+- Docs, website and quiz samples explain select-all questions (58ac0ca)
+- User manual: select-all questions (861eb8f)
+- Docs: select-all decision filed under question file, small wording fixes (3d1cdab)
+- Select-all: clearer phone hint, stricter resume check, podium test (f86dbed)
+- CLAUDE.md: note select-all questions in the status (9a22b9e)
+- Design for info pages (type: page) and a question count that skips non-questions (6015558)
+- Build plan for info pages (32cf291)
+- Question files: info pages (`type: page`) with text or a picture; question numbers skip scoreboards and pages (276b07a)
+- Info pages: phones show the waiting card, page pictures go only to the presenter, full size (243fc6f)
+- Info pages: phones see nothing of the page, and latecomers can still type their name (a2d8989)
+- Presenter: info pages show text or a full-screen picture whose buttons fade; "Question n of m" counts only questions (6a9ade7)
+- Picture pages: buttons stay up while the server is not responding; QR line fits (440e95e)
+- Report: info pages are listed by title, and question numbers skip scoreboards and pages (27c076e)
+- Docs, website, skill and samples explain info pages (d3689c5)
+- Info pages: report lists each break once without blank PDF pages; warnings for huge pictures and long text (92df36e)
+- Talk samples: a break page between the two parts shows how to use an info page (75c566f)
+- Picture pages stay clean and quiet: only Previous, Next and the status line, gone after 300 ms (3c39669)
+- Picture pages: the buttons stay up only while the mouse is on them (a7bd3e6)
+- Picture sample: a coffee break photo as the picture info page; --check says "1 question" (1698b12)
+- Picture pages: the status line is a small box under Previous, not a strip across the picture (e42f88c)
+- Picture pages: fix a stale style comment (249682c)
+- Picture pages: tunnel status under Previous, download counter under Next (9993f5c)
+- CLAUDE.md: info pages are on main (0cbc8ca)
+- Changelog: picture pages show no QR code (265a527)
+
+</details>
+
+## 1.7.2 — 2026-12-14
+
+### New
+- `--ai none` runs simple-ars without any AI. Word clouds are raw, names stay as typed, nothing is sorted, and no AI calls are made.
+- The Muse version can use your own Cloudflare named tunnel instead of Pinggy. You get a fixed HTTPS address and no time limit, and the permission card appears only once. The website and README explain how to set it up and what to give Muse.
+- simple-ars prints a `READY_JSON` line with its addresses when it is ready, for launchers and scripts.
+- When you make questions from a quiz sheet, PDF or photo, the question-making skill crops each figure into its own picture and leaves out the answer. It shows you the crops before saving.
+
+### Changed
+- With `--ai none`, `names.csv` says the name check was off instead of pending.
+
+### Fixed
+- simple-ars now saves its results when another program stops it. This also works on Windows (Ctrl-Break) and when its terminal window closes.
+
+<details>
+<summary>All commits (15)</summary>
+
+- simple-ars-console: an empty project in console/ and the rules that keep it separate from simple-ars (8ed5fd8)
+- simple-ars prints a READY_JSON line with its addresses when it is ready, for launchers and scripts (d709f52)
+- simple-ars saves its results when another program stops it, also on Windows (Ctrl-Break) and when its terminal window closes (de8dd65)
+- New --ai none: run without any AI (raw word clouds, names as typed, no sorting, no AI calls) (18a7dfb)
+- Release script: the simple-ars changelog leaves out commits that only change console/ (e795916)
+- With --ai none, names.csv says the name check was off instead of pending (17c48a1)
+- Tests: the Windows stop-signal test also runs on Windows itself (d0b3eeb)
+- Docs for launchers: the start line has addresses with --no-tunnel too, Windows also stops on Ctrl-C, and where the start line, stop signals and --ai none are defined (f4982df)
+- Muse version docs follow simple-ars 1.7.1: the running panel shows the presenter phone QR link, the launcher holds back the QR line, and the build tests the phone presenter page (29323d3)
+- Question-making skill: when questions come from a quiz sheet, PDF or photo, the AI crops each figure into its own picture, leaves out the answer, and shows the crops before saving (611f44e)
+- Console: a script that takes the website's console screenshots in English and Traditional Chinese, with made-up sets and presenter keys hidden (73ff704)
+- Website: pages for the simple-ars console in English and Traditional Chinese, with a quick start using the start files (66754f2)
+- Website and README: the Muse version can also use your own Cloudflare named tunnel instead of Pinggy Pro; how to set it up and what to give Muse (0ee4488)
+- Muse version can use the teacher's own Cloudflare named tunnel instead of Pinggy: fixed HTTPS address, no time limit, permission card only once (bc9df31)
+- Website: shorter console pages with only what is needed: what it does, two pictures, what it needs and the download; the quick start keeps the start-file steps (0baa4cd)
+
+</details>
+
+## 1.7.1 — 2026-12-14
+
+### Fixed
+- The Presenter Remote QR page now opens from a link on another page, such as a launcher or Muse. It no longer shows "key missing".
+
+<details>
+<summary>All commits (2)</summary>
+
+- Website (Traditional Chinese): new screenshot of the simple-ars space in Muse (2a6dcaa)
+- Presenter Remote QR page also opens from a link on another page, such as a launcher or Muse, instead of showing "key missing" (c99d9de)
+
+</details>
+
+## 1.7.0 — 2026-12-14
+
+### New
+- You can now run the presenter page on a phone held sideways. The buttons are touch-sized and sit at the sides of the screen. Held upright, the page asks you to turn the phone. It shows the current question's title above that message.
+- New terminal line `Presenter Remote QR`. It opens a QR code. Scan it with your phone to get the presenter page. The page keeps the key out of the address bar.
+
+### Changed
+- The Muse version's docs now cover the name-check checkbox, the engine version shown in the space, the update procedure, report formulas in the PDF, and how `Stop` works while a class is starting.
+- The user manuals now describe the `Presenter Remote QR` line and presenting from a phone held sideways.
+
+### Fixed
+- On a phone, the presenter page now rebuilds the stage when you turn the phone, so long lists fit again.
+- On a phone, word cloud screens keep their themes list in place.
+- The projector page no longer gets extra parts from the phone layout.
+
+<details>
+<summary>All commits (17)</summary>
+
+- Muse version docs follow simple-ars 1.6.0: a name-check checkbox (off by default in the space, imported files keep simple-ars's default of on), the space shows the engine version and any newer release, a documented update procedure, report formulas drawn properly in the PDF, and a Stop pressed while a class is starting is never lost and never resends an old report (b2797c9)
+- Website: new English screenshot of the Muse space, showing the engine version, the finished-session panel and the AI panel (1cbfa92)
+- Design for using the presenter screen on a phone held sideways (issue #2): touch-sized buttons at the sides, and a turn-sideways message when held upright (932956e)
+- Build plan for the presenter screen on a phone (issue #2) (ad7a3ea)
+- Presenter text asking to turn the phone sideways (84593e6)
+- On a phone held sideways the presenter buttons are touch-sized at the sides of the screen; held upright, the page asks you to turn it (issue #2) (96c6e4a)
+- Presenter page on a phone: the stage is rebuilt when the phone is turned, so long lists fit again (41a300c)
+- Docs: the presenter page works on a phone held sideways (e4689cb)
+- Presenter page on a phone: word cloud screens keep their themes list in place, and the projector page gets no extra parts (895d1c9)
+- Design for a Presenter Remote QR link in the terminal, to open the presenter page on a phone by scanning (ac48288)
+- Build plan for the Presenter Remote QR line (8451923)
+- New terminal line Presenter Remote QR: opens a QR code to scan with your phone to get the presenter page (f16b916)
+- Docs: the Presenter Remote QR line (bc3232b)
+- Docs: user manuals show the Presenter Remote QR line and presenting from a phone held sideways (f46c9ee)
+- Presenter Remote QR page keeps the key out of the address bar and marks its Chinese line as Traditional Chinese (f90d9d9)
+- Presenter page on a phone held upright shows the current question's title above the turn-sideways message (2678ce4)
+- Presenter page on a phone held upright: the turn-sideways message is the large line, the question title smaller above it (1ca495b)
+
+</details>
+
+## 1.6.0 — 2026-12-13
+
+### New
+
+- At start, simple-ars checks once whether a newer release exists and, if so, prints one line saying how to update (`git pull`). It never updates anything, says nothing when it can't reach GitHub, and `--no-update-check` (or `SIMPLE_ARS_NO_UPDATE_CHECK=1`) turns it off.
+- Named files can turn off the AI name check with `name_check: false`: guest names show on the projector as soon as they are typed. Good for a class you know. The name check stays on by default.
+- New sample `questions/sample-classroom.yaml` (and its Chinese version) for a class you know. Student names show at once with `name_check: false`. The sample says how to turn the name check back on.
+- `/make-ars-questions` now includes the classroom sample. It always asks whether to check names in a named file and writes `name_check` either way.
+- `/make-ars-questions` offers a zip of the question set when it has pictures or a logo. You can send it by email or upload it to the simple-ars space in Muse.
+- `/make-ars-questions` now works on a computer without simple-ars. It saves in `questions/` of the current folder. The manual explains writing at home and running in class.
+
+### Changed
+
+- Muse version: free Pinggy makes Muse ask for network permission at every class start. Pinggy Pro's fixed address needs "always allow" only once. Approve Muse's permission card when a class starts. The Chinese website calls the card's button 一律允許.
+- Muse version: the worker runs the start command exactly as written, so no extra permission cards appear. The permission card check is now part of the class start test, and the space's starting panel tells the teacher to approve the card.
+- Muse version: before publishing links, the launcher checks the tunnel with `GET /api/healthz` and `POST /api/echo`. Every reference file now says it is Muse's code, not part of simple-ars.
+- The AI summary prompt no longer asks for formulas in LaTeX, so reports printed without formula support stay readable.
+
+### Fixed
+
+- The report now draws formulas in the AI summary of a math run instead of showing raw LaTeX.
+
+<details>
+<summary>All commits (15)</summary>
+
+- Muse version docs follow simple-ars 1.5.1: the launcher's link gate checks the tunnel with GET /api/healthz and POST /api/echo before publishing links, and every reference file says it is Muse's code, not part of simple-ars (e694816)
+- Website and README: in the Muse version, free Pinggy makes Muse ask for network permission at every class start; Pinggy Pro's fixed address needs "always allow" only once (a8c6fc6)
+- Chinese website: the Muse permission card's button is called 一律允許 (9fb44a2)
+- Muse version docs: approve Muse's permission card when a class starts, and the worker runs the start command exactly as written so no extra permission cards appear (337b9db)
+- Muse version docs: the permission card check is part of the class start test, and the space's starting panel tells the teacher to approve the card (fdb1cbb)
+- Report draws formulas in the AI summary of a math run instead of showing raw LaTeX (c57296d)
+- AI summary prompt no longer asks for formulas in LaTeX, so reports printed without formula support stay readable (f1072c4)
+- Named files can turn off the AI name check with name_check: false, so guest names show on the projector as soon as they are typed (eee1c3b)
+- New sample questions/sample-classroom.yaml (and its Chinese version) for a class you know: student names show at once with name_check: false (120104b)
+- /make-ars-questions offers a zip of the question set when it has pictures or a logo, to send by email or upload to the simple-ars space in Muse (18797c5)
+- Docs say the name check is on by default; /make-ars-questions always asks whether to check names in a named file and writes name_check either way (a568f30)
+- Named samples say the name check is on by default and how to turn it off (a052e61)
+- Classroom sample says how to turn the name check back on (d18375d)
+- /make-ars-questions includes the classroom sample, and works on a computer without simple-ars: it saves in questions/ of the current folder and makes the zip for pictures or a logo; the manual explains writing at home and running in class (6985904)
+- At start, simple-ars checks once whether a newer release exists and prints how to update; it never updates anything, stays silent when GitHub can't be reached, and --no-update-check turns it off (6caebdf)
+
+</details>
+
+## 1.5.1 — 2026-12-13
+
+### New
+- New self-test endpoints for launchers and AI agents: `GET /api/healthz` (ok and version) and `POST /api/echo` (sends a nonce back). The Quick Tunnel startup test now uses the POST echo, so it also proves that votes get through. With `--public-url` or a named Cloudflare tunnel, the startup check also sends the POST echo, and the status line warns "Public URL may not pass votes" when only GET works. Details for agents: `docs/for-ai-agents.md`.
+- The user manual is now available in Traditional Chinese. It is linked from the Chinese website pages and the README.
+- The website has a User manual button next to the intro video.
+
+### Changed
+- The user manuals now say what happens and what to do, without the design reasons behind it.
+
+<details>
+<summary>All commits (10)</summary>
+
+- README describes the picture preload counter as the download icon and numbers (451617a)
+- Website shows one phone screenshot for pictures and leaves the zoom view to the user manual (ad8f2b7)
+- User manual says what happens and what to do, without the design reasons behind it (a0e369f)
+- User manual in Traditional Chinese, linked from the Chinese website pages and the README (1910f2e)
+- Both user manuals drop the reason why anonymous runs show only one preload number (2490c4e)
+- Website has a User manual button next to the intro video (6234cce)
+- Muse screenshots live only with the website: the README uses the website's copy, the Chinese page shows the new capture of the space, and docs/muse-space no longer holds them (130b769)
+- Muse version docs follow simple-ars 1.5.0: picture and math quizzes, question sets as YAML or zip with pictures, and the student page is checked through the tunnel before links appear (c343af0)
+- Launchers and AI agents can check a tunnel with GET /api/healthz and POST /api/echo; the Quick Tunnel test now uses the POST echo (1f3a6c2)
+- Your own tunnel (--public-url or a named Cloudflare tunnel) is also checked with a POST echo, and the presenter screen warns when votes may not get through; new guide for AI agents and launchers in docs/for-ai-agents.md (1b0f9a8)
+
+</details>
+
+## 1.5.0 — 2026-12-13
+
+### New
+- Pictures in quizzes: a question can have a picture (`image:`), and options can be pictures with or without text (lettered A, B, C…). PNG and JPEG files work. Phones show them and open a picture full screen with a tap. Tapping beside an option's picture chooses that option. Only the picture itself opens the full-screen view. Try `questions/sample-pictures.yaml`.
+- simple_ars shrinks large pictures by itself. It keeps a PNG when it stays small, and otherwise makes a JPEG. Your original files are never touched.
+- `--check` shows which pictures get shrunk and the total every phone will download. Small totals show in KB. Picture errors name the question and the path as written, and a strange EXIF block gives a clean error.
+- The projector shows question and option pictures, with small pictures beside the result bars. The report shows them too.
+- Phones now load the next question's pictures while people are still answering the current one, so slow networks have more time. The presenter screen shows how many phones have them (a small download icon and `37 / 42`), so you can press Next when everyone is ready.
+- The Quick Tunnel is tested before anything is shown: simple_ars sends a word through Cloudflare and checks it comes back, and replaces a tunnel that fails (up to 5 tunnels). The addresses and QR code appear only after a pass, usually within a minute. The terminal says "Waiting for the tunnel to be ready" during the check.
+- New samples: a picture quiz (English and Chinese) with simple line drawings, and a math and electricity class quiz with circuit pictures. Every sample question file points to the picture quiz sample.
+- `/make-ars-questions` handles pictures and gives you a zip in chat apps.
+- When simple-ars runs in Muse, no AI tool is needed. Muse's own AI, Muse Spark, is used automatically.
+
+### Changed
+- On the presenter screen, the credit line moves to the center.
+- In the report, text options in questions with option pictures show their letter, as on phones and the projector.
+
+### Fixed
+- A quiz answer given as text no longer lands on a picture-only option.
+- Phones that join by QR code keep a saved copy of their device id again.
+- The report keeps math formulas in lettered options.
+- The presenter status line says "1 phone", not "1 phones".
+- A phone's first poll on the title page is no longer counted as having the next pictures.
+- Counting phones with the next pictures stays fast with many devices.
+- Pressing Ctrl-C while cloudflared is starting no longer leaves it running.
+- Phones no longer show an unused "Show larger" label on pictures.
+
+<details>
+<summary>All commits (51)</summary>
+
+- Design: pictures in quiz questions and options (PNG/JPEG, tap to zoom on phones, next question loaded ahead) (7f7489e)
+- Plan: pictures in quiz questions and options (08db3a1)
+- Design and plan: simple_ars shrinks large pictures itself (Pillow), explained on the question-file pages (bc0e7d2)
+- Pictures: check PNG and JPEG files (type from the file itself, size) (11aaa00)
+- Large pictures are shrunk by simple_ars itself (PNG kept when it stays small, else JPEG); originals never touched (c9b354c)
+- Pictures: a file sent unchanged is never counted as shrunk, even with an EXIF rotation (bda2c79)
+- Question file: one picture per question (image:) and per option (picture only, or text with a picture) (7f9352a)
+- Quiz answer given as text never lands on a picture-only option (d6458af)
+- --check shows which pictures get shrunk and the total every phone will download (756303a)
+- Pictures are served from memory, and phones are told only the next question's pictures (e166768)
+- Design: next_pictures comes from /api/current, which the landing page already polls (bb8ff84)
+- Phones show question and option pictures; tap a picture to see it full screen (7bc7d87)
+- Projector shows question and option pictures, with small pictures beside the result bars (3588395)
+- Report shows the pictures of each question and its options (b8cf912)
+- /make-ars-questions handles pictures, and gives a zip in chat apps (04f0d32)
+- Picture quiz sample (English and Chinese) with simple line drawings, also in the skill download (7b2b74a)
+- Picture quiz sample, README and website pages about pictures and bandwidth (f076857)
+- Website screenshots of a picture question on the projector and a phone, and of the full-screen view (077623a)
+- --check shows small picture totals in KB, picture errors name the question and the path as written, and a strange EXIF block is a clean error (7fb30e9)
+- Report shows the letter before text options in questions with option pictures, as phones and the projector do (5a47202)
+- README says plainly when phones load pictures ahead of time (3d685ca)
+- On phones, tapping beside an option's picture chooses that option; only the picture itself opens the full-screen view (6d247c1)
+- Report keeps math formulas in lettered options: the letter is added when the bars are drawn (75ed722)
+- Website and README: when simple-ars runs in Muse, no AI tool is needed; Muse's own AI, Muse Spark, is used automatically (7280265)
+- Every sample question file points to the picture quiz sample (f00d94b)
+- Phones no longer carry the unused "Show larger" label on pictures (db20b1a)
+- Decisions grouped by topic: question-file features together, phone and presenter rules in their own sections (3436f72)
+- New sample: a named math and electricity class quiz with circuit pictures (ce38686)
+- The skill download leaves out the math and electricity class quiz sample (18d224f)
+- The math and electricity class quiz sample names where its questions come from (440626a)
+- Design: earlier picture preloading, a preload counter for the presenter, and a Quick Tunnel echo test (88579d7)
+- Plan: earlier picture preloading, preload counter and Quick Tunnel echo test (677b4ac)
+- Phones get the next question's pictures during the vote, and the server counts which phones have them (c23bc3f)
+- Phones load the next question's pictures while people answer and tell the server when they have them (3c148dd)
+- Quick Tunnel is proven with an echo through the tunnel before the addresses are shown; a tunnel that fails is replaced (7748905)
+- Quick Tunnel test waits up to 90 s per tunnel, finds Cloudflare without looking up the new name, and Ctrl-C works while it runs (387ba14)
+- Quick Tunnel progress lines count tries the same way, so the numbers agree (f6d2d6b)
+- Presenter screen shows how many phones have the next question's pictures; the credit line moves to the center (c82b1e2)
+- A phone's first title-page poll is not counted as a phone with the pictures; it is counted from its next poll (3d8a8b3)
+- Manual, website and decisions explain earlier preloading, the Next pictures counter and the tunnel test (1127313)
+- Website screenshots show the new presenter status line (9740cb1)
+- Phones that join by QR code keep a saved copy of their device id again (24e40ff)
+- Presenter status line says "1 phone", not "1 phones" (05ca811)
+- Counting phones with the next pictures stays fast with many devices (f17d752)
+- Design plan lists the picture preloading fields and the 2 s landing-page poll (55bd982)
+- Ctrl-C while cloudflared is starting no longer leaves it running (4f5792e)
+- Presenter screen shows the picture preload count as a small download icon and numbers, with the words only in the tooltip (f2d54da)
+- Manual, website and decisions describe the preload icon on the presenter screen (a77a253)
+- Terminal says "Waiting for the tunnel to be ready" while a new Quick Tunnel is being checked, so the presenter knows the wait is needed (0bf345b)
+- Math and electricity sample starts with the circuit-picture question, so the title page already shows picture preloading (b358af1)
+- Chinese math and electricity sample uses the same three picture options as the English one (94b234a)
+
+</details>
+
+## 1.4.1 — 2026-12-12
+
+### New
+- Math formulas (`math: true`) are now covered on the website under question types, with screenshots of a formula on the projector and on a phone.
+- The website has a new section for the question file, with its own menu link.
+
+### Changed
+- The question-file reference is easier to read. Each key has a plain explanation, like the old sample headers. It also has short notes on math and themes.
+
+### Fixed
+- Function names such as sin, cos and log now get the small space around them that LaTeX gives. You now see 2x cos x, not 2xcosx.
+
+<details>
+<summary>All commits (4)</summary>
+
+- Question-file reference: easier to read, laid out like the old sample headers (each key with a plain explanation), plus short math and theme notes (c9ca814)
+- Website: the question file gets its own section and menu link, and math formulas (math: true) are mentioned under question types (caaf856)
+- Website: screenshots of math formulas on the projector and a phone, from the math sample (screens.py --math) (afccdc7)
+- Formulas: function names such as sin, cos and log get the small space around them that LaTeX gives (2x cos x, not 2xcosx) (c04eb73)
+
+</details>
+
+## 1.4.0 — 2026-12-12
+
+### New
+- **Math formulas in quizzes.** Add `math: true` to a question file and write LaTeX between dollar signs, e.g. `'What is $\int_0^2 3x^2\,dx$ ?'`. Formulas show as real math inside the sentence on the projector, on phones, on the landing page and in the report. Formulas always draw one line high, and `\dfrac` draws like `\frac`.
+- `--check` reports broken LaTeX. It also catches misspelled LaTeX commands and formulas with a missing or empty part.
+- New samples: `questions/sample-math.yaml` and `questions/sample-math.zh-TW.yaml`.
+- A question-file reference page on the website, in English and Chinese, explains every key. The sample question files now have short headers that link to it.
+- Muse version: AI can now change an existing question set, as well as write a new one. You preview its suggestion, ask for more changes, then accept or reject it. Nothing is saved before you accept.
+- The website header has a Run in Muse link before Buy me a coffee.
+
+### Changed
+- On the presenter screen, option lists that would not fit (for example, 8 options with fractions) now shrink to fit.
+
+### Fixed
+- The website header no longer runs off the screen on tablets and phones.
+- The website and README now describe the Muse version correctly. The space sends you to the presenter page, and its first page shows the QR code and session code. The space shows the elapsed time and sharing links instead of a countdown.
+
+<details>
+<summary>All commits (24)</summary>
+
+- Website: the header has a Run in Muse link before Buy me a coffee, and the header no longer runs off the screen on tablets and phones (1e6d663)
+- CLAUDE.md: files under docs/muse-space are written by Muse and are not changed here (ebf2760)
+- Website and README: in the Muse version the QR code and session code are on the presenter page's first page, not in the space (47be3d5)
+- Muse version docs: the space sends you to the presenter page, whose first page shows the QR code and session code; the space shows the elapsed time and sharing links instead of a countdown (b6c1dbc)
+- Design for LaTeX math in question files (math: true, formulas drawn as MathML), with English and Chinese math sample quizzes (1c2a441)
+- Build plan for LaTeX math in question files (d92bd82)
+- Formulas: turn $...$ LaTeX in question text into MathML (new latex2mathml dependency) (1209938)
+- Question files: math: true turns on formulas; --check reports broken LaTeX (b8e02a0)
+- Phones and the presenter page get formulas as MathML data in math files (08e275c)
+- Formulas show as math on the projector, phones and the landing page (22351c3)
+- Reports show formulas from math question files (99aece0)
+- Math sample quizzes in English and Chinese; docs and the question-writing skill know math: true (8441821)
+- Muse version docs: AI can write a new question set or change an existing one; you preview its suggestion, ask for more changes, then accept or reject it, and nothing is saved before you accept (576e96a)
+- Website and README: in the Muse version AI can also change an existing question set, and you accept or reject its suggestion before anything is saved (3e5373a)
+- --check also catches misspelled LaTeX commands and formulas with a missing or empty part (0d8f7aa)
+- Formulas always draw one line high, and the presenter screen shrinks option lists that would not fit (e.g. 8 options with fractions) (55fd3ee)
+- User manual: \dfrac draws like \frac, and long option lists shrink to fit (16ac96a)
+- Design for a question-file reference page on the website, in English and Chinese, replacing the long sample headers (dd8f98e)
+- Build plan for the question-file reference page (aac3b2e)
+- Muse version: new Chinese screenshot of the space, with the AI panel that writes or changes question sets (e4ed174)
+- Website: a question-file reference page in English and Chinese, with every key explained (81061e5)
+- Sample question files: short headers that link to the question-file reference page (cd80cf2)
+- Question-file reference: logo sizes, what never changes and safe theme colors back on the page (b317bc4)
+- Question-file reference: corrections (where the talk title shows, when the short-time warning appears, button names) and a few theme details (452ffb7)
+
+</details>
+
+## 1.3.0 — 2026-12-12
+
+### New
+
+- **Run simple-ars without a computer.** Paste one prompt into Muse and it builds simple-ars in a Muse space. You get a one-button class start, AI-made questions, and the report sent to the chat. The website and README show a screenshot of the English space during a class.
+- **Muse setup prompt.** The website and README link only the prompt in the page's own language. The README also points to the Traditional Chinese prompt. On the website, the prompt is a button that opens its own file.
+- **Pinggy limits explained.** The docs now say the Pinggy tunnel lasts one hour, and that Pinggy Pro is the option for classes with no time limit. The Pinggy address is written out in full.
+- **Muse question sets.** Question sets import and export as simple-ars YAML. AI-made question sets are imported as YAML too.
+- **Muse class status.** The class status can include the QR code.
+- **Muse reports.** Reports always go to the main chat. If a session has no votes, only the results zip is sent.
+- **Two copies at once.** A second copy of the Muse version can run beside the first.
+- **Guest answers in the report.** In a run with guest names, the report ends with a table for each question. It shows each guest's answer, whether it was right, and their time.
+
+<details>
+<summary>All commits (12)</summary>
+
+- added a document placeholder. (229d0cd)
+- corrected the folder for the placeholder (de18cd3)
+- Website and README: no computer? Paste one prompt into Muse and it builds simple-ars in a Muse space, with a one-button class start, AI questions and the report sent to the chat (b960efb)
+- README: shows the presenter screen with a word cloud at the top, like the website (c27337c)
+- refine the images (08e0cea)
+- Website and README: the Muse setup links only the prompt in the page's own language, and explains the one-hour limit of the free Pinggy tunnel and Pinggy Pro for classes with no time limit (d84c999)
+- Website and README: the Muse build prompt is now a clear link to its own file (a button on the website), and the README also points to the Traditional Chinese prompt (13136aa)
+- Website and README: the Pinggy address is written out in full (edea225)
+- Website and README: the Muse section shows a screenshot of the English space during a class (9dccc85)
+- Muse version docs: question sets import and export as simple-ars YAML, reports always go to the main chat, sessions with no votes send the results zip only, and a second copy can run beside the first (8a50f51)
+- Muse version docs: AI-made question sets are imported as YAML too, and the class status can include the QR code (6179e23)
+- Report: in a run with guest names, the report ends with a table per question of each guest's answer, whether it was right, and their time (682d6a9)
+
+</details>
+
+## 1.2.1 — 2026-12-11
+
+### Fixed
+- AI API: If a proxy setting can't be read (for example `[::1]` in `NO_PROXY` on a VM), you now get a clear warning. Before, the AI check stopped without telling you.
+- AI API: A server on the same computer now ignores proxy settings.
+
+<details>
+<summary>All commits (1)</summary>
+
+- AI API: a proxy setting the HTTP library can't read (such as [::1] in NO_PROXY on a VM) now gives a clear warning instead of silently stopping the AI check; a server on the same computer ignores proxy settings (372ed34)
+
+</details>
+
+## 1.2.0 — 2026-12-11
+
+### New
+- Text answers can now be grouped with an AI API. Use `--ai openai` for any OpenAI-compatible API (OpenAI, Gemini, OpenRouter, Ollama, vLLM) or `--ai anthropic`. Set it up with `SIMPLE_ARS_AI_*` environment variables.
+- You can keep the AI API settings in a `.env` file. Copy the documented `.env.example` to `.env` and fill it in. With `--ai anthropic`, you only need the API key. Leave the base URL empty unless you use a proxy.
+- New sample: a pop-culture quiz night (1995–2005), with a US version in English and a Taiwan version in Chinese. Every question is quick-fire or a speed round. Answers are fast: 5 seconds on quick-fire questions and 10 on speed rounds. The word cloud keeps 10 seconds to type.
+- New website section on question types: choice, open answer, quiz and scoreboard, plus hidden results, timed, quick-fire and speed round. It is in English and Chinese.
+- The skill now explains timed, quick-fire and speed-round questions and when each one fits. It also says that `hide_results` keeps the options on screen.
+- The website and README now link to intro videos on YouTube, in English and Chinese. The intro video button opens the video in a new tab.
+- The website and README now tell you what to do if you have no computer. Kevin's ars-muse-space runs simple-ars in a Muse VM and swaps the tunnel for a Google Apps Script channel for questions and answers. A tablet works as the presenter screen.
+- New `CONTRIBUTING.md` explains how to fork and send a pull request. A `variants/` folder holds versions for other platforms, and there are now issue and pull request templates.
+- The website now counts visits and skill downloads with GoatCounter. It uses no cookies.
+- The website and README now have a Buy me a coffee link, a personal thank-you and not a charity donation. On the website it is in the top menu and has its own section at the end of the page.
+
+### Changed
+- The sample notes for `hide_results` now say the options stay on screen.
+- In the Chinese party sample, answer questions are now called 測驗題.
+- The website and README now say to close other programs you don't need.
+- The user manual now covers the AI API options and `.env` in the sorting, name check, report, cost, pre-talk checklist and troubleshooting sections.
+
+### Fixed
+- With the Anthropic API, the AI summary in the report after Ctrl-C no longer fails with "Connection error".
+- In the word cloud, a term now shows only one wording for each language its answers use. The AI can no longer add a wording nobody typed, such as 神 next to 神明.
+
+<details>
+<summary>All commits (36)</summary>
+
+- Skill: explains timed, quick-fire and speed-round questions, when each fits, and that hide_results keeps the options on screen (9fc57df)
+- Website: a Question types section (choice, open answer, quiz, scoreboard; hidden results, timed, quick-fire, speed round) in English and Chinese (c179c5e)
+- Samples: the hide_results note says the options stay on screen, and the Chinese party sample calls answer questions 測驗題 (401e719)
+- New sample: a pop-culture quiz night (1995–2005), US in English and Taiwan in Chinese, every question quick-fire or a speed round (af6983d)
+- Pop-culture sample (Chinese): the subtitle says 華語流行最快樂的那些年 (040973f)
+- Pop-culture samples: faster answers, 5 seconds on quick-fire questions and 10 on speed rounds (the word cloud keeps 10 to type) (07921fc)
+- Website: count visits and skill downloads with GoatCounter (no cookies) (6cea071)
+- Website and README: a PayPal link to buy the author a coffee (a personal thank-you, not a charity donation) (41be00a)
+- Website: Buy me a coffee in the top menu and its own section at the end of the page, instead of the footer (89ac9c9)
+- README: a one-line Buy me a coffee link near the top (cc11eed)
+- README: party popper instead of the coffee cup on the Buy me a coffee line (93329e4)
+- Website: the Buy me a coffee link in the top menu goes to the coffee section at the end of the page, not straight to PayPal (6159ecb)
+- Website: the opening sentence lists parties next to talks, classes and meetups (baa017c)
+- Website: say parties once in the opening sentence (the word links to the party games section) (0ea1376)
+- Website: back to the original opening sentence (talks, classes and meetups, and party games such as a wedding quiz) (7580cd7)
+- Website and README: close other programs you don't need, instead of "close the video editor" (f3725e0)
+- Release script stops before changing anything if GitHub has merged pull requests you haven't pulled yet (43bb82b)
+- How to contribute: CONTRIBUTING.md (fork and pull request), a variants/ folder for versions on other platforms, and issue and pull request templates (b912eef)
+- Website and README: no computer? Kevin's ars-muse-space runs a simple-ars-based ARS in a Muse space, with a tablet as the presenter screen (4e726fa)
+- Contributing guide: a version for another platform can be a folder in variants/ or your own linked project (81edfa8)
+- Website and README: ars-muse-space runs simple-ars itself in a Muse VM; it only replaces the tunnel with a Google Apps Script channel for questions and answers (a7a85fe)
+- Website and README: the tablet section says "if you only have a tablet" and no longer names any group of people (994634f)
+- Website and README: Kevin is introduced as a math teacher again (e9153e7)
+- README: the quick start points to the tablet section, as on the website (04f3093)
+- Website and README: links to the intro videos on YouTube (English and Chinese) (6a472d4)
+- New guide: run simple-ars in GitHub Codespaces from a phone or tablet (#1) (b6bcb0a)
+- Codespaces guide: phones show "Reconnecting…" when the codespace stops, no free-use numbers, simple-ars started inside tmux so errors stay on screen (e224eef)
+- Website and README: the tablet section also offers GitHub Codespaces, with a link to the new guide (6d48c02)
+- Website: the intro video button opens the video in a new tab (27898e4)
+- Codespaces guide removed, with its links in the README, docs and website: simple-ars stays a laptop app (c8cf4c0)
+- Text answers can be grouped through an AI API: --ai openai for any OpenAI-compatible API (OpenAI, Gemini, OpenRouter, Ollama, vLLM) or --ai anthropic, set up with SIMPLE_ARS_AI_* environment variables (3f99346)
+- AI API settings can be kept in a .env file: copy the documented .env.example to .env and fill it in (.env is never committed) (098f671)
+- .env.example: with --ai anthropic, only the API key is needed; the base URL stays empty unless you use a proxy (70919d3)
+- Anthropic API: the report's AI summary after Ctrl-C no longer fails with "Connection error"; tests ignore the developer's .env (7b5057e)
+- Word cloud: a term shows only one wording per language its answers use, so the AI can no longer add a wording nobody typed (such as 神 next to 神明) (02c09e6)
+- User manual: the AI API options and .env in the sorting, name check, report, cost, pre-talk checklist and troubleshooting sections (8b3588f)
+
+</details>
+
 ## 1.1.0 — 2026-12-09
 
 ### New

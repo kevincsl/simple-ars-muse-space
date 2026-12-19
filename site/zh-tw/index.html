@@ -4,26 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>simple-ars — 免費、開源，在你的筆電上執行的即時投票系統</title>
-<meta name="description" content="免費、開源（MIT 授權）、自己架設的即時回饋系統：選擇題投票、AI 分組的文字雲，以及有名字和排行榜的派對遊戲，在你的筆電上執行，聽眾用手機參與。">
+<meta name="description" content="免費、開源（MIT 授權）的即時回饋系統，整個在你自己的筆電上執行：選擇題投票、AI 分組的文字雲，以及有名字和排行榜的派對遊戲，聽眾用手機參與。不用架伺服器、不用帳號，也不用找資訊單位。">
 <link rel="alternate" hreflang="en" href="../">
 <link rel="alternate" hreflang="zh-Hant-TW" href="./">
 <link rel="stylesheet" href="../style.css">
+<script src="../menu.js" defer></script>
 <script data-goatcounter="https://simple-ars.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
 <header class="top">
   <div class="wrap">
     <a class="brand" href="./">simple-ars</a>
-    <nav>
+    <nav id="site-nav">
       <a class="sec" href="#types">題型</a>
       <a class="sec" href="#start">快速開始</a>
       <a class="sec" href="#make-ars-questions">用 Claude 出題</a>
       <a class="sec" href="#presenter">講者畫面</a>
       <a class="sec" href="#audience">聽眾畫面</a>
-      <a class="sec" href="#party">派對遊戲</a>
-      <a href="https://github.com/samsonchen/simple-ars">GitHub</a>
+      <a href="console.html">主控台</a>
+      <a href="#no-computer">在 Muse 執行</a>
       <a class="coffee" href="#coffee">請我喝咖啡</a>
     </nav>
+    <button class="menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="選單"><span></span><span></span><span></span></button>
     <a class="lang" href="../" hreflang="en" lang="en">English</a>
   </div>
 </header>
@@ -32,10 +34,14 @@
   <div class="hero">
     <p class="badge"><b>免費</b> · <b>開源</b> · MIT 授權</p>
     <h1>演講現場的即時投票與文字雲，在你的筆電上就能執行。</h1>
-    <p class="lead">simple-ars 是一個免費、開源的即時回饋系統，適合 100 人左右的演講、課堂與社群聚會（<a href="#bigger">人更多也可以</a>），也可以玩<a href="#party">派對遊戲</a>，例如婚禮上的新人問答。把講者畫面投影出來，聽眾掃 QR code 就能用手機作答。不用註冊帳號、不用安裝 App，也不用雲端資料庫或付費訂閱。</p>
+    <p class="lead">simple-ars 是一個免費、開源的即時回饋系統，適合 100 人左右的演講、課堂與社群聚會（<a href="#bigger">人更多也可以</a>），也可以玩<a href="#party">派對遊戲</a>，例如婚禮上的新人問答。把講者畫面投影出來，聽眾掃 QR code 就能用手機作答。不用註冊帳號、不用安裝 App、不用伺服器、不用找資訊單位，也不用付費訂閱。</p>
     <p class="lead">先用範例題目，五分鐘就能試用。要辦自己的活動時，<a href="#make-ars-questions">告訴 Claude 你想要什麼</a>，它就會幫你寫好題目檔，不必學 YAML。</p>
+    <p class="lead"><b>不用終端機。</b><a href="console.html">simple-ars 主控台</a>讓你在瀏覽器頁面上使用 simple-ars，Windows 和 macOS 都可以：製作題組、用 AI 出題，按一個按鈕就開始上課。</p>
     <div class="cta">
       <a class="btn primary" href="#start">快速開始</a>
+      <a class="btn primary" href="console.html">主控台：不用終端機</a>
+      <a class="btn" href="https://youtu.be/-gJJljJwHGY" target="_blank" rel="noopener">介紹影片</a>
+      <a class="btn" href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.zh-TW.md">使用手冊</a>
       <a class="btn" href="https://github.com/samsonchen/simple-ars">GitHub 原始碼</a>
     </div>
     <img class="shot" src="../img/zh-TW/presenter-text-cloud.png" width="1920" height="1080"
@@ -47,38 +53,135 @@
     <p class="sub">在現場問大家一個問題，立刻把答案投影出來，而且不用把任何人的資料交給第三方服務。</p>
     <ul class="points four">
       <li><b>選擇題投票</b>2 到 8 個選項，投影畫面即時顯示長條圖。</li>
-      <li><b>文字雲</b>中英文的開放式回答，由 AI 合併成圈起來的詞與主題。</li>
-      <li><b>小測驗</b>標出正確選項。停止投票後，每支手機會顯示自己是否答對。</li>
-      <li><b>派對遊戲</b>來賓輸入名字，公布最快答對的人，排行榜一路倒數到第一名。</li>
-      <li><b>手機跟著你走</b>你切到下一題，所有手機自動跟著切換。</li>
+      <li><b>文字雲和回答清單</b>中英文的開放式回答，由 AI 合併成圈起來的詞與主題，或依送出順序列成清單，適合讓聽眾提問。</li>
+      <li><b>小測驗</b>標出正確選項，也可以不只一個。停止投票後，每支手機會顯示自己是否答對。</li>
+      <li><b>派對遊戲</b>聽眾輸入名字，公布最快答對的人，排行榜一路倒數到第一名。</li>
+      <li><b>手機跟著你走</b>你切到下一題，所有手機自動跟著切換。可以用鍵盤或簡報筆操作。</li>
       <li><b>用 Claude 出題</b>描述你的活動，<code>/make-ars-questions</code> 就會寫好題目檔。</li>
-      <li><b>在你的筆電上執行</b>手機透過免費的 Cloudflare Quick Tunnel 連進來，不需要雲端資料庫。</li>
+      <li><b>你一個人就能搞定</b>在你的筆電上執行，手機透過免費的 Cloudflare Quick Tunnel 連進來。不用伺服器、不用雲端資料庫，也不需要別人幫你設定。線上演講時分享你的螢幕，聽眾掃畫面上的 QR code，或打開你貼在聊天室的連結。</li>
       <li><b>結果留得住</b>CSV 檔可用 Excel 開啟，也可以產生附 AI 摘要的 PDF 報告。</li>
-      <li class="free"><b>免費、開源</b>MIT 授權：可以免費使用、修改與分享。沒有付費方案。文字雲分組使用你自己的 Claude Code 或 Antigravity 登入；simple-ars 不會要求 API 金鑰。</li>
+      <li class="free"><b>免費、開源</b>MIT 授權：可以免費使用、修改與分享。沒有付費方案。文字雲分組使用你自己的 Claude Code、Antigravity 或 Codex 登入，或你選擇的 AI API，例如架在自己伺服器上的模型。</li>
     </ul>
+  </section>
+
+  <section id="console">
+    <h2>不想用終端機？改用主控台</h2>
+    <p class="sub">simple-ars 主控台就是用一個頁面取代終端機的 simple-ars。在啟動檔上點兩下，頁面就會在瀏覽器裡打開。聽眾一樣用手機作答。</p>
+    <div class="grid2">
+      <div class="callout">
+        <ul>
+          <li><b>製作題組</b>：選擇題、文字雲、測驗和派對遊戲，可以加圖片、作答時間和自己的配色。</li>
+          <li><b>用 AI 出題</b>：說出你要什麼，看過預覽再接受。也可以把考卷的 PDF 或照片變成題組。</li>
+          <li><b>帶領上課</b>：選好題組，按「開始上課」，在投影機或手機上打開講者畫面。</li>
+          <li><b>保留結果</b>：每堂課都有自己的結果資料夾、CSV 檔和報告。</li>
+        </ul>
+        <p>Windows 10 或 11，或較新的 macOS。第一次啟動時會自己安裝需要的東西。</p>
+        <div class="cta">
+          <a class="btn primary" href="console.html">認識主控台</a>
+          <a class="btn" href="console-quick-start.html">主控台快速入門</a>
+        </div>
+      </div>
+      <figure>
+        <img class="shot" src="../img/zh-TW/console-sets.png" width="1280" height="760" loading="lazy"
+             alt="主控台頁面，打開「題組」分頁，列出兩個資料夾和三個題組。">
+        <figcaption><b>主控台。</b>題組、AI 出題和上課，都在同一個頁面上。</figcaption>
+      </figure>
+    </div>
   </section>
 
   <section id="types">
     <h2>題型</h2>
-    <p class="sub">題目檔裡的每一題都是以下四種題型之一，另外有幾個選填設定可以改變一題的進行方式。這些都可以<a href="#make-ars-questions">請 Claude</a> 幫你設定。</p>
-    <ul class="points four">
+    <p class="sub">題目檔裡的每一項都是以下其中一種：題目、排行榜或資訊頁。另外有幾個選填設定可以改變一題的進行方式。這些都可以<a href="#make-ars-questions">請 Claude</a> 幫你設定。</p>
+    <ul class="points three">
       <li><b>選擇題</b><code>type: choice</code>，2 到 8 個選項。投影畫面隨著投票即時顯示長條圖。</li>
-      <li><b>開放式問答</b><code>type: text</code>。中英文的簡短回答會變成文字雲，由 AI 分組。加上 <code>sort_answers</code>，停止投票後 AI 會挑選或排序回答。</li>
+      <li><b>開放式問答</b><code>type: text</code>。中英文的簡短回答會變成文字雲，由 AI 分組；寫 <code>word_cloud: false</code> 則列成清單，最新的在最上面。加上 <code>sort_answers</code>，AI 會挑選或排序回答。加上 <code>multiple: true</code>，每個人可以送好幾則。</li>
       <li><b>測驗題</b>選擇題加上 <code>answer:</code>。選項一直顯示在投影畫面上，結果等到停止投票才公布，每支手機會顯示自己是否答對。</li>
-      <li><b>排行榜</b><code>type: scoreboard</code>，用在有來賓名字的派對遊戲。顯示目前的排名，一路倒數到第一名。</li>
+      <li><b>可複選題</b>選擇題加上 <code>multiple: true</code>，或寫不只一個答案（<code>answer: [1, 3]</code>）。每個人勾選所有符合的選項；測驗時要全部選對才得分。</li>
+      <li><b>排行榜</b><code>type: scoreboard</code>，用在有聽眾名字的派對遊戲。顯示目前的排名，一路倒數到第一名。</li>
+      <li><b>資訊頁</b><code>type: page</code>。在題目之間，於投影畫面上顯示休息時間、段落標題或一張投影片，可以是文字或填滿畫面的圖片。手機只會等待。</li>
     </ul>
     <h3>一題的進行方式</h3>
-    <ul class="points four">
+    <ul class="points three">
       <li><b>先不公布結果</b><code>hide_results: true</code>。現場看得到選項和已作答人數，但要等你按下「停止投票」才看得到票數。</li>
       <li><b>限時作答</b><code>time_limit: 20</code>。你按下「開始投票」後，投影畫面和每支手機都會倒數，時間到自動停止投票。</li>
       <li><b>快問快答</b><code>time_limit: [5, 20]</code>。「下一題」按鈕會顯示「快問快答」。大家先閱讀 5 秒，接著自動開放作答，20 秒後自動停止。</li>
       <li><b>搶答</b><code>time_limit: [0, 20]</code>。「下一題」按鈕會顯示「搶答」，你可以在大家看到題目前先預告。按下後立刻開放作答，比誰最快。</li>
+      <li><b>直接開放作答，不限時</b><code>time_limit: [0, 0]</code>。「下一題」按鈕會顯示「下一題：直接開放作答」。題目一出現就開放作答，直到你按下「停止投票」。</li>
+      <li><b>每人可送好幾則</b>文字題加上 <code>multiple: true</code>。每個人想送幾則都可以，投影畫面顯示「12 則回答 · 8 人」。</li>
     </ul>
+    <h3>數學式</h3>
+    <p>在題目檔最上面加上 <code>math: true</code>，再把 LaTeX 寫在標題、副標題和選項的 <code>$...$</code> 之間，例如 <code>'計算 $\int_0^2 3x^2\,dx$ 的值'</code>。投影畫面、手機和報告都會在句子裡顯示成真正的數學式。聽眾不需要輸入數學式。詳見設定說明的<a href="question-file.html#math-details">數學式</a>。</p>
+    <div class="grid2">
+      <figure>
+        <img class="shot" src="../img/zh-TW/math-present.png" width="1920" height="1080" loading="lazy"
+             alt="停止投票後的講者畫面：題目「d/dx sin(x 平方) 等於什麼？」以真正的分數顯示，四個數學式選項附長條圖，正確答案 2x cos(x 平方) 以綠色標示「正確」。">
+        <figcaption><b>投影畫面，停止投票後。</b><code>sample-math.zh-TW.yaml</code> 裡的題目，正確答案以綠色標示。</figcaption>
+      </figure>
+      <figure class="phone-cell">
+        <div class="phone"><img src="../img/zh-TW/math-phone.png" width="780" height="1360" loading="lazy" alt="手機上同一題，分數正確顯示，四個選項都是數學式，其中一個已選取。"></div>
+        <figcaption><b>手機上。</b>同樣的數學式，由手機的瀏覽器畫出來。</figcaption>
+      </figure>
+    </div>
+    <h3>圖片</h3>
+    <p>題目可以附一張圖（<code>image:</code>），選項也可以是圖，有沒有文字都可以。手機上的圖夠大、看得清楚。太大的圖 simple_ars 會自己縮小，但每支手機都要下載每一張圖，所以請少用一些圖，或使用快一點的網路（資訊頁的圖只給簡報畫面，不縮小、不送到手機）。詳見設定說明的<a href="question-file.html#pictures">圖片</a>。</p>
+    <div class="grid2">
+      <figure>
+        <img class="shot" src="../img/zh-TW/pictures-present.png" width="1920" height="1080" loading="lazy"
+             alt="停止投票後的講者畫面：題目「哪一個電路的燈泡會亮？」，選項 A 到 D 的長條圖，每個代號旁有一張小電路圖，選項 B 以綠色標示「正確」。">
+        <figcaption><b>投影畫面，停止投票後。</b><code>sample-pictures.zh-TW.yaml</code> 裡的電路題，每個選項旁有一張小圖。</figcaption>
+      </figure>
+      <figure class="phone-cell">
+        <div class="phone"><img src="../img/zh-TW/pictures-phone.png" width="780" height="1360" loading="lazy" alt="手機上四張電路圖排成兩欄，代號 A 到 D，已選取 B。"></div>
+        <figcaption><b>手機上。</b>有圖的選項加上代號。</figcaption>
+      </figure>
+    </div>
+    <h3>可複選題</h3>
+    <p>在選擇題加上 <code>multiple: true</code>，就是「你用過哪些工具？」這類可複選的投票；測驗題寫不只一個答案（<code>answer: [1, 3]</code>）也一樣。手機上顯示「可複選」，每個人勾選所有符合的選項，再按「送出投票」。每條長條是投票的人當中勾選這個選項的比例，所以加起來可能超過 100%。請見參考資料中的 <a href="question-file.html#multiple">multiple</a>。</p>
+    <div class="grid2">
+      <figure>
+        <img class="shot" src="../img/zh-TW/presenter-select-all.png" width="1920" height="1080" loading="lazy"
+             alt="停止投票後的講者畫面：「你用過哪些 AI 工具？」下方寫著「可複選」，37 份回應，五條長條的百分比加起來超過 100%。">
+        <figcaption><b>投影畫面，停止投票後。</b>每條長條是 37 位作答者中勾選的比例。</figcaption>
+      </figure>
+      <figure class="phone-cell">
+        <div class="phone"><img src="../img/zh-TW/phone-select-all.png" width="780" height="1360" loading="lazy" alt="手機上同一題，寫著「可複選」，五個選項中勾選了兩個，下面是「送出投票」按鈕。"></div>
+        <figcaption><b>手機上。</b>勾選所有符合的選項，再送出投票。</figcaption>
+      </figure>
+    </div>
+    <h3>資訊頁</h3>
+    <div class="grid2">
+      <figure>
+        <img class="shot" src="../img/zh-TW/presenter-page.png" width="1920" height="1080" loading="lazy"
+             alt="講者畫面上的資訊頁，標題「第二部分：工具」，三個項目符號，旁邊有 QR code，以及「上一題」「下一題」按鈕。">
+        <figcaption><b>文字頁。</b>段落標題加上幾個重點；QR code 仍然顯示在畫面上。</figcaption>
+      </figure>
+      <div>
+        <p><code>type: page</code> 的項目會在題目之間，於投影畫面上顯示休息時間、段落標題或一張投影片。給它一個 <code>title</code>，再加上 <code>text</code>（以 <code>- </code> 開頭的行是項目符號）或 <code>image</code> 其中一個。</p>
+        <p>圖片頁會用你的圖片填滿畫面，原樣顯示、不縮小，也不顯示 QR code。移動滑鼠時才會出現「上一題」「下一題」和兩個小小的狀態框。手機只顯示等待畫面，也不會下載這張圖。「第 n 題，共 m 題」只計算題目。請見參考資料中的<a href="question-file.html#info-pages">資訊頁</a>。</p>
+<pre><code>  - id: break
+    type: page
+    title: "休息 · 10:30 回來"
+    text: |
+      - 咖啡在 204 教室</code></pre>
+      </div>
+    </div>
+    <h3>聽眾提問</h3>
+    <p>要做問答時間，就放一個文字題，加上 <code>time_limit: [0, 0]</code>、<code>word_cloud: false</code> 和 <code>multiple: true</code>，像 <code>questions/sample.zh-TW.yaml</code> 的最後一題。一到這題就開放作答。投影畫面依送出順序列出問題，最新的在最上面，可以用滑鼠滾輪、手指或 ↑ 和 ↓ 捲動。點一則問題就會隱藏它。<code>ai_moderation</code> 開啟時，問題要等 AI 檢查過才會出現。加上 <code>sort_answers</code>，例如 <code>"最多人問的排前面"</code>，AI 會在大家還在送出時就排序，最多每 20 秒一次。請看說明頁的 <a href="question-file.html#word_cloud">word_cloud</a>。</p>
+<pre><code>  - id: audience-questions
+    type: text
+    title: "有什麼問題嗎？"
+    time_limit: [0, 0]
+    word_cloud: false
+    multiple: true</code></pre>
+    <h3>鍵盤和簡報筆</h3>
+    <p>講者頁面可以用按鍵操作，所以也可以用簡報筆：→ 或 Page Down 是下一題，← 或 Page Up 是上一題，Enter 是開始投票、停止投票或立即開始。清除投票沒有按鍵。大多數簡報筆送出的是 Page Down 和 Page Up。</p>
+    <h3>simple-ars embed：把講者畫面放進投影片</h3>
+    <p>如果投影片可以存成網頁，就能在投影片上放一個框架，網址是 <code>http://localhost:8000/present?q=&lt;題目 id&gt;</code>，把講者畫面放進去。先設定自己的講者金鑰（<code>--presenter-key</code>，或在 <code>.env</code> 設 <code>SIMPLE_ARS_PRESENTER_KEY</code>），在執行 simple-ars 的電腦上用瀏覽器播放投影片，key 輸入一次就好。重新載入投影片不會停掉投票；換到另一題的投影片，會先停止投票。</p>
   </section>
 
   <section id="start">
     <h2>快速開始</h2>
-    <p class="sub">大約五分鐘，支援 macOS、Windows 10/11 與 Linux。</p>
+    <p class="sub">大約五分鐘，支援 macOS、Windows 10/11 與 Linux。不想用終端機？請看<a href="console-quick-start.html">主控台快速入門</a>。沒有電腦？請看<a href="#no-computer">沒有電腦？在 Muse 裡執行</a>。</p>
     <ol class="steps">
       <li><b>安裝工具。</b>
         <a href="https://docs.astral.sh/uv/">uv</a>（會自動幫你裝 Python）、<code>cloudflared</code>（讓手機能連到你的筆電）和 <code>git</code>。
@@ -97,7 +200,7 @@ curl -fL -o ~/.local/bin/cloudflared \
   https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
 chmod +x ~/.local/bin/cloudflared
 # 若 uname -m 顯示 aarch64，請改用 cloudflared-linux-arm64；然後開一個新的終端機</code></pre>
-        <p class="note">Linux 的更多說明：<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.md#1-install-once">使用手冊</a>（英文）。</p></li>
+        <p class="note">Linux 的更多說明：<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.zh-TW.md#1-install-once">使用手冊</a>。</p></li>
       <li><b>安裝 AI 工具（選用）。</b>用來把文字題的回答分組成文字雲；只用選擇題可以不裝（見<a href="#no-ai">沒有 AI CLI 也能用</a>）。擇一安裝並登入一次；simple-ars 使用該登入，不會要求 API 金鑰。
         <div class="os">選項 A：Claude Code <span>預設</span></div>
 <pre><code># macOS / Linux
@@ -115,7 +218,13 @@ irm https://antigravity.google/cli/install.ps1 | iex
 
 #（Windows：先開一個新的 PowerShell 視窗）
 agy       # 選 Google OAuth，登入後離開</code></pre>
-        <p class="note">Antigravity 本身無法關閉工具，所以 simple-ars 一律封鎖它所有的工具，並在啟動時測試封鎖是否有效；測試沒通過就不會使用它。</p></li>
+        <p class="note">Antigravity 本身無法關閉工具，所以 simple-ars 一律封鎖它所有的工具，並在啟動時測試封鎖是否有效；測試沒通過就不會使用它。</p>
+        <div class="os">選項 C：OpenAI Codex CLI <span>使用你的 ChatGPT 帳號</span></div>
+<pre><code>npm install -g @openai/codex    # npm 需要 Node.js；macOS 也可以用 brew install codex
+codex login</code></pre>
+        <p class="note">simple-ars 執行 Codex 時會關閉它的工具，並在啟動時測試；測試沒通過就不會使用它。免費帳號也可以用，只是用量上限比付費帳號低。</p>
+        <p class="note">這台電腦沒有 CLI 登入，或想用架在自己伺服器上的模型？可以用 OpenAI 相容的 API（OpenAI、Gemini、OpenRouter、Ollama、vLLM 等），啟動時加 <code>--ai openai</code>；或用 Anthropic API，加 <code>--ai anthropic</code>。用環境變數設定，說明見<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.zh-TW.md#or-an-ai-api-openai-compatible-or-anthropic">使用手冊</a>。</p>
+        <p class="note">在 Muse 裡執行 simple-ars？以上都不用裝：Muse 會自動幫你用它自己的 AI，Muse Spark。請看<a href="#no-computer">沒有電腦？在 Muse 裡執行</a>。</p></li>
       <li><b>下載程式碼。</b>
 <pre><code>git clone https://github.com/samsonchen/simple-ars.git
 cd simple-ars</code></pre></li>
@@ -124,14 +233,17 @@ cd simple-ars</code></pre></li>
 uv run simple-ars questions/sample.zh-TW.yaml
 
 # 或使用 Google Antigravity
-uv run simple-ars questions/sample.zh-TW.yaml --ai antigravity</code></pre>
-        <p class="note">在家用同一個 Wi-Fi 測試？加上 <code>--no-tunnel</code>。按 Ctrl-C 結束。完整說明請看<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.md">使用手冊</a>（英文）。</p></li>
-      <li><b>寫自己的題目。</b>最簡單的方法是請 Claude 幫你寫，請看下一節<a href="#make-ars-questions">用 Claude 出題</a>。想自己動手的話，挑一個合適的範例，複製、修改後，再用同樣的方式執行你的檔案：演講或課堂用 <code>questions/sample.zh-TW.yaml</code>，<a href="#party">派對遊戲</a>用 <code>questions/sample-party.zh-TW.yaml</code>，匿名測驗用 <code>questions/sample-quiz.zh-TW.yaml</code>，全部快問快答和搶答的流行文化問答之夜用 <code>questions/sample-pop-culture.zh-TW.yaml</code>（這四個是繁體中文版；去掉 <code>.zh-TW</code> 就是英文版）。
+uv run simple-ars questions/sample.zh-TW.yaml --ai antigravity
+
+# 或使用 OpenAI Codex
+uv run simple-ars questions/sample.zh-TW.yaml --ai codex</code></pre>
+        <p class="note">在家用同一個 Wi-Fi 測試？加上 <code>--no-tunnel</code>。按 Ctrl-C 結束。完整說明請看<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.zh-TW.md">使用手冊</a>。</p></li>
+      <li><b>寫自己的題目。</b>最簡單的方法是請 Claude 幫你寫，請看下一節<a href="#make-ars-questions">用 Claude 出題</a>。想自己動手的話，挑一個合適的範例，複製、修改後，再用同樣的方式執行你的檔案：演講或課堂用 <code>questions/sample.zh-TW.yaml</code>，<a href="#party">派對遊戲</a>用 <code>questions/sample-party.zh-TW.yaml</code>，匿名測驗用 <code>questions/sample-quiz.zh-TW.yaml</code>，全部快問快答和搶答的流行文化問答之夜用 <code>questions/sample-pop-culture.zh-TW.yaml</code>，你認識的班級（名字馬上顯示）用 <code>questions/sample-classroom.zh-TW.yaml</code>（這五個是繁體中文版；去掉 <code>.zh-TW</code> 就是英文版）。
 <pre><code>cp questions/sample.zh-TW.yaml questions/my-talk.yaml
 uv run simple-ars questions/my-talk.yaml</code></pre>
         題目檔長這樣：
 <pre><code>title: "我的演講"
-code: "2000"              # 整場一個代碼，每個畫面都會顯示
+code: "2000"              # 整場一個代碼，和 QR code 一起顯示
 language: zh-TW           # en | zh-TW | bilingual
 questions:
   - id: how-often
@@ -148,7 +260,7 @@ questions:
     </ol>
     <div class="callout" id="no-ai">
       <h3>沒有 AI CLI 也能用</h3>
-      <p>Claude Code（或 Antigravity）是選用的，而且只需要裝在講者的筆電上。沒有它時，<b>選擇題完全一樣</b>，文字題也能用，只是顯示一般的文字雲。少了這些功能：</p>
+      <p>Claude Code（或 Antigravity、Codex）是選用的，而且只需要裝在講者的筆電上。沒有它時，<b>選擇題完全一樣</b>，文字題也能用，只是顯示一般的文字雲。少了這些功能：</p>
       <ul>
         <li><b>相似回答不會合併。</b>只有完全相同的回答會合併，例如「寫程式」和「coding」會是兩個詞。</li>
         <li><b>沒有主題列表。</b></li>
@@ -181,7 +293,7 @@ Claude：標題：小安與阿哲的婚禮小遊戲
         要存成 questions/an-zhe-wedding.yaml 嗎？
 你：    好
 Claude：已存檔並檢查：
-        OK: questions/an-zhe-wedding.yaml: 6 questions (party, quiz), language zh-TW
+        OK: questions/an-zhe-wedding.yaml: 4 questions, 2 scoreboards (party, quiz), language zh-TW
         在同一個 Wi-Fi 下用筆電和手機試試看：
         uv run simple-ars questions/an-zhe-wedding.yaml --no-tunnel</code></pre>
     <div class="callout">
@@ -192,6 +304,27 @@ Claude：已存檔並檢查：
       </ul>
       <p class="note">上傳步驟參考 Claude 說明頁面 <a href="https://support.claude.com/en/articles/12512180-use-skills-in-claude">Use skills in Claude</a>（英文）。Team 或 Enterprise 方案可能要先請管理者開放 skill。選單名稱依 Claude 介面語言而不同。</p>
     </div>
+  </section>
+
+  <section id="question-file">
+    <h2>題目檔</h2>
+    <p class="sub">每一場演講、派對遊戲或測驗，就是 <code>questions/</code> 資料夾裡的一個 YAML 文字檔。可以請 Claude 幫你寫，也可以複製一份範例來改。它能用的每一個設定，都用白話寫在同一頁。</p>
+    <div class="cta">
+      <a class="btn primary" href="question-file.html">題目檔設定說明</a>
+    </div>
+<pre><code>title: "微積分小測驗"
+code: "0314"            # 場次代碼，一定要加引號
+language: zh-TW         # en | zh-TW | bilingual
+math: true              # $...$ 是 LaTeX 數學式
+
+questions:
+  - id: limit
+    type: choice
+    title: '極限 $\lim_{x\to 2}\frac{x^2-4}{x-2}$ 的值為何？'
+    options: ['$0$', '$2$', '$4$']
+    answer: 3           # 寫了就是測驗題
+    time_limit: 30      # 作答秒數</code></pre>
+    <p>不啟動、只檢查檔案：<code>uv run simple-ars --check questions/my-file.yaml</code>。沒問題時會印出一行 <code>OK:</code>，有問題就列出錯在哪裡。</p>
   </section>
 
   <section id="theme">
@@ -214,7 +347,7 @@ Claude：已存檔並檢查：
   background: "#f4f8f7"    # 頁面背景
   font: rounded            # sans（預設）| serif | rounded
   logo: logos/riverside.svg  # PNG、JPEG、WebP 或 SVG，最大 1 MB</code></pre>
-    <p>每一行都可以省略，logo 也是。不容易閱讀的配色，例如淺色背景配淺色文字，會在啟動時或用 <code>simple-ars --check</code> 檢查時顯示警告，但程式一定會照常啟動。QR code 維持白底黑字，正確答案的綠色也不會改變。完整規則請見<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.md#2-write-your-question-file">使用手冊</a>（英文）。</p>
+    <p>每一行都可以省略，logo 也是。不容易閱讀的配色，例如淺色背景配淺色文字，會在啟動時或用 <code>simple-ars --check</code> 檢查時顯示警告，但程式一定會照常啟動。QR code 維持白底黑字，正確答案的綠色也不會改變。完整規則請見<a href="question-file.html#theme">題目檔說明頁</a>。</p>
     <p class="note">上面的藍綠色適合一般投票；在有 <code>answer</code> 的測驗或派對檔中，藍綠、綠色與棕色的主色可能看起來像「正確答案的綠色」或「錯誤的紅色」而出現警告。沒有加 <code>theme:</code> 就一切照舊：畫面維持標準外觀。</p>
   </section>
 
@@ -230,7 +363,7 @@ Claude：已存檔並檢查：
       <figure>
         <img class="shot" src="../img/zh-TW/presenter-choice-idle.png" width="1920" height="1080" loading="lazy"
              alt="選擇題開始前：QR code、選項與「開始投票」按鈕。">
-        <figcaption><b>題目，投票前。</b>每個畫面都是同一個 QR code 與場次代碼，晚到的人會直接進到這一題。按「開始投票」。</figcaption>
+        <figcaption><b>題目，投票前。</b>每一題都是同一個 QR code 與場次代碼，晚到的人會直接進到這一題。按「開始投票」。</figcaption>
       </figure>
       <figure>
         <img class="shot" src="../img/zh-TW/presenter-choice-voting.png" width="1920" height="1080" loading="lazy"
@@ -273,37 +406,37 @@ Claude：已存檔並檢查：
 
   <section id="party">
     <h2>派對遊戲</h2>
-    <p class="sub">婚禮、尾牙或團隊聚會都適用：來賓用自己的名字參加，答得最快的人會登上排行榜。</p>
+    <p class="sub">婚禮、尾牙或團隊聚會都適用：聽眾用自己的名字參加，答得最快的人會登上排行榜。</p>
     <div class="grid2">
       <figure>
         <img class="shot" src="../img/zh-TW/presenter-party-lobby.png" width="1920" height="1080" loading="lazy"
-             alt="新人小遊戲的標題頁，在 QR code 與場次代碼旁列出 15 位來賓的名字。">
-        <figcaption><b>誰來了。</b>來賓加入時，名字會出現在標題頁上。</figcaption>
+             alt="新人小遊戲的標題頁，在 QR code 與場次代碼旁列出 15 位聽眾的名字。">
+        <figcaption><b>誰來了。</b>聽眾加入時，名字會出現在標題頁上。</figcaption>
       </figure>
       <figure>
         <img class="shot" src="../img/zh-TW/presenter-party-fastest.png" width="1920" height="1080" loading="lazy"
-             alt="結束投票後的長條圖，旁邊是較小的 QR code 與最快作答的五位來賓及秒數。">
-        <figcaption><b>最快的來賓。</b>結束投票後，最快的五位從第 5 名到第 1 名依序出現。</figcaption>
+             alt="結束投票後的長條圖，旁邊是較小的 QR code 與最快作答的五位聽眾及秒數。">
+        <figcaption><b>最快的五位。</b>結束投票後，最快的五位從第 5 名到第 1 名依序出現。</figcaption>
       </figure>
       <figure>
         <img class="shot" src="../img/zh-TW/presenter-party-scoreboard.png" width="1920" height="1080" loading="lazy"
-             alt="中場排行榜：前 10 名來賓的分數與總時間，第一名特別標示。">
+             alt="中場排行榜：前 10 名聽眾的分數與總時間，第一名特別標示。">
         <figcaption><b>排行榜。</b>放在題目清單中任何位置；會一路倒數揭曉到第一名。</figcaption>
       </figure>
       <figure class="phone-cell">
         <div class="phone"><img src="../img/zh-TW/phone-party-name.png" width="780" height="1360" loading="lazy" alt="手機要求輸入名字，下方是「加入」按鈕與說明：你的名字會顯示在投影畫面上。"></div>
-        <figcaption><b>手機上。</b>來賓輸入一次名字，在標題頁時可以修改。</figcaption>
+        <figcaption><b>手機上。</b>聽眾輸入一次名字，在標題頁時可以修改。</figcaption>
       </figure>
       <figure class="phone-cell">
-        <div class="phone"><img src="../img/zh-TW/phone-party-result.png" width="780" height="1360" loading="lazy" alt="投票結束後的手機畫面，顯示這位來賓自己的結果：答對了、花了幾秒，以及名次與分數。"></div>
+        <div class="phone"><img src="../img/zh-TW/phone-party-result.png" width="780" height="1360" loading="lazy" alt="投票結束後的手機畫面，顯示這支手機自己的結果：答對了、花了幾秒，以及名次與分數。"></div>
         <figcaption><b>自己的結果。</b>題目有正確答案時，停止投票後每支手機只顯示自己的結果。</figcaption>
       </figure>
     </div>
-    <p>在題目檔加上 <code>audience: named</code>，並在想顯示名次的地方加入 <code>type: scoreboard</code>。在選擇題加上 <code>answer:</code> 就有正確答案：停止投票後，投影畫面會標出正確選項，每支手機只顯示自己的結果，不會看到票數或別人的名字。分數是答對的題數（檔案裡沒有 <code>answer:</code> 時，則是作答的題數）；同分時，總時間較短的排前面。每個名字都會由文字雲用的同一個 AI 檢查，不雅的名字不會出現在投影畫面上。名字只存在你筆電上的 <code>runs/</code> 資料夾。可以先用 <code>questions/sample-party.zh-TW.yaml</code> 試試看：</p>
+    <p>在題目檔加上 <code>audience: named</code>，並在想顯示名次的地方加入 <code>type: scoreboard</code>。在選擇題加上 <code>answer:</code> 就有正確答案：停止投票後，投影畫面會標出正確選項，每支手機只顯示自己的結果，不會看到票數或別人的名字。分數是答對的題數（檔案裡沒有 <code>answer:</code> 時，則是作答的題數）；同分時，總時間較短的排前面。每個名字都會由文字雲用的同一個 AI 檢查，不雅的名字不會出現在投影畫面上（預設開啟，<code>ai_moderation: true</code>）；如果是你認識的班級，可以加上 <code>ai_moderation: false</code> 跳過檢查，名字會馬上出現。名字只存在你筆電上的 <code>runs/</code> 資料夾。可以先用 <code>questions/sample-party.zh-TW.yaml</code> 試試看：</p>
 <pre><code>title: "新人小遊戲"
 code: "0520"
 language: zh-TW
-audience: named           # 來賓作答前先輸入名字
+audience: named           # 聽眾作答前先輸入名字
 questions:
   - id: how-we-met
     type: choice
@@ -325,13 +458,10 @@ questions:
 
   <section id="restart">
     <h2>不小心關掉了？</h2>
-    <p class="sub">按到 Ctrl-C、關掉終端機，或筆電重開機了？再執行一次同樣的指令就好。接下來會怎樣，要看聽眾網址。</p>
-    <p><b>用自己的固定網址</b>（<code>--cloudflare-tunnel-config</code>、<code>--public-url</code> 或 <code>--no-tunnel</code>）：如果同一個題目檔之前跑過（不管多久以前），會先問你：</p>
-<pre><code>A run of this question file was active 3 min ago: runs/20261204-140512 (question 3, voting, 41 votes).
-Do you want to [r]esume the previous session, start a [n]ew session, or [q]uit? [r/n/q, Enter to resume]</code></pre>
-    <p>按 Enter 就回到原本的地方：同一題、同一輪和已經收到的票、同一個講者網址和場次代碼。聽眾不會察覺：開著的手機頁面會自己重新連上。按 <code>n</code> 則重新開始（另一場演講，或測試完想從頭開始），按 <code>q</code> 則直接離開、什麼都不啟動。沒有時間限制，所以可以在幾天前測試，上課前再接續。要接續的不是最後一次，請用 <code>--resume runs/&lt;資料夾&gt;</code>。如果不想被詢問（例如寫在 script 裡），可以加上 <code>--resume-last</code>（一律接續最後一次）或 <code>--new-session</code>（一律開新場次）。</p>
-    <p><b>用 Quick Tunnel</b>（沒有加 tunnel 選項）：每次啟動都是新的場次，不會詢問。網址每次都會變，大家本來就得重新掃 QR code。如果想接續上一次的票數和進度，請用 <code>--resume runs/&lt;資料夾&gt;</code> 啟動，終端機會顯示資料夾名稱。重新掃描的手機會被當成新手機，所以接續的那一輪，有人可能會回答兩次。</p>
-    <p class="note">擔心中途重新啟動的話，請改用 Cloudflare named tunnel（<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel 說明</a>）：重新啟動只要幾秒，也不用重新掃描。</p>
+    <p class="sub">按到 Ctrl-C、關掉終端機，或筆電重開機了？再執行一次同樣的指令就好。</p>
+    <p>每次啟動都是新的一次執行，放在新的資料夾，場次也是新的。開著的手機頁面會自己重新連上，但停掉的那次執行的票數不會帶過來。用 Quick Tunnel 的話，網址是新的，大家要掃新的 QR code。</p>
+    <p>停掉的那次執行的結果不會不見：<code>uv run simple-ars-report runs/&lt;資料夾&gt;</code> 會寫出它的 CSV 檔和報告。</p>
+    <p class="note">擔心中途重新啟動的話，請改用 Cloudflare named tunnel（<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel 說明</a>）：重新啟動只要幾秒，也不用重新掃描。實測也比 Quick Tunnel 快很多。</p>
   </section>
 
   <section id="bigger">
@@ -342,17 +472,45 @@ Do you want to [r]esume the previous session, start a [n]ew session, or [q]uit? 
       <ul>
         <li><b>講者的筆電。</b>所有手機都由同一個程式回應。每支開著頁面的手機每 2 秒問一次「有沒有新狀態？」，100 支手機大約每秒 50 個 request，500 支大約每秒 250 個。大部分回覆是「沒有變」，負擔很小。筆電記得插電、不要闔上螢幕，並關掉其他用不到的程式，把電腦資源留給 simple-ars。</li>
         <li><b>執行 simple-ars 那台電腦的網路。</b>所有手機的流量都經過它，請用你能找到最快的網路。會場的 Wi-Fi 常常是最慢的一環。</li>
-        <li><b>Quick Tunnel。</b>免費，Cloudflare 對它沒有任何保證。同時最多只能有 200 個還沒收到回應的 HTTP request，超過的會直接被拒絕，不會排隊，手機就會看到錯誤。大場地請改用自己的 Cloudflare named tunnel（<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel 說明</a>）。</li>
+        <li><b>Quick Tunnel。</b>免費，Cloudflare 對它沒有任何保證。同時最多只能有 200 個還沒收到回應的 HTTP request，超過的會直接被拒絕，不會排隊，手機就會看到錯誤。大場地請改用自己的 Cloudflare named tunnel（<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel 說明</a>），實測也比 Quick Tunnel 快很多。</li>
         <li><b>文字雲。</b>每次 AI 呼叫都會讀目前所有的回答，回答上百筆時文字雲更新會變慢；字放不下時，最小的字會被省略。選擇題沒有這個問題：800 票的長條圖跟 80 票的看起來一樣。</li>
       </ul>
       <p><b>不一定要在會場執行。</b>如果會場網路慢或不確定，可以在網路比較好的電腦上執行 simple-ars，例如家裡或辦公室的電腦，只把連結帶去會場：</p>
       <ol>
         <li>在那台電腦上照平常的方式啟動 simple-ars，加上 <code>--no-browser</code>。</li>
-        <li>從終端機複製 <code>Presenter Remote</code> 和 <code>Audience</code> 兩個連結。出門前先在另一台裝置打開 <code>Presenter Remote</code>，用手機送一票測試。</li>
+        <li>從終端機複製 <code>Presenter Remote</code> 和 <code>Audience</code> 兩個連結。出門前先在另一台裝置打開 <code>Presenter Remote</code>，用手機送一票測試。也可以在橫拿的手機上打開，按鈕會移到畫面兩側。</li>
         <li>到了會場，在接投影機的筆電上打開 <code>Presenter Remote</code>，切成全螢幕。畫面上的 QR code 指向那台電腦，手機照常掃描加入。也可以把 <code>Audience</code> 連結或它的 QR code 放進簡報。</li>
       </ol>
+      <p>想在手機上打開 <code>Presenter Remote</code> 又不想打字，可以在執行 simple-ars 的電腦上打開終端機裡的 <code>Presenter Remote QR</code> 連結，用手機掃描上面的 QR code。不要把這個頁面投影出來。</p>
       <p>這樣會場的筆電只負責顯示講者畫面，用的網路流量很少。人到了會場之後，多半沒辦法再去那台電腦重新啟動 simple-ars，所以要讓它一直跑下去：插電、連在穩定的網路上、終端機不要關，也別讓人使用或關掉那台電腦（simple-ars 會自己讓 macOS 和 Windows 保持喚醒）。可以的話，安排一個連得到它的方法：請現場有人幫忙，或設定遠端連線。<code>Presenter Remote</code> 連結只傳給自己：拿到的人都能控制畫面。結果存在執行 simple-ars 的那台電腦上。</p>
       <p>真正的上限還沒有人量過。如果你在 300 人的場合用了，請<a href="https://github.com/samsonchen/simple-ars/issues">開一個 issue</a> 告訴我們結果。如果當掉了也請告訴我們，那份回報更有用。</p>
+    </div>
+  </section>
+
+  <section id="no-computer">
+    <h2>沒有電腦？在 Muse 裡執行</h2>
+    <p class="sub">simple-ars 平常在你自己的電腦上執行。如果你沒有電腦，也可以改在 Muse 空間裡執行：Muse 讓它在網路上跑，你用平板或任何瀏覽器操作。不用安裝任何東西，也不用打指令。</p>
+    <div class="grid2">
+      <div class="callout">
+        <ol>
+          <li>打開建置提示詞，它在 GitHub 上的另一個檔案裡：<br>
+            <a class="btn primary prompt-file" href="https://github.com/samsonchen/simple-ars/blob/main/docs/muse-space/prompts/build-zh-TW.md">打開建置提示詞（build-zh-TW.md）</a><br>
+            把檔案裡的文字框整段複製，貼到 Muse 對話裡。Muse 會自己建好全部並測試，需要一段時間；它問你問題時再回答就好。</li>
+          <li>在空間裡自己建立題目組，或描述你要的題目，讓 AI 出一組新的題目，或修改你已有的題目組（可以附上投影片、課本頁面或 PDF）。AI 會先給你看它的提案，你可以一直請它再改，最後再決定接受或不接受；接受之前不會存任何東西。開課前先檢查題目和答案。</li>
+          <li>按開課按鈕，然後在接投影機的平板上打開講者畫面。講者畫面的第一頁會顯示 QR code 和加入代碼，聽眾掃 QR code 用手機作答。空間裡也會顯示給聽眾的連結，想用其他方式分享時可以使用。</li>
+          <li>結束後，結案報告（PDF）和結果檔案會傳到你的 Muse 聊天室。</li>
+        </ol>
+        <p class="note">注意：手機是經由免費的 Pinggy tunnel（<a href="https://pinggy.io/">https://pinggy.io/</a>）連到空間，所以一堂課大約只能用一小時，每次開課的網址都不一樣，作答資料也沒有加密（請不要問私人資料）。如果需要沒有時間限制的課程，請購買 Pinggy Pro，它也會提供固定且加密的網址；買好後再問 Muse 怎麼讓你的空間改用它。也可以改用自己的 Cloudflare named tunnel（見下方）。想知道怎麼運作的：<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/muse-space/README.md">docs/muse-space</a>（英文）。</p>
+        <p class="note"><b>Pinggy Pro 與權限卡。</b>使用免費的 Pinggy 時，每次開課都會拿到新的 tunnel 位址（主機和連接埠），所以每次開課 Muse 都會再跳出網路權限卡。請馬上核准，選擇「一律允許」或範圍最大的選項，否則開課會卡住，最後逾時失敗。</p>
+        <p class="note">使用 Pinggy Pro 時，你的上課網址是 Pinggy 網域下的固定子網域（不用另外買網域；要用自己的網域也可以）。對這個網域選一次「一律允許」，之後開課就不會再跳出 tunnel 權限卡。</p>
+        <p class="note"><b>用自己的 Cloudflare named tunnel。</b>如果你有放在 Cloudflare DNS 上的網域，也可以不用 Pinggy Pro，改用 Cloudflare named tunnel：免費、沒有時間限制，網址固定且有加密，實測比 Pinggy 快很多（Pinggy 實測非常慢）；不過在 Muse 開課還是比在自己的電腦上慢，要看 Muse 雲端當時多忙。只要選一次「一律允許」。先在自己的電腦上照 <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md#option-a-cloudflare-named-tunnel-free-needs-a-domain-on-cloudflare-dns">tunnel 說明</a>（英文）（Option A）設定一次，tunnel 指向 <code>http://127.0.0.1:8000</code>。請另外建一個只給 Muse 用的 tunnel 和網址：同一個 tunnel 如果同時在另一台電腦上執行，手機會被分到兩邊。然後請 Muse 幫你接上，依 Muse 要求的方式把設定檔（例如 <code>simple-ars.yml</code>）和它指定的憑證檔（<code>&lt;tunnel id&gt;.json</code>）交給它，不要直接貼在對話裡。不要把 <code>cert.pem</code> 交給 Muse。</p>
+        <p class="note">感謝數學老師 Kevin（<a href="https://github.com/kevincsl">@kevincsl</a>）最先證明 simple-ars 可以在 Muse 裡執行。</p>
+      </div>
+      <figure>
+        <img class="shot" src="../img/zh-TW/muse-space.png" width="1522" height="2254" loading="lazy"
+             alt="Muse 裡的 simple-ars 空間：選題目組的開課區、上一場報告的「傳到主聊天室」按鈕、可選模式並加入附件的 AI 出題區，以及可新增、匯入和編輯題目組的題目組管理區。">
+        <figcaption><b>Muse 裡的空間。</b>開課、用 AI 出題或改題，結束後收到報告。</figcaption>
+      </figure>
     </div>
   </section>
 

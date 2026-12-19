@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>題目檔設定說明 — simple-ars</title>
+<meta name="description" content="simple-ars 題目檔的每一個設定，用白話說明。">
+<link rel="alternate" hreflang="en" href="../question-file.html">
+<link rel="alternate" hreflang="zh-Hant-TW" href="question-file.html">
+<link rel="stylesheet" href="../style.css">
+<script src="../menu.js" defer></script>
+<script data-goatcounter="https://simple-ars.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./">simple-ars</a>
+    <nav id="site-nav">
+      <a class="sec" href="./#types">題型</a>
+      <a class="sec" href="./#start">快速開始</a>
+      <a class="sec" href="./#make-ars-questions">用 Claude 出題</a>
+      <a class="sec" href="./#presenter">講者畫面</a>
+      <a class="sec" href="./#audience">聽眾畫面</a>
+      <a class="sec" href="./#party">派對遊戲</a>
+      <a class="gh" href="https://github.com/samsonchen/simple-ars">GitHub</a>
+    </nav>
+    <button class="menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="選單"><span></span><span></span><span></span></button>
+    <a class="lang" href="../question-file.html" hreflang="en" lang="en">English</a>
+  </div>
+</header>
+
+<main class="wrap ref">
+  <div class="hero">
+    <h1>題目檔設定說明</h1>
+    <p class="lead">題目檔是放在 <code>questions/</code> 資料夾裡的 YAML 文字檔。這一頁列出它可以用的每一個設定。第一次寫題目檔？可以請 Claude <a href="./#make-ars-questions">幫你寫</a>，或直接複製一份<a href="#samples">範例</a>來改。設定名稱和 <code>--check</code> 的訊息都是英文。</p>
+  </div>
+
+  <section id="minimal">
+    <h2>簡短範例</h2>
+<pre><code>title: "我的演講"
+code: "1810"            # 場次代碼，一定要加引號
+language: zh-TW         # en | zh-TW | bilingual
+
+questions:
+  - id: warm-up
+    type: choice
+    title: "你用過 AI 寫程式的工具嗎？"
+    options: ["每天用", "偶爾用", "沒用過"]
+
+  - id: one-word
+    type: text
+    title: "用一個詞形容 AI 在你工作中的角色？"</code></pre>
+    <p>不啟動、只檢查檔案：<code>uv run simple-ars --check questions/my-talk.yaml</code>。沒問題時會印出一行 <code>OK:</code>，有問題就列出錯在哪裡。</p>
+  </section>
+
+  <section id="top-level">
+    <h2>最上層</h2>
+    <dl class="keys">
+      <dt id="title">title:</dt>
+      <dd>必填。顯示在標題頁，以及手機等待第一題時的畫面上。1 到 200 字。</dd>
+      <dt id="subtitle">subtitle:</dt>
+      <dd>選填。標題頁的第二行。</dd>
+      <dt id="code">code:</dt>
+      <dd>場次代碼，4 位數字，一定要加引號（<code>"0520"</code>；沒有引號 YAML 會把它當成數字）。整場活動只有一個代碼，除了圖片頁以外，每個畫面都和 QR code 一起顯示。輸入代碼或掃 QR code 即可加入，之後手機會跟著講者換題。不寫的話每次啟動會隨機產生，所以若要印在簡報或講義上，請自己指定。</dd>
+      <dt id="language">language:</dt>
+      <dd>手機與講者畫面上固定文字的語言，以及 AI 文字雲標籤的語言：<code>en</code> | <code>zh-TW</code> | <code>bilingual</code>（預設，中英並列）。它不會翻譯你的題目。</dd>
+      <dt id="audience">audience:</dt>
+      <dd><code>anonymous</code>（預設，匿名）| <code>named</code>（具名）。具名時，每位聽眾作答前要輸入名字（1 到 20 字），而且只有在標題頁時才能修改（晚到的人加入時再輸入）。AI 會檢查每個名字，不通過的會顯示成「聽眾 7」。標題頁會列出已加入的人，停止投票後會公布最快作答的 5 位。</dd>
+      <dt id="ai_moderation">ai_moderation:</dt>
+      <dd><code>true</code>（預設）| <code>false</code>。true：AI 會檢查名字（具名檔案），並隱藏辱罵、仇恨、色情或針對個人的文字回答；在回答清單（<code>word_cloud: false</code>）上，回答要等檢查過才會顯示。false：完全不用 AI 檢查。聽眾一輸入，名字就馬上出現在投影畫面，每一則文字回答都可能出現在投影畫面上；你仍然可以點一個詞或一則回答把它隱藏。適合你認識的班級。這個設定取代了 <code>name_check</code>，舊的寫法已經不能用。</dd>
+      <dt id="theme">theme:</dt>
+      <dd>選填。自訂顏色、字體風格和標誌；以下每一項都是選填，沒有 <code>theme:</code> 就是標準外觀。版面配置不會改變。更多說明見<a href="#theme-details">主題外觀細節</a>。
+        <dl class="keys sub">
+          <dt>accent:</dt>
+          <dd>色碼，一定要加引號，<code>"#rrggbb"</code> 或 <code>"#rgb"</code>。按鈕、長條、強調色。預設 <code>"#2c5ea8"</code>。</dd>
+          <dt>background:</dt>
+          <dd>頁面背景色，格式同上。預設 <code>"#f7f6f3"</code>（暖白）。</dd>
+          <dt>text:</dt>
+          <dd>標題與內文顏色，格式同上。不寫時自動選接近黑色或接近白色中較易讀的一個。</dd>
+          <dt>font:</dt>
+          <dd><code>sans</code>（預設）| <code>serif</code>（書本感的襯線字）| <code>rounded</code>（親切的圓體）。使用筆電和手機內建的字型，不會另外下載。</dd>
+          <dt>logo:</dt>
+          <dd>.png、.jpg、.jpeg、.webp 或 .svg 檔，最大 1 MB（200 KB 以下載入較快），路徑相對於題目檔。顯示在標題上方、其他畫面的代碼旁（小圖），以及手機頁面最上方。</dd>
+        </dl>
+        顏色太難閱讀，或強調色像測驗的綠色、紅色時，只會顯示警告，程式照常啟動。穩當的選擇：淺色背景，搭配深藍、靛藍、梅紫或藏青。</dd>
+      <dt id="math">math:</dt>
+      <dd><code>true</code>：標題、副標題和選項裡的 <code>$...$</code> 是 LaTeX 數學式，投影畫面、手機和報告都會顯示成真正的數學式。預設 <code>false</code>（<code>$</code> 就只是 <code>$</code>）。更多說明見<a href="#math-details">數學式</a>。</dd>
+      <dt id="questions">questions:</dt>
+      <dd>必填。題目清單，順序就是上台的順序（1 到 200 題）。</dd>
+    </dl>
+  </section>
+
+  <section id="each-question">
+    <h2>每一題</h2>
+    <dl class="keys">
+      <dt id="id">id:</dt>
+      <dd>必填。不可重複，只能用小寫英文字母、數字和連字號，最多 40 個字元。</dd>
+      <dt id="type">type:</dt>
+      <dd>必填。以下其中一種：
+        <dl class="keys sub">
+          <dt>choice</dt>
+          <dd>選擇題，2 到 8 個選項，投影畫面顯示長條圖。</dd>
+          <dt>text</dt>
+          <dd>文字題，每則回答最多 140 字；AI 會分組成文字雲，並保留每則回答原本的語言（不翻譯）。</dd>
+          <dt>scoreboard</dt>
+          <dd>只限具名檔案。不投票，以倒數方式公布前 10 名。只能有 <code>id</code>、<code>type</code>、<code>title</code> 和 <code>subtitle</code>。</dd>
+          <dt>page</dt>
+          <dd>資訊頁，只在投影畫面上顯示：<code>text</code>（文字）或填滿畫面的圖（<code>image</code>），兩者只能選一個。不投票，手機顯示等待畫面。更多說明見<a href="#info-pages">資訊頁</a>。</dd>
+        </dl></dd>
+      <dt id="question-title">title:</dt>
+      <dd>必填。題目（資訊頁則是它的標題）。1 到 200 字。</dd>
+      <dt id="question-subtitle">subtitle:</dt>
+      <dd>選填。第二行，例如翻譯。圖片頁不能用。</dd>
+      <dt id="image">image:</dt>
+      <dd>選填（選擇題、文字題與資訊頁）。題目附的一張圖（在資訊頁上就是整頁）：<code>.png</code>、<code>.jpg</code> 或 <code>.jpeg</code> 檔，路徑相對於題目檔所在的資料夾。更多說明見<a href="#pictures">圖片</a>。</dd>
+      <dt id="text">text:</dt>
+      <dd>只限資訊頁，選填。資訊頁的文字，1 到 1000 字。會保留換行；以 <code>- </code> 開頭的行會顯示成項目符號。不能和 <code>image</code> 一起用。更多說明見<a href="#info-pages">資訊頁</a>。</dd>
+      <dt id="options">options:</dt>
+      <dd>只限選擇題，而且必填。2 到 8 個選項。每個選項可以是文字（1 到 80 字）、只有圖（<code>{image: figures/a.png}</code>），或文字加圖（<code>{text: "台北", image: figures/b.png}</code>）。每個選項最多一張圖。更多說明見<a href="#pictures">圖片</a>。</dd>
+      <dt id="hide-results">hide_results:</dt>
+      <dd><code>true</code>：按下「停止投票」前，講者畫面顯示選項和回答人數，但不顯示各選項票數。</dd>
+      <dt id="time-limit">time_limit:</dt>
+      <dd>選填（選擇題與文字題）。一個數字，<code>20</code>：作答秒數，5 到 600 的整數。投影畫面和手機會顯示倒數，時間到自動停止投票；也可以提早按「停止投票」。<br>
+        兩個數字，<code>[5, 20]</code>：快問快答。先是閱讀秒數（0 到 60），再是作答秒數（5 到 600）。按「下一題：快問快答」後先顯示題目讓大家閱讀，然後自動開放作答、自動停止。<br>
+        <code>[0, 20]</code>：搶答，不給閱讀時間，按「下一題：搶答」立刻開放作答，方便主持人先預告下一題是搶答。搶答的作答時間少於 10 秒時會有警告，因為手機可能晚 1 到 3 秒才收到。按「清除投票」會從閱讀倒數重新開始這一題。<br>
+        作答時間寫 <code>0</code> 就是不限時：投票一直開著，直到按「停止投票」。<code>[0, 0]</code> 一到這題就開放作答，不管是按「下一題：直接開放作答」還是「上一題」回來的，也不倒數；它不是搶答。<code>[5, 0]</code> 先顯示閱讀倒數，再開放作答，作答不倒數。只寫一個 <code>time_limit: 0</code> 是錯誤：請寫 <code>[0, 0]</code>。</dd>
+      <dt id="answer">answer:</dt>
+      <dd>只限選擇題。正確選項，可寫編號（<code>2</code> = 第二個選項）或完全相同的選項文字（只有圖的選項要寫編號）。寫了就成為測驗題：停止投票後，每支手機會看到自己是否答對，得分只計算答對的題目。<br>
+        寫成清單，<code>answer: [1, 3]</code>（編號或完全相同的選項文字，每個選項只能寫一次，不能是空清單）：可複選題的所有正確選項。清單裡有兩個以上的答案，這題就自動成為可複選題。</dd>
+      <dt id="multiple">multiple:</dt>
+      <dd>選擇題和文字題：<code>true</code> | <code>false</code>（預設）。選擇題寫 <code>multiple: true</code> 讓每個人勾選所有符合的選項。寫了不只一個 <code>answer</code> 也一樣是可複選。必須全部選對（不多不少）才得分。沒有 <code>answer</code> 時是一般投票（「你平常用哪些工具？」）；只寫一個 <code>answer: 2</code> 時，正確答案就是只選第 2 個。每個人至少要勾一個選項，所以「都不是」不能用什麼都不勾來回答：請加一個「以上皆非」之類的選項，並把它設為答案。手機在選項上方顯示「可複選」，下面是勾選框和「送出投票」按鈕；送出後就不能再改。講者畫面上每條長條是勾選該選項的人數占投票人數的比例，所以加起來可能超過 100%；停止投票後會標出每一個正確選項。<br>
+        文字題寫 <code>multiple: true</code>，每個人想送幾則回答都可以。每次送出後文字框會清空，手機顯示「已送出 3 則，可以再送」；送出的回答不能修改或收回。講者畫面會同時顯示回答數和人數，例如「12 則回答 · 8 人」，報告也一樣。文字雲和回答清單都可以用。</dd>
+      <dt id="word_cloud">word_cloud:</dt>
+      <dd>只限文字題：<code>true</code>（預設）| <code>false</code>。設成 false 時，講者畫面在投票中和停止後都把回答列成可以捲動的清單，不畫文字雲。沒有 <code>sort_answers</code> 時，最新的回答在最上面。有 <code>sort_answers</code> 時，AI 在作答期間就會排序（最多每 20 秒一次），停止後再排一次；上次排序之後才進來的回答放在最上面，等下一次排序。<code>ai_moderation</code> 開啟時，回答要等 AI 檢查過才會顯示（「3 則審核中」）。點一則回答就會隱藏它，它會移到清單最後的「已隱藏 (n)」，在那裡再點一次就放回來。可以用滑鼠滾輪、手指或 ↑ 和 ↓ 捲動。有 <code>hide_results: true</code> 時，停止前只顯示人數。<br>
+        要讓聽眾提問，就在一個文字題放 <code>time_limit: [0, 0]</code>、<code>word_cloud: false</code> 和 <code>multiple: true</code>，像 <code>sample.zh-TW.yaml</code> 的最後一題。</dd>
+      <dt id="sort-answers">sort_answers:</dt>
+      <dd>只限文字題，最多 200 字。停止投票後，AI 依這個指示排序回答，供「顯示回答」使用。指示有兩種：挑選，<code>"挑出最有創意的 3 則回答"</code>（挑中的排最前面並標示）；排名，<code>"最實用的排最前面"</code>（全部編號）。AI 只負責排序，不會新增、刪除或改寫任何回答。在回答清單（<code>word_cloud: false</code>）上，作答期間也會排序。</dd>
+    </dl>
+  </section>
+
+  <section id="pictures">
+    <h2>圖片</h2>
+<pre><code>questions:
+  - id: circuit
+    type: choice
+    title: "哪一個電路的燈泡會亮？"
+    image: figures/my-quiz/circuit.png       # 題目附的圖
+    options:
+      - image: figures/my-quiz/circuit-a.png  # 只有圖：顯示成 A
+      - "都不會亮"                        # 只有文字
+      - {text: "都會亮", image: figures/my-quiz/circuit-c.png}   # 文字加圖
+    answer: 1</code></pre>
+    <ul class="notes">
+      <li>只接受 PNG 和 JPEG。每題最多一張圖，每個選項最多一張圖；排行榜不能放圖。</li>
+      <li>路徑相對於題目檔所在的資料夾，和 logo 一樣：把圖放在像 <code>questions/figures/my-quiz/</code> 這樣的資料夾。檔名可以有空格或中文。</li>
+      <li><b>選項代號。</b>一題裡只要有一個選項有圖，這一題的每個選項在投影畫面和手機上都會加上代號 A、B、C……。只有圖的選項，在結果和報告裡就記成它的代號。</li>
+      <li>手機上，題目的圖在標題下方，有圖的選項排成兩欄。點圖片會在頁面裡全螢幕放大，可以用兩指縮放；點圖片不會算成投票。要選答案，請點代號或圖片周圍的選項框。</li>
+      <li>手機載完目前這一題的圖之後，就會接著下載下一題的圖，投票進行中也會（標題頁時下載第 1 題的圖），不會再往後多載。所以投票時，下一題的圖已經在手機上了。</li>
+      <li>下一題有圖時，講者畫面最下方的狀態列會顯示有多少支手機已經下載好，畫面上是一個小小的下載圖示加上數字，例如 <code>37 / 42</code>；兩個數字相同時，就可以按「下一題」。</li>
+      <li>錯誤：找不到檔案、檔案其實不是 PNG 或 JPEG、原始檔超過 20 MB。警告：縮小後仍超過 300 KB 的圖。</li>
+    </ul>
+    <div class="callout">
+      <h3>太大的圖，simple_ars 會自己縮小</h3>
+      <p>你不需要自己調整圖片大小。每次啟動（以及 <code>--check</code>）時，simple_ars 會在記憶體裡把太大的圖做成一份小的副本：</p>
+      <ul>
+        <li>150 KB 以下的圖，原封不動送出。</li>
+        <li>比較大的 PNG，長邊縮到最多 1600 像素；縮完若在 150 KB 以下，就維持 PNG，線條圖依然清楚。</li>
+        <li>否則改成 JPEG 送出（PNG 透明的地方補成白色），先降低畫質，再逐步縮小尺寸，直到夠小為止。手機拍的照片會自動轉正。</li>
+      </ul>
+      <p>你自己的圖檔永遠不會被修改。<code>uv run simple-ars --check questions/my-quiz.yaml</code> 會列出總大小，以及每一張被縮小的圖：</p>
+<pre><code>pictures: 9 files, 819 KB as sent (3 shrunk from 6.4 MB); every phone downloads these during the quiz
+  figures/my-quiz/q2.png: 2.1 MB PNG 3000×2000 -> 96 KB PNG 1600×1067</code></pre>
+    </div>
+    <p><b>圖片會用掉網路流量。</b>每支手機都要下載每一張圖（資訊頁的圖只給簡報畫面，不縮小、不送到手機）。simple_ars 會讓每張圖都很小，但圖多、手機多，加起來還是很可觀：請少用一些圖，或使用快一點的網路。圖片總共超過 10 MB 時，<code>--check</code> 會提醒。</p>
+  </section>
+
+  <section id="info-pages">
+    <h2>資訊頁</h2>
+<pre><code>questions:
+  - id: break
+    type: page
+    title: "休息一下 · 10:30 回來"
+    text: |
+      - 咖啡在 204 教室
+      - 洗手間在走廊盡頭
+
+  - id: diagram
+    type: page
+    title: "抽水機怎麼運作"     # 圖片頁不會顯示標題
+    image: figures/my-talk/pump.png</code></pre>
+    <ul class="notes">
+      <li>資訊頁是投影用的一頁：休息時間、段落標題、一張圖解。手機上繼續顯示等待畫面，不會出現這一頁的任何內容。具名檔案裡，還沒輸入名字的聽眾在這一頁仍然可以輸入。</li>
+      <li><b>文字頁：</b>顯示標題、選填的副標題和文字，以及 QR code 和「上一題」「下一題」按鈕。只有標題的資訊頁可以當段落標題。在 <code>math: true</code> 的檔案裡，標題和文字中的 <code>$...$</code> 是數學式。</li>
+      <li><b>圖片頁：</b>圖片填滿整個畫面，保持原本的比例。畫面上不會有 QR code、場次代碼、標誌或出處那一行，只有「上一題」「下一題」按鈕、「上一題」下方一個小小的通道狀態框，以及下一題有圖片時「下一題」下方的下載計數。它們在頁面打開時和滑鼠移動時短暫出現，滑鼠停在它們上面時會一直顯示；滑鼠停在別處 0.3 秒後淡出；在觸控螢幕上，點一下會顯示 3 秒。按鈕隱藏時點一下，只會讓它們出現，不會按到按鈕。標題不會顯示在畫面上，但終端機和報告會用到。晚到的人在圖片頁看不到 QR code，所以還有人在加入時，請切到文字頁或題目再顯示。</li>
+      <li><b>圖片頁的圖不會縮小</b>，只送到講者畫面，不會送到手機。請用投影機的尺寸，大約 1920×1080。PNG 或 JPEG，最大 20 MB。<code>--check</code> 會另外列出它們的總大小，例如 <code>Info-page pictures: 1, 2.1 MB in all (presenter only, not shrunk)</code>。</li>
+      <li>「第 n 題，共 m 題」只計算選擇題和文字題。排行榜上方改顯示「排行榜」，資訊頁上方不顯示這一行。</li>
+      <li>資訊頁不能用：<code>options</code>、<code>answer</code>、<code>multiple</code>、<code>word_cloud</code>、<code>hide_results</code>、<code>sort_answers</code>、<code>time_limit</code>。</li>
+    </ul>
+  </section>
+
+  <section id="math-details">
+    <h2>數學式</h2>
+<pre><code>math: true
+questions:
+  - id: integral
+    type: choice
+    title: '利用微積分基本定理，計算定積分 $\int_0^2 3x^2\,dx$ 的值為何？'
+    options: ['$6$', '$12$', '$8$', '$24$']
+    answer: 3</code></pre>
+    <ul class="notes">
+      <li>有數學式的那一行請放在<b>單引號</b>裡，或不加引號。放在雙引號裡，YAML 會吃掉反斜線（<code>\frac</code> 會變成換頁字元），<code>--check</code> 會顯示錯誤。</li>
+      <li>在數學題目檔裡，要寫錢字號請用 <code>\$</code>。</li>
+      <li>數學式放在句子裡，最高一個分數那麼高（<code>\dfrac</code> 會畫得和 <code>\frac</code> 一樣）；不支援獨立成行的數學式。聽眾不需要輸入數學式。</li>
+      <li>手機用自己的數學字型畫數學式，上課前請先用手機試一次。</li>
+    </ul>
+  </section>
+
+  <section id="theme-details">
+    <h2>主題外觀細節</h2>
+<pre><code>theme:
+  accent: "#6b3a5b"
+  background: "#fbf8f3"
+  font: serif
+  logo: logos/amy-ben.svg</code></pre>
+    <ul class="notes">
+      <li>色碼一定要加引號：沒有引號時，YAML 會把 <code>#</code> 後面當成註解。不接受 <code>navy</code> 這類顏色名稱。</li>
+      <li>空的 <code>theme:</code>，或只有 <code>logo:</code> 的主題，顏色仍是標準外觀。</li>
+      <li>警告：文字對背景低於 4.5:1、強調色對背景低於 3:1，或按鈕文字對強調色低於 4.5:1（WCAG 對比度）。有 <code>answer</code> 的檔案，強調色像正確答案的綠色或錯誤的紅色時也會警告。深青、深綠、深棕和金棕色在一般投票沒問題，但在測驗裡會警告。</li>
+      <li>標誌大小：標題頁最高 120 px、最寬 360 px（具名檔案最高 72 px，留空間給聽眾名字）；其他講者畫面在代碼旁，最大 40 × 160 px；手機上最高 36 px、最寬為頁面的 60%。每支手機只下載一次。</li>
+      <li>永遠不變的部分：版面配置、正確答案的綠色、錯誤與警告的顏色，以及 QR code（白底黑碼，讓每支手機的相機都讀得到）。</li>
+    </ul>
+  </section>
+
+  <section id="samples">
+    <h2>範例</h2>
+    <p class="sub">挑一份合用的，複製、修改，再用你的版本啟動。每份都有繁體中文版，檔名是 <code>.zh-TW.yaml</code>。</p>
+    <div class="tablewrap">
+    <table>
+      <tr><th>檔案</th><th>適合</th></tr>
+      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample.zh-TW.yaml">sample.zh-TW.yaml</a></td><td>演講或課堂：選擇題、文字雲、一個休息頁（<code>type: page</code>），最後是聽眾提問。</td></tr>
+      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-party.zh-TW.yaml">sample-party.zh-TW.yaml</a></td><td>派對遊戲：聽眾名字、排行榜和主題外觀。</td></tr>
+      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-quiz.zh-TW.yaml">sample-quiz.zh-TW.yaml</a></td><td>匿名小測驗：選擇題加上 <code>answer:</code>，其中一題可複選，並有主題外觀（沒有 logo）。</td></tr>
+      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pop-culture.zh-TW.yaml">sample-pop-culture.zh-TW.yaml</a></td><td>快節奏的問答之夜：每一題都是快問快答或搶答。</td></tr>
+      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-math.zh-TW.yaml">sample-math.zh-TW.yaml</a></td><td>數學測驗，用 <code>math: true</code> 顯示數學式。</td></tr>
+      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pictures.zh-TW.yaml">sample-pictures.zh-TW.yaml</a></td><td>有圖片的測驗：題目附圖、只有圖的選項，以及文字加圖的選項，還有一個圖片頁和一個文字頁。圖放在 <code>questions/figures/sample-pictures/</code>。</td></tr>
+      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-math-ee.zh-TW.yaml">sample-math-ee.zh-TW.yaml</a></td><td>具名課堂小測驗：一題有數學式，電學題附電路圖，最後有排行榜。圖放在 <code>questions/figures/sample-math-ee/</code>。</td></tr>
+      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-classroom.zh-TW.yaml">sample-classroom.zh-TW.yaml</a></td><td>你認識的班級：具名，加上 <code>ai_moderation: false</code>，名字馬上顯示；有測驗題、文字雲和排行榜。</td></tr>
+    </table>
+    </div>
+<pre><code>cp questions/sample.zh-TW.yaml questions/my-talk.yaml
+uv run simple-ars questions/my-talk.yaml</code></pre>
+    <p>英文版：<a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample.yaml">sample.yaml</a>、<a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-party.yaml">sample-party.yaml</a>、<a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-quiz.yaml">sample-quiz.yaml</a>、<a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pop-culture.yaml">sample-pop-culture.yaml</a>、<a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-math.yaml">sample-math.yaml</a>、<a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pictures.yaml">sample-pictures.yaml</a>、<a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-math-ee.yaml">sample-math-ee.yaml</a>、<a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-classroom.yaml">sample-classroom.yaml</a>。</p>
+  </section>
+
+  <section id="mistakes">
+    <h2>常見的錯誤</h2>
+    <p class="sub">最常遇到的錯誤，以及 <code>--check</code> 會怎麼說。</p>
+    <div class="tablewrap">
+    <table>
+      <tr><th>你寫的</th><th>會發生什麼</th></tr>
+      <tr><td><code>code: 0123</code></td><td>YAML 把它當成數字。<code>code: must be a quoted 4-digit string — quote the code, e.g. code: "0123"</code></td></tr>
+      <tr><td><code>accent: #1f4e79</code></td><td>YAML 把它當成註解，值是空的。<code>theme: accent must be a quoted hex color like "#2c5ea8"</code>。請寫成 <code>accent: "#1f4e79"</code>。</td></tr>
+      <tr><td>數學式放在雙引號裡，<code>"$\frac{1}{2}$"</code></td><td>YAML 把反斜線當成跳脫字元。出現 <code>a formula lost its backslash: …</code>，或結尾是 "write LaTeX in single quotes" 的 YAML 語法錯誤。請改用單引號。</td></tr>
+      <tr><td>有 <code>$</code> 卻沒有 <code>math: true</code></td><td>只會顯示成普通的 <code>$</code>；<code>--check</code> 會警告 <code>has $; add `math: true` at the top …</code></td></tr>
+      <tr><td>同一個 <code>id</code> 用了兩次</td><td><code>question 'q1': duplicate id</code></td></tr>
+      <tr><td><code>answer: "巴黎黎"</code></td><td>文字必須和某個選項完全相同。<code>answer must be 1–3 or one of the options</code>。寫編號比較省事。</td></tr>
+      <tr><td>選項 A 只有圖，卻寫 <code>answer: "A"</code></td><td>代號不是選項文字。<code>answer must be 1–4; picture options are given by number</code>。請寫 <code>answer: 1</code>。</td></tr>
+      <tr><td><code>answer: []</code> 或 <code>answer: [1, 1]</code></td><td>清單至少要有一個選項，每個選項只能寫一次。<code>answer list must not be empty</code>、<code>answer lists an option twice</code>。</td></tr>
+      <tr><td><code>select: many</code>（舊的寫法），或 <code>multiple: many</code></td><td><code>select is no longer used</code>、<code>multiple must be true or false</code>。</td></tr>
+      <tr><td><code>name_check: false</code>（舊的寫法）</td><td><code>name_check is no longer used</code>。請寫 <code>ai_moderation: false</code>。</td></tr>
+      <tr><td><code>time_limit: 0</code></td><td><code>time_limit: 0 is not allowed</code>。不限時就不要寫 <code>time_limit</code>，或寫 <code>[0, 0]</code> 讓投票立刻開始、不限時。</td></tr>
+      <tr><td>選擇題寫了 <code>word_cloud: false</code></td><td><code>word_cloud is only for text questions</code></td></tr>
+      <tr><td>同一個資訊頁同時寫了 <code>text</code> 和 <code>image</code></td><td><code>a page has text or image, not both</code>。請分成兩頁。</td></tr>
+      <tr><td>資訊頁寫了 <code>options</code></td><td><code>pages have no options</code>。要投票請用 <code>type: choice</code>。</td></tr>
+      <tr><td>檔案沒有 <code>audience: named</code>，卻用了 <code>type: scoreboard</code></td><td><code>scoreboard items need `audience: named` at the top of the file</code></td></tr>
+      <tr><td>設定名稱拼錯，例如 <code>hide_result: true</code></td><td>會被忽略，並出現警告 <code>question 'x': unknown key 'hide_result' ignored</code>。請留意警告。</td></tr>
+      <tr><td>用 Tab 縮排而不是空格</td><td>YAML 只能用空格。<code>YAML syntax error (line 5, column 1): …</code></td></tr>
+    </table>
+    </div>
+    <p>有錯誤的檔案不會啟動，訊息會指出是哪一題的哪個設定。你自己的題目檔放在 <code>questions/</code> 不會加入 git，只有範例會。</p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">simple-ars by Samson Chen · 免費、開源，MIT 授權 · <a href="https://github.com/samsonchen/simple-ars">github.com/samsonchen/simple-ars</a></div>
+</footer>
+</body>
+</html>

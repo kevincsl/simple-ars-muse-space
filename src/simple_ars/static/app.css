@@ -45,6 +45,11 @@ h1.title { margin: 12px 0 0; font-size: 40px; line-height: 1.18; font-weight: 80
   color: var(--text-primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .subtitle { margin-top: 8px; font-size: 22px; font-weight: 500; color: var(--text-secondary);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.subline { display: flex; align-items: baseline; gap: 16px; margin-top: 8px; }
+.subline .subtitle { margin-top: 0; flex: 1 1 auto; min-width: 0; }
+.subline .select-all { margin-top: 0; flex: none; }
+.select-all { margin-top: 6px; font-size: 18px; font-weight: 500; color: var(--text-secondary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .body { flex: 1; min-height: 0; margin-top: var(--title-gap); display: flex; gap: var(--col-gap); overflow: hidden; }
 
@@ -90,6 +95,39 @@ h1.title { margin: 12px 0 0; font-size: 40px; line-height: 1.18; font-weight: 80
 .hidden-opts .opt { font-size: 26px; min-width: 0; }
 .hidden-opts.two-col { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; row-gap: 12px; align-content: start; }
 .hidden-opts .opt-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Pictures (decisions.md Q42). A question picture sits right of the title, fitted into a fixed box; the
+   QR codes get smaller so the body still fits. Option pictures fill lettered tiles; result bars show the
+   letter and a small copy of the picture. Files without pictures use none of these rules. */
+.qhead { display: flex; align-items: flex-start; gap: 32px; }
+.qhead .qtext { flex: 1; min-width: 0; }
+.qimg { flex: none; margin-top: 12px; }  /* width and height set from the picture's shape, at most 460x200 */
+.qimg img, .tpic img, .bar .thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.body.with-qimg { margin-top: 20px; }
+.body.with-qimg .idle-left { width: 210px; }
+.body.with-qimg .idle-left .qrbox { width: 190px; height: 190px; padding: 12px; }
+.body.with-qimg .idle-left .joinline { font-size: 14px; margin-top: 8px; }
+.body.with-qimg .qrcol .qrbox { width: 180px; height: 180px; padding: 12px; }
+.body.with-qimg .qrcol { width: 240px; }
+.preview.tiles { justify-content: flex-start; min-height: 0; }
+.hidden-opts.tiles { margin-top: 16px; }
+.ptiles { flex: 1; min-height: 0; display: grid; gap: 14px; }
+.ptile { min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--surface-card);
+  border: 1px solid var(--border-hairline); border-radius: var(--radius-md); padding: 8px; }
+.tpic { flex: 1; min-height: 0; }
+.tpic.text { display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden;
+  font-size: 24px; font-weight: 700; color: var(--text-primary); }
+.tlab { flex: none; display: flex; align-items: baseline; gap: 10px; margin-top: 6px; font-size: 20px; font-weight: 700;
+  color: var(--text-primary); min-width: 0; }
+.tlab .opt-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.letter { font-family: var(--font-mono); font-weight: 700; color: var(--blue-400); }
+.tlab .letter { font-size: 22px; }
+.bars.lettered { gap: 8px; }
+.bars.lettered .bar { grid-template-columns: 340px 1fr 64px 64px; }
+.bars.lettered .bar .lab { flex-direction: row; align-items: center; gap: 12px; }
+.bar .lab .letter { flex: none; width: 22px; font-size: 22px; }
+.bar .thumb { flex: none; height: var(--thumb-h, 52px); aspect-ratio: 80 / 52; background: var(--surface-card); border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm); padding: 2px; }
+.bar .lab .words { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; overflow: hidden; }
 .big-count { flex: 1; display: flex; flex-direction: column; justify-content: center; }
 .big-count .n { font-size: 120px; }
 
@@ -100,6 +138,26 @@ h1.title { margin: 12px 0 0; font-size: 40px; line-height: 1.18; font-weight: 80
 /* Footer */
 .foot { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-4); margin-top: 16px; }
 .foot .l { justify-self: start; } .foot .r { justify-self: end; }
+/* Phone held sideways (decisions.md Q48): the footer buttons sit in columns beside the stage, at real size. */
+.phone-col, #turn { display: none; }
+body[data-phone="side"] #stage { position: fixed; }  /* never widens the phone's layout viewport */
+body[data-phone="side"] .phone-col { position: fixed; top: 0; bottom: 0; width: var(--gutter); display: flex;
+  flex-direction: column; justify-content: center; gap: 12px; padding: 8px; box-sizing: border-box; }
+#side-l.phone-col { left: 0; } #side-r.phone-col { right: 0; }
+.phone-col .l, .phone-col .c, .phone-col .r { display: flex; flex-direction: column; gap: 12px; }
+.phone-col .btn { height: auto; min-height: 48px; min-width: 0; width: 100%; padding: 6px 8px; font-size: 16px;
+  white-space: normal; touch-action: manipulation; }  /* a quick second tap (Clear) is never read as zoom */
+.phone-col .btn .sub { font-size: 12px; }
+/* Phone held upright: only the message, at real size. */
+body[data-phone="upright"] #turn { display: flex; position: fixed; inset: 0; align-items: center; justify-content: center;
+  text-align: center; padding: 24px; box-sizing: border-box; font-family: var(--font-sans); }
+#turn .turn-body { display: flex; flex-direction: column; align-items: center; max-width: 90vw; }
+#turn .turn-title { font-size: 17px; font-weight: 600; line-height: 1.4; color: var(--text-secondary); margin-top: 8px;
+  overflow-wrap: anywhere; }
+#turn .turn-line { font-size: 28px; font-weight: 800; line-height: 1.25; color: var(--text-primary); margin-top: 24px; }
+body[data-phone="upright"] #stage { display: none; }
+body.fatal #stage { display: flex; }
+body.fatal #turn { display: none; }
 /* Timed questions: one line under the title. */
 .timebox { margin-top: 14px; display: flex; align-items: center; gap: 18px; font-size: 22px; font-weight: 700; color: var(--blue-400); }
 .timebox.stopped { color: var(--text-muted); font-weight: 600; }
@@ -122,11 +180,16 @@ h1.title { margin: 12px 0 0; font-size: 40px; line-height: 1.18; font-weight: 80
 .btn.armed { background: var(--terracotta-600); border-color: var(--terracotta-600); color: #ffffff; }  /* fixed: not the theme's accent */
 .btn:disabled { opacity: 0.5; cursor: default; }
 
-.status { margin-top: 10px; font-size: 13px; color: var(--text-muted); display: flex; gap: 18px; }
-.status-items { display: flex; gap: 18px; }
+.status { margin-top: 10px; font-size: 13px; color: var(--text-muted);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 18px; align-items: baseline; }
+.status-items { display: flex; gap: 18px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.status-counter { justify-self: end; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.status-icon { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6;
+  stroke-linecap: round; stroke-linejoin: round; }
 .status .warn { color: var(--amber-text); }
 .status .ok { color: var(--text-muted); }
-.status .credit { margin-left: auto; color: var(--text-faint); white-space: nowrap; }
+.status .credit { color: var(--text-faint); white-space: nowrap; }
 .status .credit a { color: inherit; }
 .status .credit a:hover { color: var(--blue-400); }
 
@@ -190,6 +253,7 @@ h1.title { margin: 12px 0 0; font-size: 40px; line-height: 1.18; font-weight: 80
 .title-page.named .logo-title { max-height: 72px; margin-bottom: 16px; }  /* leaves room for the name wall */
 .title-page.named .tp-code { margin-top: 16px; align-self: flex-start; }
 .title-page.named .tp-text > .lobby { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin-top: 24px; }
+.title-page .tp-joined { margin-top: 28px; font-size: 22px; }
 .lobby-count { font-size: 15px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--blue-400); }
 .lobby-names { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; max-height: 156px; min-height: 0; overflow: hidden; align-content: flex-start; }
 .lobby .nm { font-size: 18px; font-weight: 600; color: var(--text-primary); background: var(--surface-card);
@@ -233,3 +297,73 @@ h1.title { margin: 12px 0 0; font-size: 40px; line-height: 1.18; font-weight: 80
 .sb-row.first .pl { color: var(--blue-400); }
 .sb-row.first .nm { font-weight: 800; }
 .sb-empty { margin-top: 40px; font-size: 24px; font-weight: 600; color: var(--text-secondary); }
+/* Info pages (type: page). Text page: lines at a readable size, `- ` lines with an accent dot, empty lines
+   keep their height. Picture page: the picture fills the stage on plain background; only the
+   buttons and status line sit in one overlay that fades (pointer events off while hidden). */
+.page-text { flex: 1; min-width: 0; min-height: 0; overflow: hidden;
+  font-size: 30px; line-height: 1.35; font-weight: 600; color: var(--text-primary); }
+.page-text .pt-lines { display: flex; flex-direction: column; gap: 10px; }
+.page-text .pt-line { min-height: 1.35em; overflow-wrap: anywhere; }
+.page-text .pt-line.bullet { position: relative; padding-left: 40px; }
+.page-text .pt-line.bullet::before { content: ""; position: absolute; left: 8px; top: 0.5em; width: 14px; height: 14px;
+  border-radius: 50%; background: var(--blue-400); }
+#stage.picture-page { background-image: none; }
+.page-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block;
+  background: var(--surface-slide); }
+.overlay-fade { position: absolute; inset: 0; display: flex; flex-direction: column;
+  padding: var(--slide-pad-y) var(--slide-pad-x) 28px; opacity: 1; transition: opacity 300ms ease-out; }
+.overlay-fade.hidden { opacity: 0; pointer-events: none; }
+.overlay-fade .ov-mid { flex: 1; min-height: 0; display: flex; justify-content: flex-end; align-items: flex-end; }
+/* Picture pages: no strip across the picture. The tunnel status sits in a small box under Previous and the
+   preload counter in one under Next. */
+.overlay-fade .status { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
+.overlay-fade .status-items, .overlay-fade .status-counter { background: var(--surface-card);
+  border-radius: var(--radius-sm); padding: 4px 10px; }
+.overlay-fade .status-counter { margin-left: auto; }
+.overlay-fade .status-items:empty { display: none; }
+/* Formulas (`math: true`, decisions.md Q41): math fonts run small next to the sans text. */
+math { font-size: 1.1em; }
+
+/* Answer list (`word_cloud: false`): fills the cloud's box and scrolls (wheel, touch); a tap hides a row. */
+.count-row .checking { font-size: 15px; font-weight: 600; color: var(--text-secondary); }
+.listbox { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 12px; background: var(--surface-card);
+  border: 1px solid var(--border-hairline); border-radius: var(--radius-lg); padding: 12px 20px; }
+.listbox .ans-head { flex: none; padding: 2px 0 8px; color: var(--blue-400); }
+.listbox .ans-head[hidden] { display: none; }
+.anslist { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.anslist .ans { font-size: 22px; line-height: 1.35; color: var(--text-primary); padding: 10px 0;
+  border-bottom: 1px solid var(--border-hairline); overflow-wrap: anywhere; cursor: pointer; }
+.anslist .ans:hover { background: var(--surface-card-raised); }
+.anslist .ans.locked { cursor: default; }
+.anslist .ans.locked:hover { background: none; }
+.anslist .ans.new { border-left: 4px solid var(--border-strong); padding-left: 10px; }
+.anslist .ans.picked { font-weight: 700; border-left: 4px solid var(--blue-400); padding-left: 10px; background: var(--surface-card-raised); }
+.anslist .ans-n { display: inline-block; min-width: 2.2em; font-family: var(--font-mono); font-size: 18px; color: var(--text-muted); }
+.anslist .ans.picked .ans-n { color: var(--blue-400); }
+.anslist .ans-name { color: var(--text-muted); font-weight: 600; margin-right: 10px; }
+.anslist .ans-divider { margin-top: 14px; padding-bottom: 6px; border-bottom: 1px solid var(--border-strong);
+  font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); }
+.anslist details { margin-top: 12px; color: var(--text-muted); font-size: 16px; }
+.anslist details .ans { font-size: 17px; color: var(--text-muted); }
+.anslist summary { cursor: pointer; padding: 6px 0; }
+.list-empty { padding: 40px 0; text-align: center; color: var(--text-muted); font-size: 22px; font-weight: 600; }
+
+/* Key box on the presenter page (decisions.md Q66): only a key field and the credit line. */
+.keybox { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.keybox-label { display: flex; flex-direction: column; align-items: center; gap: 8px; font: 600 22px/1.3 var(--font-sans);
+  color: var(--text-primary); }
+.keybox-label .sub { font-size: 15px; font-weight: 500; color: var(--text-muted); }
+.keybox input { width: 360px; height: 52px; padding: 0 16px; border-radius: var(--radius-md); font: 400 22px var(--font-sans);
+  border: 1px solid var(--border-strong); background: var(--surface-card); color: var(--text-primary); margin-top: 8px; }
+.keybox-row { position: relative; display: flex; align-items: center; margin-top: 8px; }
+.keybox-row input { margin-top: 0; padding-right: 56px; }
+.keybox-row input::-ms-reveal { display: none; } /* Edge on Windows adds its own eye to a password field */
+.keybox-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--radius-md);
+  background: none; color: var(--text-muted); cursor: pointer; }
+.keybox-eye:hover { color: var(--text-primary); background: rgba(0, 0, 0, 0.06); }
+.keybox-eye:focus-visible { outline: 2px solid var(--blue-400); outline-offset: 0; }
+.keybox input:focus-visible { outline: 2px solid var(--blue-400); outline-offset: 2px; }
+.keybox-msg { margin: 0; text-align: center; font-size: 20px; font-weight: 600; color: var(--amber-text); }
+.keybox-msg .sub { display: block; font-size: 15px; font-weight: 500; }
+.keybox-credit { grid-template-columns: 1fr; justify-items: center; }

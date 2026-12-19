@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>主控台快速入門 — simple-ars</title>
+<meta name="description" content="下載 simple-ars 主控台，在 Windows 或 macOS 啟動，製作題組，帶領第一堂課。">
+<link rel="alternate" hreflang="en" href="../console-quick-start.html">
+<link rel="alternate" hreflang="zh-Hant-TW" href="console-quick-start.html">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../console.css">
+<script src="../menu.js" defer></script>
+<script data-goatcounter="https://simple-ars.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./">simple-ars</a>
+    <nav id="site-nav">
+      <a class="sec" href="#install">下載與啟動</a>
+      <a class="sec" href="#first-steps">第一次設定</a>
+      <a class="sec" href="#make">製作題組</a>
+      <a class="sec" href="#run">帶領上課</a>
+      <a class="sec" href="#update">更新</a>
+      <a class="sec" href="#remove">移除</a>
+      <a href="console.html">主控台</a>
+      <a class="gh" href="https://github.com/samsonchen/simple-ars">GitHub</a>
+    </nav>
+    <button class="menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="選單"><span></span><span></span><span></span></button>
+    <a class="lang" href="../console-quick-start.html" hreflang="en" lang="en">English</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <h1>主控台快速入門</h1>
+    <p class="lead">從下載到第一堂課，Windows 和 macOS 都適用。<a href="console.html">主控台</a>在你的電腦上執行，用瀏覽器打開；聽眾用手機作答。</p>
+  </div>
+
+  <section id="install">
+    <h2>下載與啟動</h2>
+    <p class="sub">第一次啟動需要連上網路，大約要幾分鐘。之後每次啟動只要幾秒鐘。</p>
+    <ol class="steps">
+      <li><b>下載 zip 檔。</b>打開 GitHub 上的 <a href="https://github.com/samsonchen/simple-ars/releases">simple-ars 發行頁面（Releases）</a>，找到最新一個名為「Simple-ARS Console」的版本，下載適合你電腦的 zip 檔（X.Y.Z 是版本號碼）：Mac 是 <code>simple-ars-console-X.Y.Z-mac.zip</code>，Windows 是 <code>simple-ars-console-X.Y.Z-windows.zip</code>。</li>
+      <li><b>解壓縮。</b>
+        <div class="os-cols">
+          <div>
+            <div class="os">Windows</div>
+            <ol>
+              <li>在 zip 檔上按右鍵，選「解壓縮全部」，再按「解壓縮」。</li>
+              <li>請先解壓縮，不要直接在 zip 檔裡面點兩下開檔案。</li>
+              <li>解壓縮出來的資料夾裡有一個名為 <code>simple-ars-console</code> 的資料夾。請把它移到 OneDrive 不會同步的地方，例如 <code>C:\simple-ars-console</code>。</li>
+            </ol>
+          </div>
+          <div>
+            <div class="os">macOS</div>
+            <ol>
+              <li>Safari 會自動解壓縮下載的檔案。用其他瀏覽器的話，在「下載項目」資料夾裡的 zip 檔上點兩下（或在瀏覽器的下載清單裡點它）。「下載項目」裡會出現一個名為 <code>simple-ars-console</code> 的資料夾。</li>
+              <li>把它移到你想放的地方，例如「文件」資料夾。</li>
+            </ol>
+          </div>
+        </div>
+        <p>Windows 的 <code>simple-ars-console</code> 資料夾裡有啟動檔、快速入門，以及一個名為 <code>app</code> 的資料夾。Mac 的資料夾裡有「Simple-ARS Console」和快速入門。</p></li>
+      <li><b>在啟動檔（Windows）或 App（macOS）上點兩下。</b>
+        <div class="os-cols">
+          <div>
+            <div class="os">Windows</div>
+            <ol>
+              <li>在「Start Simple-ARS Console.bat」上點兩下。</li>
+              <li>第一次可能會出現「Windows 已保護您的電腦」。按「其他資訊」，再按「仍要執行」。</li>
+            </ol>
+          </div>
+          <div>
+            <div class="os">macOS</div>
+            <ol>
+              <li>在資料夾裡的「Simple-ARS Console」上點兩下。</li>
+              <li>第一次，macOS 會問你要不要打開從網路下載的 App。按「打開」。</li>
+              <li>請保留 <code>simple-ars-console</code> 資料夾：每次都用裡面的 App 來啟動主控台。zip 檔可以刪掉。</li>
+            </ol>
+          </div>
+        </div></li>
+      <li><b>等第一次啟動完成。</b>會出現一個顯示文字的視窗（macOS 是「終端機」視窗）。第一次啟動會為你的使用者帳號安裝 uv、Python 和套件，並下載聽眾透過網路加入時需要的 Cloudflare <code>cloudflared</code>。主控台準備好後，瀏覽器會打開它的頁面。
+<pre class="window"><code>Simple-ARS 主控台
+
+正在為這個使用者安裝 uv。只有第一次需要，而且要連上網路。
+正在啟動主控台。第一次啟動會安裝 Python 和套件，需要幾分鐘。
+正在下載 cloudflared（聽眾透過網路加入時需要），只會下載這一次。
+http://127.0.0.1:8300/
+上課時請保持此視窗開啟。要結束時，請先結束上課，再關閉這個視窗。
+cloudflared 已下載完成。</code></pre></li>
+      <li><b>保持視窗開啟。</b>
+        <ul>
+          <li>上課時請保持這個視窗開啟。要結束主控台，請先在「上課」按「結束上課」，再關閉視窗。在 Windows 上，上課中直接關閉視窗，這堂課的結果檔和報告不會寫好（之後可在「結果」按「產生報告」補上）。</li>
+          <li>上課時，simple-ars 本身的訊息也會顯示在這裡，開頭是 <code>[simple-ars]</code>。</li>
+          <li>不小心關掉瀏覽器分頁？再到 App（或啟動檔）上點兩下。主控台還在執行時，這只會打開它的頁面。</li>
+          <li>如果視窗顯示「連接埠 8300 已被其他程式使用」，表示有其他程式占用了主控台的位址。請關閉那個程式再重新啟動，或請人協助（請看<a href="#help">如果出了問題</a>）。</li>
+        </ul></li>
+    </ol>
+  </section>
+
+  <section id="first-steps">
+    <h2>第一次設定</h2>
+    <p class="sub">設定一次就好。之後每堂課都會沿用，換一個瀏覽器也一樣。</p>
+    <ol class="steps">
+      <li><b>選擇語言。</b>第一次啟動時主控台會問你：「English」或「中文」。之後可以用左側欄底部的語言選單（地球圖示）更換。</li>
+      <li><b>加入範例（可不加）。</b>只要沒有任何題組，主控台也會問要不要加入該語言的範例題組。按「加入範例」就會加入，放在「範例題組」資料夾裡。</li>
+      <li><b>選擇 AI（可不選）。</b>打開「設定」→「AI」，選一個，再按「儲存」：
+        <ul>
+          <li>「Claude Code（建議）」：安裝 Claude Code 並登入一次（指令在下面）。出題時也能讀圖片和 PDF。</li>
+          <li>「Gemini（Antigravity）」：安裝 Google 的 Antigravity，用你的 Google 帳號登入一次（指令在下面）。</li>
+          <li>「ChatGPT（Codex）」：安裝 OpenAI 的 Codex（npm 指令需要 Node.js），用 ChatGPT 帳號登入一次，免費帳號也可以（指令在下面）。</li>
+          <li>「API 金鑰」：Anthropic 或相容 OpenAI 的服務的 API 金鑰；把欄位填好。金鑰只存在這台電腦上。</li>
+          <li>「不使用 AI」：可以自己製作和編輯題組、匯入題目檔、帶領上課。文字雲會照聽眾輸入的樣子顯示答案，聽眾名字也照輸入的樣子顯示。</li>
+        </ul>
+        <p><b>安裝並登入。</b>Windows 從「開始」選單打開 <b>PowerShell</b>；macOS 打開<b>終端機</b>（在「應用程式」→「工具程式」裡）。貼上你要的 AI 那幾行，按 Enter，照畫面的說明做。主控台會使用這個登入，不會要你輸入密碼。</p>
+        <div class="os">Claude Code</div>
+<pre><code># Windows（PowerShell）
+irm https://claude.ai/install.ps1 | iex
+# macOS（終端機）
+curl -fsSL https://claude.ai/install.sh | bash
+
+#（Windows：先關掉 PowerShell，再開一個新的）
+claude    # 登入後離開</code></pre>
+        <div class="os">Gemini（Antigravity）</div>
+<pre><code># Windows（PowerShell）
+irm https://antigravity.google/cli/install.ps1 | iex
+# macOS（終端機）
+curl -fsSL https://antigravity.google/cli/install.sh | bash
+
+#（Windows：先關掉 PowerShell，再開一個新的）
+agy       # 選 Google OAuth，登入後離開</code></pre>
+        <div class="os">ChatGPT（Codex）</div>
+<pre><code>npm install -g @openai/codex
+# macOS 用 Homebrew 的話改用：brew install codex
+
+#（Windows：先關掉 PowerShell，再開一個新的）
+codex login    # 用 ChatGPT 帳號登入</code></pre>
+        <p>接著在「設定」→「AI」按「重新檢查」。</p>
+        <figure><img class="shot narrow" src="../img/zh-TW/console-settings-ai.png" width="1052" height="435" loading="lazy"
+             alt="設定的 AI：Claude Code（建議）可以使用；其他選項是 Gemini（Antigravity）、ChatGPT（Codex）、API 金鑰和不使用 AI。"></figure></li>
+      <li><b>選擇聽眾如何加入。</b>打開「設定」→「聽眾如何加入」，選一個（選了某個方式，才會顯示它自己的欄位），再按「儲存」：
+        <ul>
+          <li>「Quick Tunnel（網路）」是預設值：任何網路都可以用，每堂課的網址都不同。它需要 Cloudflare 的 <code>cloudflared</code>，主控台第一次啟動時會自己下載。如果下載失敗（例如網路擋住了 GitHub）：
+            <ul>
+              <li>「上課」頁面會出現「下載 cloudflared」按鈕，按一下再試一次。</li>
+              <li>或自己安裝。Windows（PowerShell）：<code>winget install --id Cloudflare.cloudflared -e</code>。macOS（終端機，需要 <a href="https://brew.sh/">Homebrew</a>）：<code>brew install cloudflared</code>。</li>
+            </ul></li>
+          <li>「我的 Cloudflare 具名 tunnel」：你自己的 Cloudflare tunnel 的固定網址，實測比 Quick Tunnel 快很多。主控台會在課程開始時啟動這個 tunnel，課程結束時停止它。設定方法請看 <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel 說明</a>。
+            <ul>
+              <li>按「選擇檔案…」，在檔案對話框選這個 tunnel 的設定檔。主控台會顯示它找到的網址（和連接埠），或說明這個檔案為什麼不能用。</li>
+              <li>如果你拿到的是 tunnel 的 zip 檔，按「匯入 tunnel 檔案（.zip）…」並選擇它。主控台會把裡面的檔案放進 <code>.cloudflared</code> 資料夾（沒有這個資料夾就會建立），並選好設定檔。再次匯入時，如果有不同的檔案要被取代，會先問你。</li>
+              <li>在 Mac 上，於檔案對話框按 <kbd>⌘</kbd><kbd>⇧</kbd><kbd>.</kbd> 可以顯示隱藏的資料夾，例如 <code>.cloudflared</code>。</li>
+            </ul></li>
+          <li>「我自己的網址」：你自己執行的 tunnel 的固定網址。填入網址和「這台電腦的連接埠」（預設 8000）。上課時讓你的 tunnel 保持執行，並指向 <code>http://127.0.0.1</code> 和這個連接埠。</li>
+          <li>「只限相同 Wi-Fi」：聽眾的手機要連上和這台電腦相同的 Wi-Fi，不需要網路。</li>
+        </ul>
+        <figure><img class="shot narrow" src="../img/zh-TW/console-settings-join.png" width="1052" height="643" loading="lazy"
+             alt="設定的聽眾如何加入：已選 Quick Tunnel（網路）；其他選項是我的 Cloudflare 具名 tunnel、我自己的網址和只限相同 Wi-Fi。"></figure></li>
+      <li><b>設定講者金鑰和連接埠（選用）。</b>打開「設定」→「簡報畫面」，輸入「講者金鑰」（至少 4 個字元，只能用標準鍵盤上的英文字母、數字和符號，不可有空格；留空則每堂課使用新的隨機金鑰）和「連接埠」（1024 到 65535，預設 8000），再按「儲存」。金鑰旁的按金鑰欄位裡的眼睛圖示可以看到金鑰；已儲存金鑰時，按「每堂課使用隨機金鑰」會清空金鑰欄位，再按「儲存」才會保存（按「取消」則恢復原來的金鑰）。金鑰和連接埠固定不變，簡報畫面的網址每堂課都一樣，簡報檔裡嵌入的簡報畫面就能一直使用。連接埠只用於 Quick Tunnel 或只限相同 Wi-Fi 的課堂；選「我自己的網址」或「我的 Cloudflare 具名 tunnel」時，使用那個選項自己的連接埠，這一節會說明是哪一個。如果連接埠被其他程式占用，課堂不會開始，「上課」頁面會指出是哪個連接埠。</li>
+    </ol>
+  </section>
+
+  <section id="make">
+    <h2>製作題組</h2>
+    <p class="sub">以下方法可以任選，也可以混著用。</p>
+    <ol class="steps">
+      <li><b>自己製作。</b>在「題組」按右上角的「新增題組」，輸入標題，按「建立」。編輯畫面會打開：用「新增選擇題」或「新增文字回答題」加入題目，填好欄位再按「儲存」。按「取消」會放棄上次儲存之後的修改。頁面上方的檢查結果會告訴你題組是否可以上課使用。
+        <ul>
+          <li>文字回答題可以勾選「以清單顯示回答」，投影幕就以清單列出回答，不畫文字雲；勾選「每人可送多則」，每支手機可以送出任意多則回答。</li>
+          <li>「AI 檢查（名字和回答）」會出現在聽眾要輸入名字的題組，以及有文字回答題的題組。關閉後，名字和回答會照原樣顯示，不經 AI 檢查。</li>
+          <li>在「時間限制」下選「直接開放作答，不限時」，題目一出現就開放作答。快問快答題的作答時間填 0，表示不限時。</li>
+          <li>勾選「可複選」，聽眾就可以勾選多個選項。正確答案會變成勾選框：勾選每個正確答案，不勾就是單純投票。至少要勾一個選項，如果「都不是」也可能是答案，請加一個像「以上皆非」的選項。</li>
+          <li>「新增資訊頁」會加入一頁不用投票的頁面，只在投影機上顯示，手機會等待下一題。在「頁面內容」選「文字」或「圖片」；圖片頁沒有副標題。</li>
+        </ul>
+        <figure><img class="shot narrow" src="../img/zh-TW/console-editor.png" width="1034" height="1565" loading="lazy"
+             alt="題組編輯畫面：一題勾選了「可複選」的選擇題，正確答案勾選了土星和天王星；下面是一個顯示文字的資訊頁。"></figure></li>
+      <li><b>匯入檔案。</b>在「題組」按右上角的「匯入題組」，選一個題目檔（.yaml）或含圖片的 zip 檔，例如在 claude.ai 用 <a href="./#make-ars-questions">make-ars-questions skill</a> 寫好的檔案。</li>
+      <li><b>用 AI 出題。</b>打開「AI 出題」，寫下主題、題數和其他需求，按「產生提案」。可能要等幾分鐘。
+        <ul>
+          <li>想把考卷變成題組，請把考卷以 PDF 或照片附加上去（PNG、JPEG、HEIC 等圖片，最多 4 個檔案），再寫「把這份考卷轉成題組。」AI 會把題目需要的圖一張張剪下來。Word 和 PowerPoint 檔請先另存成 PDF。這個功能需要 Claude Code。</li>
+          <li>在預覽裡看過每一題和每一張圖。要修改的話，在「修改提案」寫下來（例如「第 2 題的圖把電池剪掉了」），再按「送出」，不用再附加一次考卷。</li>
+          <li>在提案上方的那一列按「接受：存成新題組」，或「不採用」。</li>
+        </ul>
+        <figure><img class="shot" src="../img/zh-TW/console-ai-write.png" width="1280" height="760" loading="lazy"
+             alt="AI 出題：使用中的 AI 是 Claude Code，需求寫著把這份考卷轉成題組，並附加了一個 PDF。"></figure></li>
+      <li><b>用 AI 修改題組。</b>在「題組」打開該題組的「⋯」選單，選「用 AI 修改」，寫下要怎麼修改，再接受提案。修改前的版本會留在備份資料夾裡。</li>
+    </ol>
+    <h3>資料夾</h3>
+    <p>清單上方有一行顯示目前開啟的資料夾（最上一層叫「最上層」）。按資料夾就會打開它，按那一行的某一段就回到那一層。「新資料夾」、「匯入題組」和「新增題組」在頁面右上角。「新資料夾」會在目前的資料夾裡建立資料夾，「新增題組」、「匯入題組」和「AI 出題」的新題組也會放在這裡。每個題組那一列有「拿去上課」和「編輯」，以及一個「⋯」選單，裡面有「用 AI 修改」、「匯出」、「複製」、「重新命名檔案」和「刪除」。資料夾那一列有「⋯」選單，裡面有「重新命名」和「刪除」。勾選題組和資料夾後，按「移到…」或「刪除」；刪除的項目會移到垃圾桶（Windows 是資源回收筒）。刪除的題組，它的圖片也會移到那裡，是分開的檔案：要放回時，請把圖片和題組一起放回。題組移動時，它的圖片會一起移動。</p>
+    <figure><img class="shot" src="../img/zh-TW/console-sets.png" width="1280" height="760" loading="lazy"
+         alt="「題組」頁面的最上層：資料夾「地球科學」和「生物」，接著是三個題組和它們的按鈕。"></figure>
+    <p>每個題組是題組資料夾裡的一個 <code>.yaml</code> 檔，這些資料夾也是那裡真正的資料夾：你自己放進去的題目檔也會出現在清單裡。想把題組放在 Dropbox、Google 雲端硬碟或 iCloud：打開「設定」→「題組資料夾」，按「選擇資料夾…」選好資料夾，再按「把我的題組移過去」或「直接使用這個資料夾」。「開啟資料夾」會在電腦上打開這個資料夾。</p>
+  </section>
+
+  <section id="run">
+    <h2>帶領上課</h2>
+    <ol class="steps">
+      <li><b>開始。</b>在左側欄打開「上課」，選好「題組」（可以打開資料夾，或輸入名稱的一部分搜尋所有資料夾），按「開始上課」。主控台會檢查聽眾連結，大約要幾秒鐘。
+        <figure><img class="shot narrow" src="../img/zh-TW/console-class-start.png" width="1052" height="266" loading="lazy"
+             alt="「上課」頁面，已選好題組，旁邊是「開始上課」按鈕。"></figure></li>
+      <li><b>打開簡報者頁面。</b>
+        <ul>
+          <li>用投影機：按「開啟簡報者頁面」，把這個頁面投影出來。</li>
+          <li>用手機：按「用手機操作課程」，用手機掃描電腦上的 QR code，並把手機轉成橫向。請勿投影這個 QR code。</li>
+        </ul>
+        <figure><img class="shot narrow" src="../img/zh-TW/console-class-running.png" width="1052" height="499" loading="lazy"
+             alt="上課中：「開啟簡報者頁面」、「用手機操作課程」、連結和「結束上課」。"></figure></li>
+      <li><b>聽眾加入。</b>聽眾掃描簡報者頁面第一頁的 QR code，或開啟聽眾連結。接著在簡報者頁面一題一題進行：「下一題」、「開始投票」、「停止投票」。每個畫面的樣子請看 simple-ars 網站的<a href="./#presenter">講者畫面</a>。</li>
+      <li><b>查看題組。</b>上課中，在「上課」按「查看題組」可以看題組是怎麼設定的；只能查看，不能修改。</li>
+      <li><b>結束。</b>按「結束上課」，再按「是」。主控台會產生報告，接著顯示「開啟結果資料夾」、「開啟報告」和「開啟結果檔（CSV zip）」。</li>
+    </ol>
+    <h3>結果</h3>
+    <p>「結果」頁面列出過去的課程，最新的在最上面。每一列有「開啟資料夾」和一個主要按鈕「開啟報告」（還沒有報告時是「產生報告」），「⋯」選單裡有「重新產生報告」和「刪除」。如果某堂課顯示「沒有正常結束」，例如上課時電腦關機了，請按「產生報告」：主控台會先把這堂課收尾，再產生報告。「刪除」（在「⋯」選單裡）會把這堂課移到垃圾桶（Windows 是資源回收筒），要找回來就從那裡放回。</p>
+    <figure><img class="shot" src="../img/zh-TW/console-results.png" width="1280" height="520" loading="lazy"
+         alt="「結果」頁面：三堂課，一堂已有報告（「開啟報告」、「開啟資料夾」），一堂沒有正常結束（附說明和「產生報告」），一堂沒有作答；每一列有「⋯」選單，清單上方有搜尋欄。"></figure>
+    <h3>搜尋</h3>
+    <p>每個搜尋都不分大小寫，邊打字邊顯示結果。</p>
+    <ul>
+      <li>「題組」：資料夾那一行旁邊的搜尋欄會搜尋所有資料夾：找出名稱、檔名、資料夾名稱或題組裡的題目和選項含有你輸入的每一個詞（順序不拘）的題組，以及名稱含有這些詞的資料夾。每個結果都會顯示它在哪個資料夾。最多顯示 200 個結果：多輸入幾個詞可以縮小範圍。按 Esc 或清空搜尋欄，就回到目前的資料夾。</li>
+      <li>「上課」：在「題組」選擇器上方的欄位輸入文字，就能用名稱、檔名或資料夾名稱找到任何資料夾裡的題組。這裡要照你輸入的文字整段相符。</li>
+      <li>「結果」：清單上方的搜尋欄會留下名稱、題目檔名、列上顯示的日期時間（例如「12月18日 上午9:28」）或資料夾名稱（例如 <code>20261218-092812</code>）含有你輸入文字的課程，要整段相符。它不會搜尋題目或聽眾的回答。按 Esc 或 × 清除。</li>
+    </ul>
+  </section>
+
+  <section id="update">
+    <h2>更新</h2>
+    <ol class="steps">
+      <li>結束主控台（關閉它的視窗）。</li>
+      <li>從<a href="https://github.com/samsonchen/simple-ars/releases">發行頁面</a>下載新版的 zip 檔並解壓縮。</li>
+      <li>刪掉舊的 <code>simple-ars-console</code> 資料夾，把新的放在原來的位置。新版本第一次啟動會稍微久一點。</li>
+    </ol>
+    <p>你的題組、結果和設定都會保留，因為它們存在你的使用者資料夾，不在主控台的資料夾裡：</p>
+    <ul>
+      <li>Windows：<code>%APPDATA%\simple-ars-console</code></li>
+      <li>macOS：<code>~/Library/Application Support/simple-ars-console</code></li>
+    </ul>
+    <p class="note">「設定」→「其他」→「開啟主控台資料夾」可以打開它。</p>
+  </section>
+
+  <section id="remove">
+    <h2>移除</h2>
+    <p>要把主控台放到電腦上的東西全部移除：</p>
+    <ol class="steps">
+      <li>想保留題組或結果的話，請先複製出來：打開「設定」→「其他」→「開啟主控台資料夾」，把 <code>sets</code> 和 <code>runs</code> 兩個資料夾複製到別的地方。如果你在「設定」選了別的題組資料夾，題組就在那個資料夾裡。</li>
+      <li>結束主控台（關閉它的視窗）。</li>
+      <li>刪掉你解壓縮出來的 <code>simple-ars-console</code> 資料夾，以及下載的 zip 檔。</li>
+      <li>刪掉資料資料夾（你的題組、結果和設定）：Windows 是 <code>%APPDATA%\simple-ars-console</code>，macOS 是 <code>~/Library/Application Support/simple-ars-console</code>。</li>
+      <li>移除 uv 和它安裝的 Python。如果你還有其他程式在用 uv，或你的使用者資料夾裡沒有 <code>.local/bin/uv</code>（Windows：<code>.local\bin\uv.exe</code>），就跳過這一步：那表示 uv 不是主控台安裝的。打開「終端機」（macOS）或 PowerShell（Windows），貼上你的電腦那幾行，按 Enter：
+<pre><code># macOS (Terminal)
+~/.local/bin/uv cache clean
+rm -rf "$(~/.local/bin/uv python dir)" "$(~/.local/bin/uv tool dir)"
+rm ~/.local/bin/uv ~/.local/bin/uvx
+
+# Windows (PowerShell)
+$uv = "$HOME\.local\bin\uv.exe"
+&amp; $uv cache clean
+Remove-Item -Recurse -Force (&amp; $uv python dir), (&amp; $uv tool dir)
+Remove-Item "$HOME\.local\bin\uv.exe", "$HOME\.local\bin\uvx.exe", "$HOME\.local\bin\uvw.exe"</code></pre></li>
+    </ol>
+    <p>請保留 <code>.local/bin</code> 資料夾和它在 PATH 裡的設定：其他程式（例如 Claude Code）可能會用到。</p>
+    <p class="note">Claude Code、Antigravity、Codex，以及用 Homebrew 或 winget 安裝的 <code>cloudflared</code> 是另外的程式；不再需要的話，請照它們自己的說明移除。</p>
+  </section>
+
+  <section id="help">
+    <h2>如果出了問題</h2>
+    <ol class="steps">
+      <li>打開「設定」，在「其他」按「儲存問題回報記錄」。主控台會產生一個 zip 檔並告訴你它在哪裡；按「開啟資料夾」就能找到。檔案裡沒有 API 金鑰、題組或聽眾的答案。</li>
+      <li>在 <a href="https://github.com/samsonchen/simple-ars/issues">github.com/samsonchen/simple-ars/issues</a> 開一個新的 issue，說明發生了什麼事，並附上這個 zip 檔。</li>
+    </ol>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">simple-ars by Samson Chen · 免費、開源，MIT 授權 · <a href="https://github.com/samsonchen/simple-ars">github.com/samsonchen/simple-ars</a></div>
+</footer>
+</body>
+</html>

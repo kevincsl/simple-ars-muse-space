@@ -9,13 +9,15 @@
 #   - title: required. The run opens on a title page showing title, subtitle, a QR code
 #     to the audience address, and the session code.
 #   - code: the session code, 4 digits, QUOTED. One code for the whole talk, shown with the
-#     QR code on every screen. Typing it (or scanning the QR code) joins; the phone then
+#     QR code on every screen (except picture info pages). Typing it (or scanning the QR code) joins; the phone then
 #     moves to whatever question the presenter is on. Leave it out and a random code is
 #     made up at each start, so set it if you print it on a handout or slide.
 #   - Questions have no code of their own (dropped 2026-12-02; an old one is ignored with a warning).
 #   - List order = presentation order.
 #   - id: unique, lowercase letters/digits/hyphens.
-#   - type: choice (needs 2–8 options) or text (max 140 chars per answer).
+#   - type: choice (needs 2–8 options) or text (max 140 chars per answer); also scoreboard
+#     (named files) and page (an info page with text or a picture, projector only).
+#   - choice: `multiple: true`, or `answer: [1, 3]` with 2+ entries, makes it select-all.
 #   - hide_results: true → presenter sees only the response count until Stop.
 #   - AI grouping keeps each answer's own language in the word cloud (never translated);
 #     AI theme labels follow `language` below (bilingual = "English / 中文").
@@ -23,7 +25,7 @@
 
 title: "Software's 1811"
 subtitle: "NDHU CSIE seminar · 2026-12-04"
-code: "1810"            # session code, shown on every screen
+code: "1810"            # session code, shown with the QR code
 language: en            # fixed UI text on phones and presenter screen: en | zh-TW | bilingual
 
 questions:

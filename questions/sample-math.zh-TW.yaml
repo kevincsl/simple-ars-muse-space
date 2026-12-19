@@ -1,0 +1,69 @@
+# simple_ars 數學小測驗範例（微積分課堂）繁體中文版。`math: true` 讓 $...$ 顯示成數學式；
+# 選擇題加上 `answer:` 就成為測驗題。沒有 `audience:` 這一行，所以不用輸入名字。
+# 有圖片的測驗（題目附圖、選項是圖）：questions/sample-pictures.zh-TW.yaml
+# 複製一份、修改、再用你的版本啟動：cp questions/sample-math.zh-TW.yaml questions/my-math-quiz.yaml
+#   uv run simple-ars questions/my-math-quiz.yaml
+# 不啟動、只檢查檔案：uv run simple-ars --check questions/my-file.yaml
+# 每個設定的說明：https://samsonchen.github.io/simple-ars/zh-tw/question-file.html
+
+title: '微積分小測驗：$\lim$、$\frac{d}{dx}$ 與 $\int$'
+subtitle: "五題，每題一分鐘"
+code: "0314"            # 場次代碼，每個畫面都會顯示
+language: zh-TW         # en | zh-TW | bilingual（中英並列）
+math: true              # 下面的 $...$ 是數學式；數學式請放在單引號裡
+
+questions:
+  - id: limit
+    type: choice
+    title: '計算極限值 $\lim_{x\to 2}\frac{x^2-4}{x-2}$ 為何？'
+    options:
+      - '$0$'
+      - '$4$'
+      - '$2$'
+      - "極限不存在"
+    answer: 2           # 正確選項的編號（第一個 = 1）
+    time_limit: 60      # 秒數；時間到自動停止投票
+
+  - id: integral
+    type: choice
+    title: '利用微積分基本定理，計算定積分 $\int_0^2 3x^2\,dx$ 的值為何？'
+    subtitle: '提示：$3x^2$ 的一個反導函數是 $x^3$'
+    options:
+      - '$6$'
+      - '$12$'
+      - '$8$'
+      - '$24$'
+    answer: '$8$'       # 也可以寫出正確選項的完整文字
+    time_limit: 60
+
+  - id: derivative
+    type: choice
+    title: '$\frac{d}{dx}\sin(x^2)$ 等於什麼？'
+    options:
+      - '$\cos(x^2)$'
+      - '$2x\cos(x^2)$'
+      - '$-2x\sin(x^2)$'
+      - '$2\cos x$'
+    answer: 2
+    time_limit: 60
+
+  - id: growth
+    type: choice
+    title: '當 $k > 0$ 時，方程式 $\frac{dy}{dt} = ky$ 描述的是什麼？'
+    options:
+      - "指數成長"
+      - "指數衰減"
+      - "一條直線"
+      - "來回擺動的單擺"
+    answer: 1
+    time_limit: 60
+
+  - id: series
+    type: choice
+    title: '級數 $\sum_{n=1}^{\infty} \frac{1}{n^2}$ 會收斂嗎？'
+    options:
+      - '會，收斂到 $\frac{\pi^2}{6}$'
+      - '會，收斂到 $1$'
+      - "不會，它會無限增大"
+    answer: 1
+    time_limit: [5, 30] # 快問快答：先讀 5 秒，再作答 30 秒

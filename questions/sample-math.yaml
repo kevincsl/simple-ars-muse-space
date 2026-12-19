@@ -1,0 +1,69 @@
+# simple_ars sample for a math quiz (a calculus class). `math: true` turns $...$ into formulas; `answer:`
+# makes each choice question a quiz question, and no `audience:` line means nobody gives a name.
+# A quiz with pictures (figures, picture options): questions/sample-pictures.yaml
+# Copy it, edit it, run your copy: cp questions/sample-math.yaml questions/my-math-quiz.yaml
+#   uv run simple-ars questions/my-math-quiz.yaml
+# Check a file without starting anything: uv run simple-ars --check questions/my-file.yaml
+# Every key explained: https://samsonchen.github.io/simple-ars/question-file.html
+
+title: 'Calculus Check: $\lim$, $\frac{d}{dx}$ and $\int$'
+subtitle: "Five questions, one minute each"
+code: "0314"            # session code, shown on every screen
+language: en            # en | zh-TW (Traditional Chinese) | bilingual (both on every screen)
+math: true              # $...$ below are formulas; formulas go in single quotes
+
+questions:
+  - id: limit
+    type: choice
+    title: 'What is $\lim_{x\to 2}\frac{x^2-4}{x-2}$ ?'
+    options:
+      - '$0$'
+      - '$4$'
+      - '$2$'
+      - "The limit does not exist"
+    answer: 2           # the number of the correct option (first = 1)
+    time_limit: 60      # seconds; the vote stops by itself
+
+  - id: integral
+    type: choice
+    title: 'Use the fundamental theorem of calculus: what is $\int_0^2 3x^2\,dx$ ?'
+    subtitle: 'Hint: an antiderivative of $3x^2$ is $x^3$'
+    options:
+      - '$6$'
+      - '$12$'
+      - '$8$'
+      - '$24$'
+    answer: '$8$'       # or write the correct option's text exactly
+    time_limit: 60
+
+  - id: derivative
+    type: choice
+    title: 'What is $\frac{d}{dx}\sin(x^2)$ ?'
+    options:
+      - '$\cos(x^2)$'
+      - '$2x\cos(x^2)$'
+      - '$-2x\sin(x^2)$'
+      - '$2\cos x$'
+    answer: 2
+    time_limit: 60
+
+  - id: growth
+    type: choice
+    title: 'The equation $\frac{dy}{dt} = ky$ with $k > 0$ describes what?'
+    options:
+      - "Exponential growth"
+      - "Exponential decay"
+      - "A straight line"
+      - "A swinging pendulum"
+    answer: 1
+    time_limit: 60
+
+  - id: series
+    type: choice
+    title: 'Does $\sum_{n=1}^{\infty} \frac{1}{n^2}$ converge?'
+    options:
+      - 'Yes, to $\frac{\pi^2}{6}$'
+      - 'Yes, to $1$'
+      - "No, it grows without bound"
+    answer: 1
+    time_limit: [5, 30] # quick-fire: 5 s to read, then 30 s to answer

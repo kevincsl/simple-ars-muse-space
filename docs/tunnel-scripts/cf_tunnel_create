@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+# Create a Cloudflare named tunnel for one presenter and pack what their laptop needs into a zip.
+# See README.md in this folder.
+set -euo pipefail
+
+CF_DIR="$HOME/.cloudflared"
+PORT="${PORT:-8000}"   # the port simple-ars listens on; set PORT=... to change it
+
+usage() {
+  cat <<EOF
+Usage: $(basename "$0") <name> <domain>
+
+Creates the Cloudflare named tunnel <name>.<domain>, routes the address
+https://<name>.<domain> to it, and writes into ~/.cloudflared:
+
+  <tunnel-id>.json        the tunnel's credentials (written by cloudflared)
+  <name>.<domain>.yml     config without a credentials-file line
+  <name>.<domain>.zip     the two files above, to give to the presenter
+
+The presenter puts both files from the zip in the .cloudflared folder in their
+home folder (Windows, macOS or Linux) and starts simple-ars with
+  --cloudflare-tunnel-config <name>.<domain>.yml
+
+  <name>    one DNS label: letters, digits and '-', e.g. room7
+  <domain>  a domain on your Cloudflare account, e.g. example.site
+
+Needs: cloudflared, logged in once with 'cloudflared tunnel login'.
+Env:   PORT (default 8000) is the port written into the config.
+
+Example: $(basename "$0") room7 example.site
+EOF
+}
+
+die() { printf 'Error: %b\n' "$*" >&2; exit 1; }
+
+[ $# -eq 2 ] || { usage; exit 1; }
+
+name=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
+domain=$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')
+domain=${domain%.}
+host="$name.$domain"
+yml="$CF_DIR/$host.yml"
+zipf="$CF_DIR/$host.zip"
+
+# --- check the input ---------------------------------------------------------
+[[ "$name" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] \
+  || die "'$1' is not a valid name: use letters, digits and '-', not starting or ending with '-'."
+[[ "$domain" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ ]] \
+  || die "'$2' does not look like a domain (e.g. example.site)."
+
+command -v cloudflared >/dev/null || die "cloudflared is not installed."
+command -v zip >/dev/null || die "zip is not installed."
+[ -f "$CF_DIR/cert.pem" ] || die "$CF_DIR/cert.pem not found. Run 'cloudflared tunnel login' first."
+
+# --- check the domain (catches typos) ------------------------------------------
+# The domain must be a zone on Cloudflare: its nameservers are *.ns.cloudflare.com.
+if command -v dig >/dev/null; then
+  ns=$(dig +short NS "$domain" 2>/dev/null || true)
+  if [ -z "$ns" ]; then
+    die "$domain has no nameservers in DNS. Is it spelled right? It must be the domain itself (example.site), not an address under it."
+  fi
+  if ! printf '%s\n' "$ns" | grep -qi '\.ns\.cloudflare\.com\.\?$'; then
+    die "$domain is not on Cloudflare (its nameservers are: $(echo $ns)). Is it spelled right?"
+  fi
+  # Ask Cloudflare's nameserver itself, not the local DNS: a local "no such name" answer for the
+  # new address would be cached (up to 30 min on Cloudflare zones), and every computer and phone
+  # behind that router could not open the address until it expires.
+  cf_ns=$(printf '%s\n' "$ns" | grep -i '\.ns\.cloudflare\.com\.\?$' | head -n 1)
+  if [ -n "$(dig +short "$host" A @"${cf_ns%.}" 2>/dev/null || true)" ]; then
+    die "$host already has a DNS record. Pick another name, or remove that record in the Cloudflare dashboard."
+  fi
+else
+  echo "Note: 'dig' not found, so the domain was not checked. A wrong domain is caught after the tunnel is made, and undone."
+fi
+
+# --- check for duplicates -------------------------------------------------------
+for f in "$yml" "$zipf"; do
+  [ -e "$f" ] && die "$f already exists. If $host is no longer used, run cf_tunnel_delete $name $domain first."
+done
+
+tunnel_id() {  # print the id of the (non-deleted) tunnel named $1, or nothing
+  cloudflared tunnel list --name "$1" --output json 2>/dev/null \
+    | grep -oE '"id": *"[0-9a-f-]{36}"' | head -n 1 | grep -oE '[0-9a-f-]{36}' || true
+}
+
+list=$(cloudflared tunnel list --name "$host" --output json 2>&1) \
+  || die "could not list your tunnels on Cloudflare:\n$list"
+[ -n "$(tunnel_id "$host")" ] \
+  && die "a tunnel named $host already exists on Cloudflare. Run cf_tunnel_delete $name $domain first, or pick another name."
+
+# --- create the tunnel ---------------------------------------------------------
+echo "Creating tunnel $host ..."
+cloudflared tunnel create "$host" >/dev/null 2>&1 || die "cloudflared could not create the tunnel."
+id=$(tunnel_id "$host")
+[ -n "$id" ] || die "the tunnel was created but its id could not be read. Check 'cloudflared tunnel list'."
+cred="$CF_DIR/$id.json"
+[ -f "$cred" ] || die "the tunnel was created but $cred is missing."
+
+undo() {  # remove the tunnel and its file again after a failed step
+  cloudflared tunnel delete -f "$id" >/dev/null 2>&1 || echo "Could not delete tunnel $id; delete it with: cloudflared tunnel delete -f $id" >&2
+  rm -f "$cred" "$yml" "$zipf"
+}
+
+echo "Routing https://$host to it ..."
+out=$(cloudflared tunnel route dns "$id" "$host" 2>&1) || {
+  undo
+  die "could not add the DNS record for $host, so the tunnel was deleted again:\n$out"
+}
+# cloudflared adds the record in the zone of cert.pem. If <domain> is another zone it makes
+# "<host>.<cert zone>" instead, so check which name it reports.
+if ! printf '%s\n' "$out" | grep -qF "CNAME $host "; then
+  undo
+  die "cloudflared did not add $host (it said: $out)
+Your 'cloudflared tunnel login' is for another domain. The tunnel was deleted again; if a wrong
+DNS record was added, remove it in the Cloudflare dashboard."
+fi
+
+# --- config file and zip -------------------------------------------------------
+cat > "$yml" <<EOF
+tunnel: $id
+ingress:
+  - hostname: $host
+    service: http://127.0.0.1:$PORT
+  - service: http_status:404
+EOF
+
+(cd "$CF_DIR" && zip -q -X "$zipf" "$id.json" "$host.yml") || { undo; die "could not make $zipf."; }
+chmod 600 "$zipf"
+
+cat <<EOF
+
+Done.
+  Address:     https://$host
+  Tunnel id:   $id
+  Zip:         $zipf
+
+Give the zip to the presenter over a private channel: anyone holding it can run this
+tunnel. They put both files in the .cloudflared folder in their home folder.
+EOF

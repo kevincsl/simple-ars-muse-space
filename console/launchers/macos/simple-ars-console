@@ -1,0 +1,2 @@
+#!/bin/bash
+exec /usr/bin/open -a Terminal "$(cd "$(dirname "$0")/../Resources" && pwd)/start.command"

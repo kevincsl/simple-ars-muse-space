@@ -1,0 +1,62 @@
+/* Console design tokens (docs/redesign/design.md §3). Components use only these. */
+:root {
+  /* type: five sizes */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC",
+               "Helvetica Neue", Arial, sans-serif;
+  /* Chinese in paths and file names: the same fonts as --font-sans (else Windows draws it in MingLiU) */
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "PingFang TC", "Microsoft JhengHei",
+               "Noto Sans TC", monospace;
+  --fs-xs: 12px; --lh-xs: 16px;
+  --fs-sm: 13px; --lh-sm: 18px;
+  --fs-md: 14px; --lh-md: 20px;
+  --fs-lg: 16px; --lh-lg: 24px;
+  --fs-xl: 20px; --lh-xl: 28px;
+  --fw-text: 400; --fw-label: 500; --fw-title: 600;
+
+  /* space: 4 px grid */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px;
+  --sp-8: 32px; --sp-10: 40px; --sp-12: 48px;
+
+  /* color: neutral first, one accent, three meanings */
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --surface-2: #f2f3f6;
+  --surface-3: #e9ebef;
+  --border: #e4e7ec;
+  --border-strong: #d0d5dd;
+  --border-input: #8a909c;
+  --text-1: #16181d;
+  --text-2: #4b5162;
+  --text-3: #5f6574;
+  --text-placeholder: #868c98;
+  --accent: #2f5fcc;
+  --accent-hover: #2a55b8;
+  --accent-soft: #eef3fd;
+  --on-accent: #ffffff;
+  --success: #137a4b; --success-soft: #e9f6ef;
+  --warning: #8f5400; --warning-soft: #fdf4e2;
+  --danger: #c2331d;  --danger-hover: #a92b17; --danger-soft: #fdeeeb;
+
+  /* shape */
+  --r-sm: 4px; --r-md: 6px; --r-lg: 8px; --r-xl: 12px;
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --shadow-md: 0 1px 3px rgba(16, 24, 40, 0.08), 0 6px 16px rgba(16, 24, 40, 0.10);
+  --shadow-lg: 0 2px 6px rgba(16, 24, 40, 0.10), 0 12px 32px rgba(16, 24, 40, 0.16);
+
+  /* sizes */
+  --control-sm: 28px; --control-md: 32px; --control-lg: 40px;
+  --sidebar-w: 232px;
+  --content-max: 1040px;  /* lists and Settings */
+  --subpage-max: 880px;   /* a set's own pages: the editor, Change with AI */
+  --doc-max: 760px;       /* documents and forms: Class, Write with AI, About */
+  --float-bar-h: 48px;    /* the floating selection bar */
+  --form-max: 560px;
+
+  /* motion */
+  --dur-fast: 150ms; --dur: 200ms; --dur-slow: 250ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur: 0ms; --dur-slow: 0ms; }
+}

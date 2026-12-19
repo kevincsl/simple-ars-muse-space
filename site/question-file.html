@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Question file reference — simple-ars</title>
+<meta name="description" content="Every key of a simple-ars question file, explained in plain words.">
+<link rel="alternate" hreflang="zh-Hant-TW" href="zh-tw/question-file.html">
+<link rel="alternate" hreflang="en" href="question-file.html">
+<link rel="stylesheet" href="style.css">
+<script src="menu.js" defer></script>
+<script data-goatcounter="https://simple-ars.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./">simple-ars</a>
+    <nav id="site-nav">
+      <a class="sec" href="./#types">Question types</a>
+      <a class="sec" href="./#start">Quick start</a>
+      <a class="sec" href="./#make-ars-questions">Make questions</a>
+      <a class="sec" href="./#presenter">Presenter</a>
+      <a class="sec" href="./#audience">Audience</a>
+      <a class="sec" href="./#party">Party games</a>
+      <a class="gh" href="https://github.com/samsonchen/simple-ars">GitHub</a>
+    </nav>
+    <button class="menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><span></span><span></span><span></span></button>
+    <a class="lang" href="zh-tw/question-file.html" hreflang="zh-Hant-TW" lang="zh-Hant-TW">中文</a>
+  </div>
+</header>
+
+<main class="wrap ref">
+  <div class="hero">
+    <h1>Question file reference</h1>
+    <p class="lead">A question file is a YAML text file in the <code>questions/</code> folder. This page lists every key it can use. New to question files? Ask Claude to <a href="./#make-ars-questions">write one for you</a>, or copy a <a href="#samples">sample</a>.</p>
+  </div>
+
+  <section id="minimal">
+    <h2>A short example</h2>
+<pre><code>title: "My talk"
+code: "1810"            # the session code, in quotes
+language: en            # en | zh-TW | bilingual
+
+questions:
+  - id: warm-up
+    type: choice
+    title: "Have you used an AI coding tool?"
+    options: ["Every day", "Sometimes", "Never"]
+
+  - id: one-word
+    type: text
+    title: "One word for AI in your work?"</code></pre>
+    <p>Check a file without starting anything: <code>uv run simple-ars --check questions/my-talk.yaml</code>. It prints an <code>OK:</code> line, or what is wrong and where.</p>
+  </section>
+
+  <section id="top-level">
+    <h2>Top level</h2>
+    <dl class="keys">
+      <dt id="title">title:</dt>
+      <dd>required. Shown on the title page, and on phones while they wait for the first question. 1 to 200 characters.</dd>
+      <dt id="subtitle">subtitle:</dt>
+      <dd>optional. A second line on the title page.</dd>
+      <dt id="code">code:</dt>
+      <dd>the session code, 4 digits, IN QUOTES (<code>"0520"</code>; without quotes YAML reads it as a number). One code for the whole event, shown with the QR code on every screen except picture pages. Typing it, or scanning the QR code, joins; phones then follow the presenter from question to question. Left out: a random code is made up at each start, so set it if you print it anywhere.</dd>
+      <dt id="language">language:</dt>
+      <dd>the fixed text on phones and the presenter screen, and the language of AI word-cloud labels: <code>en</code> | <code>zh-TW</code> | <code>bilingual</code> (the default: English and Chinese together). It does not translate your questions.</dd>
+      <dt id="audience">audience:</dt>
+      <dd><code>anonymous</code> (the default) | <code>named</code>. Named: each audience member types a name (1 to 20 characters) before answering, and can change it only while the title page is up (latecomers type theirs when they join). The AI checks each name; one that fails shows as "Audience 7". The title page lists who has joined, and after Stop the 5 fastest are shown.</dd>
+      <dt id="ai_moderation">ai_moderation:</dt>
+      <dd><code>true</code> (the default) | <code>false</code>. True: the AI checks names (named files) and hides abusive, hateful, sexual or person-targeting text answers; on an answer list (<code>word_cloud: false</code>) an answer shows only after its check. False: no AI check at all. Names show on the projector the moment they are typed, and every text answer can reach the projector; you can still hide a word or an answer by tapping it. Good for a class you know. This key replaces <code>name_check</code>, which is no longer accepted.</dd>
+      <dt id="theme">theme:</dt>
+      <dd>optional. Your own colors, font style and logo; every key below is optional, and a file without <code>theme:</code> keeps the standard look. The layout never changes. More in <a href="#theme-details">Theme details</a>.
+        <dl class="keys sub">
+          <dt>accent:</dt>
+          <dd>a hex color IN QUOTES, <code>"#rrggbb"</code> or <code>"#rgb"</code>. Buttons, bars, highlights. Default <code>"#2c5ea8"</code>.</dd>
+          <dt>background:</dt>
+          <dd>page background, same format. Default <code>"#f7f6f3"</code> (warm white).</dd>
+          <dt>text:</dt>
+          <dd>titles and body text, same format. Left out: near-black or near-white, whichever reads better.</dd>
+          <dt>font:</dt>
+          <dd><code>sans</code> (the default) | <code>serif</code> (book-like) | <code>rounded</code> (friendly). Fonts already on every laptop and phone; nothing is downloaded.</dd>
+          <dt>logo:</dt>
+          <dd>a .png, .jpg, .jpeg, .webp or .svg file, at most 1 MB (under 200 KB loads faster), relative to the question file. Shown above the title, small next to the code on other screens, and at the top of the phone pages.</dd>
+        </dl>
+        Hard-to-read colors, and accents that look like the quiz's green or red, only give a warning; the app always starts. Safe picks: a light background with navy, indigo, plum or deep blue.</dd>
+      <dt id="math">math:</dt>
+      <dd><code>true</code>: <code>$...$</code> in titles, subtitles and options is a LaTeX formula, drawn as real math on the projector, on phones and in the report. Default <code>false</code> (a <code>$</code> is just a <code>$</code>). More in <a href="#math-details">Math formulas</a>.</dd>
+      <dt id="questions">questions:</dt>
+      <dd>required. The list of questions, in presentation order (1 to 200).</dd>
+    </dl>
+  </section>
+
+  <section id="each-question">
+    <h2>Each question</h2>
+    <dl class="keys">
+      <dt id="id">id:</dt>
+      <dd>required. Unique; lowercase letters, digits and hyphens, up to 40 characters.</dd>
+      <dt id="type">type:</dt>
+      <dd>required. One of:
+        <dl class="keys sub">
+          <dt>choice</dt>
+          <dd>2 to 8 options; the projector shows bars.</dd>
+          <dt>text</dt>
+          <dd>free answers up to 140 characters; the AI groups them into a word cloud and keeps each answer in its own language.</dd>
+          <dt>scoreboard</dt>
+          <dd>named files only. No voting: the top 10 with a countdown. Takes only <code>id</code>, <code>type</code>, <code>title</code> and <code>subtitle</code>.</dd>
+          <dt>page</dt>
+          <dd>an info page for the projector only: <code>text</code> or a full-screen picture (<code>image</code>), never both. No voting; phones show the waiting card. More in <a href="#info-pages">Info pages</a>.</dd>
+        </dl></dd>
+      <dt id="question-title">title:</dt>
+      <dd>required. The question (on an info page, its heading). 1 to 200 characters.</dd>
+      <dt id="question-subtitle">subtitle:</dt>
+      <dd>optional. A second line, e.g. a translation. Not on a picture page.</dd>
+      <dt id="image">image:</dt>
+      <dd>optional (choice, text and page). One picture shown with the question (on an info page, the whole page): a <code>.png</code>, <code>.jpg</code> or <code>.jpeg</code> file, relative to the question file's folder. More in <a href="#pictures">Pictures</a>.</dd>
+      <dt id="text">text:</dt>
+      <dd>page only, optional. The text of an info page, 1 to 1000 characters. Line breaks are kept; a line that starts with <code>- </code> is a bullet. Not together with <code>image</code>. More in <a href="#info-pages">Info pages</a>.</dd>
+      <dt id="options">options:</dt>
+      <dd>choice only, required there. 2 to 8 options. Each is text (1 to 80 characters), a picture only (<code>{image: figures/a.png}</code>), or text with a picture (<code>{text: "Paris", image: figures/b.png}</code>). One picture per option at most. More in <a href="#pictures">Pictures</a>.</dd>
+      <dt id="hide-results">hide_results:</dt>
+      <dd><code>true</code>: until Stop Vote the presenter screen shows the options and the number of answers, but not the votes for each option.</dd>
+      <dt id="time-limit">time_limit:</dt>
+      <dd>optional (choice and text). One number, <code>20</code>: whole seconds to answer, 5 to 600. A countdown shows on the screen and on phones; at zero the vote stops by itself. [Stop Vote] still ends it early.<br>
+        Two numbers, <code>[5, 20]</code>: quick-fire. Seconds to read (0 to 60), then seconds to answer (5 to 600). Press [Next: Quick-fire] and the question is shown for the reading time, then voting opens and stops by itself.<br>
+        <code>[0, 20]</code>: a speed round, with no reading time. [Next: Speed round] opens voting at once, so the host can announce it before anyone sees the question. A speed round with under 10 seconds to answer gives a warning, because phones may arrive 1–3 s late. [Clear Vote] runs the question again from the reading time.<br>
+        An answer time of <code>0</code> means no time limit: voting stays open until [Stop Vote]. <code>[0, 0]</code> opens voting the moment you reach the question, from [Next: answering opens] or from Previous, with no countdown; it is not a speed round. <code>[5, 0]</code> shows the reading countdown, then opens voting with no answer countdown. A single <code>time_limit: 0</code> is an error: write <code>[0, 0]</code>.</dd>
+      <dt id="answer">answer:</dt>
+      <dd>choice only. The correct option, by number (<code>2</code> = the second option) or its exact text (an option that is only a picture: by number). Makes it a quiz question: after Stop each phone shows its own result, and points count correct answers only.<br>
+        A list, <code>answer: [1, 3]</code> (numbers or exact texts, each option once, never empty): the correct options of a select-all question. A list with two or more entries makes the question select-all by itself.</dd>
+      <dt id="multiple">multiple:</dt>
+      <dd>choice and text: <code>true</code> | <code>false</code> (the default). <code>multiple: true</code> on a choice question lets each audience member tick every option that applies. More than one <code>answer</code> does the same by itself. Points only for exactly the right set. Without <code>answer</code> it is a poll ("Which of these tools do you use?"); with a single <code>answer: 2</code> the one right set is option 2 alone. Audience members must tick at least one option, so “none of them” can't be answered by ticking nothing: add an option such as “None of these” and make it the answer. Phones show "Select all that apply" above tick boxes and a [Send vote] button; the vote is final once sent. On the presenter screen each bar is the share of voters who ticked that option, so the bars can add up to more than 100%, and after Stop every correct option is marked.<br>
+        <code>multiple: true</code> on a text question lets each audience member send as many answers as they like. After each send the box clears and the phone says "Sent 3. You can send another."; a sent answer can't be changed or taken back. The presenter screen shows both counts, for example "12 answers · 8 people", and so does the report. Works with a word cloud or an answer list.</dd>
+      <dt id="word_cloud">word_cloud:</dt>
+      <dd>text only: <code>true</code> (the default) | <code>false</code>. False shows the answers as a scrolling list on the presenter screen, while voting and after Stop, instead of a word cloud. Without <code>sort_answers</code> the newest answer is on top. With <code>sort_answers</code> the AI sorts the list while people answer (at most every 20 seconds) and once more after Stop; answers that came after the last sort show on top until the next sort. With <code>ai_moderation</code> on, an answer shows only after the AI has checked it ("3 being checked"). Tap an answer to hide it; it moves to "Hidden (n)" at the end of the list, where a tap brings it back. Scroll with the mouse wheel, by touch, or with ↑ and ↓. With <code>hide_results: true</code> only the count shows until Stop.<br>
+        For questions from the audience, put <code>time_limit: [0, 0]</code>, <code>word_cloud: false</code> and <code>multiple: true</code> on one text question, as the last item of <code>sample.yaml</code> does.</dd>
+      <dt id="sort-answers">sort_answers:</dt>
+      <dd>text only, up to 200 characters. After Stop the AI orders the answers by this instruction, for [Show answers]. Two kinds: a pick, <code>"pick the 3 most innovative answers"</code> (the picks come first, highlighted), or a ranking, <code>"most practical first"</code> (all answers numbered). The AI only orders the answers; it never adds, drops or rewords one. On an answer list (<code>word_cloud: false</code>) it also sorts while people answer.</dd>
+    </dl>
+  </section>
+
+  <section id="pictures">
+    <h2>Pictures</h2>
+<pre><code>questions:
+  - id: circuit
+    type: choice
+    title: "In which circuit does the bulb light up?"
+    image: figures/my-quiz/circuit.png       # a picture with the question
+    options:
+      - image: figures/my-quiz/circuit-a.png  # a picture only: shown as A
+      - "None of them"                        # text only
+      - {text: "Both", image: figures/my-quiz/circuit-c.png}   # text with a picture
+    answer: 1</code></pre>
+    <ul class="notes">
+      <li>PNG and JPEG only. One picture per question and one per option; no pictures on scoreboard items.</li>
+      <li>Paths are relative to the question file's folder, like the logo: put the pictures in a folder such as <code>questions/figures/my-quiz/</code>. File names may have spaces or Chinese characters.</li>
+      <li><b>Letters.</b> When any option of a question has a picture, every option of that question is shown with its letter A, B, C… on the projector and on phones. An option that is only a picture is recorded as its letter in the results and the report.</li>
+      <li>On phones the question picture sits under the title, and picture options are tiles in two columns. Tapping a picture opens it full screen inside the page, with pinch zoom; it never counts as a vote. Tap the letter or the tile around the picture to choose.</li>
+      <li>Phones load the next question's pictures right after the current question's own pictures, also while the vote is open (on the title page: question 1's), and never further ahead. So during a vote the next question's pictures are already on the phones.</li>
+      <li>When the next question has pictures, the presenter screen's status line shows how many phones have them, as a small download icon and numbers, for example <code>37 / 42</code>; press Next when the two numbers match.</li>
+      <li>Errors: a missing file, a file that is not really PNG or JPEG, or an original over 20 MB. A warning: a picture still over 300 KB after shrinking.</li>
+    </ul>
+    <div class="callout">
+      <h3>simple_ars shrinks large pictures by itself</h3>
+      <p>You don't need to resize anything. At each start (and in <code>--check</code>), simple_ars makes a small copy in memory of every picture that is too big:</p>
+      <ul>
+        <li>A picture of 150 KB or less is sent exactly as it is.</li>
+        <li>A bigger PNG is scaled down to at most 1600 pixels on its long side. If it is then 150 KB or less it stays a PNG, so line drawings stay sharp.</li>
+        <li>Otherwise it is sent as a JPEG (on white where the PNG was transparent), at lower quality and then smaller sizes until it fits. Phone photos are turned the right way up.</li>
+      </ul>
+      <p>Your own picture files are never changed. <code>uv run simple-ars --check questions/my-quiz.yaml</code> shows the total and every picture it shrank:</p>
+<pre><code>pictures: 9 files, 819 KB as sent (3 shrunk from 6.4 MB); every phone downloads these during the quiz
+  figures/my-quiz/q2.png: 2.1 MB PNG 3000×2000 -> 96 KB PNG 1600×1067</code></pre>
+    </div>
+    <p><b>Pictures cost bandwidth.</b> Every phone downloads every picture (info-page pictures go only to the presenter screen, as they are). simple_ars keeps each one small, but with many pictures and many phones the total still adds up: use fewer pictures, or a fast network. <code>--check</code> warns when the pictures add up to more than 10 MB.</p>
+  </section>
+
+  <section id="info-pages">
+    <h2>Info pages</h2>
+<pre><code>questions:
+  - id: break
+    type: page
+    title: "Break · back at 10:30"
+    text: |
+      - Coffee is in room 204
+      - Restrooms are down the hall
+
+  - id: diagram
+    type: page
+    title: "How the pump works"     # not drawn on a picture page
+    image: figures/my-talk/pump.png</code></pre>
+    <ul class="notes">
+      <li>An info page is a slide for the projector: a break, a section title, a diagram. Phones keep showing the waiting card, with nothing of the page on them. In named files an audience member without a name can still type one there.</li>
+      <li><b>Text page:</b> the title, the optional subtitle and the text, with the QR code and [Previous] and [Next]. A page with only a title is a section title. In <code>math: true</code> files, <code>$...$</code> in the title and the text is a formula.</li>
+      <li><b>Picture page:</b> the picture fills the screen, keeping its shape. It shows no QR code, session code, logo or credit line, only the Previous and Next buttons, a small tunnel-status box under Previous and, when the next question has pictures, the download counter under Next. They show briefly when the page opens and whenever the mouse moves, and stay while the mouse is on them; they fade 0.3 seconds after the mouse stops elsewhere. On a touch screen a tap shows them for 3 seconds. A tap while they are hidden only shows them. The title is not drawn on the screen, but the terminal and the report show it. Latecomers cannot see the QR code during a picture page, so show it on a text page or a question while people are still joining.</li>
+      <li><b>Picture page pictures are never shrunk</b> and go only to the presenter screen, never to phones. Use a picture at the projector's size, about 1920×1080. PNG or JPEG, at most 20 MB. <code>--check</code> shows their total on its own line, for example <code>Info-page pictures: 1, 2.1 MB in all (presenter only, not shrunk)</code>.</li>
+      <li>"Question n of m" counts only choice and text questions. Scoreboards read "Scoreboard" instead, and info pages have no top line.</li>
+      <li>Not allowed on a page: <code>options</code>, <code>answer</code>, <code>multiple</code>, <code>word_cloud</code>, <code>hide_results</code>, <code>sort_answers</code>, <code>time_limit</code>.</li>
+    </ul>
+  </section>
+
+  <section id="math-details">
+    <h2>Math formulas</h2>
+<pre><code>math: true
+questions:
+  - id: integral
+    type: choice
+    title: 'What is $\int_0^2 3x^2\,dx$ ?'
+    options: ['$6$', '$12$', '$8$', '$24$']
+    answer: 3</code></pre>
+    <ul class="notes">
+      <li>Put a line with a formula in <b>single quotes</b>, or no quotes. In double quotes YAML eats backslashes (<code>\frac</code> turns into a form feed), and <code>--check</code> stops with an error.</li>
+      <li>Write <code>\$</code> for a dollar sign in a math file.</li>
+      <li>Formulas sit inside sentences, one line high or a fraction tall (<code>\dfrac</code> draws like <code>\frac</code>); there is no display math on its own line. The audience never types formulas.</li>
+      <li>Phones draw formulas with their own math font, so try your file on a phone before the class.</li>
+    </ul>
+  </section>
+
+  <section id="theme-details">
+    <h2>Theme details</h2>
+<pre><code>theme:
+  accent: "#6b3a5b"
+  background: "#fbf8f3"
+  font: serif
+  logo: logos/amy-ben.svg</code></pre>
+    <ul class="notes">
+      <li>Colors need quotes: without them YAML reads everything after <code>#</code> as a comment. Color names such as <code>navy</code> are not accepted.</li>
+      <li>An empty <code>theme:</code>, or one with only <code>logo:</code>, keeps the standard colors.</li>
+      <li>Warnings: text on the background below 4.5:1, the accent below 3:1, or button text on the accent below 4.5:1 (WCAG contrast ratios). In files with <code>answer</code>, also an accent that looks like the correct-answer green or the error red. Deep teal, dark green, dark brown and gold-brown are fine in plain polls but warn in quizzes.</li>
+      <li>Logo sizes: up to 120 px tall and 360 px wide on the title page (72 px tall in named files, to leave room for the audience names); up to 40 × 160 px next to the code on other presenter screens; up to 36 px tall and 60% of the width on phones. Each phone downloads it once.</li>
+      <li>Never changes: the layout, the correct-answer green, the error and warning colors, and the QR code (black on white, so every camera can read it).</li>
+    </ul>
+  </section>
+
+  <section id="samples">
+    <h2>Samples</h2>
+    <p class="sub">Copy the one that fits, edit it, and run your copy. Each has a Traditional Chinese version, <code>.zh-TW.yaml</code>.</p>
+    <div class="tablewrap">
+    <table>
+      <tr><th>File</th><th>For</th></tr>
+      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample.yaml">sample.yaml</a></td><td>A talk or class: choice questions, word clouds, a break page (<code>type: page</code>) and questions from the audience at the end.</td></tr>
+      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-party.yaml">sample-party.yaml</a></td><td>A party game: audience names, scoreboards and a theme.</td></tr>
+      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-quiz.yaml">sample-quiz.yaml</a></td><td>An anonymous quiz: <code>answer:</code> on choice questions, one of them select-all, with a theme (no logo).</td></tr>
+      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pop-culture.yaml">sample-pop-culture.yaml</a></td><td>A fast quiz night where every question is quick-fire or a speed round.</td></tr>
+      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-math.yaml">sample-math.yaml</a></td><td>A math quiz with <code>math: true</code> formulas.</td></tr>
+      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pictures.yaml">sample-pictures.yaml</a></td><td>A quiz with pictures: a question picture, picture-only options, and text with pictures, plus a picture page and a text page. Its pictures are in <code>questions/figures/sample-pictures/</code>.</td></tr>
+      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-math-ee.yaml">sample-math-ee.yaml</a></td><td>A named class quiz: a formula question, circuit pictures with the question and as options, and a scoreboard. Its pictures are in <code>questions/figures/sample-math-ee/</code>.</td></tr>
+      <tr><td><a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-classroom.yaml">sample-classroom.yaml</a></td><td>A class you know: named, with <code>ai_moderation: false</code> so names show at once; quiz questions, a word cloud and a scoreboard.</td></tr>
+    </table>
+    </div>
+<pre><code>cp questions/sample.yaml questions/my-talk.yaml
+uv run simple-ars questions/my-talk.yaml</code></pre>
+    <p>Chinese versions: <a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample.zh-TW.yaml">sample.zh-TW.yaml</a>, <a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-party.zh-TW.yaml">sample-party.zh-TW.yaml</a>, <a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-quiz.zh-TW.yaml">sample-quiz.zh-TW.yaml</a>, <a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pop-culture.zh-TW.yaml">sample-pop-culture.zh-TW.yaml</a>, <a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-math.zh-TW.yaml">sample-math.zh-TW.yaml</a>, <a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-pictures.zh-TW.yaml">sample-pictures.zh-TW.yaml</a>, <a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-math-ee.zh-TW.yaml">sample-math-ee.zh-TW.yaml</a>, <a href="https://github.com/samsonchen/simple-ars/blob/main/questions/sample-classroom.zh-TW.yaml">sample-classroom.zh-TW.yaml</a>.</p>
+  </section>
+
+  <section id="mistakes">
+    <h2>Common mistakes</h2>
+    <p class="sub">The mistakes people make most, and what <code>--check</code> says.</p>
+    <div class="tablewrap">
+    <table>
+      <tr><th>You wrote</th><th>What happens</th></tr>
+      <tr><td><code>code: 0123</code></td><td>YAML reads a number. <code>code: must be a quoted 4-digit string — quote the code, e.g. code: "0123"</code></td></tr>
+      <tr><td><code>accent: #1f4e79</code></td><td>YAML sees a comment, so the value is empty. <code>theme: accent must be a quoted hex color like "#2c5ea8"</code>. Write <code>accent: "#1f4e79"</code>.</td></tr>
+      <tr><td>A formula in double quotes, <code>"$\frac{1}{2}$"</code></td><td>YAML treats the backslash as an escape. <code>a formula lost its backslash: …</code>, or a YAML syntax error that ends with "write LaTeX in single quotes". Use single quotes.</td></tr>
+      <tr><td>A <code>$</code> with no <code>math: true</code></td><td>Shown as a plain <code>$</code>; <code>--check</code> warns <code>has $; add `math: true` at the top …</code></td></tr>
+      <tr><td>The same <code>id</code> twice</td><td><code>question 'q1': duplicate id</code></td></tr>
+      <tr><td><code>answer: "Pariss"</code></td><td>The text must match an option exactly. <code>answer must be 1–3 or one of the options</code>. A number is easier.</td></tr>
+      <tr><td><code>answer: "A"</code> when option A is only a picture</td><td>Letters are not option text. <code>answer must be 1–4; picture options are given by number</code>. Write <code>answer: 1</code>.</td></tr>
+      <tr><td><code>answer: []</code> or <code>answer: [1, 1]</code></td><td>A list needs at least one option, each only once. <code>answer list must not be empty</code>, <code>answer lists an option twice</code>.</td></tr>
+      <tr><td><code>select: many</code> (the old key), or <code>multiple: many</code></td><td><code>select is no longer used</code>, <code>multiple must be true or false</code>.</td></tr>
+      <tr><td><code>name_check: false</code> (the old key)</td><td><code>name_check is no longer used</code>. Write <code>ai_moderation: false</code>.</td></tr>
+      <tr><td><code>time_limit: 0</code></td><td><code>time_limit: 0 is not allowed</code>. Leave <code>time_limit</code> out for no limit, or write <code>[0, 0]</code> to open voting at once with no limit.</td></tr>
+      <tr><td><code>word_cloud: false</code> on a choice question</td><td><code>word_cloud is only for text questions</code></td></tr>
+      <tr><td><code>text</code> and <code>image</code> on the same page</td><td><code>a page has text or image, not both</code>. Make two pages.</td></tr>
+      <tr><td><code>options</code> on a page</td><td><code>pages have no options</code>. For a vote, use <code>type: choice</code>.</td></tr>
+      <tr><td><code>type: scoreboard</code> in a file without <code>audience: named</code></td><td><code>scoreboard items need `audience: named` at the top of the file</code></td></tr>
+      <tr><td>A key spelled wrong, <code>hide_result: true</code></td><td>Ignored, with the warning <code>question 'x': unknown key 'hide_result' ignored</code>. Read warnings.</td></tr>
+      <tr><td>Tabs instead of spaces</td><td>YAML only allows spaces. <code>YAML syntax error (line 5, column 1): …</code></td></tr>
+    </table>
+    </div>
+    <p>A file with errors does not start, and the message names the question and the field. Your own question files in <code>questions/</code> are not added to git; only the samples are.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">simple-ars by Samson Chen · Free and open source, MIT License · <a href="https://github.com/samsonchen/simple-ars">github.com/samsonchen/simple-ars</a></div>
+</footer>
+</body>
+</html>

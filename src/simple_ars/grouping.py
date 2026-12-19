@@ -24,6 +24,7 @@ from .questions import Question
 TIMEOUT = 30.0
 MIN_GAP = 5.0       # seconds between call starts
 MAX_FAILURES = 3    # per session, then give up for that session
+LIVE_SORT_GAP = 20.0  # answer lists: seconds between sort call starts while people answer
 LABEL_MAX = 40   # one theme label, or one wording of a term
 MAX_WORDINGS = 4 # a term merging several languages has one wording per language (drawn stacked in a circle)
 
@@ -133,6 +134,17 @@ def clean_label(value: Any, limit: int = LABEL_MAX) -> str:
     return " ".join(value.split())[:limit]
 
 
+def script(text: str) -> str:
+    """"cjk" if the text has Chinese, Japanese or Korean characters, else "latin". Rough, but it is all the
+    word cloud needs: one wording per language, and the audience mixes English with Chinese."""
+    for ch in text:
+        o = ord(ch)
+        if (0x3040 <= o <= 0x30FF or 0x3400 <= o <= 0x4DBF or 0x4E00 <= o <= 0x9FFF
+                or 0xAC00 <= o <= 0xD7AF or 0xF900 <= o <= 0xFAFF or 0x20000 <= o <= 0x2FFFF):
+            return "cjk"
+    return "latin"
+
+
 def sanitize(raw: Any, texts: list[str], language: str) -> dict:
     """Turn model output into a trusted grouping for answers a1..aN (N = len(texts)).
 
@@ -172,12 +184,17 @@ def sanitize(raw: Any, texts: list[str], language: str) -> dict:
                 ids.append(a)
         if not ids:
             continue
+        # One wording per language the term's answers actually use (decisions.md Q12); the model sometimes
+        # adds a second one of its own, e.g. ["神明", "神"] for the single answer 神明.
+        used = {script(texts[int(a[1:]) - 1]) for a in ids}
         lines: list[str] = []
+        scripts: set[str] = set()
         raw_labels = t.get("labels")
         for w in (raw_labels if isinstance(raw_labels, list) else [t.get("label")]):
             w = clean_label(w)
-            if w and w not in lines and len(lines) < MAX_WORDINGS:
+            if w and script(w) in used and script(w) not in scripts and len(lines) < MAX_WORDINGS:
                 lines.append(w)
+                scripts.add(script(w))
         if not lines:
             lines = [raw_term(texts[int(ids[0][1:]) - 1])]
         label = " / ".join(lines)  # the term's identity (hide/unhide, CSV); the screen draws `lines`
@@ -329,9 +346,11 @@ async def _check_once(run: Callable[..., Awaitable[bytes]]) -> tuple[bool, str]:
         check = getattr(run, "check_output", None) or ClaudeRunner.check_output.__get__(run)
         return check(out)
     except asyncio.TimeoutError:
-        return False, f"{getattr(run, 'label', 'claude -p')} did not answer within {TIMEOUT:.0f}s"
+        return False, f"{getattr(run, 'label', 'claude -p')} did not answer within {getattr(run, 'timeout', TIMEOUT):.0f}s"
     except (GroupingError, ValueError, OSError) as e:
         return False, str(e)
+    except Exception as e:  # anything else must still end in a warning, never a silently dead check
+        return False, f"{type(e).__name__}: {e}"
 
 
 async def check_available(run: Callable[..., Awaitable[bytes]]) -> tuple[bool, str]:
@@ -356,7 +375,10 @@ class Grouper:
 
     Calls start at least MIN_GAP apart, one at a time, while there are answers the last grouping
     did not cover. After Stop no new answers arrive, so the next call is the final pass with all of
-    them (it does not wait for the gap). A result is kept only if its session is still live.
+    them (it does not wait for the gap). A live round's call is cancelled when the presenter moves on.
+    A stopped round the presenter left before its final pass (or sort) was done gets it later, when the
+    live round and the name check have nothing to do (MIN_GAP after the last call); such a call is never
+    cancelled, and its result goes into the kept round (or the live one, if the presenter came back).
     """
 
     def __init__(self, engine, lock: asyncio.Lock, run: Callable[..., Awaitable[bytes]], tick: float = 0.5,
@@ -370,6 +392,17 @@ class Grouper:
         self.last_start = -1e9
         self.task: asyncio.Task | None = None
         self.task_session: int | None = None
+        self.task_left = False  # the running call is for a round the presenter had left (wanted_left)
+        self.last_kind: str | None = None  # "group", "sort" or "names": the latest call started
+
+    @property
+    def last_sort_start(self) -> float:
+        """time.monotonic() of the latest sort call's start; answer lists sort again only LIVE_SORT_GAP after it."""
+        return self.engine.last_sort_start
+
+    @last_sort_start.setter
+    def last_sort_start(self, value: float) -> None:
+        self.engine.last_sort_start = value
 
     async def loop(self) -> None:
         while True:
@@ -381,9 +414,11 @@ class Grouper:
                 self.engine.sink.event("grouping_failed", session_id=None, reason=f"scheduler: {e}")
             await asyncio.sleep(self.tick)
 
-    def wanted(self) -> tuple[Any, Question, list[str]] | None:
+    def wanted(self, s: Any = None, q: Question | None = None) -> tuple[Any, Question, list[str]] | None:
+        """The grouping call for the live round, or for round s of question q."""
         e = self.engine
-        s, q = e.session, e.current
+        if s is None:
+            s, q = e.session, e.current
         if not e.ai_available or s is None or q is None or q.type != "text" or s.state in ("idle", "reading"):
             return None
         if s.ai_failures >= MAX_FAILURES:
@@ -396,23 +431,67 @@ class Grouper:
             return None
         return s, q, texts
 
-    def wanted_sort(self) -> tuple[Any, Question, list[tuple[str, str]]] | None:
-        """The sort call for a stopped round with sort_answers: after the final grouping pass, once."""
+    def wanted_sort(self, s: Any = None, q: Question | None = None
+                    ) -> tuple[Any, Question, list[tuple[str, str]], int | None] | None:
+        """The sort call, with the items to sort and (answer lists only) how many answers it covers.
+
+        Word clouds: once, for a stopped round, after the final grouping pass. Answer lists (`word_cloud: false`):
+        also while voting, when shown answers came after the last sort, at most every LIVE_SORT_GAP seconds; after
+        Stop a final sort if anything new is shown (after grouping's final pass, without the gap).
+        """
         e = self.engine
-        s, q = e.session, e.current
+        if s is None:
+            s, q = e.session, e.current
         if not e.ai_available or s is None or q is None or q.type != "text" or not q.sort_answers:
             return None
-        if e.sort_status(s, q) != "pending":
+        if not q.word_cloud:
+            if e.sort_status(s, q) != "pending":
+                return None
+            if s.state == "voting" and time.monotonic() - self.last_sort_start < LIVE_SORT_GAP:
+                return None
+        elif e.sort_status(s, q) != "pending":
             return None
-        covered = s.grouping["covered"] if s.grouping else 0
-        if len(e.text_answers(s)) > covered and s.ai_failures < MAX_FAILURES:
-            return None  # grouping still wants its final pass (moderation decides what is sent)
-        return s, q, [(a["id"], a["text"]) for a in e.answers(s) if not a["moderated"]]
+        if s.state == "stopped":
+            covered = s.grouping["covered"] if s.grouping else 0
+            if len(e.text_answers(s)) > covered and s.ai_failures < MAX_FAILURES:
+                return None  # grouping still wants its final pass (moderation decides what is sent)
+        answers = e.answers(s)
+        # Hidden (by the AI check or the presenter) and unchecked answers are not sent, so they can't be picked.
+        items = [(a["id"], a["text"]) for a in answers if not a["hidden"] and not a["pending"]]
+        if q.word_cloud:
+            return s, q, items, None
+        return s, q, items, next((i for i, a in enumerate(answers) if a["pending"]), len(answers))
+
+    def wanted_left(self) -> tuple[str, tuple] | None:
+        """("group", wanted) or ("sort", wanted_sort) for the oldest stopped text round the presenter left before
+        its final grouping pass (or its sort) was done; MIN_GAP after the last call start."""
+        e = self.engine
+        if not e.ai_available or time.monotonic() - self.last_start < MIN_GAP:
+            return None
+        for k in sorted(e.kept.values(), key=lambda k: k.id):
+            i = e.qfile.index_of(k.question_id)
+            if k.state != "stopped" or i is None:
+                continue
+            q = e.qfile.questions[i]
+            w = self.wanted(k, q)
+            if w is not None:
+                return "group", w
+            ws = self.wanted_sort(k, q)
+            if ws is not None:
+                return "sort", ws
+        return None
+
+    def _round(self, session_id: int) -> Any:
+        """The live round or the kept round with this id, or None (cleared, or the run ended)."""
+        e = self.engine
+        if e.session is not None and e.session.id == session_id:
+            return e.session
+        return next((k for k in e.kept.values() if k.id == session_id), None)
 
     def wanted_names(self) -> list[tuple[str, str, str]] | None:
         """(nN, device_id, name) of the guest names waiting for the AI check; names are run-wide."""
         e = self.engine
-        if not e.named or e.ai_available is not True or e.players.check_failures >= MAX_FAILURES:
+        if not e.named or not e.qfile.ai_moderation or e.ai_available is not True or e.players.check_failures >= MAX_FAILURES:
             return None
         if time.monotonic() - self.last_start < MIN_GAP:
             return None
@@ -426,49 +505,83 @@ class Grouper:
         if self.task is not None:
             if self.task.done():
                 self.task = None
-            elif self.task_session is not None and (e.session is None or e.session.id != self.task_session):
+            elif (not self.task_left and self.task_session is not None
+                  and (e.session is None or e.session.id != self.task_session)):
                 self.task.cancel()  # presenter moved on; free the slot for the new session
                 self.task = None
-                e.ai_busy = False
+                e.ai_busy = e.sort_busy = False
                 e.bump()
                 self.log(f"round {self.task_session}: call cancelled (presenter moved on)")
+            elif (self.task_left and self.task_session is not None
+                  and (e.session is None or e.session.id != self.task_session)
+                  and (self.wanted() or self.wanted_sort() or self.wanted_names())):
+                # A left round's call must not keep the live round waiting; the left round stays wanted and is
+                # retried later (a cancelled call stores nothing).
+                self.task.cancel()
+                self.task = None
+                self.log(f"round {self.task_session}: left-round call cancelled (the live round has work)")
             else:
                 return
         w = self.wanted()
+        ws = self.wanted_sort()
+        # A due live sort goes before grouping, so steady answers can't keep it waiting, but not twice in a
+        # row: after a sort slower than the 20 s gap, grouping (the AI check of new answers) gets its turn.
+        # After Stop the final grouping pass comes first (wanted_sort waits for it).
+        if ws is not None and (w is None or (ws[0].state == "voting" and self.last_kind != "sort")):
+            self._start_sort(*ws)
+            return
         if w is None:
-            ws = self.wanted_sort()
-            if ws is not None:
-                s, q, items = ws
-                if not items:  # every answer was moderated: nothing to sort, don't leave "Sorting…" up
-                    e.set_sorting(s, {"order": [], "picked": 0, "brief": ""}, seconds=0)
-                    return
-                self.log(f"round {s.id} [{q.id}]: sorting {len(items)} answer{'s' if len(items) != 1 else ''} "
-                         f"with {getattr(self.run, 'label', 'claude -p')}…")
-                self.last_start = time.monotonic()
-                self.task_session = s.id
-                e.ai_busy = True
-                e.bump()
-                self.task = asyncio.create_task(self.sort_once(s.id, q, items))
-                return
             wn = self.wanted_names()
             if wn is not None:
                 self.log(f"names: checking {len(wn)} name{'s' if len(wn) != 1 else ''} "
                          f"with {getattr(self.run, 'label', 'claude -p')}…")
                 self.last_start = time.monotonic()
+                self.last_kind = "names"
                 self.task_session = None  # run-wide; ai_busy is the round-bound calls' indicator, not set here
+                self.task_left = False
                 self.task = asyncio.create_task(self.check_names_once(wn))
                 return
             if e.ai_busy:
                 e.ai_busy = False
                 e.bump()
+            wl = self.wanted_left()
+            if wl is not None:
+                kind, args = wl
+                (self._start_group if kind == "group" else self._start_sort)(*args, left=True)
             return
-        s, q, texts = w
+        self._start_group(*w)
+
+    def _start_sort(self, s: Any, q: Question, items: list[tuple[str, str]], covered: int | None,
+                    left: bool = False) -> None:
+        e = self.engine
+        if not items:  # every answer was moderated: nothing to sort, don't leave "Sorting…" up
+            e.set_sorting(s, {"order": [], "picked": 0, "brief": ""}, seconds=0)
+            return
+        live = " while voting" if s.state == "voting" else " (left round)" if left else ""
+        self.log(f"round {s.id} [{q.id}]: sorting {len(items)} answer{'s' if len(items) != 1 else ''}{live} "
+                 f"with {getattr(self.run, 'label', 'claude -p')}…")
+        self.last_start = time.monotonic()
+        self.last_kind = "sort"
+        self.task_session = s.id
+        self.task_left = left
+        if not left:  # the busy flags and the live sort gap belong to the live round
+            self.last_sort_start = self.last_start
+            e.ai_busy = e.sort_busy = True
+            e.bump()
+        self.task = asyncio.create_task(self.sort_once(s.id, q, items, covered))
+
+    def _start_group(self, s: Any, q: Question, texts: list[str], left: bool = False) -> None:
+        e = self.engine
         final = " (final pass after Stop)" if s.state == "stopped" else ""
+        final += " (left round)" if left else ""
         self.log(f"round {s.id} [{q.id}]: grouping {len(texts)} answer{'s' if len(texts) != 1 else ''} with {getattr(self.run, 'label', 'claude -p')}{final}…")
         self.last_start = time.monotonic()
+        self.last_kind = "group"
         self.task_session = s.id
-        e.ai_busy = True
-        e.bump()
+        self.task_left = left
+        if not left:
+            e.ai_busy = True
+            e.bump()
         self.task = asyncio.create_task(self.group_once(s.id, q, texts, s.grouping))
 
     async def group_once(self, session_id: int, q: Question, texts: list[str], previous: dict | None) -> None:
@@ -478,7 +591,7 @@ class Grouper:
         language = e.qfile.language
         prompt = build_prompt(q, texts, previous, language)
         record: dict = {"call": self.calls, "kind": "group", "session_id": session_id, "question_id": q.id,
-                        "final": e.session is not None and e.session.state == "stopped",
+                        "final": getattr(self._round(session_id), "state", None) == "stopped",
                         "answers": len(texts), "theme_language": language, "prompt": prompt}
         model_output = None
         try:
@@ -490,16 +603,16 @@ class Grouper:
             self._record(record, started, None, None, "cancelled (presenter moved on)")
             raise
         except asyncio.TimeoutError:
-            result, error = None, f"timeout after {TIMEOUT:.0f}s"
+            result, error = None, f"timeout after {max(TIMEOUT, getattr(self.run, 'timeout', 0)):.0f}s"
         except Exception as ex:  # GroupingError, OSError, bad output…
             result, error = None, str(ex)
         self._record(record, started, model_output, result, error)
         error = error[:300] if error else None
         async with self.lock:
-            s = e.session
+            s = self._round(session_id)
             e.ai_busy = False
             seconds = round(time.monotonic() - started, 1)
-            if s is None or s.id != session_id:
+            if s is None:
                 e.bump()
                 self.log(f"round {session_id}: result dropped after {seconds}s (presenter moved on)")
                 return
@@ -514,7 +627,8 @@ class Grouper:
                 if s.ai_failures >= MAX_FAILURES:
                     self.log(f"round {session_id}: giving up for this round; the cloud shows raw answers")
 
-    async def sort_once(self, session_id: int, q: Question, items: list[tuple[str, str]]) -> None:
+    async def sort_once(self, session_id: int, q: Question, items: list[tuple[str, str]],
+                        covered: int | None = None) -> None:
         from .sorting import SORT_SCHEMA, SORT_TIMEOUT, build_sort_prompt, sanitize_sort
 
         e = self.engine
@@ -536,21 +650,21 @@ class Grouper:
             self._record(record, started, None, None, "cancelled (presenter moved on)")
             raise
         except asyncio.TimeoutError:
-            result, error = None, f"timeout after {SORT_TIMEOUT:.0f}s"
+            result, error = None, f"timeout after {max(SORT_TIMEOUT, getattr(self.run, 'timeout', 0)):.0f}s"
         except Exception as ex:
             result, error = None, str(ex)
         self._record(record, started, model_output, result, error)
         error = error[:300] if error else None
         async with self.lock:
-            s = e.session
-            e.ai_busy = False
+            s = self._round(session_id)
+            e.ai_busy = e.sort_busy = False
             seconds = round(time.monotonic() - started, 1)
-            if s is None or s.id != session_id:
+            if s is None:
                 e.bump()
                 self.log(f"round {session_id}: sort dropped after {seconds}s (presenter moved on)")
                 return
             if result is not None:
-                e.set_sorting(s, result, seconds=seconds)
+                e.set_sorting(s, result, seconds=seconds, covered=covered)
                 self.log(f"round {session_id}: sorted in {seconds}s ({result['picked']} picked): {result['brief']}")
             else:
                 e.sorting_failed(s, error or "unknown error")
@@ -575,7 +689,7 @@ class Grouper:
             self._record(record, started, None, None, "cancelled")
             raise
         except asyncio.TimeoutError:
-            result, error = None, f"timeout after {TIMEOUT:.0f}s"
+            result, error = None, f"timeout after {max(TIMEOUT, getattr(self.run, 'timeout', 0)):.0f}s"
         except Exception as ex:
             result, error = None, str(ex)
         self._record(record, started, model_output, result, error)

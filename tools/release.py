@@ -13,7 +13,8 @@ a short summary grouped under "New", "Changed" and "Fixed"; the full commit list
 a <details> block. With --no-ai, or if the call fails, the section is the notes, then "### Commits".
 If there is no release commit yet, say where to start: --since <commit>.
 
-Everything except CHANGELOG.md must be committed, and you must be on main. The script shows the new
+Everything except CHANGELOG.md must be committed, you must be on main, and main must have every commit
+GitHub's main has (pull requests merged there need a `git pull --rebase` first). The script shows the new
 section and asks before it commits and pushes (--yes skips the question).
 
 It then:
@@ -104,7 +105,8 @@ def last_release_commit() -> str | None:
 
 def commits_since(start: str) -> list[str]:
     """ "subject (short hash)" for each commit after start, oldest first, without merges or releases."""
-    out = git("log", "--reverse", "--no-merges", "--format=%h%x09%s", f"{start}..HEAD")
+    out = git("log", "--reverse", "--no-merges", "--format=%h%x09%s", f"{start}..HEAD",
+              "--", ".", ":(exclude)console")  # console/ has its own releases and changelog
     lines = []
     for line in out.splitlines():
         sha, subject = line.split("\t", 1)
@@ -119,6 +121,16 @@ def unpushed() -> list[str]:
         return git("log", "--format=%h %s", "@{u}..HEAD").splitlines()
     except subprocess.CalledProcessError:
         return git("log", "--format=%h %s").splitlines()
+
+
+def missing_from_github(git_fn: Callable[..., str] = git) -> list[str] | None:
+    """Commits GitHub's main has and this main doesn't (usually merged pull requests), after a fetch.
+    None if it can't tell: offline, or main has no upstream."""
+    try:
+        git_fn("fetch", "--quiet")
+        return git_fn("log", "--format=%h %s", "HEAD..@{u}").splitlines()
+    except subprocess.CalledProcessError:
+        return None
 
 
 def ai_summary(notes: str, commits: list[str], run: Callable[..., subprocess.CompletedProcess] = subprocess.run
@@ -194,6 +206,13 @@ def main() -> None:
     dirty = [line[3:] for line in git("status", "--porcelain").splitlines() if line[3:] != "CHANGELOG.md"]
     if dirty:
         fail("commit or stash these first (only CHANGELOG.md may have uncommitted edits):\n  " + "\n  ".join(dirty))
+    missing = missing_from_github()
+    if missing is None:
+        print("release: couldn't check GitHub (offline, or main has no upstream). If a pull request was merged "
+              "there and not pulled, the push at the end will fail.", file=sys.stderr)
+    elif missing:
+        fail(f"GitHub has {len(missing)} commit(s) this main doesn't have (merged pull requests?):\n  "
+             + "\n  ".join(missing) + "\nRun `git pull --rebase`, then try again.")
 
     pyproject = PYPROJECT.read_text(encoding="utf-8")
     m = VERSION_RE.search(pyproject)
@@ -262,6 +281,8 @@ def main() -> None:
     if left:
         fail(f"pushed, but {len(left)} commit(s) are still not on the remote: `git status` to check.")
     print(f"Released {new}. Everything on main is pushed.")
+    print("Don't forget: the console may need a patch release to be used with the latest core:\n"
+          "  uv run --directory console python tools/release.py patch")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>simple-ars 主控台 — simple-ars</title>
+<meta name="description" content="在瀏覽器的頁面上製作題組、用 AI 出題、帶領 simple-ars 課程，不需要終端機。">
+<link rel="alternate" hreflang="en" href="../console.html">
+<link rel="alternate" hreflang="zh-Hant-TW" href="console.html">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../console.css">
+<script src="../menu.js" defer></script>
+<script data-goatcounter="https://simple-ars.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./">simple-ars</a>
+    <nav id="site-nav">
+      <a class="sec" href="#what">可以做什麼</a>
+      <a class="sec" href="#needs">需要什麼</a>
+      <a class="sec" href="#download">下載</a>
+      <a href="console-quick-start.html">快速入門</a>
+      <a class="gh" href="https://github.com/samsonchen/simple-ars">GitHub</a>
+    </nav>
+    <button class="menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="選單"><span></span><span></span><span></span></button>
+    <a class="lang" href="../console.html" hreflang="en" lang="en">English</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <p class="badge"><b>免費</b> · <b>開源</b> · Windows 與 macOS</p>
+    <h1>simple-ars 主控台：在瀏覽器頁面上帶領課程。</h1>
+    <p class="lead">主控台就是用一個頁面取代終端機的 <a href="./">simple-ars</a>。你可以製作題組、用 AI 寫題組或修改題組，按一個按鈕就開始上課。聽眾一樣用手機作答：掃描 QR code 就好，不用安裝 App，也不用帳號。</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/samsonchen/simple-ars/releases">下載</a>
+      <a class="btn" href="console-quick-start.html">快速入門</a>
+      <a class="btn" href="./">simple-ars 網站</a>
+    </div>
+    <img class="shot" src="../img/zh-TW/console-sets.png" width="1280" height="760"
+         alt="主控台頁面，打開「題組」分頁，列出兩個資料夾和三個題組。">
+  </div>
+
+  <section id="what">
+    <h2>可以做什麼</h2>
+    <p class="sub">所有事情都在瀏覽器的同一個頁面上完成。在 App 或啟動檔上點兩下，頁面就會打開。</p>
+    <ul class="points four">
+      <li><b>製作題組</b>選擇題、複選題、文字雲、資訊頁、測驗和派對遊戲，可以加圖片、作答時間和自己的配色，並用資料夾整理。也可以從主控台第一次啟動時提供的範例題組開始。</li>
+      <li><b>用 AI 出題</b>說出你要什麼，看過預覽再接受。也可以把考卷的 PDF 或照片變成題組。</li>
+      <li><b>帶領上課</b>選好題組，按「開始上課」，在投影機或手機上打開簡報者頁面。聽眾可以透過 Quick Tunnel、你自己的 Cloudflare 具名 tunnel 或同一個 Wi-Fi 加入。</li>
+      <li><b>保留結果</b>每堂課都有自己的結果資料夾、CSV 檔和報告。「結果」分頁列出過去的課程，可以重新產生報告，沒有正常結束的課也可以。</li>
+    </ul>
+  </section>
+
+  <section id="shots">
+    <div class="shots">
+      <figure>
+        <img class="shot" src="../img/zh-TW/console-ai-sheet.png" width="1084" height="1465" loading="lazy"
+             alt="用考卷 PDF 做出的提案：題目附上裁切好的圖片，以及「接受」和「不採用」按鈕。">
+        <figcaption><b>從考卷出題。</b>附上 PDF 或照片，AI 會寫好題目並裁切圖片。</figcaption>
+      </figure>
+      <figure>
+        <img class="shot" src="../img/zh-TW/console-class-running.png" width="1052" height="499" loading="lazy"
+             alt="上課中：「開啟簡報者頁面」和「用手機操作課程」按鈕，以及各個連結。">
+        <figcaption><b>上課中。</b>在投影機上打開簡報者頁面，或用手機操作課程。</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="needs">
+    <h2>需要什麼</h2>
+    <ul class="needs">
+      <li><b>Windows 或 macOS</b>Windows 10 或 11，或較新的 macOS，加上一個瀏覽器。</li>
+      <li><b>第一次啟動要連網</b>第一次啟動會為你的使用者帳號安裝 uv、Python 和套件，大約要幾分鐘。</li>
+      <li><b>用 Quick Tunnel 或 Cloudflare 具名 tunnel 上課要連網</b>在同一個 Wi-Fi 上課則不需要網路。</li>
+      <li><b>AI 可有可無</b>Claude Code、Gemini（Antigravity）、ChatGPT（Codex）或 API 金鑰。除了 AI 出題和文字雲分組，其他功能沒有 AI 也都能用。</li>
+    </ul>
+    <div class="dl" id="download">
+      <h3>下載</h3>
+      <p>從 GitHub 的發行頁面（Releases）下載最新的主控台：檔名是 <code>simple-ars-console-X.Y.Z-mac.zip</code> 和 <code>simple-ars-console-X.Y.Z-windows.zip</code>，X.Y.Z 是版本號碼。解壓縮適合你電腦的那一個，在 App（Mac）或啟動檔（Windows）上點兩下；每一個步驟都在<a href="console-quick-start.html">快速入門</a>裡。</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/samsonchen/simple-ars/releases">從發行頁面下載</a>
+        <a class="btn" href="console-quick-start.html">快速入門</a>
+      </div>
+    </div>
+    <p class="note">習慣用終端機？simple-ars 本身可以在命令列執行：請看 <a href="./#start">simple-ars 快速開始</a>和<a href="question-file.html">題目檔設定說明</a>。</p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">simple-ars by Samson Chen · 免費、開源，MIT 授權 · <a href="https://github.com/samsonchen/simple-ars">github.com/samsonchen/simple-ars</a></div>
+</footer>
+</body>
+</html>

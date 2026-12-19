@@ -126,3 +126,13 @@ Measured 2026-12-19 with `tools/ws_tunnel_check.py` (sockets held open, pushes t
 - Quick Tunnel, 150 sockets held 60 seconds: all opened, no drops. Pushes reached all 150 in 10 to 20 ms (one 161 ms outlier). 6000 polls, all 200.
 
 Conclusion: WebSockets work through both tunnels. Open sockets count toward the Quick Tunnel's limit of about 200 requests at once: with 200 open, ordinary requests are refused. The named tunnel has no such limit at 250 sockets. This is the stop condition above; Samson decides before Task 1.
+
+### Load check
+
+Measured 2026-12-19 with `tools/signal_load_check.py` (300 simulated phones, each polling every 2 s with its ETag, one vote per round and one signal socket; Start, Stop and Clear every 20 s for 3 minutes, 9 rounds; the quiz sample with `--ai none`).
+
+- Local (`--no-tunnel`): 30313 polls, 0 errors, p50 4 ms, p95 17 ms, max 84 ms. All 300 sockets connected and every one of the 18 signals reached all 300, slowest delivery 35 ms. 2700 of 2700 votes accepted.
+- Quick Tunnel (cap 100): 29182 polls, 0 errors, p50 34 ms, p95 103 ms (one poll took 6.3 s while 300 phones connected at once). Exactly 100 sockets connected and got every one of the 18 signals (slowest 45 ms); 198 were refused with 1013 and kept polling, and 2 sockets failed to connect in the first burst (those phones keep polling too). 2699 of 2700 votes accepted (one arrived just after Stop).
+- Named tunnel (`vote.ars-voting.site`, same simple-ars, port 8011 through a copy of the config): 0 errors and all 300 sockets connected and got every signal, but it did not meet the speed rule. Two runs: p50 3.8 s, p95 8.4 to 9.0 s, max 19 to 20 s, about 52 polls a second (9210 and 9299 polls); signals arrived 0.2 to 11 s after the presenter's request, the same for every socket (the delay is on the way through the tunnel, not between sockets). With 100 phones the same tunnel gave p95 198 ms (all signals in time); with 200 phones p95 4.2 s. A plain `/api/healthz` loop through the same tunnel managed 539 requests a second at 177 ms, so the tunnel is not capped at 50 a second in general; the cause was not found (this Mac's connection, Cloudflare's path for this hostname, or many sockets together with many polls). The local and Quick Tunnel runs, with the same 300 phones and the same server, were fast.
+- Votes: the server allows 60 votes a second from one address, and through a tunnel every simulated phone shares this Mac's address, so the script spreads votes over 6 s and retries a 429 as the page does; real phones have their own addresses.
+

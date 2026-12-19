@@ -83,3 +83,13 @@ def test_script_is_windows_powershell_5_compatible():
 def test_script_id_matches_manifest():
     manifest = (ROOT / "site" / "manifest.xml").read_text(encoding="utf-8")
     assert f"<Id>{ADDIN_ID}</Id>" in manifest
+
+
+def test_script_removes_by_exact_name_and_reads_raw_bytes():
+    text = SCRIPT.read_text(encoding="ascii")
+    assert "DeleteValue(" in text
+    assert "SetValue(" in text
+    assert "Remove-ItemProperty" not in text
+    assert "New-ItemProperty" not in text
+    assert "RawContentStream" in text
+    assert "$response.Content" not in text

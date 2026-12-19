@@ -36,18 +36,32 @@ function Test-OurManifest([string]$path) {
   }
 }
 
+# Opens the Developer key for writing (made if missing). Exact names only: no wildcards.
+function Open-DeveloperKey {
+  return [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey("Software\Microsoft\Office\16.0\WEF\Developer")
+}
+
 # Removes every registry value whose file is this add-in's manifest. Returns how many it removed.
 function Remove-OurRegistrations {
   $removed = 0
   if (-not (Test-Path $regKey)) { return 0 }
-  $key = Get-Item -Path $regKey
-  foreach ($name in $key.GetValueNames()) {
-    if ($name -eq "") { continue }
-    $value = [string]$key.GetValue($name)
-    if ((Test-OurManifest $name) -or (Test-OurManifest $value)) {
-      Remove-ItemProperty -Path $regKey -Name $name -ErrorAction SilentlyContinue
-      $removed = $removed + 1
+  $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Software\Microsoft\Office\16.0\WEF\Developer", $true)
+  if ($key -eq $null) { return 0 }
+  try {
+    foreach ($name in $key.GetValueNames()) {
+      if ($name -eq "") { continue }
+      $value = [string]$key.GetValue($name)
+      if ((Test-OurManifest $name) -or (Test-OurManifest $value)) {
+        try {
+          $key.DeleteValue($name, $false)
+          $removed = $removed + 1
+        } catch {
+          Write-Host "Could not remove the registration for $name : $($_.Exception.Message)" -ForegroundColor Yellow
+        }
+      }
     }
+  } finally {
+    $key.Close()
   }
   return $removed
 }
@@ -73,9 +87,9 @@ try {
   Write-Host "Check the network connection and try again. Nothing was changed."
   exit 1
 }
-$content = $response.Content
-if ($content -is [byte[]]) { $content = [System.Text.Encoding]::UTF8.GetString($content) }
-$content = $content.TrimStart([char]0xFEFF)
+# Read the raw bytes: Windows PowerShell 5.1 would decode a page sent without a charset as ISO-8859-1.
+$bytes = $response.RawContentStream.ToArray()
+$content = [System.Text.Encoding]::UTF8.GetString($bytes).TrimStart([char]0xFEFF)
 
 try {
   $doc = New-Object System.Xml.XmlDocument
@@ -94,8 +108,12 @@ if ($content.IndexOf($addinId, [System.StringComparison]::OrdinalIgnoreCase) -lt
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 [System.IO.File]::WriteAllText($manifest, $content, (New-Object System.Text.UTF8Encoding($false)))
 
-if (-not (Test-Path $regKey)) { New-Item -Path $regKey -Force | Out-Null }
-New-ItemProperty -Path $regKey -Name $manifest -Value $manifest -PropertyType String -Force | Out-Null
+$key = Open-DeveloperKey
+try {
+  $key.SetValue($manifest, $manifest, [Microsoft.Win32.RegistryValueKind]::String)
+} finally {
+  $key.Close()
+}
 
 Write-Host "Added simple-ars to PowerPoint."
 Write-Host "  manifest: $manifest"

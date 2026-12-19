@@ -144,8 +144,6 @@ powerpoint/
   Question id, **Save for this slide**, **Show screen now** (preview while editing), and a one-line hint that
   the key and address stay on this computer.
 - Slide show: the screen in a frame, **Redraw** and **Settings** buttons small in a corner (as tested).
-- With no key kept: the core's own key box shows in the frame (core behaviour); typing it there keeps it for
-  that browser session only. The settings screen is where it is kept for good.
 - Shows the add-in's version in the settings screen.
 - Pasting the link (Samson, 2026-12-19): the address and key are shared by every slide, so one paste into any
   one simple-ars slide's settings covers the whole deck. With a Quick Tunnel the address changes at every
@@ -153,10 +151,12 @@ powerpoint/
   suggests a fixed presenter key, and a named tunnel or own address to paste only once ever.
 - A saved address that no longer answers (for example last class's Quick Tunnel): the add-in checks it before
   showing the screen (a `no-cors` request to `<address>/api/healthz`, then the frame's load).
-- Paste box in the slide show (Samson, 2026-12-19): when there is no address, or the saved one does not answer,
+- Paste box in the slide show (Samson, 2026-12-19): when there is no address, no presenter key, or the saved
+  address does not answer,
   the slide shows, instead of the screen, a box "Paste this class's presenter link" with a **Use** button
   (Enter works too). Pasting takes the link apart as in Settings (the key shown masked, like typing); Use keeps
-  the address, and the key when the link has one, on this computer, and the slide shows its question at once.
+  the address, and the key when the link has one (or typed in the box's key field, which is required when no
+  key is kept), on this computer, and the slide shows its question at once.
   Every other simple-ars box uses the new address when its slide comes up, and boxes already loaded hear of it
   through the `storage` event. So the address box in Settings may stay empty: a presenter with a Quick Tunnel
   pastes once per class during the show, never per question. The keyboard takeback never takes focus from

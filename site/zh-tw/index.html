@@ -87,7 +87,6 @@
         <figcaption><b>主控台。</b>題組、AI 出題和上課，都在同一個頁面上。</figcaption>
       </figure>
     </div>
-    <p>在 PowerPoint 裡簡報：把 simple-ars 畫面放進投影片。<a href="../powerpoint/zh-tw/">simple-ars for PowerPoint</a></p>
   </section>
 
   <section id="types">
@@ -463,6 +462,30 @@ questions:
     <p>每次啟動都是新的一次執行，放在新的資料夾，場次也是新的。開著的手機頁面會自己重新連上，但停掉的那次執行的票數不會帶過來。用 Quick Tunnel 的話，網址是新的，大家要掃新的 QR code。</p>
     <p>停掉的那次執行的結果不會不見：<code>uv run simple-ars-report runs/&lt;資料夾&gt;</code> 會寫出它的 CSV 檔和報告。</p>
     <p class="note">擔心中途重新啟動的話，請改用 Cloudflare named tunnel（<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel 說明</a>）：重新啟動只要幾秒，也不用重新掃描。實測也比 Quick Tunnel 快很多。</p>
+  </section>
+
+  <section id="powerpoint">
+    <h2>在 PowerPoint 裡簡報</h2>
+    <p class="sub">把 simple-ars 講者畫面放進 PowerPoint 投影片。每張 simple-ars 投影片打開自己的題目，簡報筆一路換投影片也換題目。</p>
+    <div class="grid2">
+      <div class="callout">
+        <ul>
+          <li><b>加入一次</b>：Windows 上在主控台按一個按鈕（設定 › PowerPoint）；Mac 上照增益集頁面的幾個步驟做。</li>
+          <li><b>在投影片上放一個方塊</b>，輸入題目 id。<code>title</code> 顯示有 QR code 的標題頁。</li>
+          <li><b>每堂課</b>：播放時貼上講者連結一次，每張 simple-ars 投影片都用它。</li>
+          <li><b>簡報可以分享</b>：簡報裡只存題目 id，網址和講者金鑰只存在你的電腦上。</li>
+        </ul>
+        <p>Windows 或 Mac 版 PowerPoint，以及 simple-ars 2.0.0 以後的版本。可以先用增益集頁面上的範例簡報試試看。</p>
+        <div class="cta">
+          <a class="btn primary" href="../powerpoint/zh-tw/">simple-ars for PowerPoint</a>
+        </div>
+      </div>
+      <figure>
+        <img class="shot" src="../powerpoint/img/zh-TW/addin-screen.png" width="1280" height="720" loading="lazy"
+             alt="播放中的投影片，整張是 simple-ars 講者畫面：一道選擇題，有 QR code 和四個選項。">
+        <figcaption><b>播放投影片時。</b>即時的講者畫面填滿整張投影片。</figcaption>
+      </figure>
+    </div>
   </section>
 
   <section id="bigger">

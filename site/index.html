@@ -87,7 +87,6 @@
         <figcaption><b>The console.</b> Your question sets, AI writing and classes, on one page.</figcaption>
       </figure>
     </div>
-    <p>Present from PowerPoint: the simple-ars screen inside your slides. <a href="powerpoint/">simple-ars for PowerPoint</a></p>
   </section>
 
   <section id="types">
@@ -464,6 +463,30 @@ questions:
     <p>Every start is a new run in a new folder, with a new session. Open phone pages reconnect by themselves, but the votes of the stopped run are not carried over. With the Quick Tunnel the address is new, so everyone scans the new QR code.</p>
     <p>The results of the run that stopped are not lost: <code>uv run simple-ars-report runs/&lt;folder&gt;</code> writes its CSV files and the report.</p>
     <p class="note">If restarts worry you, use a Cloudflare named tunnel (<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel guide</a>): a restart then costs a few seconds and nobody rescans. It was also much faster than the Quick Tunnel in our tests.</p>
+  </section>
+
+  <section id="powerpoint">
+    <h2>Present from PowerPoint</h2>
+    <p class="sub">Put the simple-ars presenter screen inside your PowerPoint slides. Each simple-ars slide opens its own question, and the clicker moves through slides and questions alike.</p>
+    <div class="grid2">
+      <div class="callout">
+        <ul>
+          <li><b>Add it once</b>: on Windows, one button in the console (Settings › PowerPoint); on a Mac, a few steps on the add-in's page.</li>
+          <li><b>Put a box on a slide</b> and type the question id. <code>title</code> shows the title page with the QR code.</li>
+          <li><b>Each class</b>: paste the presenter link once in the slide show; every simple-ars slide uses it.</li>
+          <li><b>Share the deck</b>: it keeps only question ids. The address and the presenter key stay on your computer.</li>
+        </ul>
+        <p>PowerPoint for Windows or Mac, and simple-ars 2.0.0 or newer. Try it first with the sample deck on the add-in's page.</p>
+        <div class="cta">
+          <a class="btn primary" href="powerpoint/">simple-ars for PowerPoint</a>
+        </div>
+      </div>
+      <figure>
+        <img class="shot" src="powerpoint/img/en/addin-screen.png" width="1280" height="720" loading="lazy"
+             alt="A slide in the slide show filled by the simple-ars presenter screen: a choice question with its QR code and four options.">
+        <figcaption><b>In the slide show.</b> The live presenter screen fills the slide.</figcaption>
+      </figure>
+    </div>
   </section>
 
   <section id="bigger">

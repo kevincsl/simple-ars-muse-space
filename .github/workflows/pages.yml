@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 tools/pack_skill.py
-      - run: cp -R powerpoint/site site/powerpoint  # the PowerPoint add-in's pages
+      - run: '[ ! -d powerpoint/site ] || cp -R powerpoint/site site/powerpoint'  # the PowerPoint add-in's pages
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -673,7 +673,7 @@ English and in 中文, at a usual laptop window size, and check:
 
 Branch `websocket-signal` (decisions.md Q67). Test on Windows 11 and note what fails:
 
-- [ ] `uv run pytest -q` passes. The shutdown test that sends SIGINT is skipped on Windows (as for the embed tests).
-- [ ] `uv run --with playwright python tools/signal_check.py` passes (use Edge with `channel="msedge"` if Playwright's own Chromium is not installed, as for the other browser checks).
-- [ ] A real run with `--no-tunnel` and two phones on the same Wi-Fi: Start Vote and Stop Vote show on both phones at once; a speed round (`time_limit: [0, 20]`) opens on both when Next is pressed from the title page.
-- [ ] Ctrl-C with phones connected (sockets open) exits cleanly and writes the results files.
+- [x] (2026-12-19, 7a3b0f4: 913 passed, 9 skipped) `uv run pytest -q` passes. The shutdown test that sends SIGINT is skipped on Windows (as for the embed tests).
+- [x] (2026-12-19, 5ff9e21: 13/13 on Edge in 3 runs; a 4-core VM sometimes delivers one phone's signal 0.6–1.1 s late) `uv run --with playwright python tools/signal_check.py` passes (use Edge with `channel="msedge"` if Playwright's own Chromium is not installed, as for the other browser checks).
+- [x] (2026-12-19, two Edge windows as phones: Start 32–46 ms, Stop 23–30 ms, speed round 0.5–0.75 s) A real run with `--no-tunnel` and two phones on the same Wi-Fi: Start Vote and Stop Vote show on both phones at once; a speed round (`time_limit: [0, 20]`) opens on both when Next is pressed from the title page.
+- [x] (2026-12-19, fixed in 593520f, `winfix.py`: it hung when a phone had reset its connection; main at e521647 did not hang) Ctrl-C with phones connected (sockets open) exits cleanly and writes the results files.

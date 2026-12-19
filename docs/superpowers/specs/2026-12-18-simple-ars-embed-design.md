@@ -72,6 +72,10 @@ runs simple-ars (localhost works with any tunnel). Name of the feature everywher
 - Another question while the shown one is still in its reading time: the move. The read round had no votes; it
   ends and is not kept (Next onto it later reads again).
 - From the title page: the move.
+- **Amended 2026-12-19:** `question: "title"` (`/present?q=title`) is the title page. Already there: nothing
+  happens. From a question: the same rules as above (an open vote is stopped first, the round kept, a read round
+  not kept), then the run is on the title page as after Previous from the first question (`back_to_title_page`).
+  `title` is reserved: the question-file check refuses a question with `id: title`.
 - Arriving is exactly arriving by Next/Previous today (`_arrive("next")`): kept rounds come back (Q62), a
   quick-fire question starts reading, a speed round opens, phones follow.
 - `present.js` reads `q` on load, sends `goto` once the key is known and before the first draw of the run's

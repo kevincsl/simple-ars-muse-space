@@ -18,6 +18,7 @@ AUDIENCES = ("anonymous", "named")
 TYPES = ("choice", "text", "scoreboard", "page")
 PAGE_TEXT_WARN_LINES = 14  # more lines than this may not fit on the 1280×720 stage
 ID_RE = re.compile(r"^[a-z0-9-]{1,40}$")
+RESERVED_IDS = {"title"}  # `/present?q=title` and goto use it for the title page (decisions.md Q66)
 _HAN = re.compile(r"[㐀-䶿一-鿿豈-﫿]")
 CODE_RE = re.compile(r"^[0-9]{4}$")
 
@@ -287,7 +288,9 @@ def parse_questions(text: str, base_dir: Path | None = None) -> tuple[QuestionFi
         qid = raw.get("id")
         if isinstance(qid, str) and ID_RE.match(qid):
             label = f"question '{qid}'"
-            if qid in seen_ids:
+            if qid in RESERVED_IDS:
+                errors.append(f"{label}: id '{qid}' is reserved (it means the title page); choose another id")
+            elif qid in seen_ids:
                 errors.append(f"{label}: duplicate id")
             seen_ids.add(qid)
         else:

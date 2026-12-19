@@ -21,7 +21,7 @@ No network needed. AI calls use a fake runner; the tunnel tests use a fake `clou
 uv run --with playwright python tools/embed_check.py
 ```
 
-Runs the app and a second page on another port that holds two frames of `/present?q=<id>`, in a headless browser. It passes when the key is typed once for both frames, a reload of a frame during a vote does not stop it, moving to the other frame's question stops the vote, and clicks inside a frame work. Exits with an error if any check fails.
+Runs the app and a second page on another port that holds two frames of `/present?q=<id>`, in a headless browser. It passes when the key is typed once for both frames, a reload of a frame during a vote does not stop it, moving to the other frame's question stops the vote, and clicks inside a frame work, and `?q=title` goes to the title page (stopping an open vote first). Exits with an error if any check fails.
 
 ### Phone page recovery check
 

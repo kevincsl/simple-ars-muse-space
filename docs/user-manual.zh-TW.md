@@ -2,6 +2,8 @@
 
 English: [user-manual.md](user-manual.md)
 
+這份手冊說明怎麼在終端機執行 simple-ars。在 Windows 或 macOS 上不想用終端機，請改用主控台：[主控台快速入門](https://samsonchen.github.io/simple-ars/zh-tw/console-quick-start.html)。
+
 simple-ars 可以在演講時進行即時投票和文字雲，適合大約 100 人以內的場合。它在你的筆電上執行。聽眾用手機掃 QR code 就能加入，不用安裝任何東西，也不用註冊。
 
 - **選擇題投票**：投影畫面上即時顯示長條圖。

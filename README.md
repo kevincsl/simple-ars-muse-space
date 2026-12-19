@@ -16,13 +16,11 @@ A small self-hosted audience response system for talks, classes and meetups of u
 - **Info pages** (`type: page`). A break, a section title or a full-screen slide picture on the projector between questions; phones just wait.
 - **Party games** (`audience: named`). Audience members type a name; the projector shows who joined, the fastest after each question, and scoreboards that count down to first place. For a wedding, a year-end party or a team night.
 
-**How to use it: [docs/user-manual.md](docs/user-manual.md).** Traditional Chinese: [docs/user-manual.zh-TW.md](docs/user-manual.zh-TW.md). What changed in each version: [CHANGELOG.md](CHANGELOG.md).
-
 It runs on your laptop. Phones reach it through a free Cloudflare Quick Tunnel: no accounts, no app install, no cloud database. There is no simple-ars server or domain; if you want a fixed address, use your own domain with `--public-url`.
 
 🎉 simple-ars is free. If it helped you, you can [buy me a coffee](https://paypal.me/samsonchensc/5USD).
 
-## No terminal? Use the console
+## Quick start: the console
 
 The simple-ars console is simple-ars with a page instead of a terminal. Double-click a start file, and the page opens in your browser. The audience answers on their phones, as always.
 
@@ -31,9 +29,19 @@ The simple-ars console is simple-ars with a page instead of a terminal. Double-c
 - **Run a class**: choose a set, press Start class, and open the presenter page on the projector or on your phone.
 - **Keep the results**: each class has its own results folder, a CSV file and a report.
 
-Windows 10 or 11, or a recent macOS. The first start installs what it needs by itself. More: [console/README.md](console/README.md).
+Windows 10 or 11, or a recent macOS.
 
-## Requirements
+1. Download the newest "Simple-ARS Console" zip from the [Releases page](https://github.com/samsonchen/simple-ars/releases): `simple-ars-console-X.Y.Z-mac.zip` or `simple-ars-console-X.Y.Z-windows.zip`.
+2. Unzip it and double-click **Simple-ARS Console** (macOS) or **Start Simple-ARS Console.bat** (Windows). The first start installs what it needs by itself and takes a few minutes.
+3. Press **Add the samples**, choose a set, and press **Start class**.
+
+Step by step: [console quick start](https://samsonchen.github.io/simple-ars/console-quick-start.html) ([中文](https://samsonchen.github.io/simple-ars/zh-tw/console-quick-start.html)). More: [console/README.md](console/README.md).
+
+## The core only: terminal, Linux or scripts
+
+Prefer the terminal, run on Linux, or start simple-ars from your own script or AI agent? Run the core directly. How to use it: [docs/user-manual.md](docs/user-manual.md) (Traditional Chinese: [docs/user-manual.zh-TW.md](docs/user-manual.zh-TW.md)). What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+
+### Requirements
 
 - [uv](https://docs.astral.sh/uv/) (installs Python 3.12+ for you)
 - `cloudflared`: macOS `brew install cloudflared`; Windows `winget install --id Cloudflare.cloudflared -e`; Linux: download the single binary (steps in [user manual §1](docs/user-manual.md#1-install-once)) or see https://developers.cloudflare.com/tunnel/downloads/
@@ -47,7 +55,7 @@ With Claude Code, Antigravity or Codex, simple-ars uses the login the CLI alread
 
 Runs on macOS, Windows 10/11 and Linux. Step-by-step install for each: [docs/user-manual.md §1](docs/user-manual.md#1-install-once).
 
-### Without an AI CLI
+#### Without an AI CLI
 
 Claude Code (or Antigravity or Codex) is optional. It runs only on the presenter's laptop; the audience never needs it. Without one, the app starts with a warning and:
 
@@ -58,7 +66,7 @@ Claude Code (or Antigravity or Codex) is optional. It runs only on the presenter
   - **Automatic hiding of abusive answers.** Every answer can reach the projector.
   - **Sorting the revealed answers** (`sort_answers`). They stay in the order they came in.
 
-## Quick start
+### Quick start (terminal)
 
 Run a sample:
 

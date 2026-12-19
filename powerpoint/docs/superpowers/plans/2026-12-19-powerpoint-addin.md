@@ -84,6 +84,11 @@
   6. `platform = "Mac"` and a pasted `http://localhost:…` link → warning shown; `platform = "PC"` → no warning.
   7. Focus moved into the frame → within 600 ms focus is back in the page; ArrowRight → one `goToByIdAsync(Next)`; ArrowLeft → one Previous; R → frame reloaded.
   8. `displayLanguage = "zh-TW"` → Save button text is Traditional Chinese.
+  9. No key kept (address kept) → paste box with the address filled in; Use without a key → "No key" message; key typed → kept, screen shown.
+  10. "Ask at every slide show" ticked → the first box shows the paste box with the kept address; Enter → that box and an already loaded second box show their screens; view "edit" then "read" again → asks again.
+  11. Save with an empty address box keeps the kept address.
+  12. `platform = "Mac"`: slide tracking is off (setSlide changes nothing); `visibilitychange` hidden unloads the frame, visible loads it fresh and the run gets one `goto`. `platform = "PC"`: slide tracking as in check 4.
+  13. The Question id box's hint names `title` (title page; needs simple-ars 2.1.0).
 - [ ] **Step 3: Run** `uv run --directory powerpoint --with playwright python tools/addin_check.py` and the tests → FAIL.
 - [ ] **Step 4: Build the page** from the tested `index.html`: same behaviours (spec §3, §6.3), minus `/log` and the on-screen log; short messages under Save; health check before showing the screen (`fetch(addr + "/api/healthz", {mode: "no-cors"})` with a 5 s timeout, then the frame's `load`); localhost warning on Mac; version shown in settings (read from a `<meta name="version">` that Task 6's release script bumps); EN/zh-TW strings in one object in `addin.js`.
 - [ ] **Step 5: Run** check and tests → PASS. **Commit** `PowerPoint add-in: the add-in page, with a browser check`.

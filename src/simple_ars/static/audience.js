@@ -522,15 +522,25 @@ const poll = visiblePoll(refreshSafe, 2000);
 // ---------- signals: voting start and stop arrive at once over a WebSocket; polling stays as the safety net ----------
 // The socket only carries {s: "open"|"close", v, q, session_id, time_left_ms}. If it cannot be had (a network or
 // tunnel without WebSocket, too many listeners), it retries quietly and the 2 s polls do all the work.
-let signalV = 0, sock = null, sockTimer = null, sockTries = 0;
+let signalV = 0, sock = null, sockTimer = null, sockTries = 0, sockStable = null;
+// A server with no room closes the socket with 1013 right after accepting it: this phone then stays off the
+// signals for a minute, also on the next question pages (the time is kept in sessionStorage).
+const NOSIG = "ars_nosignal";
+const noSignalUntil = () => { try { return +sessionStorage.getItem(NOSIG) || 0; } catch { return 0; } };
+const holdSignals = () => { try { sessionStorage.setItem(NOSIG, String(Date.now() + 60000)); } catch {} };
 function connectSignals() {
-  if (sock || sockTimer || document.hidden) return;
+  if (sock || sockTimer || document.hidden || Date.now() < noSignalUntil()) return;
   let ws;
   try { ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/signal`); } catch { return retrySignals(); }
   sock = ws;
-  ws.onopen = () => { sockTries = 0; };
+  ws.onopen = () => { sockStable = setTimeout(() => { sockTries = 0; }, 5000); }; // back-off restarts only after 5 s open
   ws.onmessage = (e) => { try { applySignal(JSON.parse(e.data)); } catch {} };
-  ws.onclose = () => { if (sock === ws) { sock = null; retrySignals(); } };
+  ws.onclose = (e) => {
+    clearTimeout(sockStable);
+    if (sock !== ws) return;
+    sock = null;
+    if (e.code === 1013) holdSignals(); else retrySignals();
+  };
   ws.onerror = () => { try { ws.close(); } catch {} };
 }
 function retrySignals() {
@@ -541,7 +551,7 @@ function retrySignals() {
 // No work while hidden: close the socket, open it again when the tab is visible.
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
-    clearTimeout(sockTimer); sockTimer = null; sockTries = 0;
+    clearTimeout(sockTimer); clearTimeout(sockStable); sockTimer = null; sockTries = 0;
     const ws = sock; sock = null;
     if (ws) try { ws.close(); } catch {}
   } else if (S) connectSignals();

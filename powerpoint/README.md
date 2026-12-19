@@ -11,8 +11,8 @@ know it exists.
 ```bash
 uv run --directory powerpoint pytest -q -m "not slow"   # quick tests
 uv run --directory powerpoint pytest -q                 # also the slow separation test
-uv run --directory powerpoint python tools/addin_check.py   # browser check of the add-in page
-uv run --directory powerpoint python tools/dev_manifest.py  # manifest for trying the add-in on this computer
+uv run --directory powerpoint --with playwright python tools/addin_check.py   # browser check of the add-in page
+uv run --directory powerpoint python tools/dev_manifest.py --base https://<tunnel>/ --out <file>  # manifest for trying the add-in
 ```
 
 ## Release

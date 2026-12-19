@@ -174,9 +174,10 @@
     word_cloud: false
     multiple: true</code></pre>
     <h3>Keyboard and clicker</h3>
-    <p>The presenter page takes keys, so a presentation clicker works too: → or Page Down for Next, ← or Page Up for Previous, Enter for Start Vote, Stop Vote or Start now. Clear Vote has no key. Most clickers send Page Down and Page Up.</p>
+    <p>The presenter page takes keys, so a presentation clicker works too: → or Page Down for Next, ← or Page Up for Previous, Enter for Start Vote, Stop Vote or Start now. ↑ and ↓ scroll an answer list. Clear Vote has no key, and a key held down counts once. Most clickers send Page Down and Page Up.</p>
     <h3>simple-ars embed: the presenter screen in your slides</h3>
-    <p>If your slides can be saved as a web page, put the presenter screen on a slide with a frame to <code>http://localhost:8000/present?q=&lt;question id&gt;</code>. Set your own presenter key (<code>--presenter-key</code> or <code>SIMPLE_ARS_PRESENTER_KEY</code> in <code>.env</code>), play the slides in a browser on the computer that runs simple-ars, and type the key once. For the title page with its QR code, use <code>?q=title</code>. Reloading a slide never stops a vote; moving to another question's slide stops it first.</p>
+    <p>If your slides can be saved as a web page, put the presenter screen on a slide with a frame (<code>&lt;iframe&gt;</code>) to <code>http://localhost:8000/present?q=&lt;question id&gt;</code>, where <code>&lt;question id&gt;</code> is the question's <code>id</code> in your file and <code>8000</code> is the port you started simple-ars with. Set your own presenter key (<code>--presenter-key</code> or <code>SIMPLE_ARS_PRESENTER_KEY</code> in <code>.env</code>) and play the slides in a browser on the computer that runs simple-ars. The first frame shows a box for the key: type it once (the eye icon shows what you typed), and every other frame on the page uses it too. For the title page with its QR code, use <code>?q=title</code>.</p>
+    <p>Reloading a slide never stops a vote. Moving to the slide of another question stops the open vote and goes to that question, as Next does. Press the buttons inside the frame, or use the clicker keys after clicking into it. After 8 wrong keys from one visitor (or 40 in all), the key box waits a minute.</p>
   </section>
 
   <section id="start">
@@ -380,6 +381,8 @@ questions:
     <p><b>Time the answers.</b> Add <code>time_limit: 20</code> (seconds) to a choice or text question: a countdown shows on the projector and on every phone, and the vote stops by itself at zero. [Stop Vote] still ends it early.</p>
     <p><b>Quick-fire.</b> Write two numbers, <code>time_limit: [5, 20]</code>: 5 seconds to read, then voting opens by itself and stops 20 seconds later. The [Next] button reads "Next: Quick-fire", and phones show "Voting starts in 5 s" while the room reads.</p>
     <p><b>Let the AI pick the best answers.</b> Give a text question an instruction such as <code>sort_answers: "pick the 3 most innovative answers"</code>, or a plain ranking such as <code>"most practical first"</code>. When you press Stop Vote, the AI orders the answers by it. [Show answers] then lists them numbered, with the picks highlighted at the top and a short line saying what the order means. The AI only orders the answers: it never adds, removes or rewrites one.</p>
+    <p><b>Buttons.</b> The title page has only [Next]; [Previous] on question 1 goes back to it. Before voting, a question shows [Start Vote], [Previous] and [Next]; while voting, only [Stop Vote]; after Stop, [Clear Vote], [Previous] and [Next]. [Clear Vote] asks "Tap again to clear", then starts a fresh round: everyone can vote again. Leaving a question and coming back shows its last round as you left it. Scoreboards and info pages have only [Previous] and [Next].</p>
+    <p class="note">If the Quick Tunnel restarts, its address changes. The presenter screen and the QR codes update by themselves, and the screen shows "Tunnel restarted — audience needs to rescan".</p>
   </section>
 
   <section id="audience">
@@ -451,10 +454,34 @@ questions:
   </section>
 
   <section id="report">
-    <h2>After the talk: PDF report</h2>
+    <h2>After the talk: results and PDF report</h2>
     <p class="sub">Results are saved in <code>runs/&lt;date-time&gt;/</code> as CSV files that open in Excel. For something to read or share, ask for a PDF report.</p>
-    <p>When you press Ctrl-C, simple-ars asks <code>Make a PDF report of this run with an AI summary? [y/N]</code>. Enter skips it. Type <code>y</code> and you get <code>ars_report_&lt;date-time&gt;.pdf</code> in the run folder: every poll's results, every text answer with its themes and the AI's picks, and a short AI summary of the talk and of each question, marked as AI-written. It is written in your question file's <code>language</code> (English, Traditional Chinese, or both). To make one later, or again: <code>uv run simple-ars-report runs/&lt;folder&gt;</code> (add <code>--no-ai</code> to skip the summary).</p>
-    <p class="note">The PDF is printed by Chrome, Edge, Chromium or Brave without opening a window. Without one of them you get the same report as an HTML file to print yourself.</p>
+    <p>When you press Ctrl-C, simple-ars asks <code>Make a PDF report of this run with an AI summary? [y/N]</code>. Enter skips it. Type <code>y</code> and you get <code>ars_report_&lt;date-time&gt;.pdf</code> in the run folder: every poll's results, every text answer with its themes and the AI's picks, and a short AI summary of the talk and of each question, marked as AI-written. In a run with audience names, it ends with a table for each question: every name, the answer, whether it was right (quiz questions only) and the seconds taken, fastest first. It is written in your question file's <code>language</code> (English, Traditional Chinese, or both). To make one later, or again: <code>uv run simple-ars-report runs/&lt;folder&gt;</code>. Without a folder it uses the newest run. Add <code>--no-ai</code> to skip the summary, or <code>--ai antigravity</code> or <code>--ai codex</code> to pick the AI; otherwise it uses the AI the run used.</p>
+    <p class="note">The PDF is printed by Chrome, Edge, Chromium or Brave without opening a window. Without one of them you get the same report as an HTML file to print yourself. To pick a browser, set <code>SIMPLE_ARS_BROWSER</code> to its path.</p>
+    <p>What is in a run folder, <code>runs/&lt;date-time&gt;/</code>:</p>
+    <ul>
+      <li><code>sessions.csv</code>: one row per finished round. <code>answers.csv</code>: every answer of every round, with its AI term and theme, the name (named runs), the seconds from Start Vote, the option number and whether it was correct (quiz). Both open in Excel, Chinese included.</li>
+      <li><code>names.csv</code> (named runs): every name typed, with the AI check result. <code>scores.csv</code>: the scoreboard (place, name, points, answered, correct, total seconds).</li>
+      <li><code>events.jsonl</code>: every round, vote and action. <code>ai_calls.jsonl</code>: every AI call in full: prompt, answer, what was kept, time, cost, errors. <code>state.json</code>: where the run is, for finishing a run that did not stop.</li>
+      <li><code>ars_report_&lt;date-time&gt;.pdf</code>: the report, if you asked for one.</li>
+    </ul>
+  </section>
+
+  <section id="ai-calls">
+    <h2>AI calls</h2>
+    <p class="sub">Polls never call the AI. Text questions, audience names and the report do, on the account you logged in with.</p>
+    <ul>
+      <li><b>Word cloud.</b> At most one call every 5 seconds while answers arrive, plus one on Stop if new answers came in. A busy question uses a few dozen calls of about 5–10 seconds each, so the cloud first shows the answers as they are and then switches to the grouped version. If the AI is missing or not logged in, simple-ars says so at start and text questions show the answers as they are; after 3 failed calls in a row, that round stays that way.</li>
+      <li><b>Sorting</b> (<code>sort_answers</code>). One more call per round, after Stop; on an answer list also while people answer, at most once every 20 seconds. If it fails twice, the list keeps its order and says "Couldn't sort".</li>
+    </ul>
+    <div class="datatable"><table>
+      <tr><th>AI</th><th>Word cloud and names</th><th>Sorting and the report summary</th></tr>
+      <tr><td>Claude Code (default)</td><td>Haiku, about 5–10 s</td><td>Sonnet, about 3–10 s</td></tr>
+      <tr><td><code>--ai antigravity</code></td><td><code>gemini-4-hydrogen-low</code>, about 5–10 s</td><td><code>gemini-4-hydrogen-medium</code>, about 17 s (<code>--ai-model</code> sets one model for both)</td></tr>
+      <tr><td><code>--ai codex</code></td><td>low reasoning effort, about 4–6 s</td><td>medium reasoning effort, about 4–6 s</td></tr>
+      <tr><td><code>--ai openai</code> / <code>--ai anthropic</code></td><td>the model you set</td><td><code>SIMPLE_ARS_AI_SORT_MODEL</code>, or the same model; with <code>--ai anthropic</code> and no model set, <code>claude-haiku-5-5</code> and <code>claude-sonnet-5-5</code></td></tr>
+    </table></div>
+    <p class="note">With a login (Claude, Google, ChatGPT), the calls count against your plan's usage. A hosted API bills your account for the tokens; a local model costs nothing per call but is often slower (a local <code>gpt-oss-120b</code> on vLLM took about 20 seconds per word-cloud call with <code>SIMPLE_ARS_AI_REASONING_EFFORT=low</code>). Every call and its tokens or cost is kept in the run folder's <code>ai_calls.jsonl</code>.</p>
   </section>
 
   <section id="restart">
@@ -496,7 +523,7 @@ questions:
       <p>What actually decides how many people it can handle:</p>
       <ul>
         <li><b>The presenter's laptop.</b> One program answers every phone. Each open phone page asks "anything new?" every 2 seconds, so 100 phones make about 50 requests a second and 500 phones about 250. Most replies are "nothing changed", which is cheap. Keep the laptop on power, keep the lid open, and close other programs you don't need, so simple-ars has the computer to itself.</li>
-        <li><b>The internet connection of the computer running simple-ars.</b> Every phone's traffic goes through it, so give it the fastest connection you can. Venue Wi-Fi is often the slowest part.</li>
+        <li><b>The internet connection of the computer running simple-ars.</b> Every phone's traffic goes through it, so give it the fastest connection you can. Venue Wi-Fi is often the slowest part. The phones use their own connection (often mobile data).</li>
         <li><b>The Quick Tunnel.</b> It's meant for audiences of up to about 100 people. It's free, and Cloudflare promises nothing about it. It allows at most 200 HTTP requests waiting for a response at the same moment. Requests beyond that are refused, not queued, so phones see errors. For more than about 100 people, use your own Cloudflare named tunnel (<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel guide</a>); it was also much faster than the Quick Tunnel in our tests.</li>
         <li><b>The word cloud.</b> Each AI call reads all the answers so far, so with hundreds of answers the cloud updates less often, and when the words don't all fit, the smallest ones are left out. Polls don't have this problem: a bar chart of 800 votes looks the same as one of 80.</li>
       </ul>

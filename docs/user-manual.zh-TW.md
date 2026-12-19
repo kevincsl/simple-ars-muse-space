@@ -210,6 +210,8 @@ OK: questions/my-talk.yaml: 7 questions (talk), language en
 cp questions/sample.zh-TW.yaml questions/my-talk.yaml
 ```
 
+你放在 `questions/` 的檔案不會被 commit 到 git。
+
 最精簡的檔案：
 
 ```yaml
@@ -272,6 +274,8 @@ Results:          runs/20261204-140512/
 Press Ctrl-C to stop. Results are saved when it stops.
 ```
 
+`Audience` 網址就是 QR code 的網址，裡面帶有場次代碼，也可以直接貼到聊天群組。
+
 並在瀏覽器裡打開講者畫面。把這個頁面全螢幕投影出來。在 macOS 和 Windows 上，程式執行期間筆電會保持喚醒。
 
 **在另一台電腦上執行。** 不一定要在會場執行 simple-ars。每支手機的流量都會經過執行它的那台電腦，所以那台電腦應該用你能找到最快的網路，而會場的 Wi-Fi 常常很慢或無法預期。你可以在網路比較好的電腦上執行，例如家裡或辦公室的電腦，只把連結帶去會場：
@@ -301,6 +305,8 @@ Press Ctrl-C to stop. Results are saved when it stops.
 | `--no-update-check` | 啟動時不檢查有沒有新版 simple-ars（也可以設 `SIMPLE_ARS_NO_UPDATE_CHECK=1`）。平常 simple-ars 會到 GitHub 看一次，有新版時會印出 `simple-ars 1.6.0 is available (you have 1.5.1)` 和更新方法（在 simple-ars 資料夾執行 `git pull`）。它不會自己更新；連不到 GitHub 時什麼都不顯示。 |
 | `--runs-dir DIR` | 結果存放的位置（預設 `runs/`，在你執行指令的資料夾裡）。 |
 | `--presenter-key KEY` | 自己決定的講者金鑰，4 到 200 個字元，不能有空白（也可以在 `.env` 設 `SIMPLE_ARS_PRESENTER_KEY`）。沒設的話，每次執行都是隨機的 key。見 §4 的「simple-ars embed」。 |
+| `--ai claude\|antigravity\|codex\|openai\|anthropic\|none` | 由哪個 AI 分組文字回答、檢查名字和排序（預設 `claude`），見 §1。`none` 完全不用 AI：一般文字雲、名字照輸入顯示、不排序、不呼叫 AI，也不顯示 AI 警告。 |
+| `--ai-model NAME` | `--ai antigravity`、`codex`、`openai` 或 `anthropic` 用的模型，分組和 `sort_answers` 都用它，見 §1。和 `--ai none` 一起用會出錯。 |
 
 要結束：在終端機按 Ctrl-C。結果會在結束時存檔。
 

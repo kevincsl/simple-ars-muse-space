@@ -174,9 +174,10 @@
     word_cloud: false
     multiple: true</code></pre>
     <h3>鍵盤和簡報筆</h3>
-    <p>講者頁面可以用按鍵操作，所以也可以用簡報筆：→ 或 Page Down 是下一題，← 或 Page Up 是上一題，Enter 是開始投票、停止投票或立即開始。清除投票沒有按鍵。大多數簡報筆送出的是 Page Down 和 Page Up。</p>
+    <p>講者頁面可以用按鍵操作，所以也可以用簡報筆：→ 或 Page Down 是下一題，← 或 Page Up 是上一題，Enter 是開始投票、停止投票或立即開始。↑ 和 ↓ 捲動回答清單。清除投票沒有按鍵；按住不放只算一次。大多數簡報筆送出的是 Page Down 和 Page Up。</p>
     <h3>simple-ars embed：把講者畫面放進投影片</h3>
-    <p>如果投影片可以存成網頁，就能在投影片上放一個框架，網址是 <code>http://localhost:8000/present?q=&lt;題目 id&gt;</code>，把講者畫面放進去。先設定自己的講者金鑰（<code>--presenter-key</code>，或在 <code>.env</code> 設 <code>SIMPLE_ARS_PRESENTER_KEY</code>），在執行 simple-ars 的電腦上用瀏覽器播放投影片，key 輸入一次就好。要顯示有 QR code 的標題頁，就用 <code>?q=title</code>。重新載入投影片不會停掉投票；換到另一題的投影片，會先停止投票。</p>
+    <p>如果投影片可以存成網頁，就能在投影片上放一個框架（<code>&lt;iframe&gt;</code>），網址是 <code>http://localhost:8000/present?q=&lt;題目 id&gt;</code>，把講者畫面放進去。<code>&lt;題目 id&gt;</code> 是題目檔裡那一題的 <code>id</code>，<code>8000</code> 是啟動 simple-ars 時用的 port。先設定自己的講者金鑰（<code>--presenter-key</code>，或在 <code>.env</code> 設 <code>SIMPLE_ARS_PRESENTER_KEY</code>），在執行 simple-ars 的電腦上用瀏覽器播放投影片。第一個框架會出現輸入金鑰的欄位，輸入一次就好（按眼睛圖示可以看到輸入的內容），同一頁的其他框架都會沿用。要顯示有 QR code 的標題頁，就用 <code>?q=title</code>。</p>
+    <p>重新載入投影片不會停掉投票。換到另一題的投影片，會先停止進行中的投票，再跳到那一題，跟按下一題一樣。可以直接按框架裡的按鈕，或在框架裡點一下之後用簡報筆。同一個訪客輸入錯誤的金鑰 8 次（或全部加起來 40 次），金鑰欄位會暫停一分鐘。</p>
   </section>
 
   <section id="start">
@@ -379,6 +380,8 @@ questions:
     <p><b>限時作答。</b>在選擇題或文字題加上 <code>time_limit: 20</code>（秒），投影畫面和每支手機都會顯示倒數，時間到自動停止投票；也可以提早按「停止投票」。</p>
     <p><b>快問快答。</b>寫兩個數字，<code>time_limit: [5, 20]</code>：先給 5 秒閱讀，接著自動開放作答，20 秒後自動停止。「下一題」按鈕會顯示「下一題：快問快答」，大家閱讀時手機會顯示「5 秒後開始作答」。</p>
     <p><b>讓 AI 挑出最好的回答。</b>在文字題加上指示，例如 <code>sort_answers: "選出最有創意的 3 個回答"</code>，或單純排序，例如 <code>"最實用的排前面"</code>。按下結束投票後，AI 會依指示排序回答。按 [顯示回答] 時，回答會加上編號，被選出的回答排在最上面並標示出來，上方還有一行簡短說明排序方式。AI 只負責排序，不會新增、刪除或改寫任何回答。</p>
+    <p><b>按鈕。</b>標題頁只有 [下一題]；在第 1 題按 [上一題] 會回到標題頁。投票前，題目有 [開始投票]、[上一題] 和 [下一題]；投票中只有 [停止投票]；停止後有 [清除投票]、[上一題] 和 [下一題]。按 [清除投票] 會先顯示「再按一次清除」，再按一次就開始新的一輪，大家可以重新投票。離開一題再回來，會看到離開時那一輪的結果。排行榜和資訊頁只有 [上一題] 和 [下一題]。</p>
+    <p class="note">Quick Tunnel 重新啟動時網址會改變。講者畫面和 QR code 會自動更新，畫面上會顯示「通道已重新啟動，聽眾需要重新掃描」。</p>
   </section>
 
   <section id="audience">
@@ -450,10 +453,34 @@ questions:
   </section>
 
   <section id="report">
-    <h2>演講之後：PDF 報告</h2>
+    <h2>演講之後：結果和 PDF 報告</h2>
     <p class="sub">結果存在 <code>runs/&lt;日期-時間&gt;/</code>，CSV 檔可以直接用 Excel 開啟。如果要閱讀或分享，可以產生 PDF 報告。</p>
-    <p>按下 Ctrl-C 時，simple-ars 會問 <code>Make a PDF report of this run with an AI summary? [y/N]</code>。直接按 Enter 就是不產生。輸入 <code>y</code>，執行資料夾裡就會多一份 <code>ars_report_&lt;日期-時間&gt;.pdf</code>：每個選擇題的結果、每則文字回答和它的主題、AI 選出的回答，以及 AI 寫的整場摘要和每題摘要（會標示是 AI 寫的）。報告使用題目檔的 <code>language</code> 設定（英文、繁體中文或雙語）。之後要產生或重新產生：<code>uv run simple-ars-report runs/&lt;資料夾&gt;</code>（加上 <code>--no-ai</code> 就不寫摘要）。</p>
-    <p class="note">PDF 由 Chrome、Edge、Chromium 或 Brave 在背景列印，不會開出視窗。如果都沒有安裝，會改存成 HTML 檔，請自己用瀏覽器列印成 PDF。</p>
+    <p>按下 Ctrl-C 時，simple-ars 會問 <code>Make a PDF report of this run with an AI summary? [y/N]</code>。直接按 Enter 就是不產生。輸入 <code>y</code>，執行資料夾裡就會多一份 <code>ars_report_&lt;日期-時間&gt;.pdf</code>：每個選擇題的結果、每則文字回答和它的主題、AI 選出的回答，以及 AI 寫的整場摘要和每題摘要（會標示是 AI 寫的）。有聽眾名字的場次，報告最後每一題都有一張表：每個名字、回答、是否答對（只限測驗題）和花了幾秒，最快的排前面。報告使用題目檔的 <code>language</code> 設定（英文、繁體中文或雙語）。之後要產生或重新產生：<code>uv run simple-ars-report runs/&lt;資料夾&gt;</code>。不寫資料夾就用最新的一次執行。加上 <code>--no-ai</code> 就不寫摘要，加上 <code>--ai antigravity</code> 或 <code>--ai codex</code> 可以指定 AI；沒有指定就用那次執行用的 AI。</p>
+    <p class="note">PDF 由 Chrome、Edge、Chromium 或 Brave 在背景列印，不會開出視窗。如果都沒有安裝，會改存成 HTML 檔，請自己用瀏覽器列印成 PDF。要指定瀏覽器，把 <code>SIMPLE_ARS_BROWSER</code> 設成它的路徑。</p>
+    <p>執行資料夾 <code>runs/&lt;日期-時間&gt;/</code> 裡有：</p>
+    <ul>
+      <li><code>sessions.csv</code>：每個結束的回合一行。<code>answers.csv</code>：每一回合的每個回答，包括 AI 的詞和主題、名字（有名字的場次）、從開始投票算起的秒數、選項編號，以及是否答對（測驗題）。兩個都能用 Excel 開啟，中文也正常。</li>
+      <li><code>names.csv</code>（有名字的場次）：每個輸入過的名字和 AI 檢查結果。<code>scores.csv</code>：排行榜（名次、名字、分數、作答題數、答對題數、總秒數）。</li>
+      <li><code>events.jsonl</code>：每個回合、每一票和每個操作。<code>ai_calls.jsonl</code>：每次 AI 呼叫的完整內容：prompt、回覆、採用的結果、時間、費用、錯誤。<code>state.json</code>：目前進行到哪裡，用來補完沒有正常結束的執行。</li>
+      <li><code>ars_report_&lt;日期-時間&gt;.pdf</code>：有要求時產生的報告。</li>
+    </ul>
+  </section>
+
+  <section id="ai-calls">
+    <h2>AI 呼叫</h2>
+    <p class="sub">選擇題不會呼叫 AI。文字題、聽眾名字和報告會呼叫，用的是你登入的帳號。</p>
+    <ul>
+      <li><b>文字雲。</b>收到回答時最多每 5 秒呼叫一次，停止投票時如果有新回答再呼叫一次。回答多的題目大約會用幾十次，每次約 5–10 秒，所以文字雲會先顯示原本的回答，再換成分組後的版本。如果沒有安裝 AI 或沒有登入，simple-ars 啟動時會提示，文字題就顯示原本的回答；連續失敗 3 次後，這一回合都維持原本的回答。</li>
+      <li><b>排序</b>（<code>sort_answers</code>）。每回合在停止投票後多呼叫一次；回答清單在作答期間也會排序，最多每 20 秒一次。連續失敗兩次，清單就維持原本的順序，並顯示「無法排序」。</li>
+    </ul>
+    <div class="datatable"><table>
+      <tr><th>AI</th><th>文字雲和名字</th><th>排序和報告摘要</th></tr>
+      <tr><td>Claude Code（預設）</td><td>Haiku，約 5–10 秒</td><td>Sonnet，約 3–10 秒</td></tr>
+      <tr><td><code>--ai antigravity</code></td><td><code>gemini-4-hydrogen-low</code>，約 5–10 秒</td><td><code>gemini-4-hydrogen-medium</code>，約 17 秒（用 <code>--ai-model</code> 會兩者都用同一個模型）</td></tr>
+      <tr><td><code>--ai codex</code></td><td>low reasoning effort，約 4–6 秒</td><td>medium reasoning effort，約 4–6 秒</td></tr>
+      <tr><td><code>--ai openai</code> / <code>--ai anthropic</code></td><td>你設定的模型</td><td><code>SIMPLE_ARS_AI_SORT_MODEL</code>，沒設就用同一個模型；<code>--ai anthropic</code> 沒有設定模型時，分別是 <code>claude-haiku-5-5</code> 和 <code>claude-sonnet-5-5</code></td></tr>
+    </table></div>
+    <p class="note">用帳號登入（Claude、Google、ChatGPT）時，呼叫會算進你方案的用量。雲端 API 會依 token 向你的帳號收費；本機模型每次呼叫不用錢，但通常比較慢（本機 vLLM 上的 <code>gpt-oss-120b</code>，設 <code>SIMPLE_ARS_AI_REASONING_EFFORT=low</code> 時，每次文字雲呼叫約 20 秒）。每次呼叫和它的 token 或費用，都記在執行資料夾的 <code>ai_calls.jsonl</code>。</p>
   </section>
 
   <section id="restart">
@@ -495,7 +522,7 @@ questions:
       <p>真正決定能撐多少人的是這幾件事：</p>
       <ul>
         <li><b>講者的筆電。</b>所有手機都由同一個程式回應。每支開著頁面的手機每 2 秒問一次「有沒有新狀態？」，100 支手機大約每秒 50 個 request，500 支大約每秒 250 個。大部分回覆是「沒有變」，負擔很小。筆電記得插電、不要闔上螢幕，並關掉其他用不到的程式，把電腦資源留給 simple-ars。</li>
-        <li><b>執行 simple-ars 那台電腦的網路。</b>所有手機的流量都經過它，請用你能找到最快的網路。會場的 Wi-Fi 常常是最慢的一環。</li>
+        <li><b>執行 simple-ars 那台電腦的網路。</b>所有手機的流量都經過它，請用你能找到最快的網路。會場的 Wi-Fi 常常是最慢的一環。手機用的是它們自己的網路（常常是行動網路）。</li>
         <li><b>Quick Tunnel。</b>適合 100 人左右的聽眾。免費，Cloudflare 對它沒有任何保證。同時最多只能有 200 個還沒收到回應的 HTTP request，超過的會直接被拒絕，不會排隊，手機就會看到錯誤。超過 100 人左右，請改用自己的 Cloudflare named tunnel（<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md">tunnel 說明</a>），實測也比 Quick Tunnel 快很多。</li>
         <li><b>文字雲。</b>每次 AI 呼叫都會讀目前所有的回答，回答上百筆時文字雲更新會變慢；字放不下時，最小的字會被省略。選擇題沒有這個問題：800 票的長條圖跟 80 票的看起來一樣。</li>
       </ul>

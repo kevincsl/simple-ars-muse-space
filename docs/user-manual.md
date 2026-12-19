@@ -205,6 +205,8 @@ The count is choice and text questions only; scoreboards and info pages are list
 cp questions/sample.yaml questions/my-talk.yaml
 ```
 
+Your own files in `questions/` are not committed to git.
+
 A minimal file:
 
 ```yaml
@@ -266,6 +268,8 @@ Results:          runs/20261204-140512/
 Press Ctrl-C to stop. Results are saved when it stops.
 ```
 
+The `Audience` address is the QR code's address, with the session code in it, so you can also paste it into a chat.
+
 and opens the presenter page in your browser. Put that page on the projector, full screen. On macOS and Windows the laptop is kept awake while the app runs.
 
 **Running it on another computer.** You don't have to run simple-ars at the venue. Every phone's traffic goes through the computer running it, so that computer should have the fastest connection you can get, and venue Wi-Fi is often slow or unknown. You can run it on a computer with a better connection, for example your home or office computer, and only take the links to the talk:
@@ -295,6 +299,8 @@ Options:
 | `--no-update-check` | Don't check for a newer simple-ars at start (also `SIMPLE_ARS_NO_UPDATE_CHECK=1`). Normally simple-ars looks once at GitHub and, when a newer release exists, prints `simple-ars 1.6.0 is available (you have 1.5.1)` with how to update (`git pull` in the simple-ars folder). It never updates anything itself, and if GitHub can't be reached it says nothing. |
 | `--runs-dir DIR` | Where results go (default `runs/`, inside the folder you run the command from). |
 | `--presenter-key KEY` | Your own presenter key, 4 to 200 characters, no spaces (also `SIMPLE_ARS_PRESENTER_KEY` in `.env`). Without it, the key is random on every run. See "simple-ars embed" in §4. |
+| `--ai claude\|antigravity\|codex\|openai\|anthropic\|none` | Which AI groups text answers, checks names and sorts (default `claude`); see §1. `none` runs with no AI at all: plain word clouds, names shown as typed, no sorting, no AI calls and no AI warnings. |
+| `--ai-model NAME` | The model for `--ai antigravity`, `codex`, `openai` or `anthropic`, used for grouping and `sort_answers`; see §1. An error with `--ai none`. |
 
 To stop: press Ctrl-C in the terminal. Results are saved when it stops.
 

@@ -143,7 +143,7 @@ footer { border-top: 1px solid var(--line); padding: 28px 0 40px; font-size: 14p
   .keys dd { margin-bottom: 12px; }
   .keys.sub { margin-left: 10px; }
 }
-.ref table { border-collapse: collapse; width: 100%; font-size: 15px; background: var(--card); }
-.ref th, .ref td { border: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; }
-.ref th { color: var(--ink); background: var(--code-bg); }
-.ref .tablewrap { overflow-x: auto; margin: 8px 0 14px; }
+.ref table, .datatable table { border-collapse: collapse; width: 100%; font-size: 15px; background: var(--card); }
+.ref th, .ref td, .datatable th, .datatable td { border: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; }
+.ref th, .datatable th { color: var(--ink); background: var(--code-bg); }
+.ref .tablewrap, .datatable { overflow-x: auto; margin: 8px 0 14px; }

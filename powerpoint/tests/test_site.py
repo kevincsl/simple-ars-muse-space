@@ -38,3 +38,48 @@ def test_addin_page_shows_its_version():
     version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
     html = (ADDIN / "index.html").read_text(encoding="utf-8")
     assert f'<meta name="version" content="{version}">' in html
+
+
+# --- install-windows.ps1 (static checks; the real run is on the Windows hand checklist) ---
+
+SCRIPT = ROOT / "site" / "install-windows.ps1"
+ADDIN_ID = "120D805B-FBC6-47AD-A2C9-394B2A3F5971"
+PUBLISHED_MANIFEST = "https://samsonchen.github.io/simple-ars/powerpoint/manifest.xml"
+
+
+def test_script_is_ascii():
+    SCRIPT.read_bytes().decode("ascii")
+
+
+def test_script_uses_published_manifest():
+    text = SCRIPT.read_text(encoding="ascii")
+    assert PUBLISHED_MANIFEST in text
+    assert "Invoke-WebRequest" in text and "-UseBasicParsing" in text
+    assert "Tls12" in text
+    assert "$ManifestUrl" in text
+
+
+def test_script_matches_by_id():
+    text = SCRIPT.read_text(encoding="ascii")
+    assert ADDIN_ID in text
+    assert "WEF\\Developer" in text
+    assert "POWERPNT" in text
+    assert "LocalAppData".lower() in text.lower()
+    assert "simple-ars-powerpoint" in text
+
+
+def test_script_has_remove():
+    text = SCRIPT.read_text(encoding="ascii")
+    assert "[switch]$Remove" in text
+
+
+def test_script_is_windows_powershell_5_compatible():
+    text = SCRIPT.read_text(encoding="ascii")
+    assert "??" not in text
+    assert not re.search(r"\bif\s*\([^)]*\)\s*\{[^}]*\}\s*\?", text)
+    assert "ForEach-Object -Parallel" not in text
+
+
+def test_script_id_matches_manifest():
+    manifest = (ROOT / "site" / "manifest.xml").read_text(encoding="utf-8")
+    assert f"<Id>{ADDIN_ID}</Id>" in manifest

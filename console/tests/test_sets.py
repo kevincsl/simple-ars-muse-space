@@ -75,6 +75,13 @@ def test_check_matches_engine_check(store):
     assert res.pictures and res.pictures in out
 
 
+def test_question_id_title_is_refused(store, tmp_path):
+    from simple_ars_console.sets import check_text
+    text = "title: T\nquestions:\n  - {id: title, type: choice, title: Q, options: [a, b]}\n"
+    res = check_text(text, tmp_path)
+    assert not res.ok and any("reserved" in e for e in res.errors), res.errors
+
+
 def test_locked_set_refuses_changes(store):
     stem = store.create("T", "en")
     store.lock(stem)

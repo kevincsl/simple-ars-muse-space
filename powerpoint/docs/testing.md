@@ -28,19 +28,18 @@ hand checks below before it is merged.
 
 The published page changes when main is pushed, so try a branch's page first through a tunnel.
 
-1. Serve the site folder: `cd powerpoint/site && python3 -m http.server 8765`.
+1. Make a copy of the site folder and serve the copy (the dev manifest goes into the copy, never into the repo):
+   `cp -R powerpoint/site /tmp/site-dev && cd /tmp/site-dev && python3 -m http.server 8765`. After editing the
+   page, copy the changes again: `rsync -a --exclude manifest.xml powerpoint/site/ /tmp/site-dev/`.
 2. In another terminal: `cloudflared tunnel --url http://127.0.0.1:8765`. Note the `https://….trycloudflare.com`
    address.
 3. Write the manifest for it:
-   `uv run --directory powerpoint python tools/dev_manifest.py --base https://<tunnel>.trycloudflare.com/ --out /tmp/manifest.xml`
+   `uv run --directory powerpoint python tools/dev_manifest.py --base https://<tunnel>.trycloudflare.com/ --out /tmp/site-dev/manifest.xml`
 4. Add it to PowerPoint (quit PowerPoint first):
-   - Mac: drag `/tmp/manifest.xml` into `~/Library/Containers/com.microsoft.Powerpoint/Data/Documents/wef/`
+   - Mac: drag `/tmp/site-dev/manifest.xml` into `~/Library/Containers/com.microsoft.Powerpoint/Data/Documents/wef/`
      (Finder, Go to Folder; make the folder if it is missing), then start PowerPoint.
-   - Windows: `install-windows.ps1 -ManifestUrl` needs an address, and the dev manifest is a local file. Copy it
-     into the served folder as `powerpoint/site/manifest.xml` for the test (restore it afterwards with
-     `git checkout powerpoint/site/manifest.xml`), then run
-     `.\install-windows.ps1 -ManifestUrl https://<tunnel>.trycloudflare.com/manifest.xml`. A page served
-     this way is only checked for the Id, not for the published `SourceLocation`.
+   - Windows: `.\install-windows.ps1 -ManifestUrl https://<tunnel>.trycloudflare.com/manifest.xml` (the script
+     checks only the Id of the file it downloads).
 5. Start simple-ars with a Quick Tunnel and a fixed presenter key (`--presenter-key`), so there is an https
    presenter link to paste.
 6. Go through the checklist below. Afterwards remove the test add-in (Mac: delete the file from the `wef` folder;
@@ -80,7 +79,7 @@ simple-ars box.
 14. `http://localhost` link (Mac only): the add-in says it will not work and asks for the https link. On Windows it
     shows the screen.
 15. Traditional Chinese: with PowerPoint in Chinese (Taiwan), the page is in Traditional Chinese.
-16. A slide copied from another slide still shows its own question after it is moved.
+16. Copy a simple-ars slide. Windows: the copy shows its screen on its own slide only after Save for this slide is pressed on it once. Mac: it works without.
 
 ### Windows script (`install-windows.ps1`)
 

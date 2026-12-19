@@ -212,7 +212,7 @@ adding it (Windows: with the console, or `install-windows.ps1`; Mac: download th
 in, restart PowerPoint; the folder is made if missing), using it (insert on a slide: Home › Add-ins; type the
 question id; paste the presenter link once per computer; present), the keys, Redraw, what is kept where (key
 and address on the computer, question id in the slide), slides made on one computer work on another once the
-add-in is added there, a slide copied from another slide (it relearns), removing it, and known limits
+add-in is added there, a slide copied from another slide (on Windows, press Save for this slide once on the copy), removing it, and known limits
 (localhost on Mac; the first look of a slide on Mac may need Redraw). No design reasons (manual style).
 
 ### 6.6 The main web pages

@@ -80,7 +80,7 @@ so it is the current slide) and keeps the slide id in its settings.
   starts it answers the slide question wrongly). The box follows `visibilitychange`: hidden unloads the frame
   (hidden boxes sending their question made the run jump back and forth), visible loads it fresh.
 - `Office.context.platform` tells them apart.
-- A slide copied from another slide carries the other slide's id; it relearns on its own.
+- A box learns its slide only when none is remembered. A slide copied from another slide keeps the original's slide id, so on Windows the copy does not show on its own slide until **Save for this slide** is pressed on it once (Save learns the slide again). The Mac follows visibility and is not affected.
 - A frame loaded fresh sends its question when it is on screen; the core does nothing when the run is already at
   that question, and stops an open vote first when it is at another.
 
@@ -105,7 +105,7 @@ The simple-ars console adds a PowerPoint section to its Settings. On Windows its
 add-in: it downloads the published `manifest.xml`, checks the Id and the `SourceLocation`, saves a copy in its data
 folder and sets a value under `HKCU\Software\Microsoft\Office\16.0\WEF\Developer`; removing deletes both. On a Mac
 its one button opens the details page's Mac part, because macOS lets only a person put the file in PowerPoint's
-folder. `install-windows.ps1` does the same as the console's Windows buttons: adding first removes every other
+folder. `install-windows.ps1` works on its own: adding first removes every other
 value whose manifest has our Id (for example a test's, pointing at a dead tunnel); removing takes away every such
 value; values whose file is missing or unreadable are left alone. The console depends on the add-in, never the
 other way round.

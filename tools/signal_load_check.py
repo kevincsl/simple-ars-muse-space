@@ -46,7 +46,7 @@ class Stats:
         self.sig_kinds: Counter = Counter()
 
 
-async def phone(i: int, base: str, stats: Stats, stop: asyncio.Event, client: httpx.AsyncClient, local_ips=False):
+async def phone(i: int, base: str, stats: Stats, stop: asyncio.Event, client: httpx.AsyncClient, local_ips=False, sockets=True):
     did = secrets.token_urlsafe(16)
     hdr = {"X-ARS-Device": did}
     if local_ips:  # no tunnel adds CF-Connecting-IP here: give each phone its own address
@@ -55,7 +55,7 @@ async def phone(i: int, base: str, stats: Stats, stop: asyncio.Event, client: ht
     token = None
     voted: set = set()
     ws_url = base.replace("http", "ws", 1) + "/api/signal"
-    sock_task = asyncio.create_task(socket_loop(ws_url, stats, stop))
+    sock_task = asyncio.create_task(socket_loop(ws_url, stats, stop)) if sockets else None
     await asyncio.sleep(random.random() * POLL_S)
     try:
         while not stop.is_set():
@@ -84,7 +84,8 @@ async def phone(i: int, base: str, stats: Stats, stop: asyncio.Event, client: ht
                 stats.errors[type(e).__name__] += 1
             await asyncio.sleep(POLL_S)
     finally:
-        sock_task.cancel()
+        if sock_task:
+            sock_task.cancel()
 
 
 async def vote(client, base, token, sid, hdr, stats):
@@ -137,6 +138,8 @@ async def main():
     ap.add_argument("--phones", type=int, default=300)
     ap.add_argument("--minutes", type=float, default=3)
     ap.add_argument("--fake-ips", action="store_true", help="local run: a CF-Connecting-IP per phone")
+    ap.add_argument("--no-sockets", action="store_true",
+                    help="phones poll and vote the same but open no WebSocket (signal delivery is not measured)")
     ap.add_argument("--round", type=float, default=20, help="seconds per Start/Stop/Clear round")
     a = ap.parse_args()
     base = a.base.rstrip("/")
@@ -169,7 +172,8 @@ async def main():
             return r
 
         await pstate()
-        tasks = [asyncio.create_task(phone(i, base, stats, stop, client, a.fake_ips)) for i in range(a.phones)]
+        t_start = time.time()
+        tasks = [asyncio.create_task(phone(i, base, stats, stop, client, a.fake_ips, not a.no_sockets)) for i in range(a.phones)]
         print(f"{a.phones} phones started; waiting 15 s for sockets and title-page polling")
         await asyncio.sleep(15)
         await act("next", None)  # title page -> question 1 (idle)
@@ -197,6 +201,7 @@ async def main():
     n = len(p)
     p95 = p[int(n * 0.95) - 1] if n else 0
     print(f"\nrounds: {rounds}")
+    print(f"polls/s achieved: {n / (time.time() - t_start):.1f}")
     print(f"polls: {n}; p50 {statistics.median(p):.0f} ms, p95 {p95:.0f} ms, max {p[-1]:.0f} ms" if n else "no polls")
     print(f"errors by status: {dict(stats.errors) or 'none'}")
     print(f"votes: {dict(stats.votes)} {stats.votes_sample}")

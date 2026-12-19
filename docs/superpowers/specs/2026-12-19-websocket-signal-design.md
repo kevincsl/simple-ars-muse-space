@@ -136,3 +136,15 @@ Measured 2026-12-19 with `tools/signal_load_check.py` (300 simulated phones, eac
 - Named tunnel (`vote.ars-voting.site`, same simple-ars, port 8011 through a copy of the config): 0 errors and all 300 sockets connected and got every signal, but it did not meet the speed rule. Two runs: p50 3.8 s, p95 8.4 to 9.0 s, max 19 to 20 s, about 52 polls a second (9210 and 9299 polls); signals arrived 0.2 to 11 s after the presenter's request, the same for every socket (the delay is on the way through the tunnel, not between sockets). With 100 phones the same tunnel gave p95 198 ms (all signals in time); with 200 phones p95 4.2 s. A plain `/api/healthz` loop through the same tunnel managed 539 requests a second at 177 ms, so the tunnel is not capped at 50 a second in general; the cause was not found (this Mac's connection, Cloudflare's path for this hostname, or many sockets together with many polls). The local and Quick Tunnel runs, with the same 300 phones and the same server, were fast.
 - Votes: the server allows 60 votes a second from one address, and through a tunnel every simulated phone shares this Mac's address, so the script spreads votes over 6 s and retries a 429 as the page does; real phones have their own addresses.
 
+Sockets or path? (second named-tunnel comparison, 2026-12-19, same server setup, 300 phones, 3 minutes, four runs back to back; `--no-sockets` makes the phones poll and vote the same but open no WebSocket, so delivery is not measured there):
+
+| Run | polls/s | p50 | p95 | max | errors | signal delivery |
+|---|---|---|---|---|---|---|
+| Named, no sockets (1) | 63.3 | 0.66 s | 6.3 s | 21.8 s | 1 ConnectError | - |
+| Named, sockets (2) | 43.3 | 3.8 s | 9.6 s | 19.7 s | none | 14 signals, 300 sockets each, slowest 11.5 s |
+| Named, no sockets (3) | 61.6 | 1.65 s | 6.2 s | 20.2 s | 2 ConnectError | - |
+| Named, sockets (4) | 40.9 | 3.9 s | 10.5 s | 22.4 s | none | 14 signals, 300 sockets each, slowest 11.8 s |
+| Quick Tunnel, no sockets | 145.8 | 34 ms | 64 ms | 1.8 s | none | - |
+
+Reading: through the named tunnel from this Mac, 300 polling phones are already slow without any socket (p95 about 6 s, about 62 polls a second). The 300 open sockets make it worse: polls a second fall by a third (62 to 42) and p50 doubles to triples. So the path is the main limit and the sockets add to it. The Quick Tunnel carries the same polling at 146 polls a second with p95 64 ms, so the limit belongs to the named tunnel route from this machine, not to the server or the script. Not found: why. Earlier, 100 phones through the named tunnel gave p95 198 ms.
+

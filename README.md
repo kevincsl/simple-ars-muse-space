@@ -22,6 +22,17 @@ It runs on your laptop. Phones reach it through a free Cloudflare Quick Tunnel: 
 
 🎉 simple-ars is free. If it helped you, you can [buy me a coffee](https://paypal.me/samsonchensc/5USD).
 
+## No terminal? Use the console
+
+The simple-ars console is simple-ars with a page instead of a terminal. Double-click a start file, and the page opens in your browser. The audience answers on their phones, as always.
+
+- **Make question sets**: multiple choice, word clouds, quizzes and party games, with pictures, time limits and your own colors.
+- **Write them with AI**: say what you want, check the preview, accept. Or turn a quiz sheet PDF or photo into a set.
+- **Run a class**: choose a set, press Start class, and open the presenter page on the projector or on your phone.
+- **Keep the results**: each class has its own results folder, a CSV file and a report.
+
+Windows 10 or 11, or a recent macOS. The first start installs what it needs by itself. More: [console/README.md](console/README.md).
+
 ## Requirements
 
 - [uv](https://docs.astral.sh/uv/) (installs Python 3.12+ for you)

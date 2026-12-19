@@ -23,10 +23,9 @@ def test_nothing_outside_mentions_it():
 
 
 def test_no_console_words_inside():
-    # the design and plan under docs/superpowers name the console while describing this rule,
-    # and this file holds the pattern itself
-    mentions = _grep("console/|simple-ars-console|simple_ars_console", "powerpoint",
-                     ":(exclude)powerpoint/docs/superpowers", ":(exclude)powerpoint/tests/test_separation.py")
+    # the design and plan under docs/superpowers name the console while describing this rule
+    pattern = "|".join(["console" + "/", "simple-ars" + "-console", "simple_ars" + "_console"])
+    mentions = _grep(pattern, "powerpoint", ":(exclude)powerpoint/docs/superpowers")
     assert mentions == set()
 
 

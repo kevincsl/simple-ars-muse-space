@@ -306,7 +306,7 @@ function setNote(key) {
 function render() {
   // The presenter is on another question: follow (same tab, no history entry). This one is closed anyway;
   // an unsent answer is dropped. On the title page there is nowhere to go, so stay.
-  if (S.current && S.current.token) { location.replace(`/q/${S.current.token}`); return; }
+  if (S.current && S.current.token) { closeSignals(); location.replace(`/q/${S.current.token}`); return; }
   const q = S.question;
   ahead(q);
   const tk = [q.title, q.subtitle, !!q.title_rich, JSON.stringify(q.image || null)].join("\u0001");
@@ -560,7 +560,7 @@ document.addEventListener("visibilitychange", () => {
 function applySignal(m) {
   if (!m || typeof m.v !== "number" || m.v < signalV || !S) return;
   signalV = m.v;
-  if (m.s === "open" && m.q !== token) { location.replace(`/q/${m.q}`); return; }
+  if (m.s === "open" && m.q !== token) { closeSignals(); location.replace(`/q/${m.q}`); return; }
   if (m.q !== token) return;
   if (m.s === "open") {
     S.status = "voting";
@@ -574,5 +574,12 @@ function applySignal(m) {
     syncDeadline(null, 0);
   } else return;
   render();
-  poll();
+  // The state is already shown; this only confirms it. Spread it so all phones do not ask at once.
+  setTimeout(poll, 300 + Math.random() * 1200);
+}
+// Leave no socket behind: its slot is free before the next page opens its own.
+function closeSignals() {
+  clearTimeout(sockTimer); clearTimeout(sockStable); sockTimer = null;
+  const ws = sock; sock = null;
+  if (ws) try { ws.close(); } catch {}
 }

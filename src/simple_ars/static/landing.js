@@ -136,7 +136,7 @@ async function pollCurrent() {
       renderMe(); // shows the name box again if the AI turned the name down
     }
     // Follow the presenter, but a guest still without a usable name stays here to type it first.
-    if (c.token && !needsName()) location.replace(`/q/${c.token}`);
+    if (c.token && !needsName()) { closeSignals(); location.replace(`/q/${c.token}`); }
     else { loadPictures(next.urls); connectSignals(); } // on the title page: Q1's pictures; listen for the presenter
   } catch {}
 }
@@ -184,7 +184,7 @@ function connectSignals() {
   ws.onmessage = (e) => {
     try {
       const m = JSON.parse(e.data);
-      if (m && m.s === "open" && m.q && !needsName()) location.replace(`/q/${m.q}`);
+      if (m && m.s === "open" && m.q && !needsName()) { closeSignals(); location.replace(`/q/${m.q}`); }
     } catch {}
   };
   ws.onclose = (e) => {
@@ -194,6 +194,11 @@ function connectSignals() {
     if (e.code === 1013) holdSignals(); else retrySignals();
   };
   ws.onerror = () => { try { ws.close(); } catch {} };
+}
+function closeSignals() {
+  clearTimeout(sockTimer); clearTimeout(sockStable); sockTimer = null;
+  const ws = sock; sock = null;
+  if (ws) try { ws.close(); } catch {}
 }
 function retrySignals() {
   if (sockTimer) return;

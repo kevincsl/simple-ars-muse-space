@@ -25,6 +25,7 @@ class SignalHub:
         self._sockets: set[WebSocket] = set()
         self._queue: asyncio.Queue | None = None
         self._task: asyncio.Task | None = None
+        self._closing: set[asyncio.Task] = set()
 
     @property
     def count(self) -> int:
@@ -47,6 +48,19 @@ class SignalHub:
         except Exception:
             return False
 
+    def _close_later(self, ws: WebSocket) -> None:
+        """Close a dropped socket in the background; the sender must never wait for it."""
+
+        async def close() -> None:
+            try:
+                await asyncio.wait_for(ws.close(), self.send_timeout)
+            except BaseException:
+                pass
+
+        task = asyncio.get_running_loop().create_task(close())
+        self._closing.add(task)
+        task.add_done_callback(self._closing.discard)
+
     async def _sender(self) -> None:
         assert self._queue is not None
         while True:
@@ -60,10 +74,7 @@ class SignalHub:
                     sent += 1
                 else:
                     self._sockets.discard(ws)
-                    try:
-                        await asyncio.wait_for(ws.close(), self.send_timeout)
-                    except Exception:
-                        pass
+                    self._close_later(ws)
             try:
                 self.sink.event("signal_sent", kind=msg.get("s"), session_id=msg.get("session_id"), sockets=sent)
             except Exception:

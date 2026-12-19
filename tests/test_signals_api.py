@@ -72,3 +72,41 @@ def test_closed_socket_is_dropped(engine):
             act(c, "start")
             assert b.receive_json()["s"] == "open"
             assert app.state.signals.count == 1
+
+
+def test_failed_socket_does_not_delay_others():
+    import asyncio
+    import time
+
+    from simple_ars.signals import SignalHub
+    from simple_ars.storage import NullStorage
+
+    class Bad:
+        async def send_text(self, text):
+            raise RuntimeError("stalled")
+
+        async def close(self, code=1000):
+            await asyncio.sleep(5)
+
+    class Good:
+        def __init__(self):
+            self.got = []
+
+        async def send_text(self, text):
+            self.got.append(text)
+
+    async def run():
+        hub = SignalHub(NullStorage(), send_timeout=1.0)
+        good = Good()
+        hub._sockets.update([Bad(), Bad(), Bad(), good])
+        hub.push({"s": "open", "session_id": 1})
+        hub.push({"s": "close", "session_id": 1})
+        t0 = time.monotonic()
+        while len(good.got) < 2 and time.monotonic() - t0 < 3:
+            await asyncio.sleep(0.01)
+        elapsed = time.monotonic() - t0
+        await hub.close_all()
+        return len(good.got), elapsed
+
+    got, elapsed = asyncio.run(run())
+    assert got == 2 and elapsed < 0.5

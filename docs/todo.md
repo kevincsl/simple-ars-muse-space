@@ -15,6 +15,19 @@ Muse; never edit those files here.
 - [ ] **`title` is a reserved question id:** `/present?q=title` (goto with `"question": "title"`) goes to the
       title page, stopping an open vote first. A question file with `id: title` is now an error. If the Muse
       build writes or checks question ids, it should never make `title`, and its docs may mention `?q=title`.
+- [ ] Test the signal socket in Muse (decisions.md Q67, merged into main 2026-12-19). The engine now has a
+      WebSocket `/api/signal` that tells phones at once when voting opens or closes. Check that the relay (`relay.py`)
+      passes WebSocket connections through to the engine, or that phones fall back to polling without errors
+      (nothing else changes for them). Muse's own limits are not known; only about 100 phones are expected there.
+
+### Windows: signal socket
+
+Signal socket (decisions.md Q67, built on branch `websocket-signal`, merged 2026-12-19). Test on Windows 11 and note what fails:
+
+- [x] (2026-12-19, 7a3b0f4: 913 passed, 9 skipped) `uv run pytest -q` passes. The shutdown test that sends SIGINT is skipped on Windows (as for the embed tests).
+- [x] (2026-12-19, 5ff9e21: 13/13 on Edge in 3 runs; a 4-core VM sometimes delivers one phone's signal 0.6–1.1 s late) `uv run --with playwright python tools/signal_check.py` passes (use Edge with `channel="msedge"` if Playwright's own Chromium is not installed, as for the other browser checks).
+- [x] (2026-12-19, two Edge windows as phones: Start 32–46 ms, Stop 23–30 ms, speed round 0.5–0.75 s) A real run with `--no-tunnel` and two phones on the same Wi-Fi: Start Vote and Stop Vote show on both phones at once; a speed round (`time_limit: [0, 20]`) opens on both when Next is pressed from the title page.
+- [x] (2026-12-19, fixed in 593520f, `winfix.py`: it hung when a phone had reset its connection; main at e521647 did not hang) Ctrl-C with phones connected (sockets open) exits cleanly and writes the results files.
 
 ## Since core 1.10.0 and console 1.5.0 (main at 9fb0ec8, 2026-12-18)
 
@@ -659,21 +672,3 @@ English and in 中文, at a usual laptop window size, and check:
       report again, also for a run that ended without Stop (laptop shut down). No continuing an interrupted
       class. First a core change that any launcher can use: finish an unfinished run from `state.json`
       (write the missing `sessions.csv`/`answers.csv` rows), then the console screens.
-
-## Since core 2.0.0 and console 1.6.1 (branch websocket-signal, 2026-12-19)
-
-### Muse
-
-- [ ] Test the signal socket in Muse (decisions.md Q67, branch `websocket-signal`, not on main). The engine now has a
-      WebSocket `/api/signal` that tells phones at once when voting opens or closes. Check that the relay (`relay.py`)
-      passes WebSocket connections through to the engine, or that phones fall back to polling without errors
-      (nothing else changes for them). Muse's own limits are not known; only about 100 phones are expected there.
-
-### Windows
-
-Branch `websocket-signal` (decisions.md Q67). Test on Windows 11 and note what fails:
-
-- [x] (2026-12-19, 7a3b0f4: 913 passed, 9 skipped) `uv run pytest -q` passes. The shutdown test that sends SIGINT is skipped on Windows (as for the embed tests).
-- [x] (2026-12-19, 5ff9e21: 13/13 on Edge in 3 runs; a 4-core VM sometimes delivers one phone's signal 0.6–1.1 s late) `uv run --with playwright python tools/signal_check.py` passes (use Edge with `channel="msedge"` if Playwright's own Chromium is not installed, as for the other browser checks).
-- [x] (2026-12-19, two Edge windows as phones: Start 32–46 ms, Stop 23–30 ms, speed round 0.5–0.75 s) A real run with `--no-tunnel` and two phones on the same Wi-Fi: Start Vote and Stop Vote show on both phones at once; a speed round (`time_limit: [0, 20]`) opens on both when Next is pressed from the title page.
-- [x] (2026-12-19, fixed in 593520f, `winfix.py`: it hung when a phone had reset its connection; main at e521647 did not hang) Ctrl-C with phones connected (sockets open) exits cleanly and writes the results files.

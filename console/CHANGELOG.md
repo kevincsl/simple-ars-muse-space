@@ -2,11 +2,27 @@
 
 ## Unreleased
 
+## 1.7.0 (2026-12-19)
+
+Comes with simple-ars core 2.1.0 (the previous console release had 2.0.0).
+
 ### Changed
 
-- The Quick Tunnel choice in Settings says it is for up to about 100 people, and to use your Cloudflare named tunnel for more. The quick start says the same.
-- Settings has a PowerPoint section. On Windows, **Add simple-ars to PowerPoint** adds the simple-ars add-in to PowerPoint (it shows the presenter screen inside a slide), and **Remove from PowerPoint** takes it away. On a Mac, **How to add simple-ars to PowerPoint** opens the steps on the add-in's page. On Linux the section is not shown.
-- The editor's hint for a question's id says that `title` cannot be used (it means the title page). With core 2.1.0 or newer, Check and Save refuse a question with the id `title`.
+- The Quick Tunnel choice in Settings says it is for up to about 100 people. To reach more people, use your Cloudflare named tunnel. The quick start says the same.
+- Settings has a new PowerPoint section. On Windows, **Add simple-ars to PowerPoint** adds the simple-ars add-in to PowerPoint. The add-in shows the presenter screen inside a slide. **Remove from PowerPoint** takes it away. On a Mac, **How to add simple-ars to PowerPoint** opens the steps on the add-in's page. On Linux the section is not shown.
+- The PowerPoint section now handles a folder or registry it cannot write to.
+- The editor's hint for a question's id says that `title` cannot be used, because it means the title page. With core 2.1.0 or newer, Check and Save refuse a question with the id `title`.
+
+<details>
+<summary>All commits (5)</summary>
+
+- Console: the Quick Tunnel choice says it is for up to about 100 people (d7f8a72)
+- Console editor: a question's id cannot be title (it means the title page) (c3a5362)
+- Console separation test allows the PowerPoint add-in's design and plan (e55d3d3)
+- Console: Settings adds simple-ars to PowerPoint on Windows, and shows how on a Mac (65c9669)
+- Console: PowerPoint section handles a folder or registry it cannot write, and its Windows checklist (481b440)
+
+</details>
 
 ## 1.6.1 (2026-12-18)
 

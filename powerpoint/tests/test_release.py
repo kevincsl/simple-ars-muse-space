@@ -53,9 +53,13 @@ class FakeGit:
 
 @pytest.fixture
 def tree(tmp_path):
+    """A copy of the add-in at version 1.0.0 with a note under Unreleased, whatever the live version is."""
     root = tmp_path / "repo"
     shutil.copytree(HERE, root / "powerpoint",
                     ignore=shutil.ignore_patterns("__pycache__", ".venv", "node_modules", "docs"))
+    release.set_version(root, "1.0.0")
+    (root / "powerpoint" / "CHANGELOG.md").write_text("# Changelog\n\n## Unreleased\n\n- First version.\n",
+                                                      encoding="utf-8")
     return root
 
 
@@ -67,13 +71,14 @@ def test_bump():
         release.bump("1.0", "patch")
 
 
-def test_set_version_updates_three_places(tree):
+def test_set_version_updates_every_place(tree):
     release.set_version(tree, "1.2.3")
     pp = tree / "powerpoint"
     assert 'version = "1.2.3"' in (pp / "pyproject.toml").read_text()
     assert "<Version>1.2.3.0</Version>" in (pp / "site" / "manifest.xml").read_text()
     assert '<meta name="version" content="1.2.3">' in (pp / "site" / "addin" / "index.html").read_text()
     assert "1.0.0" not in (pp / "site" / "manifest.xml").read_text()
+    assert 'name = "simple-ars-powerpoint"\nversion = "1.2.3"' in (pp / "uv.lock").read_text()
 
 
 def test_changelog_section_moves_unreleased():

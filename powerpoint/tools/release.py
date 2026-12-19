@@ -6,8 +6,8 @@
     uv run --directory powerpoint python tools/release.py --dry-run  # show the new changelog section, change nothing
     uv run --directory powerpoint python tools/release.py --yes      # don't ask before committing and pushing
 
-The version is set in powerpoint/pyproject.toml, powerpoint/site/manifest.xml (<Version>X.Y.Z.0</Version>) and
-powerpoint/site/addin/index.html (<meta name="version">).
+The version is set in powerpoint/pyproject.toml, powerpoint/site/manifest.xml (<Version>X.Y.Z.0</Version>),
+powerpoint/site/addin/index.html (<meta name="version">) and the add-in's own entry in powerpoint/uv.lock.
 
 The new section in powerpoint/CHANGELOG.md is whatever is written by hand under "## Unreleased", followed by the
 subjects of the commits that touch powerpoint/ since the last "PowerPoint add-in release X.Y.Z" commit (all of
@@ -40,8 +40,9 @@ VERSION = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 RELEASE_SUBJECT = re.compile(r"^PowerPoint add-in release \d+\.\d+\.\d+$")
 MANIFEST_VERSION = re.compile(r"<Version>[^<]*</Version>")
 META_VERSION = re.compile(r'<meta name="version" content="[^"]*">')
+LOCK_VERSION = re.compile(r'(name = "simple-ars-powerpoint"\nversion = )"[^"]*"')
 FILES = ("powerpoint/pyproject.toml", "powerpoint/site/manifest.xml", "powerpoint/site/addin/index.html",
-         "powerpoint/CHANGELOG.md")
+         "powerpoint/uv.lock", "powerpoint/CHANGELOG.md")
 
 
 def make_git(root: Path) -> Callable[..., str]:
@@ -68,16 +69,17 @@ def bump(version: str, part: str) -> str:
 
 
 def set_version(root: Path, new: str) -> None:
-    """Write the new version into the three places that carry it."""
+    """Write the new version into the places that carry it (uv.lock too, so `uv run` does not change it later)."""
     pp = root / "powerpoint"
     for rel, pattern, repl in (
         ("pyproject.toml", VERSION_LINE, f'version = "{new}"'),
         ("site/manifest.xml", MANIFEST_VERSION, f"<Version>{new}.0</Version>"),
         ("site/addin/index.html", META_VERSION, f'<meta name="version" content="{new}">'),
+        ("uv.lock", LOCK_VERSION, None),
     ):
         path = pp / rel
         text = path.read_text(encoding="utf-8")
-        out, n = pattern.subn(lambda _m, r=repl: r, text, count=1)
+        out, n = pattern.subn(lambda m, r=repl: r if r is not None else f'{m.group(1)}"{new}"', text, count=1)
         if n != 1:
             raise ValueError(f"no version found in powerpoint/{rel}")
         path.write_text(out, encoding="utf-8")

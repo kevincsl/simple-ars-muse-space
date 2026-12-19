@@ -2,7 +2,7 @@
 
 Starts a real simple-ars run from the repo root with the sample question files (demo content only), serves
 powerpoint/site/, and takes two pictures per language: the box's settings (800x450) and the box showing the live
-presenter screen of a choice question (1280x720). The address is a localhost address; the key is typed into the
+presenter screen of a choice question (1280x720). The run is on localhost; the settings picture shows a made-up https address instead. The key is typed into the
 masked key box and shown only as kept.
 
     uv run --directory powerpoint --with playwright python tools/screens.py
@@ -74,7 +74,10 @@ def shoot(browser, site: str, run_port: int, folder: str, lang: str, qid: str) -
     pg.fill("#qid", qid)
     pg.click("#save")
     pg.wait_for_timeout(500)
+    # The run is on localhost, which PowerPoint for Mac cannot show: the picture shows a made-up https address.
+    pg.evaluate("document.getElementById('addr').value = 'https://example.trycloudflare.com'")
     pg.screenshot(path=str(out / "addin-settings.png"))
+    pg.evaluate(f"document.getElementById('addr').value = {json.dumps(addr)}")
     # screen in the slide show
     pg.set_viewport_size({"width": 1280, "height": 720})
     pg.evaluate("window.__office.setView('read')")

@@ -1,0 +1,476 @@
+"""Browser check of the add-in page (powerpoint/site/addin/) with a stand-in for Office.js.
+
+Serves powerpoint/site/ on a free port, answers the Office.js address with tools/office_stub.js, and starts a real
+simple-ars run from the repo root (questions/sample.yaml, --no-tunnel, presenter key test1234, its run folder in a
+temporary folder). Then, in Chromium and WebKit: taking a pasted link apart, Save (key on this computer only),
+slide changes moving the run, the paste box in the slide show, the localhost warning on a Mac, the keyboard,
+Traditional Chinese, "Ask at every slide show", and the Mac's visibility rule.
+
+    uv run --directory powerpoint --with playwright python tools/addin_check.py
+"""
+import functools
+import http.server
+import json
+import os
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+PP = Path(__file__).resolve().parents[1]
+REPO = PP.parent
+SITE = PP / "site"
+STUB = PP / "tools" / "office_stub.js"
+OFFICE_JS = "https://appsforoffice.microsoft.com/lib/1/hosted/office.js"
+KEY = "test1234"
+Q1, Q2, ELSEWHERE = "trucks-who-pays", "compas-95", "who-writes-rules"
+
+results: list[bool] = []
+requests_seen: set[str] = set()
+
+
+def check(name: str, ok, extra: object = "") -> None:
+    results.append(bool(ok))
+    print(("PASS " if ok else "FAIL ") + name + (f"  [{extra}]" if extra and not ok else ""), flush=True)
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+# ---- simple-ars run and the site ----
+
+def start_run(port: int, runs: Path) -> subprocess.Popen:
+    env = {k: v for k, v in os.environ.items() if k not in ("VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT")}
+    env["SIMPLE_ARS_NO_UPDATE_CHECK"] = "1"
+    proc = subprocess.Popen(
+        ["uv", "run", "simple-ars", "questions/sample.yaml", "--no-tunnel", "--port", str(port),
+         "--presenter-key", KEY, "--runs-dir", str(runs), "--no-browser", "--ai", "none", "--no-update-check"],
+        cwd=str(REPO), env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, start_new_session=True)
+    assert proc.stdout is not None
+    deadline = time.monotonic() + 120
+    lines = []
+    for line in proc.stdout:
+        lines.append(line)
+        if line.startswith("READY_JSON "):
+            threading.Thread(target=lambda: [None for _ in proc.stdout], daemon=True).start()  # keep the pipe drained
+            return proc
+        if time.monotonic() > deadline:
+            break
+    proc.kill()
+    raise SystemExit("simple-ars did not start:\n" + "".join(lines[-30:]))
+
+
+def stop_run(proc: subprocess.Popen) -> None:
+    if proc.poll() is None:
+        proc.send_signal(signal.SIGINT)
+        try:
+            proc.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait()
+
+
+def serve_site(port: int) -> http.server.ThreadingHTTPServer:
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def end_headers(self):
+            self.send_header("Cache-Control", "no-store")
+            super().end_headers()
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(Quiet, directory=str(SITE)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+class Run:
+    def __init__(self, port: int, runs: Path):
+        self.port, self.runs = port, runs
+        self.base = f"http://127.0.0.1:{port}"
+
+    def events(self) -> list[dict]:
+        out = []
+        for f in sorted(self.runs.glob("*/events.jsonl")):
+            out += [json.loads(line) for line in f.read_text(encoding="utf-8").splitlines() if line.strip()]
+        return out
+
+    def mark(self) -> int:
+        return len(self.events())
+
+    def arrivals(self, since: int) -> list[str]:
+        """The questions the run arrived at since the mark (a goto that moves the run starts or brings back a round)."""
+        return [e["question_id"] for e in self.events()[since:] if e["type"] in ("session_started", "session_returned")]
+
+    def wait_arrivals(self, since: int, n: int, timeout: float = 8) -> list[str]:
+        end = time.monotonic() + timeout
+        while time.monotonic() < end and len(self.arrivals(since)) < n:
+            time.sleep(0.2)
+        return self.arrivals(since)
+
+    def goto(self, q: str) -> None:
+        req = urllib.request.Request(self.base + "/api/presenter/action", method="POST",
+                                     data=json.dumps({"action": "goto", "question": q}).encode(),
+                                     headers={"Content-Type": "application/json", "X-ARS-Key": KEY})
+        urllib.request.urlopen(req, timeout=5).read()
+        time.sleep(0.3)
+
+
+# ---- Pages ----
+
+class Boxes:
+    """Browser contexts with the stand-in Office.js; each page is one add-in box on its own slide."""
+
+    def __init__(self, browser, site: str):
+        self.browser, self.site = browser, site
+        self.url = site + "/addin/index.html"
+
+    def context(self, store: dict | None = None):
+        ctx = self.browser.new_context(viewport={"width": 960, "height": 540})
+        ctx.route(OFFICE_JS, lambda r: r.fulfill(path=str(STUB), content_type="text/javascript"))
+        ctx.on("request", lambda r: requests_seen.add(r.url))
+        if store:
+            pg = ctx.new_page()
+            pg.goto(self.site + "/manifest.xml")
+            pg.evaluate("(s) => { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); }", store)
+            pg.close()
+        return ctx
+
+    def box(self, ctx, **cfg):
+        pg = ctx.new_page()
+        pg.add_init_script("window.__officeConfig = " + json.dumps(cfg) + ";")
+        pg.goto(self.url)
+        pg.wait_for_function("() => document.getElementById('save').textContent !== ''")
+        pg.wait_for_timeout(300)
+        return pg
+
+
+def frame_src(pg) -> str:
+    return pg.evaluate("document.getElementById('frame').src")
+
+
+def frame_shown(pg) -> bool:
+    return pg.evaluate("getComputedStyle(document.getElementById('frame')).display !== 'none'")
+
+
+def shown(pg, sel: str) -> bool:
+    return pg.is_visible(sel)
+
+
+def ls(pg, key: str):
+    return pg.evaluate("(k) => localStorage.getItem(k)", key)
+
+
+def save_qid(pg, qid: str) -> None:
+    pg.fill("#qid", qid)
+    pg.click("#save")
+    pg.wait_for_timeout(300)
+
+
+def set_all(pages, js: str) -> None:
+    for pg in pages:
+        pg.evaluate(js)
+
+
+def wait(pg, js: str, timeout: int = 8000) -> bool:
+    try:
+        pg.wait_for_function(js, timeout=timeout)
+        return True
+    except Exception:
+        return False
+
+
+def set_visibility(pg, state: str) -> None:
+    pg.evaluate("""(s) => {
+        Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => s});
+        Object.defineProperty(document, 'hidden', {configurable: true, get: () => s === 'hidden'});
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""", state)
+
+
+# ---- Checks ----
+
+def run_checks(name: str, boxes: Boxes, run: Run, closed_port: int) -> None:
+    p = lambda s: f"{name}: {s}"
+    origin = run.base
+    link = f"{origin}/present?key={KEY}"
+    kept = {"simple_ars_address": origin, "simple_ars_presenter_key": KEY}
+
+    # 1. takeApartLink, keyProblem, screenUrl
+    ctx = boxes.context()
+    pg = boxes.box(ctx)
+    got = pg.evaluate("""async () => {
+        const m = await import('./addin.js');
+        const cases = ['https://x.example/present?key=abc1&q=ai-dividend',
+          'Presenter Remote: https://x.example/present?key=abc1&q=ai-dividend (open it)',
+          'https://x.example/present?key=abc1&q=ai-dividend   ',
+          'https://x.example/present?key=abc1&q=ai-dividend#frag',
+          'https://x.example/present?key=a%2Bb&q=ai-dividend',
+          'no link here'];
+        return {links: cases.map(m.takeApartLink),
+          keys: ['abc', 'abcd', 'ab cd', 'abcdé', 'x'.repeat(201)].map(m.keyProblem),
+          urls: [m.screenUrl('https://x.example/', 'a+b', 'q1'), m.screenUrl('https://x.example/present?key=z', '', ''),
+                 m.screenUrl('', 'k', 'q')]};
+    }""")
+    want = {"origin": "https://x.example", "key": "abc1", "q": "ai-dividend"}
+    check(p("1 takeApartLink: link, text around it, trailing spaces, #frag"), got["links"][:4] == [want] * 4, got["links"])
+    check(p("1 takeApartLink: key=a%2Bb is a+b"), got["links"][4] == {**want, "key": "a+b"}, got["links"][4])
+    check(p("1 takeApartLink: no link, all null"), got["links"][5] == {"origin": None, "key": None, "q": None})
+    check(p("1 keyProblem follows the core's rule"),
+          got["keys"] == ["length", None, "no_spaces", "characters", "length"], got["keys"])
+    check(p("1 screenUrl"), got["urls"] == ["https://x.example/present?key=a%2Bb&q=q1", "https://x.example/present", ""],
+          got["urls"])
+
+    # 2. Paste into the address box
+    before_settings = pg.evaluate("JSON.stringify(__office.settings)")
+    pg.fill("#addr", f"see {link}&q={Q1} here")
+    pg.dispatch_event("#addr", "paste")
+    pg.wait_for_timeout(200)
+    check(p("2 paste: the key box gets the key, masked"),
+          pg.get_attribute("#pin", "type") == "password" and pg.input_value("#pin") == KEY)
+    check(p("2 paste: the address becomes the origin"), pg.input_value("#addr") == origin, pg.input_value("#addr"))
+    check(p("2 paste: the empty question id is filled"), pg.input_value("#qid") == Q1)
+    check(p("2 paste: nothing kept until Save"),
+          pg.evaluate("Object.keys(localStorage).filter(k => k.startsWith('simple_ars')).length") == 0
+          and pg.evaluate("JSON.stringify(__office.settings)") == before_settings)
+
+    # 3. Save
+    pg.click("#save")
+    pg.wait_for_timeout(400)
+    check(p("3 Save: the key is kept in localStorage"), ls(pg, "simple_ars_presenter_key") == KEY)
+    st = pg.evaluate("__office.settings")
+    check(p("3 Save: the slide keeps only qid and slide"), sorted(st) == ["qid", "slide"] and st["qid"] == Q1, st)
+    check(p("3 Save: the key box is emptied and says the key is kept"),
+          pg.input_value("#pin") == "" and "kept" in (pg.get_attribute("#pin", "placeholder") or ""))
+    pg.reload()
+    pg.wait_for_timeout(500)
+    visible_text = pg.evaluate("""() => document.body.innerText + ' ' +
+        [...document.querySelectorAll('input')].map(i => i.value + ' ' + i.placeholder).join(' ')""")
+    check(p("3 reload: the key appears nowhere on the page"), KEY not in visible_text)
+    check(p("3 reload: the question id comes back from the slide"), pg.input_value("#qid") == Q1)
+    ctx.close()
+
+    # 4. Two boxes, slide changes in the show (Windows: slide tracking)
+    ctx = boxes.context(kept)
+    b1 = boxes.box(ctx, platform="PC", slideId=1)
+    b2 = boxes.box(ctx, platform="PC", slideId=2)
+    save_qid(b1, Q1)
+    save_qid(b2, Q2)
+    run.goto(ELSEWHERE)
+    m = run.mark()
+    set_all([b1, b2], "__office.setSlide(1)")
+    set_all([b1, b2], "__office.setView('read')")
+    order_ok = True
+    for i, (slide, cur, other, q) in enumerate([(1, b1, b2, Q1), (2, b2, b1, Q2), (1, b1, b2, Q1), (2, b2, b1, Q2)]):
+        if i:
+            set_all([b1, b2], f"__office.setSlide({slide})")
+        got = run.wait_arrivals(m, i + 1)
+        ok = (wait(cur, f"document.getElementById('frame').src.includes('q={q}')", 6000)
+              and frame_src(other) == "about:blank")
+        order_ok = order_ok and ok
+        check(p(f"4 slide {slide}: its frame loads, the other is about:blank"), ok,
+              (frame_src(cur), frame_src(other)))
+    time.sleep(1.5)
+    got = run.arrivals(m)
+    check(p("4 the run arrives at each slide's question once, in order"), got == [Q1, Q2, Q1, Q2], got)
+    ctx.close()
+
+    # 5. Paste box in the show
+    ctx = boxes.context()
+    b1 = boxes.box(ctx, platform="PC", slideId=1)
+    b2 = boxes.box(ctx, platform="PC", slideId=2)
+    save_qid(b1, Q1)
+    save_qid(b2, Q2)
+    run.goto(ELSEWHERE)
+    set_all([b1, b2], "__office.setSlide(1)")
+    set_all([b1, b2], "__office.setView('read')")
+    check(p("5 no address: the paste box, no frame"),
+          wait(b1, "document.getElementById('paste').style.display === 'flex'") and not frame_shown(b1)
+          and "Paste this class" in b1.inner_text("#paste"))
+    m = run.mark()
+    b1.click("#pastebox")
+    b1.type("#pastebox", link, delay=15)
+    b1.wait_for_timeout(700)
+    check(p("5 focus stays in the paste box while typing"), b1.evaluate("document.activeElement.id") == "pastebox")
+    b1.press("#pastebox", "Enter")
+    ok = wait(b1, f"document.getElementById('frame').src.includes('q={Q1}')") and not shown(b1, "#paste")
+    check(p("5 Enter: box 1 shows its question"), ok and run.wait_arrivals(m, 1) == [Q1], run.arrivals(m))
+    check(p("5 the address and key are kept"),
+          ls(b1, "simple_ars_address") == origin and ls(b1, "simple_ars_presenter_key") == KEY)
+    set_all([b1, b2], "__office.setSlide(2)")
+    ok = wait(b2, f"document.getElementById('frame').src.includes('q={Q2}')") and not shown(b2, "#paste")
+    check(p("5 box 2 shows its question with no paste"), ok and run.wait_arrivals(m, 2) == [Q1, Q2], run.arrivals(m))
+    ctx.close()
+
+    ctx = boxes.context({"simple_ars_address": f"http://127.0.0.1:{closed_port}", "simple_ars_presenter_key": KEY})
+    b1 = boxes.box(ctx, platform="PC", slideId=1)
+    save_qid(b1, Q1)
+    b1.evaluate("__office.setView('read')")
+    ok = wait(b1, "document.getElementById('paste').style.display === 'flex'", 8000)
+    check(p("5 closed port: the paste box says the address does not answer, no frame"),
+          ok and "does not answer" in b1.inner_text("#pastewhy") and not frame_shown(b1), b1.inner_text("#pastewhy"))
+    ctx.close()
+
+    # 6. http://localhost on a Mac
+    for platform, want_warning in (("Mac", True), ("PC", False)):
+        ctx = boxes.context()
+        pg = boxes.box(ctx, platform=platform, slideId=1)
+        pg.fill("#addr", f"http://localhost:{run.port}/present?key={KEY}")
+        pg.dispatch_event("#addr", "paste")
+        pg.wait_for_timeout(200)
+        in_settings = "localhost" in pg.inner_text("#msg")
+        pg.click("#preview")
+        pg.wait_for_selector("#paste", state="visible")
+        pg.fill("#pastebox", f"http://localhost:{run.port}/present?key={KEY}")
+        pg.dispatch_event("#pastebox", "paste")
+        pg.wait_for_timeout(200)
+        in_paste = "localhost" in pg.inner_text("#pastemsg")
+        check(p(f"6 {platform}: localhost warning {'shown' if want_warning else 'not shown'}"),
+              in_settings == want_warning and in_paste == want_warning, (in_settings, in_paste))
+        ctx.close()
+
+    # 7. Keyboard
+    ctx = boxes.context(kept)
+    pg = boxes.box(ctx, platform="PC", slideId=1)
+    save_qid(pg, Q1)
+    pg.evaluate("__office.setView('read')")
+    wait(pg, f"document.getElementById('frame').src.includes('q={Q1}')")
+    pg.wait_for_timeout(500)
+    pg.evaluate("document.getElementById('frame').focus()")
+    in_frame = pg.evaluate("document.activeElement.id") == "frame"
+    pg.wait_for_timeout(600)
+    check(p("7 focus in the frame comes back to the page within 600 ms"),
+          in_frame and pg.evaluate("document.activeElement.id") == "catcher", pg.evaluate("document.activeElement.id"))
+    pg.keyboard.press("ArrowRight")
+    pg.wait_for_timeout(100)
+    check(p("7 ArrowRight: one Next"), pg.evaluate("__office.goto") == ["next"], pg.evaluate("__office.goto"))
+    pg.keyboard.press("ArrowLeft")
+    pg.wait_for_timeout(100)
+    check(p("7 ArrowLeft: one Previous"), pg.evaluate("__office.goto") == ["next", "previous"])
+    pg.evaluate("window.__loads = 0; document.getElementById('frame').addEventListener('load', () => window.__loads++)")
+    pg.keyboard.press("r")
+    check(p("7 R: the frame is loaded again"), wait(pg, "window.__loads === 1", 5000))
+    ctx.close()
+
+    # 8. Traditional Chinese
+    ctx = boxes.context()
+    pg = boxes.box(ctx, platform="PC", displayLanguage="zh-TW")
+    check(p("8 zh-TW: Save says 儲存這張投影片"), pg.inner_text("#save") == "儲存這張投影片", pg.inner_text("#save"))
+    ctx.close()
+
+    # 9. Address kept, no key
+    ctx = boxes.context({"simple_ars_address": origin})
+    pg = boxes.box(ctx, platform="PC", slideId=1)
+    save_qid(pg, Q1)
+    pg.evaluate("__office.setView('read')")
+    ok = wait(pg, "document.getElementById('paste').style.display === 'flex'")
+    check(p("9 no key: the paste box with the address filled in"), ok and pg.input_value("#pastebox") == origin)
+    pg.click("#pasteuse")
+    check(p("9 Use without a key: No key message"), "No key" in pg.inner_text("#pastemsg"), pg.inner_text("#pastemsg"))
+    pg.fill("#pastekey", KEY)
+    pg.press("#pastekey", "Enter")
+    ok = wait(pg, f"document.getElementById('frame').src.includes('q={Q1}')") and not shown(pg, "#paste")
+    check(p("9 key typed: kept, the screen shows"), ok and ls(pg, "simple_ars_presenter_key") == KEY)
+    ctx.close()
+
+    # 10. Ask at every slide show (two boxes on screen at once)
+    ctx = boxes.context({**kept, "simple_ars_ask_each_show": "1"})
+    b1 = boxes.box(ctx, platform="PC", slideId=None)
+    b2 = boxes.box(ctx, platform="PC", slideId=None)
+    check(p("10 the tick box shows the kept choice"), b1.is_checked("#askeach"))
+    set_all([b1, b2], "__office.setView('read')")
+    ok = all(wait(b, "document.getElementById('paste').style.display === 'flex'") for b in (b1, b2))
+    check(p("10 the show asks, with the kept address filled in"),
+          ok and b1.input_value("#pastebox") == origin and "Check the presenter link" in b1.inner_text("#pastewhy"))
+    b1.press("#pastebox", "Enter")
+    ok = all(wait(b, "document.getElementById('frame').src.startsWith(" + json.dumps(origin) + ")") for b in (b1, b2))
+    check(p("10 Enter: both boxes show their screens"), ok and not shown(b1, "#paste") and not shown(b2, "#paste"))
+    set_all([b1, b2], "__office.setView('edit')")
+    b1.wait_for_timeout(300)
+    set_all([b1, b2], "__office.setView('read')")
+    ok = all(wait(b, "document.getElementById('paste').style.display === 'flex'") for b in (b1, b2))
+    check(p("10 the next show asks again"), ok)
+    ctx.close()
+
+    # 11. Save with an empty address box
+    ctx = boxes.context(kept)
+    pg = boxes.box(ctx, platform="PC", slideId=1)
+    pg.fill("#addr", "")
+    pg.click("#save")
+    pg.wait_for_timeout(300)
+    check(p("11 Save with an empty address box keeps the kept address"), ls(pg, "simple_ars_address") == origin)
+    ctx.close()
+
+    # 12. Mac: no slide tracking; visibility loads and unloads
+    ctx = boxes.context(kept)
+    pg = boxes.box(ctx, platform="Mac", slideId=1)
+    save_qid(pg, Q1)
+    run.goto(ELSEWHERE)
+    m = run.mark()
+    pg.evaluate("__office.setView('read')")
+    ok = wait(pg, f"document.getElementById('frame').src.includes('q={Q1}')")
+    check(p("12 Mac: the show loads the screen"), ok and run.wait_arrivals(m, 1) == [Q1], run.arrivals(m))
+    src = frame_src(pg)
+    pg.evaluate("__office.setSlide(5)")
+    pg.wait_for_timeout(1500)
+    check(p("12 Mac: setSlide changes nothing"), frame_src(pg) == src and frame_shown(pg))
+    set_visibility(pg, "hidden")
+    pg.wait_for_timeout(200)
+    check(p("12 Mac: hidden unloads the frame"), frame_src(pg) == "about:blank")
+    run.goto(Q2)
+    m = run.mark()
+    set_visibility(pg, "visible")
+    ok = wait(pg, f"document.getElementById('frame').src.includes('q={Q1}')")
+    run.wait_arrivals(m, 1)
+    time.sleep(1.5)
+    check(p("12 Mac: visible loads it fresh, the run gets one goto"), ok and run.arrivals(m) == [Q1], run.arrivals(m))
+    ctx.close()
+    print(p("12 PC: slide tracking is check 4 (platform PC)"))
+
+    # 13. The title hint
+    ctx = boxes.context()
+    pg = boxes.box(ctx)
+    hint = pg.inner_text("#qidhint")
+    check(p("13 the Question id hint names title and simple-ars 2.1.0"), "title" in hint and "2.1.0" in hint, hint)
+    ctx.close()
+
+
+def main() -> int:
+    tmp = Path(tempfile.mkdtemp(prefix="addin_check_"))
+    run_port, site_port, closed_port = free_port(), free_port(), free_port()
+    proc = start_run(run_port, tmp / "runs")
+    srv = serve_site(site_port)
+    site = f"http://127.0.0.1:{site_port}"
+    run = Run(run_port, tmp / "runs")
+    try:
+        with sync_playwright() as pw:
+            for name in ("chromium", "webkit"):
+                browser = getattr(pw, name).launch()
+                try:
+                    run_checks(name, Boxes(browser, site), run, closed_port)
+                finally:
+                    browser.close()
+    finally:
+        srv.shutdown()
+        stop_run(proc)
+    allowed = (site + "/", run.base + "/", f"http://127.0.0.1:{closed_port}/", OFFICE_JS, "about:blank")
+    others = sorted(u for u in requests_seen if not u.startswith(allowed))
+    check("the page asks nothing of any other address", not others, others[:5])
+    failed = results.count(False)
+    print(f"\n{len(results) - failed} passed, {failed} failed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

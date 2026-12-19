@@ -7,6 +7,8 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 ALLOWED = {"tools/release.py", "tests/test_release.py", "CLAUDE.md", "CHANGELOG.md",
+           # the root README's short console section links to console/README.md
+           "README.md",
            # the console's own web pages
            "site/console.html", "site/console-quick-start.html",
            "site/zh-tw/console.html", "site/zh-tw/console-quick-start.html",

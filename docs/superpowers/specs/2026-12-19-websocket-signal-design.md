@@ -38,6 +38,7 @@ Success: when voting opens or closes, every connected phone shows it within its 
 
 ## Decided (Samson, 2026-12-19)
 
+- No `--http-only` or other switch: each phone detects for itself whether the WebSocket works (see Server).
 - Signals are sent at every moment voting opens or closes, whatever caused it:
   - **opens**: Start Vote; Next or Previous onto a question that opens on arrival (speed round `[0, N]`, `[0, 0]`); "Start now" during reading time; reading time running out; Clear on a question that opens by itself; `goto` onto such a question.
   - **closes**: Stop Vote (including the stop `goto` does while voting); the time limit running out.
@@ -59,7 +60,7 @@ Success: when voting opens or closes, every connected phone shows it within its 
 - Keep-alive: uvicorn's WebSocket ping (default every 20 s) keeps Cloudflare from closing idle connections.
 - A cap on open sockets (builder's call, e.g. 2,000); beyond it new sockets are refused and those phones poll as today.
 - **Quick Tunnel limit.** The Quick Tunnel refuses requests beyond about 200 waiting at once. Whether open WebSockets count toward that is unknown; the tunnel check (Testing step 1) finds out before anything is built. If they count, building stops and the choice goes back to Samson (for example: signals off on Quick Tunnels, or a low cap there).
-- `--http-only`: no `/api/signal` endpoint, no timer task; phones get a 404 or a refused upgrade and poll as today. **Default: signals on.** (Claude's call: the fallback is automatic, so the switch is only for testing and for networks where the presenter wants plain HTTP.)
+- **No switch** (Samson, 2026-12-19). Signals are always on, and each phone finds out for itself whether they work: a phone whose socket connects gets signals, and a phone whose socket fails or is blocked (its carrier, a school proxy, a tunnel that drops WebSockets) keeps polling as today. One room can have both kinds of phones at once. The server needs no start-up test or run-wide decision, since it sends only to sockets that are open. Tests block the socket in the browser to check the fallback.
 - `events.jsonl`: one event per signal sent, `signal_sent` with `kind`, `session_id` and the number of sockets it went to, so real runs show how many phones were connected.
 
 ### Phone pages (`audience.js` and `landing.js`)
@@ -94,7 +95,7 @@ No change.
 ## Testing
 
 1. **First, a tunnel check** before building: a WebSocket through a Quick Tunnel and a named tunnel stays open for several minutes and delivers messages promptly (sandbox off).
-2. Unit tests (fake clock): every opening and closing path sends exactly one signal with the right fields; nothing else sends one; the timer task opens and stops on time; `--http-only` has no endpoint.
+2. Unit tests (fake clock): every opening and closing path sends exactly one signal with the right fields; nothing else sends one; the timer task opens and stops on time.
 3. API tests with the TestClient's WebSocket.
 4. Browser check `tools/signal_check.py` (Playwright): several phones, starting on the title page; Next onto a speed round moves all phones at once; Start Vote and Stop Vote show on all phones within ~300 ms; a named-run phone still entering its name does not move; with the WebSocket blocked, phones still follow by polling.
 5. `tests/load_test.py` still passes, and gets an option to hold a signal socket per simulated phone; run with about 300 phones holding sockets through a real Quick Tunnel and a named tunnel: 0 errors, p95 < 500 ms.
@@ -102,7 +103,7 @@ No change.
 
 ## Docs to update
 
-`docs/decisions.md` (Q3 revised, new decision for the signal channel), `docs/design-plan.md` (API and phone page), user manual (`--http-only`), `CHANGELOG.md` under Unreleased, `docs/todo.md` (Muse test; Windows test). `docs/for-ai-agents.md` only if the self-test contract changes (it does not). CLAUDE.md's architecture notes mention polling only; update them when this is merged.
+`docs/decisions.md` (Q3 revised, new decision for the signal channel), `docs/design-plan.md` (API and phone page), user manual (a short note that phones get voting start and stop at once where the network allows), `CHANGELOG.md` under Unreleased, `docs/todo.md` (Muse test; Windows test). `docs/for-ai-agents.md` only if the self-test contract changes (it does not). CLAUDE.md's architecture notes mention polling only; update them when this is merged.
 
 ## Claude's calls (from the builder check)
 

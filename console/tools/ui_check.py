@@ -6,7 +6,8 @@ a choice question with a picture, a select-all question with two correct answers
 with a picture, see a check error in both languages, export, import, write a new set with the
 (fake) AI and accept it, preview a proposal with a select-all question and an info page, convert an attached quiz sheet PDF (the preview shows the cut-out pictures) and accept it, change a set with AI from Question sets (and from the editor) and accept it, choose the AI in Settings (API fields, No AI, an AI that is not ready), see the no-AI
 note, choose the tunnel in Settings (my Cloudflare named tunnel with a fake file dialog: good and bad config file;
-my own address with a port), start a class on the same Wi-Fi (no tunnel, no AI) and stop it,
+my own address with a port), the PowerPoint section (this system's view, then Windows with a stand-in registry
+and Linux), start a class on the same Wi-Fi (no tunnel, no AI) and stop it,
 and take a screenshot of each area in both languages. It also checks the welcome card on a first start (language, then the sample question sets, shown whenever there are no sets: Add the samples).
 Prints OK per step and the screenshot folder at the end.
 
@@ -36,6 +37,7 @@ from simple_ars_console import sources
 from simple_ars_console.aiq import Attachment, Proposals
 from simple_ars_console.app import create_app
 from simple_ars_console import app as app_module
+from simple_ars_console import powerpoint as pp_mod
 from simple_ars_console import trash as trash_mod
 from simple_ars_console.sets import SetStore
 
@@ -46,6 +48,11 @@ BIN = {"mac": "Trash", "windows": "Recycle Bin"}.get(trash_mod.kind(), "trash") 
 app_module.SETS_CACHE_SECONDS = 1.0
 
 AI = {"available": ["claude"]}
+
+# The PowerPoint add-in's manifest as the website would send it (the Windows view's Add downloads it).
+PP_MANIFEST = (f'<?xml version="1.0" encoding="UTF-8"?>\n<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1">'
+               f'<Id>{pp_mod.ADDIN_ID}</Id><DefaultSettings><SourceLocation DefaultValue="{pp_mod.HOME_URL}addin/index.html"/>'
+               f'</DefaultSettings></OfficeApp>\n').encode("utf-8")
 
 PROPOSAL = """title: Plants review
 language: en
@@ -255,6 +262,118 @@ def start_console(data: Path):
         server.should_exit = True
         thread.join(timeout=10)
     return base, stop
+
+
+class _FakeRegistry:
+    """The Windows registry's add-in values, for the PowerPoint section's Windows view on any system."""
+
+    def __init__(self):
+        self.data: dict[str, str] = {}
+
+    def values(self):
+        return dict(self.data)
+
+    def set(self, name, value):
+        self.data[name] = value
+
+    def delete(self, name):
+        self.data.pop(name, None)
+
+
+def check_powerpoint(page, data: Path, steps, area, lang) -> None:
+    def reopen() -> None:
+        area("about")
+        area("settings")
+
+    section = page.locator("#settings-powerpoint")
+    real = pp_mod.platform_name()
+    reopen()
+    if real == "mac":
+        expect(section).to_be_visible()
+        expect(section.locator("h3")).to_have_text("PowerPoint")
+        link = page.locator("#powerpoint-mac")
+        expect(link).to_have_text("How to add simple-ars to PowerPoint")
+        expect(link).to_have_attribute("href", pp_mod.HOME_URL + "#mac")
+        expect(link).to_have_attribute("target", "_blank")
+        expect(link).to_have_attribute("rel", "noopener")
+        expect(page.locator("#powerpoint-link-hint")).to_contain_text("Presenter page (other device)")
+        expect(page.locator("#powerpoint-add")).to_have_count(0)
+        steps.shot_of(section, "settings-powerpoint-mac-en")
+        lang("zh-TW")
+        area("settings")
+        expect(page.locator("#powerpoint-mac")).to_have_text("如何把 simple-ars 加到 PowerPoint")
+        expect(page.locator("#powerpoint-mac")).to_have_attribute("href", pp_mod.HOME_URL + "zh-tw/#mac")
+        expect(page.locator("#powerpoint-link-hint")).to_contain_text("簡報者頁面（其他裝置）")
+        steps.shot_of(section, "settings-powerpoint-mac-zh-TW")
+        lang("en")
+        area("settings")
+        steps.ok("settings: PowerPoint on a Mac: How to add simple-ars to PowerPoint opens the Mac steps (zh-tw/#mac in 中文)")
+    elif real == "other":
+        expect(section).to_be_hidden()
+        steps.ok("settings: no PowerPoint section on this system")
+
+    saved = {n: getattr(pp_mod, n) for n in ("platform_name", "Registry", "powerpoint_running", "fetch_manifest")}
+    reg = _FakeRegistry()
+    fake = {"running": False, "fetch": lambda url: PP_MANIFEST}
+    pp_mod.platform_name = lambda platform=None: "windows"
+    pp_mod.Registry = lambda: reg
+    pp_mod.powerpoint_running = lambda **kw: fake["running"]
+    pp_mod.fetch_manifest = lambda url: fake["fetch"](url)
+    try:
+        reopen()
+        expect(section).to_be_visible()
+        expect(page.locator("#powerpoint-status")).to_have_text("Not added to PowerPoint")
+        expect(page.locator("#powerpoint-add")).to_have_text("Add simple-ars to PowerPoint")
+        expect(page.locator("#powerpoint-remove")).to_be_disabled()
+        expect(page.locator("#powerpoint-mac")).to_have_count(0)
+        expect(page.locator("#powerpoint-link-hint")).to_contain_text('"Presenter page (other device)" on the Class tab')
+        steps.shot_of(section, "settings-powerpoint-windows-en")
+
+        def down(url):
+            raise pp_mod.PowerPointError("network", "no route to host")
+        fake["fetch"] = down
+        page.click("#powerpoint-add")
+        expect(page.locator("#powerpoint-message")).to_contain_text("could not be downloaded")
+        expect(page.locator("#powerpoint-status")).to_have_text("Not added to PowerPoint")
+        assert reg.data == {} and not (data / "powerpoint").exists()
+        fake["fetch"] = lambda url: b"<html>not found"
+        page.click("#powerpoint-add")
+        expect(page.locator("#powerpoint-message")).to_contain_text("not a valid add-in manifest")
+        assert reg.data == {}
+        steps.ok("settings: PowerPoint on Windows: a failed download or a bad file says so and changes nothing")
+
+        fake["fetch"] = lambda url: PP_MANIFEST
+        fake["running"] = True
+        page.click("#powerpoint-add")
+        expect(page.locator("#powerpoint-status")).to_have_text("Added to PowerPoint")
+        expect(page.locator("#powerpoint-message")).to_contain_text("Developer Add-ins")
+        expect(page.locator("#powerpoint-restart")).to_contain_text("Quit PowerPoint and start it again")
+        path = (data / "powerpoint" / "manifest.xml").resolve()  # registered by its absolute path
+        assert path.read_bytes() == PP_MANIFEST and reg.data == {str(path): str(path)}, reg.data
+        expect(page.locator("#powerpoint-remove")).to_be_enabled()
+        steps.shot_of(section, "settings-powerpoint-windows-added-en")
+        lang("zh-TW")
+        area("settings")
+        expect(page.locator("#powerpoint-status")).to_have_text("已加到 PowerPoint")
+        expect(page.locator("#powerpoint-remove")).to_have_text("從 PowerPoint 移除")
+        steps.shot_of(section, "settings-powerpoint-windows-added-zh-TW")
+        lang("en")
+        area("settings")
+        fake["running"] = False
+        page.click("#powerpoint-remove")
+        expect(page.locator("#powerpoint-status")).to_have_text("Not added to PowerPoint")
+        expect(page.locator("#powerpoint-restart")).to_have_count(0)
+        assert reg.data == {} and not path.exists()
+        steps.ok("settings: PowerPoint on Windows: Add writes the manifest and registers it (restart note while PowerPoint is open); Remove takes it away")
+
+        pp_mod.platform_name = lambda platform=None: "other"
+        reopen()
+        expect(section).to_be_hidden()
+        steps.ok("settings: no PowerPoint section on Linux")
+    finally:
+        for name, value in saved.items():
+            setattr(pp_mod, name, value)
+        reopen()
 
 
 def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store: SetStore) -> None:
@@ -1491,6 +1610,9 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(page.locator("#tunnel-message")).to_contain_text("Saved.")
     expect(page.locator("#presenter-port-own")).to_have_count(0)
     steps.ok("settings: Presenter screen: password field, bad key and port refused, saved; the note names the port of my own address / named tunnel")
+
+    # -- PowerPoint: this system's view, then Windows (fake registry and download) and Linux (hidden) ---------
+    check_powerpoint(page, data, steps, area, lang)
 
     # -- support logs ----------------------------------------------------------------------------------------
     page.click("#support-logs")

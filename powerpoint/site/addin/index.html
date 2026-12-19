@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="version" content="1.0.0">
+<title>simple-ars</title>
+<link rel="stylesheet" href="addin.css">
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<script type="module" src="addin.js"></script>
+</head>
+<body>
+<div id="setup">
+  <h1>simple-ars</h1>
+  <label><span data-t="addrLabel"></span>
+    <input id="addr" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" data-ph="addrPh">
+  </label>
+  <label><span data-t="keyLabel"></span>
+    <input id="pin" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+  </label>
+  <label><span data-t="qidLabel"></span>
+    <input id="qid" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" data-ph="qidPh">
+    <span class="hint" id="qidhint" data-t="qidHint"></span>
+  </label>
+  <label class="tick"><input id="askeach" type="checkbox" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+    <span data-t="askEach"></span></label>
+  <div class="row">
+    <button id="save" data-t="save"></button>
+    <button id="preview" data-t="preview"></button>
+  </div>
+  <div id="msg" role="status"></div>
+  <div class="hint" data-t="keptHint"></div>
+  <div class="hint" id="version"></div>
+</div>
+<iframe id="frame"></iframe>
+<div id="paste">
+  <div class="title" data-t="pasteTitle"></div>
+  <div id="pastewhy"></div>
+  <input id="pastebox" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" data-ph="pastePh">
+  <input id="pastekey" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+  <div><button id="pasteuse" data-t="use"></button></div>
+  <div id="pastemsg" role="status"></div>
+</div>
+<button id="redraw" class="corner" data-t="redraw"></button>
+<button id="back" class="corner" data-t="settings"></button>
+<button id="catcher" aria-hidden="true" tabindex="-1"></button>
+</body>
+</html>

@@ -85,6 +85,22 @@ uv run --directory console --with playwright python tools/ui_check.py   # consol
 uv run --directory console python tools/release.py [patch|minor|major]   # console release (Samson runs it)
 ```
 
+## simple-ars for PowerPoint (sub-project in powerpoint/)
+
+A separate, independent PowerPoint content add-in that shows the presenter screen (`<address>/present?key=<key>&q=<question id>`, simple-ars embed) inside a slide. Its design, plan and decisions are in `powerpoint/docs/`; its pages are published at https://samsonchen.github.io/simple-ars/powerpoint/ . Rules:
+
+- The add-in depends on the core only through the presenter screen's address, never the other way round. Nothing in `src/simple_ars/`, `tests/`, `docs/`, `site/`, `tools/` or the root `pyproject.toml` may import, mention or depend on `powerpoint/`. Exceptions: `.github/workflows/pages.yml` (publishes `powerpoint/site/` as `site/powerpoint/`), `site/index.html` and `site/zh-tw/index.html` (one line linking to it), `tools/release.py` and `tests/test_release.py` (the core release leaving out commits that only touch `powerpoint/`), this file and the core `CHANGELOG.md`; the list is in `powerpoint/tests/test_separation.py`. The core's `pyproject.toml` and `uv.lock` never change because of the add-in.
+- Deleting `powerpoint/` leaves the core building, passing `pytest`, and releasing exactly as before.
+- All its specs, plans, decisions, manuals and tests live under `powerpoint/`; its decisions go in `powerpoint/docs/decisions.md`.
+- Own `pyproject.toml`, `uv.lock`, version, changelog and release script. No CDNs and no front-end build step; user text rendered with `textContent` only; English or Traditional Chinese (Taiwan) only.
+- Status: built on branch `powerpoint-addin` (2026-12-19), not released. Its release (Samson runs it) pushes `main`, which publishes the pages.
+
+```bash
+uv run --directory powerpoint pytest                                      # add-in tests (the slow separation test included)
+uv run --directory powerpoint --with playwright python tools/addin_check.py   # add-in browser check
+uv run --directory powerpoint python tools/release.py [patch|minor|major]  # add-in release (Samson runs it)
+```
+
 ## Contributors
 
 Other people send changes as pull requests from forks (CONTRIBUTING.md). Versions for other platforms live in `variants/<name>/` with their own README and maintainer (variants/README.md); they are not covered by pytest or the release script, and must not change `src/` in the same pull request. After a pull request is merged on GitHub, `git pull --rebase` on main before new work; `tools/release.py` refuses to run while GitHub's main has commits the local main lacks.

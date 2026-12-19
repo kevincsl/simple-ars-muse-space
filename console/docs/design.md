@@ -383,6 +383,28 @@ setting) and shows "a newer version is available, download it"; it never updates
 - The console checks the installed core version at start against its minimum and says "update simple-ars"
   if older (in the zip they always match).
 
+### 6.11 PowerPoint (`powerpoint.py`, decision C19, added 2026-12-19)
+
+- Settings › PowerPoint comes after Presenter screen. The page asks `GET /api/powerpoint` each time Settings is
+  built (`{"platform": "windows"|"mac"|"other", "added": bool|null, "running": bool}`; not part of `/api/state`,
+  since on Windows it runs `tasklist`); the section stays hidden until the answer, and for `other` (Linux).
+- Windows: a status badge (Added to PowerPoint / Not added to PowerPoint, from the registry), **Add simple-ars
+  to PowerPoint** and **Remove from PowerPoint** (`POST /api/powerpoint/add`, `/remove`, one at a time; `409
+  not_windows` elsewhere). Add downloads `https://samsonchen.github.io/simple-ars/powerpoint/manifest.xml`
+  (httpx, 15 s), checks that it parses, has the add-in's Id and every `SourceLocation` under the add-in's address
+  (else `502 not_xml|wrong_id|wrong_source`; no answer: `502 network`), removes every registration of the add-in,
+  writes the file as downloaded to `<data folder>/powerpoint/manifest.xml` and sets the value named by that path
+  (value = the path) under `HKCU\Software\Microsoft\Office\16.0\WEF\Developer` (winreg, imported only on
+  Windows; the `Registry` class is the only part that touches it, tests use a stand-in). A registration of the
+  add-in is a value whose name or data is the path of an existing, readable file holding the add-in's Id; values
+  whose file is missing or unreadable are left alone, as in the add-in page's `install-windows.ps1`. A failed
+  download or check changes nothing. Remove deletes every registration of the add-in and the file. After either,
+  when `tasklist` finds `POWERPNT.EXE`, a note says to quit PowerPoint and start it again.
+- Mac: a link styled as a button, **How to add simple-ars to PowerPoint**, to the add-in page's Mac steps
+  (`…/powerpoint/#mac`, `…/powerpoint/zh-tw/#mac` in 中文), in a new tab.
+- One line on both: during a class the link to paste in a simple-ars slide is **Presenter page (other device)**
+  on the Class tab (the https one; the Presenter page link is `localhost`).
+
 ## 7. Core additions (separate core commits, for any launcher)
 
 Made on this branch, before the console code that uses them. After the merge Samson releases the core

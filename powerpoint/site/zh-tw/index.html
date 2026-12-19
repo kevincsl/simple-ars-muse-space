@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>simple-ars for PowerPoint — simple-ars</title>
+<meta name="description" content="在 PowerPoint 投影片裡顯示 simple-ars 講者畫面：一題一張投影片，即時顯示，跟著投影片換頁。">
+<link rel="alternate" hreflang="en" href="../">
+<link rel="alternate" hreflang="zh-Hant-TW" href="./">
+<link rel="stylesheet" href="../style.css">
+<script src="../../menu.js" defer></script>
+<script data-goatcounter="https://simple-ars.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../../zh-tw/">simple-ars</a>
+    <nav id="site-nav">
+      <a class="sec" href="#needs">需要什麼</a>
+      <a class="sec" href="#add">加入</a>
+      <a class="sec" href="#use">使用</a>
+      <a class="sec" href="#class">每堂課</a>
+      <a class="sec" href="#limits">已知限制</a>
+      <a class="gh" href="https://github.com/samsonchen/simple-ars">GitHub</a>
+    </nav>
+    <button class="menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="選單"><span></span><span></span><span></span></button>
+    <a class="lang" href="../" hreflang="en" lang="en">English</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <p class="badge"><b>免費</b> · <b>開源</b> · Windows 和 Mac 版 PowerPoint</p>
+    <h1>simple-ars for PowerPoint：講者畫面放進你的投影片。</h1>
+    <p class="lead">在要問問題的投影片上放一個 simple-ars 方塊。播放投影片時，每張這樣的投影片即時顯示自己的題目；用鍵盤或簡報筆換頁，<a href="../../zh-tw/">simple-ars</a> 也跟著換題。不用再切換到另一個視窗。</p>
+    <div class="cta">
+      <a class="btn primary" href="#windows">在 Windows 上加入</a>
+      <a class="btn primary" href="#mac">在 Mac 上加入</a>
+      <a class="btn" href="../../zh-tw/">simple-ars 網站</a>
+    </div>
+  </div>
+
+  <section id="needs">
+    <h2>需要什麼</h2>
+    <ul class="needs">
+      <li><b>PowerPoint</b>Windows 上要 Microsoft 365，或 Office 2021 以後的版本。Mac 上要目前版本的 Mac 版 PowerPoint。</li>
+      <li><b>simple-ars 2.0.0 以後的版本</b>從終端機執行，或用 <a href="../../zh-tw/console.html">simple-ars 主控台</a>。標題頁的投影片需要 2.1.0 以後的版本。</li>
+      <li><b>https 網址</b>Quick Tunnel、你自己的 Cloudflare 具名 tunnel，或你自己的網址。在同一個 Wi-Fi 上執行（<code>--no-tunnel</code>）沒有 https 網址。</li>
+    </ul>
+  </section>
+
+  <section id="add">
+    <h2>加入 PowerPoint</h2>
+    <p class="sub">每台電腦一次。之後重新啟動 PowerPoint。</p>
+    <div class="os-cols">
+      <div id="windows">
+        <h3>Windows</h3>
+        <p class="os">用 simple-ars 主控台</p>
+        <p>在 <span class="label">設定 › PowerPoint</span> 按 <b>把 simple-ars 加到 PowerPoint</b>。之後要拿掉，按 <b>從 PowerPoint 移除</b>。<a href="../../zh-tw/console.html">關於主控台</a>。</p>
+        <p class="os">不用主控台</p>
+        <ol>
+          <li>下載 <a href="../install-windows.ps1" download>install-windows.ps1</a>。</li>
+          <li>在 PowerShell 裡，到這個檔案所在的資料夾，執行：
+            <pre><code>powershell -ExecutionPolicy Bypass -File .\install-windows.ps1</code></pre></li>
+        </ol>
+      </div>
+      <div id="mac">
+        <h3>Mac</h3>
+        <p>simple-ars 主控台的 <b>如何把 simple-ars 加到 PowerPoint</b> 按鈕會打開這些步驟。</p>
+        <ol>
+          <li>下載 <a href="../manifest.xml" download>manifest.xml</a>。</li>
+          <li>在 Finder 選 <span class="label">前往 › 前往檔案夾⋯</span>，打開：
+            <pre><code>~/Library/Containers/com.microsoft.Powerpoint/Data/Documents/wef/</code></pre>
+            如果沒有這個資料夾，打開去掉 <code>wef/</code> 的同一個路徑，在裡面建立名為 <code>wef</code> 的資料夾。</li>
+          <li>把 <code>manifest.xml</code> 拖進 <code>wef</code> 資料夾。</li>
+          <li>重新啟動 PowerPoint。simple-ars 會列在 <span class="label">常用 › 增益集</span> 的開發人員增益集裡。</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="use">
+    <h2>使用</h2>
+    <ol class="steps">
+      <li><b>放到投影片上。</b>在要問問題的投影片上，選 <span class="label">常用 › 增益集</span>，再選 simple-ars。投影片上會出現一個方塊；把它拉成你要的畫面大小，通常是整張投影片。</li>
+      <li><b>輸入題目 id。</b>在 <b>題目 id</b> 輸入問題檔裡的題目 id，按 <b>儲存這張投影片</b>。
+        <ul>
+          <li><code>title</code> 顯示有 QR code 的標題頁（需要 simple-ars 2.1.0 以後的版本）。</li>
+          <li>留空則顯示當時 simple-ars 所在的地方。</li>
+        </ul></li>
+      <li><b>貼上講者連結，每台電腦一次。</b>啟動 simple-ars，複製講者連結（見 <a href="#link">要貼哪個連結</a>），整個貼到 <b>simple-ars 的網址（把講者連結整個貼上）</b>，按 <b>儲存這張投影片</b>。之後這台電腦上每份簡報的每張 simple-ars 投影片都用這個網址和金鑰。<b>現在顯示畫面</b> 可以在編輯時先看畫面。</li>
+      <li><b>播放。</b>照平常一樣播放投影片。每張 simple-ars 投影片顯示自己的題目；鍵盤和簡報筆照樣換頁，點過畫面之後也一樣。</li>
+    </ol>
+    <p><b>先試試看：</b><a href="../samples/simple-ars-sample.zh-TW.pptx">範例簡報</a>已經放好範例問題 <code>questions/sample.zh-TW.yaml</code> 的 simple-ars 投影片。加入增益集、用這個檔案啟動 simple-ars，然後播放。</p>
+
+    <div class="shots">
+      <figure><img src="../img/zh-TW/addin-settings.png" width="800" height="450" alt="投影片上的 simple-ars 方塊，顯示設定：網址已填入、講者金鑰存在這台電腦上、題目 id。"></figure>
+      <figure><img src="../img/zh-TW/addin-screen.png" width="1280" height="720" alt="播放投影片時的 simple-ars 方塊，顯示選擇題的講者畫面，有 QR code 和四個選項。"></figure>
+    </div>
+
+    <h3 id="keys">播放時</h3>
+    <dl class="keys">
+      <dt>→ ↓ Page Down 空白鍵 Enter</dt><dd>下一張投影片</dd>
+      <dt>← ↑ Page Up Backspace</dt><dd>上一張投影片</dd>
+      <dt>R</dt><dd>重畫畫面（和 <b>重畫</b> 按鈕相同）</dd>
+    </dl>
+    <p><b>重畫</b> 和 <b>設定</b> 是畫面角落的小按鈕。<b>重畫</b> 重新載入畫面；<b>設定</b> 顯示這個方塊的設定。</p>
+  </section>
+
+  <section id="class">
+    <h2>每堂課</h2>
+    <h3 id="link">要貼哪個連結</h3>
+    <ul>
+      <li>simple-ars 主控台：<b>上課</b> 分頁上的 <b>簡報者頁面（其他裝置）</b> 連結。</li>
+      <li>終端機：<code>Presenter Remote: https://…</code> 這一行。</li>
+    </ul>
+    <p>整個連結或整行貼上都可以，方塊會從中找出網址和金鑰。<code>http://localhost</code> 的講者連結只能在 Windows 上使用。</p>
+
+    <h3>用 Quick Tunnel：每堂課貼一次</h3>
+    <p>Quick Tunnel 每堂課的網址都不同，所以儲存的網址會沒有回應。這時播放到第一張 simple-ars 投影片會顯示 <b>貼上這堂課的講者連結</b>。貼上新的連結，按 <b>使用</b>（或 Enter）；這張投影片就顯示它的題目，其他 simple-ars 投影片也都改用新的網址。不需要每題貼一次。</p>
+
+    <h3>只貼一次</h3>
+    <p>讓每堂課的網址和金鑰都一樣：</p>
+    <ul>
+      <li>固定的講者金鑰：主控台的 <span class="label">設定 › 簡報畫面 › 講者金鑰</span>，或終端機的 <code>--presenter-key</code>（或在 <code>.env</code> 設定 <code>SIMPLE_ARS_PRESENTER_KEY</code>）；</li>
+      <li>加上固定的網址：主控台的 <b>我的 Cloudflare 具名 tunnel</b> 或 <b>我自己的網址</b>，或終端機的 <code>--cloudflare-tunnel-config</code> 或 <code>--public-url</code>。</li>
+    </ul>
+    <p>如果網址不變、金鑰每堂課都換，請在方塊的設定裡勾選 <b>每次播放投影片時都詢問講者連結</b>。之後每次播放時，第一張 simple-ars 投影片會顯示已存的連結；按 <b>使用</b> 沿用，或貼上新的連結。其他投影片就不會再問。</p>
+    <p>如果投影片上的講者畫面要求輸入講者金鑰，請按那張投影片上的 <b>設定</b>，貼上這堂課的講者連結，再按 <b>儲存這張投影片</b> 和 <b>現在顯示畫面</b>（或勾選 <b>每次播放投影片時都詢問講者連結</b>）。設定固定的講者金鑰就不會遇到這種情況。</p>
+
+    <h3 id="kept">什麼存在哪裡</h3>
+    <ul>
+      <li><b>這台電腦上</b>：網址和講者金鑰，這台電腦上每份簡報的每張 simple-ars 投影片共用。存好的金鑰不會再顯示，只會顯示「已存在這台電腦上」。</li>
+      <li><b>投影片裡</b>：只有題目 id。寄給別人的簡報不含金鑰。</li>
+    </ul>
+    <p>在一台電腦上做的投影片，到另一台電腦上，只要那台也把 simple-ars 加進 PowerPoint 並貼上講者連結，就能使用。複製 simple-ars 投影片之後，請打開複本的設定，改好題目 id，按 <b>儲存這張投影片</b>。在 Windows 上，即使題目 id 不變，複本也要按一次，否則複本不會在自己的投影片上顯示畫面。</p>
+  </section>
+
+  <section id="remove">
+    <h2>移除</h2>
+    <ul>
+      <li><b>Windows，用主控台</b>：在 <span class="label">設定 › PowerPoint</span> 按 <b>從 PowerPoint 移除</b>。</li>
+      <li><b>Windows，不用主控台</b>：在 PowerShell 裡，到腳本所在的資料夾，執行
+        <pre><code>powershell -ExecutionPolicy Bypass -File .\install-windows.ps1 -Remove</code></pre></li>
+      <li><b>Mac</b>：從上面的 <code>wef</code> 資料夾刪除 <code>manifest.xml</code>。</li>
+    </ul>
+    <p>之後重新啟動 PowerPoint。</p>
+  </section>
+
+  <section id="limits">
+    <h2>已知限制</h2>
+    <ul>
+      <li>Mac 版 PowerPoint 不會顯示 <code>http://localhost</code> 網址，請用 https 連結。</li>
+      <li>在 Mac 上，投影片的畫面剛出現時，有時會顯示得太小或只畫了一半。按 R 或 <b>重畫</b>。</li>
+      <li>買斷版的 Office 2016 和 Office 2019 無法使用。不支援網頁版和 iPad 版 PowerPoint。</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">simple-ars by Samson Chen · 免費、開源，MIT 授權 · <a href="https://github.com/samsonchen/simple-ars">github.com/samsonchen/simple-ars</a></div>
+</footer>
+</body>
+</html>

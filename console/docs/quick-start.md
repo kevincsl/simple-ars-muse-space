@@ -57,6 +57,8 @@ Under **Settings** → **How the audience joins** you can choose another way ins
 
 Under **Settings** → **Presenter screen** you can set a **Presenter key** (at least 4 characters: letters, digits and symbols on a standard keyboard, no spaces; leave it empty for a new random key each class) and a **Port** (1024 to 65535, default 8000). The eye icon in the key field shows or hides the key. With a key saved, **Use a random key for each class** empties the key field; press **Save** to keep that (**Cancel** brings the key back). With a key and a port that stay the same, the address of the presenter screen is the same in every class, so a slide that shows it keeps working. The port is used for classes with a Quick Tunnel or Same Wi-Fi only; with **My own address** or **My Cloudflare named tunnel** that choice's own port is used, and the section says which. If the port is taken by another program, the class does not start and the Class page names the port.
 
+**Present from PowerPoint.** The simple-ars add-in for PowerPoint shows the presenter screen inside a slide. On Windows, press **Add simple-ars to PowerPoint** under **Settings** → **PowerPoint** (quit PowerPoint first, or start it again afterwards); **Remove from PowerPoint** takes it away. On a Mac, **How to add simple-ars to PowerPoint** opens the steps in your browser. During a class, the link to paste in a simple-ars slide is **Presenter page (other device)** on **Class**. Everything else about the add-in: [simple-ars for PowerPoint](https://samsonchen.github.io/simple-ars/powerpoint/).
+
 ## 5. AI (optional)
 
 With an AI, the console can write question sets for you, group word cloud answers, and check audience names. Install one of these and sign in once:

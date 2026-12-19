@@ -9,7 +9,10 @@ REPO = Path(__file__).resolve().parents[2]
 ALLOWED = {"tools/release.py", "tests/test_release.py", "CLAUDE.md", "CHANGELOG.md",
            # the console's own web pages
            "site/console.html", "site/console-quick-start.html",
-           "site/zh-tw/console.html", "site/zh-tw/console-quick-start.html"}
+           "site/zh-tw/console.html", "site/zh-tw/console-quick-start.html",
+           # the PowerPoint add-in's design and plan name the console files its console task changes
+           "powerpoint/docs/superpowers/specs/2026-12-19-powerpoint-addin-design.md",
+           "powerpoint/docs/superpowers/plans/2026-12-19-powerpoint-addin.md"}
 
 
 def test_nothing_outside_console_mentions_it():

@@ -1,0 +1,21 @@
+/* simple-ars for PowerPoint pages (index.html, zh-tw/index.html), published at /simple-ars/powerpoint/.
+   The look comes from the main site's style.css; only what it lacks is here. */
+@import url("../style.css");
+
+.needs { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.needs li { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+.needs b { display: block; color: var(--ink); margin-bottom: 4px; }
+.os-cols { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px 24px; margin: 10px 0 0; }
+@media (max-width: 720px) { .os-cols { grid-template-columns: 1fr; } }
+.os-cols > div { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; scroll-margin-top: 72px; min-width: 0; }
+.os-cols pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.os-cols .os { margin-top: 0; }
+.os-cols ol { margin: 6px 0 0; padding-left: 1.3em; }
+.os-cols li { margin: 6px 0; }
+.os-cols h3 { margin: 0 0 6px; }
+ol.steps ul { margin: 6px 0 0; padding-left: 1.2em; }
+ol.steps ul li { margin: 4px 0; }
+.labels b, .label { color: var(--ink); font-weight: 600; }
+section p, .callout p { max-width: 46em; }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin: 16px 0; }
+.shots img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }

@@ -89,7 +89,7 @@ def test_missing_from_github_offline_or_no_upstream_is_none():
     assert release.missing_from_github(fake_git(fail_on="log")[0]) is None
 
 
-def test_commit_list_skips_console_only_commits(tmp_path, monkeypatch):
+def test_commit_list_skips_console_and_powerpoint_only_commits(tmp_path, monkeypatch):
     def run(*args):
         subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
 
@@ -107,6 +107,8 @@ def test_commit_list_skips_console_only_commits(tmp_path, monkeypatch):
     commit("Console only", "console/x")
     commit("Core only", "src/y")
     commit("Both", "console/z", "src/w")
+    commit("PowerPoint only", "powerpoint/x")
+    commit("Both again", "powerpoint/z", "src/v")
     monkeypatch.setattr(release, "ROOT", tmp_path)
     subjects = [line.split(" (")[0] for line in release.commits_since("start")]
-    assert subjects == ["- Core only", "- Both"]
+    assert subjects == ["- Core only", "- Both", "- Both again"]

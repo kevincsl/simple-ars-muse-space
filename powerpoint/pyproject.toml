@@ -1,0 +1,17 @@
+[project]
+name = "simple-ars-powerpoint"
+version = "1.0.0"
+description = "A PowerPoint add-in that shows the simple-ars presenter screen in a slide"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: slow tests that may need network (deselect with -m 'not slow')"]

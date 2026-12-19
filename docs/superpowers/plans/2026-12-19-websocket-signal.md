@@ -182,15 +182,9 @@
 - [ ] **Step 4: Run** `uv run pytest -q` (site and docs tests) → pass.
 - [ ] **Step 5: Commit**: "Docs: voting start and stop reach phones at once".
 
-### Task 9: Console: Quick Tunnel choice says up to about 100 people
+### Task 9: Launcher: Quick Tunnel choice says up to about 100 people
 
-**Files:**
-- Modify: `console/src/simple_ars_console/static/i18n/en.json` and `zh-TW.json` (`settings.tunnel_quick_hint`), `console/CHANGELOG.md` (Unreleased), console manuals under `console/docs/` where they describe the Quick Tunnel choice.
-
-- [ ] **Step 1:** `settings.tunnel_quick_hint` becomes "Works on any network. A new address for every class. For up to about 100 people; for more, use your Cloudflare named tunnel." / 「任何網路都可以用，每堂課的網址都不同。適合 100 人左右；人更多時請用你的 Cloudflare 具名 tunnel。」 (the console's existing wording: 具名 tunnel).
-- [ ] **Step 2:** Same note in the console manuals and changelog.
-- [ ] **Step 3: Run** `uv run --directory console pytest -q` and `uv run --directory console --with playwright python tools/ui_check.py` → pass.
-- [ ] **Step 4: Commit** (console files only, separate from core commits): "Console: the Quick Tunnel choice says it is for up to about 100 people".
+Done in the separate launcher project, in its own commit and following its own rules (it has its own docs, changelog, tests and UI check). Its Quick Tunnel choice in Settings gets: "Works on any network. A new address for every class. For up to about 100 people; for more, use your Cloudflare named tunnel." / 「任何網路都可以用，每堂課的網址都不同。適合 100 人左右；人更多時請用你的 Cloudflare 具名 tunnel。」, and the same note in its quick-start manuals, web pages and changelog. Commit: "Console: the Quick Tunnel choice says it is for up to about 100 people".
 
 ### Task 10: Windows handoff
 

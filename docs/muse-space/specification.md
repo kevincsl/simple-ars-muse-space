@@ -682,7 +682,17 @@ run folder — status goes idle with reason "the class was cancelled
 before it started" and nothing is sent to the chat; the previous
 class's report must never be resent.
 
-**Empty / no-vote sessions are normal, not an error:** the report tool finishes an unfinished run before reporting; a session
+**Empty / no-vote sessions are normal, not an error:** unless
+`sessions.csv` plus a clean `run_stopped` event already prove the run
+finished with zero votes, the worker runs `simple-ars-report` before
+judging votes, so it first
+finishes an interrupted run and materialises `answers.csv`/
+`sessions.csv` from `state.json`. Only then may it conclude there were
+no votes: the tool's exit 2 "has no finished questions yet", or
+finished `sessions.csv` rows with an empty `answers.csv`, means a
+genuinely empty session. Any other finish/report failure is
+`report_error`, never a no-vote skip, and the run folder is left
+without `.ars-reported` so a later Stop can retry recovery. A session
 with no recorded votes produces the CSV zip only — `report: null`
 plus a human-readable `report_skipped_reason` (short string or full sentence, e.g. `"no votes recorded"`) in both
 status and notify. The send-files message must say that plainly

@@ -1,4 +1,7 @@
 import importlib.util
+import json
+import os
+import types
 import zipfile
 from pathlib import Path
 
@@ -114,31 +117,177 @@ questions:
     assert "select: many" not in exported
 
 
-def test_run_folder_glob_and_recursive_zip(tmp_path):
-    runs = tmp_path / "runs"
-    first = runs / "20261219-120000"
-    second = runs / "20261219-120000-2"
-    for run in (first, second):
-        (run / "questions").mkdir(parents=True)
-        (run / "questions" / "questions.yaml").write_text("title: test\n")
-        (run / "run.lock").write_text("")
-        (run / ".ars-reported").write_text("{}")
+def test_explicit_multiple_false_beats_legacy_aliases():
+    exported = relay.build_yaml(
+        "Canonical wins", "", "en", "", [
+            {"id": "choice", "type": "choice", "title": "Pick one",
+             "options": ["A", "B"], "answer": 0, "multiple": False,
+             "selectMany": True, "select_many": True},
+            {"id": "text", "type": "text", "title": "One answer",
+             "multiple": False, "multipleAnswers": True,
+             "selectMany": True, "select_many": True},
+            {"id": "legacy-choice", "type": "choice", "title": "Pick many",
+             "options": ["A", "B"], "selectMany": True},
+            {"id": "legacy-text", "type": "text", "title": "Many answers",
+             "multipleAnswers": True},
+        ], audience="named", append_scoreboard=False)
 
-    assert sorted(path.name for path in runs.glob("20*")) == [
-        "20261219-120000",
-        "20261219-120000-2",
-    ]
+    # Only the two alias-only questions export multiple: true.
+    assert exported.count("multiple: true") == 2
 
-    # Mirror the reference packaging rule: recursive, excluding the
-    # local .ars-reported marker.
-    archive = tmp_path / "results.zip"
-    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
-        for path in sorted(second.rglob("*")):
-            if path.is_file() and path.name != ".ars-reported":
-                z.write(path, f"{second.name}/{path.relative_to(second).as_posix()}")
 
+def make_run(root, name, mtime):
+    run = root / "runs" / name
+    (run / "questions").mkdir(parents=True)
+    (run / "questions" / "questions.yaml").write_text("title: test\n")
+    (run / "run.lock").write_text("")
+    (run / ".ars-reported").write_text("{}")
+    os.utime(run, (mtime, mtime))
+    return run
+
+
+def test_package_latest_run_entry_point(tmp_path, monkeypatch):
+    launch = load_module("muse_space_launch_tunnel",
+                         REFERENCE / "launch_tunnel.py")
+    monkeypatch.setattr(launch, "ROOT", tmp_path)
+    make_run(tmp_path, "20261219-120000", 1000)
+    make_run(tmp_path, "20261219-120000-2", 2000)
+
+    launch.package_latest_run()
+
+    archive = tmp_path / "exports" / "simple-ars-20261219-120000-2.zip"
     with zipfile.ZipFile(archive) as z:
         assert sorted(z.namelist()) == [
             "20261219-120000-2/questions/questions.yaml",
             "20261219-120000-2/run.lock",
         ]
+
+
+def test_tunnel_session_stop_entry_point(tmp_path, monkeypatch):
+    tunnel_session = load_module("muse_space_tunnel_session_stop",
+                                 REFERENCE / "tunnel_session.py")
+    monkeypatch.setattr(tunnel_session, "ROOT", tmp_path)
+    monkeypatch.setattr(tunnel_session, "TUNNEL", tmp_path / "tunnel")
+    (tmp_path / "tunnel").mkdir()
+    (tmp_path / "tunnel" / "session-started.json").write_text(
+        json.dumps({"requested_at": 0}))
+    make_run(tmp_path, "20261219-120000", 1000)
+    latest = make_run(tmp_path, "20261219-120000-2", 2000)
+    (latest / ".ars-reported").unlink()
+
+    statuses = []
+    monkeypatch.setattr(tunnel_session, "kill_existing", lambda: None)
+    monkeypatch.setattr(tunnel_session, "post_status", statuses.append)
+    monkeypatch.setattr(
+        tunnel_session, "make_report",
+        lambda run_dir: (None, None, "no votes recorded"))
+
+    assert tunnel_session.stop() == 0
+
+    archive = tmp_path / "exports" / "simple-ars-20261219-120000-2.zip"
+    with zipfile.ZipFile(archive) as z:
+        assert sorted(z.namelist()) == [
+            "20261219-120000-2/questions/questions.yaml",
+            "20261219-120000-2/run.lock",
+        ]
+    assert (latest / ".ars-reported").exists()
+    assert statuses[0]["state"] == "idle"
+    assert statuses[0]["report_skipped_reason"] == "no votes recorded"
+    notify = json.loads((tmp_path / "tunnel" / "notify.json").read_text())
+    assert notify["export"] == str(archive)
+
+
+def load_tunnel_session_for_report(tmp_path, monkeypatch, fake_run):
+    tunnel_session = load_module(
+        f"muse_space_tunnel_session_{tmp_path.name}",
+        REFERENCE / "tunnel_session.py")
+    monkeypatch.setattr(tunnel_session, "ROOT", tmp_path)
+    monkeypatch.setattr(tunnel_session, "TUNNEL", tmp_path / "tunnel")
+    monkeypatch.setattr(tunnel_session, "REPORT_LOG",
+                        tmp_path / "tunnel" / "report.log")
+    monkeypatch.setattr(tunnel_session, "subprocess",
+                        types.SimpleNamespace(run=fake_run))
+    return tunnel_session
+
+
+def completed(returncode=0, stdout="", stderr=""):
+    return types.SimpleNamespace(
+        returncode=returncode, stdout=stdout, stderr=stderr)
+
+
+def test_make_report_finishes_state_only_run_before_judging_votes(
+        tmp_path, monkeypatch):
+    run = tmp_path / "runs" / "20261219-120000"
+    run.mkdir(parents=True)
+    (run / "state.json").write_text("{}")
+    # An earlier zero-vote round already has a sessions.csv row, while
+    # the interrupted round's votes exist only in state.json. That
+    # must not be mistaken for a finished zero-vote session.
+    (run / "sessions.csv").write_text("question_id,total\nq0,0\n")
+    (run / "answers.csv").write_text("question_id,answer\n")
+    (run / "events.jsonl").write_text('{"type": "run_started"}\n')
+    calls = []
+
+    def fake_run(cmd, **kwargs):
+        calls.append(cmd)
+        if cmd[0].endswith("simple-ars-report"):
+            # Finishing the interrupted run materialises the votes and
+            # the report HTML.
+            (run / "answers.csv").write_text("question_id,answer\nq1,A\n")
+            (run / "sessions.csv").write_text("question_id,total\nq1,1\n")
+            (run / f"ars_report_{run.name}.html").write_text("<p>report</p>")
+            return completed(stdout="Finished it from state.json")
+        Path(cmd[-1]).write_bytes(b"%PDF-test")
+        return completed()
+
+    tunnel_session = load_tunnel_session_for_report(
+        tmp_path, monkeypatch, fake_run)
+    report, error, skipped = tunnel_session.make_report(run)
+
+    assert calls[0][0].endswith("simple-ars-report")
+    assert report == str(run / f"ars_report_{run.name}.pdf")
+    assert error is None
+    assert skipped is None
+
+
+def test_make_report_no_finished_questions_is_zip_only_skip(
+        tmp_path, monkeypatch):
+    run = tmp_path / "runs" / "20261219-120000"
+    run.mkdir(parents=True)
+    (run / "state.json").write_text("{}")
+    calls = []
+
+    def fake_run(cmd, **kwargs):
+        calls.append(cmd)
+        return completed(
+            returncode=2,
+            stderr=f"{run} has no finished questions yet "
+                   "(sessions.csv is written when simple-ars stops).")
+
+    tunnel_session = load_tunnel_session_for_report(
+        tmp_path, monkeypatch, fake_run)
+    report, error, skipped = tunnel_session.make_report(run)
+
+    assert len(calls) == 1
+    assert report is None
+    assert error is None
+    assert "no votes were recorded" in skipped
+
+
+def test_make_report_finish_failure_is_not_no_votes(tmp_path, monkeypatch):
+    run = tmp_path / "runs" / "20261219-120000"
+    run.mkdir(parents=True)
+    (run / "state.json").write_text("{}")
+
+    def fake_run(cmd, **kwargs):
+        return completed(
+            returncode=2,
+            stderr="This run did not stop, and its state.json can't be read")
+
+    tunnel_session = load_tunnel_session_for_report(
+        tmp_path, monkeypatch, fake_run)
+    report, error, skipped = tunnel_session.make_report(run)
+
+    assert report is None
+    assert "state.json can't be read" in error
+    assert skipped is None

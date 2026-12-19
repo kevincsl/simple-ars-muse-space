@@ -419,10 +419,13 @@ def build_yaml(title, subtitle, language, code, questions, audience="named", the
             else:
                 opts = ", ".join(yaml_str(o) for o in q["options"])
                 lines.append(f"    options: [{opts}]")
-            # Select-all: multiple/selectMany and/or list answer
-            # (0-based here, 1-based in YAML). multiple with no answer
-            # is a poll; with one answer that option alone is right.
-            if q.get("multiple") or q.get("selectMany") or q.get("select_many"):
+            # Select-all: canonical multiple wins when present, even
+            # when false; legacy selectMany/select_many are consulted
+            # only when multiple is absent. multiple with no answer is
+            # a poll; with one answer that option alone is right.
+            multiple = (q["multiple"] if "multiple" in q else
+                        q.get("selectMany", q.get("select_many", False)))
+            if multiple:
                 lines.append("    multiple: true")
             if isinstance(q.get("answer"), list):
                 lines.append("    answer: [" + ", ".join(
@@ -433,7 +436,11 @@ def build_yaml(title, subtitle, language, code, questions, audience="named", the
         # a space that stored boolean false must not emit `sort_answers: "False"`.
         sort_answers = q.get("sort_answers")
         if q["type"] == "text":
-            if q.get("multiple") or q.get("multipleAnswers"):
+            # Canonical multiple wins when present, even when false;
+            # multipleAnswers is only a legacy fallback.
+            multiple = (q["multiple"] if "multiple" in q else
+                        q.get("multipleAnswers", False))
+            if multiple:
                 lines.append("    multiple: true")
             if q.get("wordCloud", q.get("word_cloud", True)) is False:
                 lines.append("    word_cloud: false")

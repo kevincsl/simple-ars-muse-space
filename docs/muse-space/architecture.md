@@ -195,8 +195,15 @@ blocks the engine for the full timeout (specification.md §5).
    file → hook → worker `tunnel_session.py` stop path.
 2. Worker kills tunnel + engine, selects the newest unreported run folder
    (accepting same-second `-2`/`-3` suffixes), then runs
-   `venv/bin/simple-ars-report --ai openai <run_dir>` with bridge env:
-   the AI summary is written by Muse through the same bridge.
+   `venv/bin/simple-ars-report --ai openai <run_dir>` with bridge env
+   before judging whether there were votes (unless `sessions.csv`
+   plus a clean stop already prove a finished zero-vote run): the tool
+   finishes an interrupted run from `state.json` first, and the AI
+   summary is
+   written by Muse through the same bridge. Its exit 2 "has no
+   finished questions yet" is the genuine empty-session outcome;
+   other finish/report failures set `report_error` and leave the run
+   unmarked (no `.ars-reported`) so a later Stop can retry.
 3. The VM's Chrome cannot print PDFs (see constraints), so the report
    HTML is rendered to PDF with **WeasyPrint** in the venv.
 4. All run files (report PDF/HTML + CSVs + `events.jsonl` + the recursive

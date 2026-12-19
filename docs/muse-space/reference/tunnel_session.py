@@ -444,17 +444,53 @@ def _report_log(text):
         f.write(text if text.endswith("\n") else text + "\n")
 
 
-def _has_votes(run_dir):
-    """answers.csv is written only when someone in the audience actually answers;
-    a header-only file also means no votes."""
-    answers = run_dir / "answers.csv"
-    if not answers.exists():
+def _csv_has_rows(path):
+    if not path.exists():
         return False
     try:
-        lines = [ln for ln in answers.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        lines = [ln for ln in path.read_text(
+            encoding="utf-8", errors="replace").splitlines() if ln.strip()]
     except Exception:
         return False
     return len(lines) > 1
+
+
+def _has_votes(run_dir):
+    """answers.csv is written only when someone in the audience actually answers;
+    a header-only file also means no votes. Call this only after
+    simple-ars-report has had a chance to finish an interrupted run:
+    before that, votes may exist only in state.json."""
+    return _csv_has_rows(run_dir / "answers.csv")
+
+
+def _has_finished_questions(run_dir):
+    """sessions.csv has at least one finished-question row. On its own
+    this does not prove the whole run stopped: a later round's votes
+    may still exist only in state.json."""
+    return _csv_has_rows(run_dir / "sessions.csv")
+
+
+def _did_not_stop(run_dir):
+    """Mirror simple-ars' finish check: state.json exists and the last
+    run lifecycle event is a start, not a stop."""
+    if not (run_dir / "state.json").is_file():
+        return False
+    try:
+        lines = (run_dir / "events.jsonl").read_text(
+            encoding="utf-8", errors="replace").splitlines()
+    except Exception:
+        return False
+    for line in reversed(lines):
+        try:
+            event_type = json.loads(line).get("type")
+        except Exception:
+            continue
+        if event_type == "run_stopped":
+            return False
+        if (event_type and event_type.startswith("run_")
+                and event_type != "run_finished_later"):
+            return True
+    return False
 
 
 def make_report(run_dir):
@@ -469,21 +505,34 @@ def make_report(run_dir):
     report_skipped_reason saying so plainly.
     """
     _report_log(f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} make_report {run_dir} ===")
-    if not _has_votes(run_dir):
-        reason = ("no votes were recorded in this session, so no report "
-                  "PDF was generated (results zip only)")
-        _report_log(f"skipped: {reason}")
-        return None, None, reason
+    html = run_dir / f"ars_report_{run_dir.name}.html"
+    pdf = run_dir / f"ars_report_{run_dir.name}.pdf"
+    report_files_before = {path for path in (html, pdf) if path.exists()}
     env = dict(os.environ)
     env.update({"SIMPLE_ARS_AI_BASE_URL": f"http://127.0.0.1:{BRIDGE_PORT}/v1",
                 "SIMPLE_ARS_AI_MODEL": "muse", "SIMPLE_ARS_AI_TIMEOUT": "300",
                 "NO_PROXY": "127.0.0.1,localhost", "no_proxy": "127.0.0.1,localhost"})
+    if (_has_finished_questions(run_dir) and not _has_votes(run_dir)
+            and not _did_not_stop(run_dir)):
+        # Already stopped cleanly with zero votes: no recovery is needed and
+        # generating (then discarding) an AI report would be wasteful.
+        reason = ("no votes were recorded in this session, so no report "
+                  "PDF was generated (results zip only)")
+        _report_log(f"skipped: {reason}")
+        return None, None, reason
     report_error = None
+    report_output = ""
+    # Otherwise run the report tool before judging votes: it finishes
+    # a run that did not stop cleanly, materialising answers.csv/
+    # sessions.csv from
+    # state.json. Judging votes before this would mistake an interrupted
+    # voted session for an empty one.
     try:
         proc = subprocess.run([str(ROOT / "venv" / "bin" / "simple-ars-report"),
                                "--ai", "openai", str(run_dir)],
                               cwd=ROOT, env=env, timeout=420,
                               capture_output=True, text=True)
+        report_output = f"{proc.stdout or ''}\n{proc.stderr or ''}"
         _report_log(f"simple-ars-report exit={proc.returncode}\n"
                     f"--- stdout ---\n{proc.stdout}\n--- stderr ---\n{proc.stderr}")
         if proc.returncode != 0:
@@ -493,8 +542,29 @@ def make_report(run_dir):
     except Exception as e:
         _report_log(f"simple-ars-report failed to run: {e!r}")
         report_error = f"simple-ars-report failed to run: {e} (see tunnel/report.log)"
-    html = run_dir / f"ars_report_{run_dir.name}.html"
-    pdf = run_dir / f"ars_report_{run_dir.name}.pdf"
+    if not _has_votes(run_dir):
+        # Exit 2 with "no finished questions" is the tool's normal
+        # empty-session outcome after it has tried to finish the run.
+        # Finished sessions.csv rows likewise prove there really were
+        # no votes. Any other failure may mean recovery did not happen,
+        # so surface it as report_error instead of claiming no votes.
+        no_finished = "has no finished questions yet" in report_output
+        finish_proved = (
+            report_error is None
+            or "Finished it from state.json" in report_output
+            or not _did_not_stop(run_dir))
+        if no_finished or (_has_finished_questions(run_dir) and finish_proved):
+            # The tool may still have rendered a report for finished
+            # zero-vote questions; a no-vote session is zip-only, so
+            # remove report files created by this invocation.
+            for path in (html, pdf):
+                if path not in report_files_before:
+                    path.unlink(missing_ok=True)
+            reason = ("no votes were recorded in this session, so no report "
+                      "PDF was generated (results zip only)")
+            _report_log(f"skipped: {reason}")
+            return None, None, reason
+        return None, report_error or "no report was produced (see tunnel/report.log)", None
     if html.exists():
         # WeasyPrint flattens MathML, so render the PDF from a copy
         # with <math> rewritten as styled spans; the HTML file itself
@@ -567,9 +637,13 @@ def stop():
                 if f.is_file() and f.name != ".ars-reported":
                     z.write(f, f"{latest.name}/{f.relative_to(latest).as_posix()}")
         export = str(out)
-        # Never report the same run folder twice.
-        (latest / ".ars-reported").write_text(
-            json.dumps({"reported_at": time.time()}), encoding="utf-8")
+        # Never report the same run folder twice — but leave a failed
+        # finish/report unmarked so a later Stop can retry recovery
+        # instead of losing the session forever. A delivered HTML
+        # report counts as reported even if PDF conversion failed.
+        if report_error is None or report:
+            (latest / ".ars-reported").write_text(
+                json.dumps({"reported_at": time.time()}), encoding="utf-8")
     else:
         # Distinguish a repeat Stop (report already sent) from a class
         # cancelled before it ever started.

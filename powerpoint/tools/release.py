@@ -15,8 +15,10 @@ them before the first release), merges and release commits left out, oldest firs
 
 Everything except powerpoint/CHANGELOG.md must be committed, you must be on main, and origin/main must have no
 commit this main lacks. The script shows the section and asks first. It then commits
-"PowerPoint add-in release X.Y.Z", tags it powerpoint-vX.Y.Z, and pushes main and the tag. The add-in itself is
-published by the Pages workflow when main is pushed. It refuses to run when the Unreleased section and the commit
+"PowerPoint add-in release X.Y.Z", tags it powerpoint-vX.Y.Z, and pushes main and the tag. Pushing main sends
+every commit that is not on GitHub yet (core and console commits included, not only add-in ones); the preview
+lists them first, before the question. The add-in itself is published by the Pages workflow when main is pushed.
+It refuses to run when the Unreleased section and the commit
 list are both empty.
 """
 
@@ -212,7 +214,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT, *, git_fn: Callable[.
         fail(f"git failed ({e}); nothing was pushed. The version files and CHANGELOG.md are changed here, and a "
              f"release commit or the tag {tag} may exist. To undo: `git tag -d {tag}` if it is yours, "
              f"`git reset --hard HEAD~1` if the commit \"PowerPoint add-in release {new}\" was made, otherwise "
-             "`git checkout -- powerpoint`, then run the script again.")
+             "`git restore --staged powerpoint` (or `git reset -q`) and then `git checkout -- powerpoint`, then run the script again.")
     try:
         g("push", "origin", "main")
         g("push", "origin", tag)

@@ -59,7 +59,8 @@ Success: when voting opens or closes, every connected phone shows it within its 
 - **Timer-driven changes.** `__main__.py` already runs `time_limit_ticks()`, which calls `check_deadline()` under the lock every 0.25 s even when nobody polls. It is reused, with its interval lowered to 0.1 s, so "reading time ran out" and "time limit ran out" send their signals within about 0.1 s.
 - Keep-alive: uvicorn's WebSocket ping (default every 20 s) keeps Cloudflare from closing idle connections.
 - A cap on open sockets (builder's call, e.g. 2,000); beyond it new sockets are refused and those phones poll as today.
-- **Quick Tunnel limit.** The Quick Tunnel refuses requests beyond about 200 waiting at once. Whether open WebSockets count toward that is unknown; the tunnel check (Testing step 1) finds out before anything is built. If they count, building stops and the choice goes back to Samson (for example: signals off on Quick Tunnels, or a low cap there).
+- **Quick Tunnel limit (decided by Samson, 2026-12-19, after the tunnel check).** Open WebSockets count toward the Quick Tunnel's limit of about 200 requests waiting at once (see Tunnel check result). So when simple-ars runs its own Quick Tunnel, the socket cap is **100**: the first 100 phones get signals, later phones poll as today, and at least 100 slots stay free for polls, votes and page loads. With a named tunnel (`--cloudflare-tunnel-config`), `--public-url` or `--no-tunnel` the cap stays 2,000. No setting.
+- **Docs and console say it** (Samson, 2026-12-19): the Quick Tunnel is for audiences of up to about 100 people; for bigger audiences use a named tunnel. This goes in the user manuals, `docs/tunnel-setup.md`, the website's "More than 100 people?" section, and the console's Quick Tunnel choice in Settings (a separate console commit).
 - **No switch** (Samson, 2026-12-19). Signals are always on, and each phone finds out for itself whether they work: a phone whose socket connects gets signals, and a phone whose socket fails or is blocked (its carrier, a school proxy, a tunnel that drops WebSockets) keeps polling as today. One room can have both kinds of phones at once. The server needs no start-up test or run-wide decision, since it sends only to sockets that are open. Tests block the socket in the browser to check the fallback.
 - `events.jsonl`: one event per signal sent, `signal_sent` with `kind`, `session_id` and the number of sockets it went to, so real runs show how many phones were connected.
 
@@ -110,7 +111,7 @@ No change.
 - The landing page gets the socket too (above).
 - Messages carry `v`; older poll answers are ignored (above).
 - A 300-phone load test with sockets is part of the testing.
-- If open WebSockets count toward the Quick Tunnel limit, work stops and Samson decides.
+- Open WebSockets count toward the Quick Tunnel limit; Samson chose a cap of 100 sockets on Quick Tunnels (above).
 
 ## Left to the builder
 

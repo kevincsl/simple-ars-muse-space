@@ -20,6 +20,7 @@
 - No WebSocket on the presenter page; no SSE.
 - Audience page < 50 KB; one CSS + one JS module per page; `textContent` only; no work while hidden.
 - Sends happen outside `app.state.lock`.
+- Socket cap: 100 when simple-ars runs its own Quick Tunnel; 2000 otherwise (Samson, 2026-12-19).
 - UI text English / Traditional Chinese (Taiwan) only (no new UI text is expected).
 - Never edit `docs/muse-space/`.
 - Commit subjects in plain words (they become changelog lines); stage files by name.
@@ -83,7 +84,7 @@
 
 **Interfaces:**
 - Consumes: `Engine.on_signal` (Task 1).
-- Produces: `class SignalHub` with `__init__(self, sink, cap: int = 2000, send_timeout: float = 1.0)`, `push(msg: dict) -> None` (sync, from inside the lock: queues only), `async serve(ws: WebSocket) -> None` (accept, register, read and discard until disconnect, unregister), `async close_all() -> None`, `count -> int`. `create_app` sets `app.state.signals = hub` and `engine.on_signal = hub.push`; the hub's sender task starts lazily on first `push` or `serve` in the running loop.
+- Produces: `create_app(..., signal_cap: int = 2000)`; `class SignalHub` with `__init__(self, sink, cap: int = 2000, send_timeout: float = 1.0)`, `push(msg: dict) -> None` (sync, from inside the lock: queues only), `async serve(ws: WebSocket) -> None` (accept, register, read and discard until disconnect, unregister), `async close_all() -> None`, `count -> int`. `create_app` builds the hub with `cap=signal_cap`, sets `app.state.signals = hub` and `engine.on_signal = hub.push`; the hub's sender task starts lazily on first `push` or `serve` in the running loop.
 
 - [ ] **Step 1: Write failing tests** with `TestClient.websocket_connect("/api/signal")`:
   - `test_socket_gets_open_and_close`: two sockets; presenter Start then Stop; each socket receives `{"s":"open",…}` then `{"s":"close",…}` with the current `v`.
@@ -99,7 +100,7 @@
 ### Task 3: Faster deadline ticks and clean shutdown
 
 **Files:**
-- Modify: `src/simple_ars/__main__.py` (`time_limit_ticks`, `shut_down`)
+- Modify: `src/simple_ars/__main__.py` (`time_limit_ticks`, `shut_down`, the `create_app` call)
 - Test: `tests/test_cli.py` (or a new test next to the existing shutdown tests)
 
 **Interfaces:**
@@ -107,7 +108,7 @@
 
 - [ ] **Step 1: Write a failing test** `test_shutdown_closes_signal_sockets`: start the app with uvicorn in-process on a free port, open 3 sockets, trigger shutdown, assert it finishes within 5 s and all sockets got a close.
 - [ ] **Step 2: Run it** → fails or hangs past 5 s.
-- [ ] **Step 3: Implement**: `time_limit_ticks` sleeps 0.1 s instead of 0.25 s; `shut_down()` awaits `app.state.signals.close_all()` before cancelling side tasks.
+- [ ] **Step 3: Implement**: `create_app(..., signal_cap=QUICK_TUNNEL_SIGNAL_CAP)` (constant `100` in `signals.py`) when simple-ars starts its own Quick Tunnel, else the default 2000 (add a unit test on the function that picks the cap); `time_limit_ticks` sleeps 0.1 s instead of 0.25 s; `shut_down()` awaits `app.state.signals.close_all()` before cancelling side tasks.
 - [ ] **Step 4: Run** `uv run pytest -q` → all pass; also run `uv run simple-ars questions/sample.yaml --no-tunnel --no-browser`, open a phone page, Ctrl-C: exits within 5 s and writes `answers.csv`.
 - [ ] **Step 5: Commit**: "Timed questions open and close within a tenth of a second; signal sockets close on exit".
 
@@ -167,13 +168,13 @@
 
 - [ ] **Step 1: Write it**: N simulated phones (`--phones`, default 300) with `httpx` + `websockets`, each polling `/api/q/<token>/state` every 2 s with its ETag and holding one socket; a presenter does Start/Stop every 20 s for 3 minutes; reports errors, p95 poll time, and for each signal how many sockets got it and the slowest delivery. Target: `--base URL` (local or public).
 - [ ] **Step 2: Run locally** (`--no-tunnel` app on 8000) → 0 errors, p95 < 500 ms, every socket gets every signal.
-- [ ] **Step 3: Run through a Quick Tunnel and the named tunnel** (sandbox off) → same pass rule; write the numbers in the spec's "Tunnel check result".
+- [ ] **Step 3: Run through a Quick Tunnel (cap 100) and the named tunnel** (sandbox off) → same pass rule, except that on the Quick Tunnel exactly 100 phones get signals and the other 200 still poll with 0 errors; write the numbers in the spec's "Tunnel check result".
 - [ ] **Step 4: Commit**: "Load check: 300 phones polling with signal sockets".
 
 ### Task 8: Docs and decisions
 
 **Files:**
-- Modify: `docs/decisions.md` (Q3 row; new Q67 row), `docs/design-plan.md` (API list, phone page section), `docs/user-manual.md` and `docs/user-manual.zh-TW.md` if present (one short note), `CHANGELOG.md` (`## Unreleased`), `docs/todo.md` (Muse: test signals in Muse; Windows: run pytest, `signal_check.py`, real phones), `CLAUDE.md` (stack/architecture lines: polling plus signal socket; new tool commands).
+- Modify: `docs/decisions.md` (Q3 row; new Q67 row), `docs/design-plan.md` (API list, phone page section), `docs/user-manual.md` and `docs/user-manual.zh-TW.md` (one short note on signals; the Quick Tunnel is for up to about 100 people, use a named tunnel for more), `docs/tunnel-setup.md` (same note in the table and §1), `site/index.html` and `site/zh-tw/index.html` (the "More than 100 people?" section: the Quick Tunnel is meant for up to about 100 people), `CHANGELOG.md` (`## Unreleased`), `docs/todo.md` (Muse: test signals in Muse; Windows: run pytest, `signal_check.py`, real phones), `CLAUDE.md` (stack/architecture lines: polling plus signal socket; new tool commands).
 
 - [ ] **Step 1: Q3** becomes: "Short polling (phones 2s, presenter 1s) is the source of truth. No SSE. A signal-only WebSocket tells phones when voting opens or closes (Q67)." Why column: keep "Quick Tunnels don't support SSE; polling is simplest and adequate for 100 users." and add "Signals remove the 0–2 s wait at Start and Stop."
 - [ ] **Step 2: Q67** row, dated 2026-12-19 (Samson): what is signalled (the list from the spec), message format, no switch, each phone detects for itself, title page included, `v` guard; why: audience asked why voting did not open when Start was pressed; fastest podium and speed rounds fairer.
@@ -181,7 +182,17 @@
 - [ ] **Step 4: Run** `uv run pytest -q` (site and docs tests) → pass.
 - [ ] **Step 5: Commit**: "Docs: voting start and stop reach phones at once".
 
-### Task 9: Windows handoff
+### Task 9: Console: Quick Tunnel choice says up to about 100 people
+
+**Files:**
+- Modify: `console/src/simple_ars_console/static/i18n/en.json` and `zh-TW.json` (`settings.tunnel_quick_hint`), `console/CHANGELOG.md` (Unreleased), console manuals under `console/docs/` where they describe the Quick Tunnel choice.
+
+- [ ] **Step 1:** `settings.tunnel_quick_hint` becomes "Works on any network. A new address for every class. For up to about 100 people; for more, use your Cloudflare named tunnel." / 「任何網路都可以用，每堂課的網址都不同。適合 100 人左右；人更多時請用你的 Cloudflare 具名 tunnel。」 (the console's existing wording: 具名 tunnel).
+- [ ] **Step 2:** Same note in the console manuals and changelog.
+- [ ] **Step 3: Run** `uv run --directory console pytest -q` and `uv run --directory console --with playwright python tools/ui_check.py` → pass.
+- [ ] **Step 4: Commit** (console files only, separate from core commits): "Console: the Quick Tunnel choice says it is for up to about 100 people".
+
+### Task 10: Windows handoff
 
 - [ ] **Step 1:** `git fetch`, confirm nothing to merge, `uv run pytest -q`, then `git push -u origin websocket-signal`.
 - [ ] **Step 2:** Message the Windows session (SendMessage): check out `websocket-signal`, run `uv run pytest`, `uv run --with playwright python tools/signal_check.py`, a real run with `--no-tunnel` and two phones (Start/Stop/speed round), Ctrl-C exits cleanly; push any fixes to the branch and report.

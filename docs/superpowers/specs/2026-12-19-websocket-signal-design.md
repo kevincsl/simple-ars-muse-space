@@ -56,7 +56,7 @@ Success: when voting opens or closes, every connected phone shows it within its 
   - `{"s": "open", "v": <engine v>, "q": <question token>, "session_id": <n>, "time_left_ms": <ms or null>}`
   - `{"s": "close", "v": <engine v>, "q": <question token>, "session_id": <n>}`
   - `v` is the engine's version number after the change, the same number the state poll returns, so a page can tell a poll answer from before the signal from one after it.
-- **Timer-driven changes need a server timer.** Today `check_deadline()` runs only when a request arrives, so "reading time ran out" and "time limit ran out" happen at the next poll. With signals, the server keeps one asyncio task that sleeps until the next `opens_at` or `deadline + grace` and then runs `check_deadline()` under the lock, so the open/close signal goes out on time. The task is rescheduled whenever the state changes and cancelled on shutdown.
+- **Timer-driven changes.** `__main__.py` already runs `time_limit_ticks()`, which calls `check_deadline()` under the lock every 0.25 s even when nobody polls. It is reused, with its interval lowered to 0.1 s, so "reading time ran out" and "time limit ran out" send their signals within about 0.1 s.
 - Keep-alive: uvicorn's WebSocket ping (default every 20 s) keeps Cloudflare from closing idle connections.
 - A cap on open sockets (builder's call, e.g. 2,000); beyond it new sockets are refused and those phones poll as today.
 - **Quick Tunnel limit.** The Quick Tunnel refuses requests beyond about 200 waiting at once. Whether open WebSockets count toward that is unknown; the tunnel check (Testing step 1) finds out before anything is built. If they count, building stops and the choice goes back to Samson (for example: signals off on Quick Tunnels, or a low cap there).
@@ -98,7 +98,7 @@ No change.
 2. Unit tests (fake clock): every opening and closing path sends exactly one signal with the right fields; nothing else sends one; the timer task opens and stops on time.
 3. API tests with the TestClient's WebSocket.
 4. Browser check `tools/signal_check.py` (Playwright): several phones, starting on the title page; Next onto a speed round moves all phones at once; Start Vote and Stop Vote show on all phones within ~300 ms; a named-run phone still entering its name does not move; with the WebSocket blocked, phones still follow by polling.
-5. `tests/load_test.py` still passes, and gets an option to hold a signal socket per simulated phone; run with about 300 phones holding sockets through a real Quick Tunnel and a named tunnel: 0 errors, p95 < 500 ms.
+5. Load check: `tests/load_test.py` does not exist yet (CLAUDE.md lists it as planned), so a new `tools/signal_load_check.py` simulates about 300 phones that poll as the page does and each hold a signal socket; run through a real Quick Tunnel and a named tunnel: 0 errors, p95 < 500 ms, and every socket gets each signal.
 6. Windows: pytest and the browser check on the Windows session.
 
 ## Docs to update

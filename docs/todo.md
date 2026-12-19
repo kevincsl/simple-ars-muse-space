@@ -8,6 +8,10 @@ removed after the next release.
 Items are grouped by topic (Muse, Windows, console, next design). Changes needed in `docs/muse-space/` go under
 Muse; never edit those files here.
 
+## Since core 2.1.0 and console 1.7.0 (main at 3601c75, 2026-12-19)
+
+Nothing open yet. The items below are still open.
+
 ## Since core 2.0.0 and console 1.6.1 (main at e521647, 2026-12-19)
 
 ### Muse

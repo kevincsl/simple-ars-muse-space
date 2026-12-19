@@ -17,12 +17,16 @@ spec.loader.exec_module(release)
 class FakeGit:
     """Answers git calls from a table keyed by the first arguments; records every call."""
 
-    def __init__(self, branch="main", status="", behind="", log="", fail_fetch=False):
+    def __init__(self, branch="main", status="", behind="", log="", fail_fetch=False,
+                 tags="", waiting="", last_release="", fail_on=None):
+        self.tags, self.waiting, self.last_release, self.fail_on = tags, waiting, last_release, fail_on
         self.calls: list[tuple[str, ...]] = []
         self.branch, self.status, self.behind, self.log, self.fail_fetch = branch, status, behind, log, fail_fetch
 
     def __call__(self, *args: str) -> str:
         self.calls.append(args)
+        if self.fail_on and args[0] == self.fail_on:
+            raise subprocess.CalledProcessError(1, "git")
         if args[:2] == ("rev-parse", "--abbrev-ref"):
             return self.branch
         if args[0] == "status":
@@ -33,14 +37,18 @@ class FakeGit:
             return ""
         if args[0] == "log" and "HEAD..origin/main" in args:
             return self.behind
+        if args[0] == "tag" and args[1] == "-l":
+            return self.tags
+        if args[0] == "log" and "origin/main..HEAD" in args:
+            return self.waiting
         if args[0] == "log" and "--grep" in " ".join(args):
-            return ""
+            return self.last_release
         if args[0] == "log":
             return self.log
         return ""
 
     def changing(self) -> list[tuple[str, ...]]:
-        return [c for c in self.calls if c[0] in ("add", "commit", "tag", "push")]
+        return [c for c in self.calls if c[0] in ("add", "commit", "push") or (c[0] == "tag" and c[1] != "-l")]
 
 
 @pytest.fixture
@@ -137,3 +145,38 @@ def test_release_commits_tags_and_pushes(tree):
     assert all(a != "-a" and a != "." for c in ch if c[0] == "add" for a in c)
     text = (tree / "powerpoint" / "CHANGELOG.md").read_text()
     assert "## 1.1.0 (" in text and "First slide" in text
+
+
+def test_preview_lists_other_commits_pushed(tree, capsys):
+    g = FakeGit(log="abc1234\tFirst slide", waiting="d00d111 Core: something\ne11e222 Console: other")
+    release.main(["--dry-run"], root=tree, git_fn=g)
+    out = capsys.readouterr().out
+    assert "2 commits not on GitHub yet" in out and "d00d111 Core: something" in out
+
+
+def test_refuses_existing_tag(tree):
+    g = FakeGit(log="abc1234\tFirst slide", tags="powerpoint-v1.0.1")
+    with pytest.raises(SystemExit):
+        release.main(["--yes"], root=tree, git_fn=g)
+    assert g.changing() == []
+
+
+def test_failed_commit_says_how_to_undo(tree, capsys):
+    g = FakeGit(log="abc1234\tFirst slide", fail_on="commit")
+    with pytest.raises(SystemExit):
+        release.main(["--yes"], root=tree, git_fn=g)
+    err = capsys.readouterr().err
+    assert "To undo" in err and "powerpoint-v1.0.1" in err and "reset --hard" in err
+    assert not any(c[0] == "push" for c in g.calls)
+
+
+def test_first_release_uses_whole_history(tree):
+    g = FakeGit(log="abc1234\tFirst slide")
+    release.commit_subjects(g)
+    assert ("log", "--reverse", "--no-merges", "--format=%h%x09%s", "HEAD", "--", "powerpoint") in g.calls
+
+
+def test_range_starts_at_last_release(tree):
+    g = FakeGit(log="abc1234\tFirst slide", last_release="deadbeef\tPowerPoint add-in release 1.0.0")
+    release.commit_subjects(g)
+    assert ("log", "--reverse", "--no-merges", "--format=%h%x09%s", "deadbeef..HEAD", "--", "powerpoint") in g.calls

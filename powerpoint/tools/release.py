@@ -179,7 +179,17 @@ def main(argv: list[str] | None = None, root: Path = ROOT, *, git_fn: Callable[.
         fail(f'no commits touching powerpoint/ since the last release and nothing under "{UNRELEASED}": '
              "nothing to release.")
 
+    tag = f"powerpoint-v{new}"
+    if g("tag", "-l", tag).strip():
+        fail(f"the tag {tag} already exists.")
+    try:
+        waiting = g("log", "--format=%h %s", "origin/main..HEAD").splitlines()
+    except subprocess.CalledProcessError:
+        waiting = []
     print(f"PowerPoint add-in release {old} -> {new}\n\n{changelog_section(new, subjects, notes)}\n")
+    if waiting:
+        print(f"Also pushed with it ({len(waiting)} commit{'s' if len(waiting) != 1 else ''} not on GitHub yet):")
+        print("  " + "\n  ".join(waiting) + "\n")
     if args.dry_run:
         print("(dry run: nothing changed)")
         return
@@ -194,13 +204,15 @@ def main(argv: list[str] | None = None, root: Path = ROOT, *, git_fn: Callable[.
 
     set_version(root, new)
     changelog_path.write_text(update_changelog(changelog, new, subjects), encoding="utf-8")
-    tag = f"powerpoint-v{new}"
     try:
         g("add", *FILES)
         g("commit", "-m", f"PowerPoint add-in release {new}")
         g("tag", tag)
     except subprocess.CalledProcessError as e:
-        fail(f"git failed ({e}); nothing was pushed.")
+        fail(f"git failed ({e}); nothing was pushed. The version files and CHANGELOG.md are changed here, and a "
+             f"release commit or the tag {tag} may exist. To undo: `git tag -d {tag}` if it is yours, "
+             f"`git reset --hard HEAD~1` if the commit \"PowerPoint add-in release {new}\" was made, otherwise "
+             "`git checkout -- powerpoint`, then run the script again.")
     try:
         g("push", "origin", "main")
         g("push", "origin", tag)

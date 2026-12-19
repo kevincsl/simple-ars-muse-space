@@ -93,7 +93,7 @@ A separate, independent PowerPoint content add-in that shows the presenter scree
 - Deleting `powerpoint/` leaves the core building, passing `pytest`, and releasing exactly as before.
 - All its specs, plans, decisions, manuals and tests live under `powerpoint/`; its decisions go in `powerpoint/docs/decisions.md`.
 - Own `pyproject.toml`, `uv.lock`, version, changelog and release script. No CDNs and no front-end build step; user text rendered with `textContent` only; English or Traditional Chinese (Taiwan) only.
-- Status: built on branch `powerpoint-addin` (2026-12-19), not released. Its release (Samson runs it) pushes `main`, which publishes the pages.
+- Status: on main (merged 2026-12-19), not released yet; tested on PowerPoint for Mac, Windows test after the pages are published. Its release (Samson runs it) pushes `main`, which publishes the pages.
 
 ```bash
 uv run --directory powerpoint pytest                                      # add-in tests (the slow separation test included)

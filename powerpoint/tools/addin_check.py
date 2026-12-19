@@ -236,7 +236,11 @@ def run_checks(name: str, boxes: Boxes, run: Run, closed_port: int) -> None:
           'https://x.example/present?key=abc1&q=ai-dividend   ',
           'https://x.example/present?key=abc1&q=ai-dividend#frag',
           'https://x.example/present?key=a%2Bb&q=ai-dividend',
-          'no link here'];
+          'no link here',
+          '講者連結：https://x.example/present?key=abcd1234。',
+          '講者連結 https://x.example/present?key=abcd1234，請貼上',
+          '(see https://x.example/present?key=abcd1234).',
+          'Link: https://x.example/present?key=abcd1234&q=ai-dividend.'];
         return {links: cases.map(m.takeApartLink),
           keys: ['abc', 'abcd', 'ab cd', 'abcdé', 'x'.repeat(201)].map(m.keyProblem),
           urls: [m.screenUrl('https://x.example/', 'a+b', 'q1'), m.screenUrl('https://x.example/present?key=z', '', ''),
@@ -246,6 +250,10 @@ def run_checks(name: str, boxes: Boxes, run: Run, closed_port: int) -> None:
     check(p("1 takeApartLink: link, text around it, trailing spaces, #frag"), got["links"][:4] == [want] * 4, got["links"])
     check(p("1 takeApartLink: key=a%2Bb is a+b"), got["links"][4] == {**want, "key": "a+b"}, got["links"][4])
     check(p("1 takeApartLink: no link, all null"), got["links"][5] == {"origin": None, "key": None, "q": None})
+    punct = {"origin": "https://x.example", "key": "abcd1234", "q": None}
+    check(p("1 takeApartLink: full-width 。 ， and ASCII ). after the link"), got["links"][6:9] == [punct] * 3,
+          got["links"][6:9])
+    check(p("1 takeApartLink: a full stop after q="), got["links"][9] == {**want, "key": "abcd1234"}, got["links"][9])
     check(p("1 keyProblem follows the core's rule"),
           got["keys"] == ["length", None, "no_spaces", "characters", "length"], got["keys"])
     check(p("1 screenUrl"), got["urls"] == ["https://x.example/present?key=a%2Bb&q=q1", "https://x.example/present", ""],
@@ -482,6 +490,50 @@ def run_checks(name: str, boxes: Boxes, run: Run, closed_port: int) -> None:
     check(p("12 Mac: visible loads it fresh, the run gets one goto"), ok and run.arrivals(m) == [Q1], run.arrivals(m))
     ctx.close()
     print(p("12 PC: slide tracking is check 4 (platform PC)"))
+
+    # 12b. A hidden box waits: a storage event does not load its frame; becoming visible does
+    ctx = boxes.context(kept)
+    pg = boxes.box(ctx, platform="Mac", slideId=1)
+    save_qid(pg, Q1)
+    pg.evaluate("__office.setView('read')")
+    wait(pg, f"document.getElementById('frame').src.includes('q={Q1}')")
+    set_visibility(pg, "hidden")
+    pg.wait_for_timeout(200)
+    other = ctx.new_page()
+    other.goto(boxes.site + "/manifest.xml")
+    other.evaluate("localStorage.setItem('simple_ars_show_ok', ''); localStorage.setItem('simple_ars_show_ok', '1')")
+    pg.wait_for_timeout(1000)
+    check(p("12b hidden: a storage event does not load the frame"), frame_src(pg) == "about:blank", frame_src(pg))
+    set_visibility(pg, "visible")
+    check(p("12b visible: the frame loads"), wait(pg, f"document.getElementById('frame').src.includes('q={Q1}')"))
+    ctx.close()
+
+    # 12c. Slide keys only in the show: in edit view with focus on Save, ArrowDown moves nothing
+    ctx = boxes.context(kept)
+    pg = boxes.box(ctx, platform="PC", slideId=1)
+    pg.focus("#save")
+    pg.keyboard.press("ArrowDown")
+    pg.wait_for_timeout(100)
+    check(p("12c edit view: ArrowDown on Save makes no goToByIdAsync call"), pg.evaluate("__office.goto") == [],
+          pg.evaluate("__office.goto"))
+    pg.click("#preview")
+    wait(pg, "document.getElementById('frame').style.display === 'block'")
+    pg.evaluate("document.getElementById('catcher').focus()")
+    pg.keyboard.press("ArrowRight")
+    pg.wait_for_timeout(100)
+    check(p("12c edit view, Show screen now: the screen shows, keys do nothing"),
+          frame_shown(pg) and pg.evaluate("__office.goto") == [], pg.evaluate("__office.goto"))
+    ctx.close()
+
+    # 12d. Settings left in the slide by the test add-in (key, addr) are taken out on load
+    ctx = boxes.context()
+    pg = boxes.box(ctx, platform="PC", slideId=1,
+                   settings={"key": "old-key-1", "addr": "https://old.example", "qid": Q1, "slide": 1})
+    pg.wait_for_timeout(300)
+    st = pg.evaluate("__office.settings")
+    check(p("12d old key and addr are taken out of the slide, qid stays"),
+          "key" not in st and "addr" not in st and st.get("qid") == Q1, st)
+    ctx.close()
 
     # 13. The title hint
     ctx = boxes.context()

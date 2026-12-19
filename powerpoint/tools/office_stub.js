@@ -1,7 +1,8 @@
 // A stand-in for Microsoft's Office.js, for tools/addin_check.py only (never published).
 //
 // Set before the page loads (Playwright add_init_script):
-//   window.__officeConfig = {platform: "PC"|"Mac", displayLanguage: "en-US", view: "edit"|"read", slideId: 1|null}
+//   window.__officeConfig = {platform: "PC"|"Mac", displayLanguage: "en-US", view: "edit"|"read", slideId: 1|null,
+//                            settings: {...}}  (settings: the slide's saved settings when this tab has none yet)
 // The document settings of each box are kept in sessionStorage, so they survive a reload of the same tab, as a
 // box's settings stay with its slide. slideId null: PowerPoint cannot say which slide is showing.
 // From the check:
@@ -14,7 +15,7 @@
     window.__officeConfig || {});
   const STORE = "__office_settings";
   let saved = {};
-  try { saved = JSON.parse(sessionStorage.getItem(STORE) || "{}"); } catch { saved = {}; }
+  try { saved = JSON.parse(sessionStorage.getItem(STORE) || "null") || cfg.settings || {}; } catch { saved = {}; }
   let live = Object.assign({}, saved);
   const viewHandlers = [];
   const ok = (value) => ({ status: "succeeded", value });

@@ -8,13 +8,17 @@
 // ---- Parts that need no page (exported for tools/addin_check.py) ----
 
 // A pasted presenter link, or a whole terminal line or other text around one, taken apart: the origin (scheme,
-// host, port), the key= and the q= values. No link in the text: all null.
+// host, port), the key= and the q= values. No link in the text: all null. The link ends at a space, a quote, a
+// non-ASCII character (full-width punctuation such as 。or ，) and loses trailing . , ; : ) ] (a link at the end of
+// a sentence or in brackets).
 export function takeApartLink(text) {
   const none = { origin: null, key: null, q: null };
-  const m = String(text || "").match(/https?:\/\/[^\s"'<>]+/);
+  const m = String(text || "").match(/https?:\/\/[^\s"'<>\u0080-\uffff]+/);
   if (!m) return none;
   let u;
-  try { u = new URL(m[0]); } catch { return none; }
+  try { u = new URL(m[0].replace(/[.,;:)\]]+$/, "")); } catch {
+    try { u = new URL(m[0]); } catch { return none; }
+  }
   return { origin: u.origin, key: u.searchParams.get("key") || null, q: u.searchParams.get("q") || null };
 }
 
@@ -227,6 +231,7 @@ function save() {
 let aliveSeq = 0;
 function showFrame() {
   wantFrame = true;
+  if (document.visibilityState === "hidden") return;  // visibilitychange loads it when the box is shown
   const addr = readAddr() || $("addr").value.trim();
   const url = screenUrl(addr, readPin(), $("qid").value.trim());
   if (!url) { showPaste(readPin() ? T.noAddr : T.noAddrKey); return; }
@@ -394,6 +399,8 @@ const PREV_KEYS = new Set(["ArrowLeft", "ArrowUp", "PageUp", "Backspace"]);
 function onKey(e) {
   const t = e.target;
   if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;  // typing in a box
+  // Slide keys only in the slide show: in the editor (also Show screen now's preview) they do nothing here.
+  if (currentView !== "read" || $("setup").style.display !== "none") return;
   // In the settings and the paste box, Enter and Space press the focused button; in the show they go to PowerPoint.
   const formShown = $("setup").style.display !== "none" || $("paste").style.display === "flex";
   if (formShown && t && t.tagName === "BUTTON" && t.id !== "catcher" && (e.key === "Enter" || e.key === " ")) return;
@@ -433,7 +440,7 @@ function start() {
     if (e.key === ADDR_STORE) $("addr").value = readAddr();
     // One Use in another box can bring three events (address, key, confirmed): only a new screen address, or a
     // box not showing its screen yet, loads it, so the slide's question is not sent again for nothing.
-    if (!wantFrame) return;
+    if (!wantFrame || document.visibilityState === "hidden") return;  // a hidden box waits for visibilitychange
     const url = screenUrl(readAddr() || $("addr").value.trim(), readPin(), $("qid").value.trim());
     if (url !== $("frame").dataset.src) showFrame();
   });
@@ -461,7 +468,13 @@ function start() {
       applyStrings();
     }
     settings = Office.context.document.settings;
-    $("addr").value = readAddr() || settings.get("addr") || "";
+    const oldAddr = settings.get("addr");
+    $("addr").value = readAddr() || oldAddr || "";
+    if (oldAddr != null || settings.get("key") != null) {  // left in the slide by the test add-in: take it out
+      settings.remove("addr");
+      settings.remove("key");
+      settings.saveAsync(() => {});
+    }
     $("qid").value = settings.get("qid") || "";
     mySlide = settings.get("slide") ?? null;
     if (mySlide === null) {

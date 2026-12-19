@@ -160,7 +160,14 @@ powerpoint/
   Every other simple-ars box uses the new address when its slide comes up, and boxes already loaded hear of it
   through the `storage` event. So the address box in Settings may stay empty: a presenter with a Quick Tunnel
   pastes once per class during the show, never per question. The keyboard takeback never takes focus from
-  this box. *Builder's call:* how the check is timed and how a Cloudflare error page (the request answers
+  this box.
+- **Ask at every slide show** (Samson, 2026-12-19): a tick box in Settings, kept on this computer for every
+  slide. When on, the first simple-ars slide of each slide show shows the paste box filled in with the kept
+  address (the kept key masked, as "kept"); **Use** or Enter keeps them, or a new link replaces them; the other
+  slides then follow without asking (a "confirmed in this show" mark in `localStorage`, heard by loaded boxes
+  through the `storage` event). Any box seeing the editor again clears the mark. For presenters whose address
+  stays the same but whose key changes each class, which the add-in cannot detect.
+- An empty address box in Settings keeps the address already kept (Save never erases it). *Builder's call:* how the check is timed and how a Cloudflare error page (the request answers
   but the tunnel is gone) is told apart, if at all.
 - A pasted `http://localhost` link: on a Mac (`Office.context.platform` is Mac) the add-in says it will not
   work there and asks for the https link (Presenter Remote link); on Windows it is accepted.

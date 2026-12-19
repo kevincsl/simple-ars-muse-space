@@ -26,7 +26,7 @@ Any other top-level key is ignored with a warning. Do not add one.
 
 | Key | Required | Rule |
 |---|---|---|
-| `id` | yes | Matches `[a-z0-9-]{1,40}`: lowercase letters, digits and hyphens, at most 40 characters. Unique in the file. Make it from the question in English words (`how-we-met`), even in a Chinese file. |
+| `id` | yes | Matches `[a-z0-9-]{1,40}`: lowercase letters, digits and hyphens, at most 40 characters. Unique in the file. Never `title` (reserved for the title page). Make it from the question in English words (`how-we-met`), even in a Chinese file. |
 | `type` | yes | `choice`, `text`, `scoreboard` or `page` (an info page, see "Info pages"). |
 | `title` | yes | The question, 1–200 characters. On an info page, its heading. |
 | `subtitle` | no | At most 200 characters. A hint ("Pick one.", "One sentence.") or a translation. On a page, only on a text page, never on a picture page. |

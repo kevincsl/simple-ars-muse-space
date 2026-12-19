@@ -1558,6 +1558,13 @@ def test_goto_unknown_question_is_404(app, engine):
     assert engine.current.id == "q1"
 
 
+def test_goto_title_page(app, engine):
+    p = presenter(app)
+    assert p.post("/api/presenter/action", json={"action": "goto", "question": "title"}).json() == {"ok": True}
+    assert engine.on_title
+    assert p.get("/api/presenter/state").json()["question"] is None
+
+
 def test_goto_needs_the_presenter_key(app):
     assert phone(app).post("/api/presenter/action", json={"action": "goto", "question": "q3"}).status_code == 403
 

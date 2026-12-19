@@ -32,7 +32,7 @@ function pauseFor(r) {
   pausedUntil = Date.now() + (Number(r.headers.get("Retry-After")) || 60) * 1000;
   askKey("paused");
 }
-// `?q=<question id>` (a slide that shows this screen): open that question as soon as the key is known and before
+// `?q=<question id>` (a slide that shows this screen; `?q=title` for the title page): open that question as soon as the key is known and before
 // the first draw, and again each time the slide comes back on screen. A deck may keep every slide (and so every
 // frame) loaded; only the frame that is on screen moves the run. `q` stays in deckQ for the life of the page; it
 // is taken off the address after the first goto (a reload of the same slide would only repeat it).

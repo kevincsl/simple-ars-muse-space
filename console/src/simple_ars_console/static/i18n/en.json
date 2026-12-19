@@ -113,7 +113,7 @@
   "theme.logo_hint": "PNG or JPEG. Shown above the title and small on the other screens.",
   "q.type": "Type",
   "q.id": "ID (for results files)",
-  "q.id_hint": "Lowercase letters, digits and hyphens; different for each question.",
+  "q.id_hint": "Lowercase letters, digits and hyphens; different for each question. Not \"title\" (it means the title page).",
   "q.title": "Question",
   "q.subtitle": "Subtitle",
   "q.subtitle_hint": "A second line, for example a translation.",

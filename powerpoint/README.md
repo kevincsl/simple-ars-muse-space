@@ -22,6 +22,8 @@ changelog and pushes main, which publishes the pages. Samson runs it.
 
 ## Documents
 
+- `docs/design.md`: how it works
+- `docs/testing.md`: automated checks and the hand checklist on real PowerPoint
 - `docs/decisions.md`: decisions and why
 - `docs/superpowers/specs/2026-12-19-powerpoint-addin-design.md`: design
 - `docs/superpowers/plans/2026-12-19-powerpoint-addin.md`: build plan

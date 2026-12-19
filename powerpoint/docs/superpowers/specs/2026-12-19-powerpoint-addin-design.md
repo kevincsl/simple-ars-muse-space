@@ -150,8 +150,9 @@ powerpoint/
   one simple-ars slide's settings covers the whole deck. With a Quick Tunnel the address changes at every
   start (and the key too when none is set), so those presenters paste once per class; the details page
   suggests a fixed presenter key, and a named tunnel or own address to paste only once ever.
-- A saved address that no longer answers (for example last class's Quick Tunnel): the add-in checks it before
-  showing the screen (a `no-cors` request to `<address>/api/healthz`, then the frame's load).
+- A saved address that no longer answers (for example last class's Quick Tunnel): the add-in checks it while the
+  screen loads (a `no-cors` request to `<address>/api/healthz`; the frame loads at once, with no delay, and if
+  the check fails the paste box replaces it).
 - Paste box in the slide show (Samson, 2026-12-19): when there is no address, no presenter key, or the saved
   address does not answer,
   the slide shows, instead of the screen, a box "Paste this class's presenter link" with a **Use** button

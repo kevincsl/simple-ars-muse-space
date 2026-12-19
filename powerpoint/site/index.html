@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>simple-ars for PowerPoint — simple-ars</title>
+<meta name="description" content="Show the simple-ars presenter screen inside your PowerPoint slides: one slide per question, live, moving with your slides.">
+<link rel="alternate" hreflang="zh-Hant-TW" href="zh-tw/">
+<link rel="alternate" hreflang="en" href="./">
+<link rel="stylesheet" href="style.css">
+<script src="../menu.js" defer></script>
+<script data-goatcounter="https://simple-ars.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../">simple-ars</a>
+    <nav id="site-nav">
+      <a class="sec" href="#needs">What you need</a>
+      <a class="sec" href="#add">Add it</a>
+      <a class="sec" href="#use">Use it</a>
+      <a class="sec" href="#class">Each class</a>
+      <a class="sec" href="#limits">Known limits</a>
+      <a class="gh" href="https://github.com/samsonchen/simple-ars">GitHub</a>
+    </nav>
+    <button class="menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Menu"><span></span><span></span><span></span></button>
+    <a class="lang" href="zh-tw/" hreflang="zh-Hant-TW" lang="zh-Hant-TW">中文</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <p class="badge"><b>Free</b> · <b>Open source</b> · PowerPoint for Windows and Mac</p>
+    <h1>simple-ars for PowerPoint: the presenter screen inside your slides.</h1>
+    <p class="lead">Put a simple-ars box on the slides that ask a question. In the slide show, each of those slides shows its own question live, and moving through your slides with the keyboard or a clicker moves <a href="../">simple-ars</a> with them. No second window to switch to.</p>
+    <div class="cta">
+      <a class="btn primary" href="#windows">Add it on Windows</a>
+      <a class="btn primary" href="#mac">Add it on a Mac</a>
+      <a class="btn" href="../">simple-ars website</a>
+    </div>
+  </div>
+
+  <section id="needs">
+    <h2>What you need</h2>
+    <ul class="needs">
+      <li><b>PowerPoint</b>On Windows, Microsoft 365 or Office 2021 or newer. On a Mac, a current PowerPoint for Mac.</li>
+      <li><b>simple-ars 2.0.0 or newer</b>Run from the terminal or from the <a href="../console.html">simple-ars console</a>. A slide for the title page needs 2.1.0 or newer.</li>
+      <li><b>An https address</b>A Quick Tunnel, your own Cloudflare named tunnel, or your own address. A run on the same Wi-Fi (<code>--no-tunnel</code>) has no https address.</li>
+    </ul>
+  </section>
+
+  <section id="add">
+    <h2>Add it to PowerPoint</h2>
+    <p class="sub">Once per computer. Then restart PowerPoint.</p>
+    <div class="os-cols">
+      <div id="windows">
+        <h3>Windows</h3>
+        <p class="os">With the simple-ars console</p>
+        <p>In <span class="label">Settings › PowerPoint</span>, press <b>Add simple-ars to PowerPoint</b>. To take it away later, press <b>Remove from PowerPoint</b>. <a href="../console.html">About the console</a>.</p>
+        <p class="os">Without the console</p>
+        <ol>
+          <li>Download <a href="install-windows.ps1" download>install-windows.ps1</a>.</li>
+          <li>In PowerShell, in the folder with the file, run:
+            <pre><code>powershell -ExecutionPolicy Bypass -File .\install-windows.ps1</code></pre></li>
+        </ol>
+      </div>
+      <div id="mac">
+        <h3>Mac</h3>
+        <p>The simple-ars console's <b>How to add simple-ars to PowerPoint</b> button opens these steps.</p>
+        <ol>
+          <li>Download <a href="manifest.xml" download>manifest.xml</a>.</li>
+          <li>In Finder, choose <span class="label">Go › Go to Folder…</span> and open:
+            <pre><code>~/Library/Containers/com.microsoft.Powerpoint/Data/Documents/wef/</code></pre>
+            If that folder is not there, open the same path without <code>wef/</code> and make a folder named <code>wef</code> in it.</li>
+          <li>Drag <code>manifest.xml</code> into the <code>wef</code> folder.</li>
+          <li>Restart PowerPoint. simple-ars is listed under the developer add-ins in <span class="label">Home › Add-ins</span>.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="use">
+    <h2>Use it</h2>
+    <ol class="steps">
+      <li><b>Put it on a slide.</b> On the slide for a question, choose <span class="label">Home › Add-ins</span> and then simple-ars. A box appears; make it as big as you want the screen to be, usually the whole slide.</li>
+      <li><b>Type the question id</b> from your question file in <b>Question id</b>, and press <b>Save for this slide</b>.
+        <ul>
+          <li><code>title</code> shows the title page with the QR code (needs simple-ars 2.1.0 or newer).</li>
+          <li>Empty shows wherever the run is at that moment.</li>
+        </ul></li>
+      <li><b>Paste the presenter link, once per computer.</b> Start simple-ars, copy the presenter link (see <a href="#link">Which link to paste</a>), paste it as it is into <b>Address of simple-ars (paste the presenter link as it is)</b>, and press <b>Save for this slide</b>. The address and the key now serve every simple-ars slide in every deck on this computer. <b>Show screen now</b> shows the screen while you edit.</li>
+      <li><b>Present.</b> Start the slide show as usual. Each simple-ars slide shows its question; the keyboard and the clicker move through the slides, also after you click into the screen.</li>
+    </ol>
+
+    <h3 id="keys">In the slide show</h3>
+    <dl class="keys">
+      <dt>→ ↓ Page Down Space Enter</dt><dd>Next slide</dd>
+      <dt>← ↑ Page Up Backspace</dt><dd>Previous slide</dd>
+      <dt>R</dt><dd>Redraw the screen (the same as the <b>Redraw</b> button)</dd>
+    </dl>
+    <p><b>Redraw</b> and <b>Settings</b> sit small in a corner of the screen. <b>Redraw</b> loads the screen again; <b>Settings</b> shows the box's settings.</p>
+  </section>
+
+  <section id="class">
+    <h2>Each class</h2>
+    <h3 id="link">Which link to paste</h3>
+    <ul>
+      <li>simple-ars console: the <b>Presenter page (other device)</b> link on the <b>Class</b> tab.</li>
+      <li>Terminal: the line <code>Presenter Remote: https://…</code>.</li>
+    </ul>
+    <p>Paste the whole link, or the whole line; the box finds the address and the key in it. The <code>http://localhost</code> presenter link works on Windows only.</p>
+
+    <h3>With a Quick Tunnel: one paste per class</h3>
+    <p>A Quick Tunnel has a new address every class, so the saved address stops answering. The first simple-ars slide of the show then shows <b>Paste this class's presenter link</b>. Paste the new link and press <b>Use</b> (or Enter); that slide shows its question, and every other simple-ars slide uses the new address too. You never paste per question.</p>
+
+    <h3>Paste only once</h3>
+    <p>Keep the address and the key the same for every class:</p>
+    <ul>
+      <li>a fixed presenter key: <span class="label">Settings › Presenter screen › Presenter key</span> in the console, or <code>--presenter-key</code> (or <code>SIMPLE_ARS_PRESENTER_KEY</code> in <code>.env</code>) in the terminal;</li>
+      <li>and a fixed address: <b>My Cloudflare named tunnel</b> or <b>My own address</b> in the console, or <code>--cloudflare-tunnel-config</code> or <code>--public-url</code> in the terminal.</li>
+    </ul>
+    <p>If your address stays the same but the key changes every class, tick <b>Ask for the presenter link at every slide show</b> in a box's settings. The first simple-ars slide of each show then shows the kept link; press <b>Use</b> to keep it, or paste the new one. The other slides follow without asking.</p>
+
+    <h3 id="kept">What is kept where</h3>
+    <ul>
+      <li><b>On this computer</b>: the address and the presenter key, shared by every simple-ars slide in every deck. A kept key is never shown again, only as "kept on this computer".</li>
+      <li><b>In the slide</b>: only the question id. A deck you send to someone carries no key.</li>
+    </ul>
+    <p>Slides made on one computer work on another once simple-ars is added to PowerPoint there and the presenter link is pasted there. After you copy a simple-ars slide, open the copy's settings, change its question id, and press <b>Save for this slide</b>.</p>
+  </section>
+
+  <section id="remove">
+    <h2>Remove it</h2>
+    <ul>
+      <li><b>Windows with the console</b>: <b>Remove from PowerPoint</b> in <span class="label">Settings › PowerPoint</span>.</li>
+      <li><b>Windows without the console</b>: in PowerShell, in the folder with the script, run
+        <pre><code>powershell -ExecutionPolicy Bypass -File .\install-windows.ps1 -Remove</code></pre></li>
+      <li><b>Mac</b>: delete <code>manifest.xml</code> from the <code>wef</code> folder above.</li>
+    </ul>
+    <p>Then restart PowerPoint.</p>
+  </section>
+
+  <section id="limits">
+    <h2>Known limits</h2>
+    <ul>
+      <li>PowerPoint for Mac does not show <code>http://localhost</code> addresses. Use the https link.</li>
+      <li>On a Mac, a slide's screen sometimes looks small or half drawn when it first comes up. Press R or <b>Redraw</b>.</li>
+      <li>Office 2016 and Office 2019 bought outright do not run it. PowerPoint on the web and on iPad are not supported.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">simple-ars by Samson Chen · Free and open source, MIT License · <a href="https://github.com/samsonchen/simple-ars">github.com/samsonchen/simple-ars</a></div>
+</footer>
+</body>
+</html>

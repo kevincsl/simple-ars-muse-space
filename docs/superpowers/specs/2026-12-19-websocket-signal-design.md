@@ -115,3 +115,13 @@ No change.
 ## Left to the builder
 
 Reconnect timings, socket cap value, send timeout, how the pending signal is handed from the engine to the app, exact names in code.
+
+## Tunnel check result
+
+Measured 2026-12-19 with `tools/ws_tunnel_check.py` (sockets held open, pushes timed, 50 polls per second through the same public URL).
+
+- Named tunnel (`vote.ars-voting.site`), 250 sockets held 5 minutes: all 250 opened, none dropped. Three pushes reached every socket in 86 to 119 ms (median about 99 ms, nothing over 1 s). 18000 polls, all 200.
+- Quick Tunnel, 250 sockets held 5 minutes: only 200 sockets opened; the other 50 were refused with HTTP 429. While the 200 were open, 17602 of 18000 polls and all three `/push` calls also got 429.
+- Quick Tunnel, 150 sockets held 60 seconds: all opened, no drops. Pushes reached all 150 in 10 to 20 ms (one 161 ms outlier). 6000 polls, all 200.
+
+Conclusion: WebSockets work through both tunnels. Open sockets count toward the Quick Tunnel's limit of about 200 requests at once: with 200 open, ordinary requests are refused. The named tunnel has no such limit at 250 sockets. This is the stop condition above; Samson decides before Task 1.

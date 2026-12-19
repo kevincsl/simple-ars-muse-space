@@ -289,7 +289,7 @@
   "settings.tunnel_title": "聽眾如何加入",
   "settings.tunnel_intro": "下次上課時使用。",
   "settings.tunnel_quick": "Quick Tunnel（網路）",
-  "settings.tunnel_quick_hint": "任何網路都可以用，每堂課的網址都不同。",
+  "settings.tunnel_quick_hint": "任何網路都可以用，每堂課的網址都不同。適合 100 人左右；人更多時請用你的 Cloudflare 具名 tunnel。",
   "settings.tunnel_named": "我的 Cloudflare 具名 tunnel",
   "settings.tunnel_named_hint": "用你自己的 Cloudflare tunnel 提供固定網址。主控台會在每堂課開始和結束時啟動和關閉 tunnel。",
   "settings.tunnel_config": "設定檔",

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- The Quick Tunnel choice in Settings says it is for up to about 100 people, and to use your Cloudflare named tunnel for more. The quick start says the same.
+
 ## 1.6.1 (2026-12-18)
 
 ### Changed

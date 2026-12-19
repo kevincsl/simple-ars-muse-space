@@ -1,0 +1,14 @@
+# Runtime data and credentials never belong in this fork.
+assets/
+backups/
+exports/
+questions/
+runs/
+tunnel/
+venv/
+__pycache__/
+*.pyc
+*.log
+*.lock
+.env
+.cloudflared/

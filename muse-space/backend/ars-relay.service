@@ -1,0 +1,20 @@
+# Muse reference code for the simple-ars Muse version. Not part of simple-ars; maintained by Muse; runs only on the Muse VM.
+[Unit]
+Description=ARS relay: Muse space control API for simple-ars tunnel sessions
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/USER/workspace/ars-muse-space
+ExecStart=/home/USER/workspace/ars-muse-space/venv/bin/python /home/USER/workspace/ars-muse-space/relay/relay.py
+Environment=NO_PROXY=127.0.0.1,localhost
+Environment=no_proxy=127.0.0.1,localhost
+Environment=HOME=/home/USER
+Restart=on-failure
+RestartSec=3
+KillMode=control-group
+TimeoutStopSec=15
+
+[Install]
+WantedBy=default.target

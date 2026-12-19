@@ -1,10 +1,10 @@
 # simple-ars
 
-> **Fork 說明（kevincsl）**：這個 fork 在原版 simple-ars 之外，新增了
-> [`muse-space/`](muse-space/README.md) 目錄——把 ARS 搬到 Muse 空間 +
-> Google Apps Script 執行的版本，講者不用帶筆電，學生掃 QR 作答。
+> **Fork 說明（kevincsl）**：這個 fork 同步 Samson 的 simple-ars 2.0.0，
+> 並在 [`muse-space/`](muse-space/README.md) 保存繁體中文 Muse Space
+> 適配版的現行後端、hooks 與架構說明。老師不用帶筆電，學生掃 QR 作答。
 > 原專案作者為 **Samson Chen**（https://github.com/samsonchen/simple-ars），
-> 本 fork 的構想與功能設計皆源自 Samson 的 simple-ars，謝謝 Samson 開源。
+> 核心引擎與功能設計皆源自 Samson 的 simple-ars，謝謝 Samson 開源。
 > 以下為原版 README。
 
 

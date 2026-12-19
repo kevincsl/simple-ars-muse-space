@@ -1,80 +1,62 @@
-# ARS 即時投票（Muse 空間版）
+# ARS 即時投票（Muse Space 版）
 
-課堂即時投票系統：講者在 Muse 空間出題、投影，學生掃 QR code 用手機作答，
-不用安裝 App、不用註冊帳號，講者也不用帶筆電跑伺服器。
+這是 [Samson Chen](https://github.com/samsonchen) 的開源專案
+[simple-ars](https://github.com/samsonchen/simple-ars) 的 Muse Space 適配版：
+老師不用帶筆電，在 Muse Space 裡管理題目組、用 AI 產生題目、一鍵開課；
+學生掃 QR code 或開連結，用手機瀏覽器投票，不需要 Muse 帳號。
 
-## 來源與致謝（重要）
+目前對應 **simple-ars 2.0.0**。
 
-本專案的構想與功能設計來自 **Samson Chen** 的開源專案
-**[simple-ars](https://github.com/samsonchen/simple-ars)**
-（官網：https://samsonchen.github.io/simple-ars/zh-tw/ ，MIT 授權）。
+## 現行功能
 
-simple-ars 原版是在講者筆電上執行、透過 Cloudflare Quick Tunnel 讓學生手機連入。
-本專案是受 simple-ars 啟發的**重新實作**，把架構搬到 Muse 空間 + Google Apps Script，
-讓講者不必帶筆電。功能對照（選擇題投票、文字雲、測驗題、排行榜、代碼加入、
-限時作答、結果 CSV）皆源自 simple-ars 的設計。
+- 繁體中文（台灣用語）Space 介面；題目組預設 `zh-TW`、具名模式
+- 單選、複選（`multiple: true`）、文字題、排行榜、資訊頁
+- 文字題可設定每人多則答案，以及文字雲或答案列表（`word_cloud: false`）
+- 計時支援手動開始、限時、快速題、速度回合，以及
+  「到題即開放、不限時」`time_limit: [0, 0]` / `[R, 0]`
+- AI 審核（`ai_moderation`）同時處理姓名與文字答案
+- 舊 YAML 的 `name_check`、`select: many` 匯入時自動遷移並顯示警告
+- 題目組以 simple-ars YAML／ZIP 匯入匯出，不使用 JSON 題目格式
+- AI 出題、文字雲分組、AI 審核與結案摘要使用 Muse 自己的 AI，
+  不需要外部 API key
+- Cloudflare named tunnel 固定 HTTPS 網址；沒有固定網址時也可使用
+  Cloudflare Quick Tunnel
+- 結束課堂後產生結案報告與結果壓縮檔；沒有投票紀錄時只送結果檔，
+  不產生空白 PDF
 
-- 原作者：Samson Chen（https://github.com/samsonchen）
-- 原專案：simple-ars，MIT License，Copyright (c) 2026 Samson Chen
-- 原版授權全文見 [LICENSE-simple-ars](LICENSE-simple-ars)
+## 目錄
 
-謝謝 Samson 把這麼好用的教學工具開源出來。
+- `backend/`：現行後端參考程式
+  - `relay.py`：Space 與 simple-ars 之間的本機 relay，負責題目組
+    YAML／ZIP 轉換、圖片資產、開課與狀態
+  - `tunnel_session.py`、`launch_tunnel.py`：開課、tunnel 連結檢查、
+    結束與報告打包
+  - `muse_ai_bridge.py`：simple-ars AI 呼叫與 Muse AI 之間的橋接
+  - `cf_tunnel.py`、`proxy_connect.py`：Cloudflare named tunnel 與
+    Muse VM 網路環境所需的連線輔助
+  - `*.service`：systemd 服務範本；使用前把 `/home/USER` 改成實際路徑
+- `hooks/`：Muse hooks 腳本與說明，處理開課請求、AI 出題、AI 橋接、
+  結案檔案傳送與 relay 健康修復
+- `docs/架構說明.md`：現行架構與資料流
+- `tests/`：relay 2.0.0 欄位 round-trip 測試
 
-## 系統架構
+Space 本身的互動介面是在 Muse 裡建立的 web artifact，不在本目錄；
+完整建置規格與提示詞在上游的
+[`docs/muse-space/`](../docs/muse-space/README.md)。
 
-```
-講者（Muse 空間）                學生手機（掃 QR）
-┌──────────────────┐   推送題目狀態   ┌────────────────────┐
-│ ARS 即時投票空間   │ ─────────────▶ │ Google Apps Script  │
-│ - 題目組管理       │   POST admin   │ 公開投票頁           │
-│ - 講者投影畫面     │ ◀───────────── │ - 輸入姓名作答       │
-│ - 統計/排行榜      │   GET results  │ - 正確答案/分數/答對率│
-└──────────────────┘                └─────────┬──────────┘
-                                              │ 寫入
-                                    ┌─────────▼──────────┐
-                                    │ Google 試算表       │
-                                    │ state / votes 分頁  │
-                                    └────────────────────┘
-```
+## 安全與隱私
 
-為什麼這樣拆：Muse 空間的互動 App 不能公開給外人存取，
-所以學生投票入口放在 Google Apps Script 公開網頁程式，
-票寫進 Google 試算表，講者畫面每 2.5 秒讀回來合併計算。
+- 本目錄不含題目組、學生資料、課堂紀錄、tunnel 憑證、API key、
+  presenter key 或個人聊天室 ID。
+- Cloudflare tunnel 憑證只放在執行環境的 `~/.cloudflared/`，
+  不要 commit 到 Git。
+- presenter key 由 simple-ars 每場產生或由執行環境設定，
+  Space 不顯示也不儲存。
+- 固定網址只是門牌；relay、simple-ars 與 `cloudflared` 仍必須在
+  Muse VM 中運行，健康檢查與自動修復不可省略。
 
-## 功能
+## 致謝
 
-- 題目組：選擇題、開放式文字題（文字雲）、測驗題（設正確答案）、排行榜題
-- 先不公布結果、限時作答、快問快答／搶答
-- 講者投影畫面：即時長條圖、各選項百分比、答對率、平均作答時間、排行榜
-- 學生頁：掃 QR 加入、輸入姓名、停題後顯示正確答案與個人分數/答對率
-- 答案只在停止投票後才送到學生頁，投票中不洩題
-- 結果下載 CSV
-
-## 部署步驟
-
-### 1. Google 試算表 + Apps Script 後端
-1. 建一個 Google 試算表，記下試算表 ID（網址 /d/ 後面那段）。
-2. 到 script.google.com 建新專案，把 `apps-script/Code.gs` 和
-   `apps-script/Audience.html` 貼進去。
-3. 把 Code.gs 裡的 `SHEET_ID` 改成你的試算表 ID，
-   `ADMIN_KEY` 改成你自己的金鑰。
-4. 部署 → 新增部署作業 → 網頁應用程式 → 執行身分「我」、存取權「所有人」。
-5. 記下部署網址（https://script.google.com/macros/s/.../exec）。
-
-### 2. Muse 空間（講者端）
-在 Muse 建立 ARS 空間，請 Muse 把場次狀態推送到上面的部署網址
-（POST `{"action":"admin","key":"你的ADMIN_KEY","state":{...}}`），
-並從 `?action=results` 讀回公開票合併統計。
-首頁與投影畫面放部署網址的 QR code 給學生掃。
-
-## 檔案說明
-
-- `apps-script/Code.gs` — 後端：狀態推送、收票、結果查詢
-- `apps-script/Audience.html` — 學生投票頁（姓名、作答、答案揭曉、分數）
-- `apps-script/appsscript.json` — Apps Script 專案設定
-- `docs/架構說明.md` — 設計筆記與踩過的坑
-
-## 授權
-
-本專案程式碼以 MIT 授權釋出。simple-ars 原專案同為 MIT，
-版權屬 Samson Chen，見 LICENSE-simple-ars。
+核心投票引擎、題目格式與 Muse Space 參考架構來自 Samson Chen 的
+simple-ars。這個 fork 保留原專案授權與 README，並在 `muse-space/`
+記錄繁體中文教學使用情境下的現行適配。

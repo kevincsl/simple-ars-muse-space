@@ -6,7 +6,71 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
-- Phones see voting start and stop at once, also on speed rounds, where their network allows; phones that cannot do this keep checking every 2 seconds as before. On the Quick Tunnel, the first 100 phones get this. The Quick Tunnel is for audiences of up to about 100 people; for more, use your own Cloudflare named tunnel.
+## 2.1.0 — 2026-12-19
+
+### New
+- Phones see voting start and stop at once, also on speed rounds, where their network allows. Phones that cannot do this keep checking every 2 seconds as before. On the Quick Tunnel, the first 100 phones get this.
+- Slides can show the title page. Use `/present?q=title` to go back to it. This stops an open vote first.
+- Timed questions now open and close within a tenth of a second.
+- The website has a new section on presenting from PowerPoint with simple-ars for PowerPoint.
+
+### Changed
+- The Quick Tunnel is for audiences of up to about 100 people. For more, use your own Cloudflare named tunnel. The docs and the console now say this.
+- A question can no longer have the id `title`.
+- Phones on a question page wait up to 0.6 seconds before following a speed round, so they do not all load the page at once.
+- The website now says you run simple-ars alone, with no server or IT department, also for online talks.
+
+### Fixed
+- On Windows, Ctrl-C no longer hangs after a phone drops its connection, and no error trace shows in the window.
+
+<details>
+<summary>All commits (43)</summary>
+
+- docs/todo.md: the console's required core version is raised (727236a)
+- Website: say that you run it alone, with no server or IT department, also for online talks (e521647)
+- Design for WebSocket signals when voting opens and closes (9d807d9)
+- WebSocket signal design: no switch, each phone finds out for itself whether signals work (85e7188)
+- Build plan for WebSocket signals (fc7f233)
+- Tunnel check for WebSocket signals (576204a)
+- WebSocket signal design: at most 100 signal connections on a Quick Tunnel; docs and console say the Quick Tunnel is for up to about 100 people (2ecd00a)
+- Engine marks each moment voting opens or closes (4ff539b)
+- Phones can listen for voting start and stop on /api/signal (cbce309)
+- Signal sender never waits for a stalled phone's socket to close (7663d85)
+- Timed questions open and close within a tenth of a second; signal sockets close on exit (ca8a12b)
+- Question page shows voting start and stop the moment they happen (038ef8d)
+- Phones the server has no room for wait a minute before asking for signals again (0ef03a4)
+- Phones waiting on the title page move to a speed round at once (96152a0)
+- Browser check for voting start and stop signals (9709ce0)
+- Load check: 300 phones polling with signal sockets (78f0cdf)
+- Load check can run without signal sockets, to compare (4b45abe)
+- Docs: voting start and stop reach phones at once (c72ee83)
+- Console: the Quick Tunnel choice says it is for up to about 100 people (d7f8a72)
+- WebSocket signal plan: describe the console step without naming its folder (b91a4eb)
+- Signal connection takes only small messages; a --public-url on a Quick Tunnel gets its signal limit too (3d48186)
+- Phones spread their check after a signal and close the signal connection before moving (42dc668)
+- Load check reacts to signals like real phones and ends with a pass or fail (d627a6d)
+- Docs: WebSocket signals in the contributor and agent notes (421adbd)
+- Question page waits up to 0.6 s before following a speed round, so phones do not all load the page at once (4e73a26)
+- Spec: load check numbers with page reactions, and a softer reading of the named tunnel runs (405917d)
+- Slides can show the title page: /present?q=_title goes back to it, stopping an open vote first (93d8b9f)
+- The title page's slide address is /present?q=title; a question can no longer have the id title (4a14e8f)
+- User manual: the title page slide (?q=title) is a step of its own in simple-ars embed (16a5bbd)
+- Signal design: phones on a question page wait up to 0.6 s before following a speed round (decided) (b6a15e7)
+- Load check: phones on the title page follow an opened vote at once, as the real page does (b30850e)
+- Windows: Ctrl-C no longer hangs after a phone dropped its connection, and no error trace shows in the window (593520f)
+- Signal check: a speed round is timed to the moment phones leave for the question, not to slow page drawing (70321df)
+- Signal check: each phone's speed-round move is timed on its own; most within 300 ms, all within 1.5 s (5ff9e21)
+- Website deploy also publishes the PowerPoint add-in's pages (1e10f7d)
+- Core release notes leave out commits that only touch the PowerPoint add-in (6ac333e)
+- Website: one line about simple-ars for PowerPoint (026d17f)
+- CLAUDE.md: the PowerPoint add-in sub-project (e4fbc2b)
+- docs/todo.md: the Windows tests of the signal branch are done (d333379)
+- Website deploy still works without the PowerPoint add-in's folder (13b8585)
+- Docs: the signal socket is on main now (a4efe9e)
+- CLAUDE.md: the PowerPoint add-in is on main (af085d1)
+- Website: a section on presenting from PowerPoint (c234771)
+
+</details>
 
 ## 2.0.0 — 2026-12-18
 

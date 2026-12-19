@@ -137,7 +137,7 @@ async function pollCurrent() {
     }
     // Follow the presenter, but a guest still without a usable name stays here to type it first.
     if (c.token && !needsName()) location.replace(`/q/${c.token}`);
-    else loadPictures(next.urls); // on the title page: Q1's pictures
+    else { loadPictures(next.urls); connectSignals(); } // on the title page: Q1's pictures; listen for the presenter
   } catch {}
 }
 
@@ -168,3 +168,42 @@ function tick() {
 document.addEventListener("visibilitychange", () => { if (document.hidden) { clearTimeout(timer); timer = null; } else tick(); });
 
 loadMeta().catch(() => {}).then(tick);
+
+// ---------- signals (same lifecycle as audience.js): a speed round opens while this phone waits on the title page ----------
+// If the socket cannot be had, it retries quietly and the 2 s polls do all the work.
+let sock = null, sockTimer = null, sockTries = 0, sockStable = null;
+const NOSIG = "ars_nosignal"; // shared with audience.js: a full server holds this phone off for a minute
+const noSignalUntil = () => { try { return +sessionStorage.getItem(NOSIG) || 0; } catch { return 0; } };
+const holdSignals = () => { try { sessionStorage.setItem(NOSIG, String(Date.now() + 60000)); } catch {} };
+function connectSignals() {
+  if (sock || sockTimer || document.hidden || Date.now() < noSignalUntil()) return;
+  let ws;
+  try { ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/signal`); } catch { return retrySignals(); }
+  sock = ws;
+  ws.onopen = () => { sockStable = setTimeout(() => { sockTries = 0; }, 5000); };
+  ws.onmessage = (e) => {
+    try {
+      const m = JSON.parse(e.data);
+      if (m && m.s === "open" && m.q && !needsName()) location.replace(`/q/${m.q}`);
+    } catch {}
+  };
+  ws.onclose = (e) => {
+    clearTimeout(sockStable);
+    if (sock !== ws) return;
+    sock = null;
+    if (e.code === 1013) holdSignals(); else retrySignals();
+  };
+  ws.onerror = () => { try { ws.close(); } catch {} };
+}
+function retrySignals() {
+  if (sockTimer) return;
+  const wait = [1000, 2000, 5000][sockTries++] || 10000;
+  sockTimer = setTimeout(() => { sockTimer = null; connectSignals(); }, wait);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    clearTimeout(sockTimer); clearTimeout(sockStable); sockTimer = null; sockTries = 0;
+    const ws = sock; sock = null;
+    if (ws) try { ws.close(); } catch {}
+  } else connectSignals();
+});

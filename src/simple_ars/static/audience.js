@@ -522,7 +522,7 @@ const poll = visiblePoll(refreshSafe, 2000);
 // ---------- signals: voting start and stop arrive at once over a WebSocket; polling stays as the safety net ----------
 // The socket only carries {s: "open"|"close", v, q, session_id, time_left_ms}. If it cannot be had (a network or
 // tunnel without WebSocket, too many listeners), it retries quietly and the 2 s polls do all the work.
-let signalV = 0, sock = null, sockTimer = null, sockTries = 0, sockStable = null;
+let signalV = 0, leaving = false, sock = null, sockTimer = null, sockTries = 0, sockStable = null;
 // A server with no room closes the socket with 1013 right after accepting it: this phone then stays off the
 // signals for a minute, also on the next question pages (the time is kept in sessionStorage).
 const NOSIG = "ars_nosignal";
@@ -560,7 +560,13 @@ document.addEventListener("visibilitychange", () => {
 function applySignal(m) {
   if (!m || typeof m.v !== "number" || m.v < signalV || !S) return;
   signalV = m.v;
-  if (m.s === "open" && m.q !== token) { closeSignals(); location.replace(`/q/${m.q}`); return; }
+  if (m.s === "open" && m.q !== token) {
+    // Another question opened (a speed round): follow it. Wait 0-600 ms so that all phones do not load the page in the same instant.
+    if (leaving) return;
+    leaving = true; closeSignals();
+    setTimeout(() => location.replace(`/q/${m.q}`), Math.random() * 600);
+    return;
+  }
   if (m.q !== token) return;
   if (m.s === "open") {
     S.status = "voting";

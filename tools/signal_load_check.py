@@ -41,6 +41,7 @@ import httpx
 import websockets
 
 POLL_S = 2.0
+MOVE_JITTER_S = 0.6  # the question page waits 0-600 ms before it follows an open signal to another question
 
 
 def question_file(n: int = 24) -> str:
@@ -182,9 +183,15 @@ class Phone:
             try:
                 async with websockets.connect(self.ws_url, open_timeout=30, max_size=2**16) as ws:
                     self.ws = ws
-                    self.stats.open_now += 1
-                    self.stats.max_open = max(self.stats.max_open, self.stats.open_now)
+                    counted = False
                     try:
+                        # A full server accepts, then closes with 1013: count a socket only if it stays open.
+                        try:
+                            await asyncio.wait_for(ws.wait_closed(), 0.5)
+                        except asyncio.TimeoutError:
+                            counted = True
+                            self.stats.open_now += 1
+                            self.stats.max_open = max(self.stats.max_open, self.stats.open_now)
                         async for raw in ws:
                             m = json.loads(raw)
                             self.stats.received[(m.get("s"), m.get("session_id"))].append(time.time())
@@ -202,9 +209,11 @@ class Phone:
                         elif not self.stop.is_set():
                             self.stats.ws_dropped += 1
                     finally:
-                        self.stats.open_now -= 1
+                        if counted:
+                            self.stats.open_now -= 1
                         self.ws = None
                 if move_q:
+                    await asyncio.sleep(random.random() * MOVE_JITTER_S)
                     await self.move_to(move_q)
             except asyncio.CancelledError:
                 raise

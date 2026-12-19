@@ -237,28 +237,26 @@ function showFrame() {
   $("setup").style.display = "none";
   $("back").style.display = "block"; $("redraw").style.display = "block";
   const f = $("frame");
-  if (f.dataset.src === url) { f.style.display = "block"; nudge(); return; }
-  checkThenLoad(url);
+  f.style.display = "block";
+  if (f.dataset.src === url) { nudge(); return; }  // already loaded: no load event will come
+  f.src = url; f.dataset.src = url;
+  checkAlive(url);
 }
 // Is anything answering at the address? A no-cors request cannot read the answer, but it fails when nothing is
-// there (last class's Quick Tunnel name no longer exists, or a closed port). Only then is the frame loaded.
-function checkThenLoad(url) {
+// there (last class's Quick Tunnel name no longer exists, or a closed port). It runs alongside the frame's load,
+// so the screen comes at once; when it fails, the paste box replaces the screen.
+function checkAlive(url) {
   const seq = ++aliveSeq;
-  const f = $("frame");
-  f.removeAttribute("src"); f.dataset.src = ""; f.style.display = "none";
   const origin = new URL(url).origin;
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 5000);
   fetch(origin + "/api/healthz?" + Date.now(), { mode: "no-cors", cache: "no-store", signal: ctl.signal })
-    .then(() => {
-      clearTimeout(timer);
-      if (seq !== aliveSeq || !wantFrame) return;
-      f.src = url; f.dataset.src = url; f.style.display = "block";
-    })
+    .then(() => clearTimeout(timer))
     .catch(() => {
       clearTimeout(timer);
       if (seq !== aliveSeq || !wantFrame) return;
-      showPaste(T.dead.replace("{addr}", origin), origin);
+      // the box stays empty: a pasted link must not be added to the dead address
+      showPaste(T.dead.replace("{addr}", origin), "", origin);
     });
 }
 function releaseFrame() {  // stop the presenter screen in this box: it no longer polls or sends its question
@@ -276,13 +274,14 @@ function showSetup() {
 
 // ---- The paste box in the slide show ----
 
-function showPaste(why, origin) {
+// why: the reason shown; fill: the address put in the box; warnFor: the address the Mac localhost warning is about.
+function showPaste(why, fill, warnFor = fill) {
   releaseFrame();
   $("setup").style.display = "none";
   $("pastewhy").textContent = why;
-  $("pastebox").value = origin || "";
+  $("pastebox").value = fill || "";
   $("pastekey").value = "";
-  $("pastemsg").textContent = origin && macLocal(origin) ? T.macLocal : "";
+  $("pastemsg").textContent = warnFor && macLocal(warnFor) ? T.macLocal : "";
   keyPlaceholders();
   $("paste").style.display = "flex";
   $("back").style.display = "block"; $("redraw").style.display = "none";
@@ -310,6 +309,16 @@ function usePaste() {
   keyPlaceholders();
   $("frame").dataset.src = "";
   showFrame();
+}
+
+// A paste into an address box replaces what is there (a filled-in address plus a pasted link would make a
+// broken address), then the link is taken apart.
+function pasteInto(e, takeApart) {
+  const text = e.clipboardData ? e.clipboardData.getData("text") : "";
+  if (!text) { setTimeout(takeApart, 0); return; }
+  e.preventDefault();
+  e.target.value = text;
+  takeApart();
 }
 
 // ---- Redraw (PowerPoint for Mac sometimes draws the screen small, half or unpainted) ----
@@ -385,7 +394,9 @@ const PREV_KEYS = new Set(["ArrowLeft", "ArrowUp", "PageUp", "Backspace"]);
 function onKey(e) {
   const t = e.target;
   if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;  // typing in a box
-  if (t && t.tagName === "BUTTON" && t.id !== "catcher" && (e.key === "Enter" || e.key === " ")) return;
+  // In the settings and the paste box, Enter and Space press the focused button; in the show they go to PowerPoint.
+  const formShown = $("setup").style.display !== "none" || $("paste").style.display === "flex";
+  if (formShown && t && t.tagName === "BUTTON" && t.id !== "catcher" && (e.key === "Enter" || e.key === " ")) return;
   if (e.key === "r" || e.key === "R") { e.preventDefault(); redraw(); return; }
   const dir = NEXT_KEYS.has(e.key) ? "next" : PREV_KEYS.has(e.key) ? "previous" : null;
   if (!dir || !window.Office || !Office.context || !Office.context.document) return;
@@ -404,9 +415,9 @@ function start() {
   $("preview").onclick = showFrame;
   $("back").onclick = showSetup;
   $("redraw").onclick = redraw;
-  $("addr").addEventListener("paste", () => setTimeout(takeApartAddrBox, 0));
+  $("addr").addEventListener("paste", (e) => pasteInto(e, takeApartAddrBox));
   $("addr").addEventListener("change", takeApartAddrBox);
-  $("pastebox").addEventListener("paste", () => setTimeout(takeApartPasteBox, 0));
+  $("pastebox").addEventListener("paste", (e) => pasteInto(e, takeApartPasteBox));
   $("pastebox").addEventListener("change", takeApartPasteBox);
   $("pasteuse").onclick = usePaste;
   for (const id of ["pastebox", "pastekey"]) {
@@ -420,7 +431,11 @@ function start() {
     if (e.key === PIN_STORE) keyPlaceholders();
     if (e.key !== ADDR_STORE && e.key !== PIN_STORE && !(e.key === SHOW_OK && lsGet(SHOW_OK) === "1")) return;
     if (e.key === ADDR_STORE) $("addr").value = readAddr();
-    if (wantFrame) { $("frame").dataset.src = ""; showFrame(); }
+    // One Use in another box can bring three events (address, key, confirmed): only a new screen address, or a
+    // box not showing its screen yet, loads it, so the slide's question is not sent again for nothing.
+    if (!wantFrame) return;
+    const url = screenUrl(readAddr() || $("addr").value.trim(), readPin(), $("qid").value.trim());
+    if (url !== $("frame").dataset.src) showFrame();
   });
   // PowerPoint changes this box's size as a slide comes on screen, and the frame inside does not always hear of
   // it: after each size change, repaint, which makes it measure again.

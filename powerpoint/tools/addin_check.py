@@ -191,6 +191,20 @@ def wait(pg, js: str, timeout: int = 8000) -> bool:
         return False
 
 
+def clipboard_paste(pg, sel: str, text: str) -> None:
+    """A paste event that carries the text, as Ctrl+V or Cmd+V sends it (the caret at the end of the box)."""
+    pg.focus(sel)
+    pg.evaluate("""([sel, text]) => {
+        const el = document.querySelector(sel);
+        el.setSelectionRange(el.value.length, el.value.length);
+        const dt = new DataTransfer();
+        dt.setData('text/plain', text);
+        const e = new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true});
+        if (el.dispatchEvent(e)) el.value += text;  // what the browser would do if the page let it
+    }""", [sel, text])
+    pg.wait_for_timeout(200)
+
+
 def set_visibility(pg, state: str) -> None:
     pg.evaluate("""(s) => {
         Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => s});
@@ -320,6 +334,7 @@ def run_checks(name: str, boxes: Boxes, run: Run, closed_port: int) -> None:
     ok = wait(b1, "document.getElementById('paste').style.display === 'flex'", 8000)
     check(p("5 closed port: the paste box says the address does not answer, no frame"),
           ok and "does not answer" in b1.inner_text("#pastewhy") and not frame_shown(b1), b1.inner_text("#pastewhy"))
+    check(p("5 closed port: the paste box is left empty"), b1.input_value("#pastebox") == "", b1.input_value("#pastebox"))
     ctx.close()
 
     # 6. http://localhost on a Mac
@@ -361,6 +376,16 @@ def run_checks(name: str, boxes: Boxes, run: Run, closed_port: int) -> None:
     pg.evaluate("window.__loads = 0; document.getElementById('frame').addEventListener('load', () => window.__loads++)")
     pg.keyboard.press("r")
     check(p("7 R: the frame is loaded again"), wait(pg, "window.__loads === 1", 5000))
+    for button in ("#redraw", "#back"):
+        pg.focus(button)
+        before = len(pg.evaluate("__office.goto"))
+        pg.keyboard.press("Enter")
+        pg.wait_for_timeout(100)
+        if button == "#redraw":
+            check(p("7 Enter after the Redraw button: one Next"), pg.evaluate("__office.goto")[before:] == ["next"],
+                  pg.evaluate("__office.goto"))
+    check(p("7 Enter after the Settings button: one Next, still the show"),
+          pg.evaluate("__office.goto")[-1:] == ["next"] and frame_shown(pg))
     ctx.close()
 
     # 8. Traditional Chinese
@@ -376,6 +401,11 @@ def run_checks(name: str, boxes: Boxes, run: Run, closed_port: int) -> None:
     pg.evaluate("__office.setView('read')")
     ok = wait(pg, "document.getElementById('paste').style.display === 'flex'")
     check(p("9 no key: the paste box with the address filled in"), ok and pg.input_value("#pastebox") == origin)
+    clipboard_paste(pg, "#pastebox", f"see {link} here")
+    check(p("9 a link pasted into the filled-in paste box replaces the address"),
+          pg.input_value("#pastebox") == origin and pg.input_value("#pastekey") == KEY, pg.input_value("#pastebox"))
+    pg.fill("#pastebox", origin)
+    pg.fill("#pastekey", "")
     pg.click("#pasteuse")
     check(p("9 Use without a key: No key message"), "No key" in pg.inner_text("#pastemsg"), pg.inner_text("#pastemsg"))
     pg.fill("#pastekey", KEY)
@@ -396,6 +426,12 @@ def run_checks(name: str, boxes: Boxes, run: Run, closed_port: int) -> None:
     b1.press("#pastebox", "Enter")
     ok = all(wait(b, "document.getElementById('frame').src.startsWith(" + json.dumps(origin) + ")") for b in (b1, b2))
     check(p("10 Enter: both boxes show their screens"), ok and not shown(b1, "#paste") and not shown(b2, "#paste"))
+    b2.wait_for_timeout(500)
+    b2.evaluate("window.__loads = 0; document.getElementById('frame').addEventListener('load', () => window.__loads++)")
+    b1.evaluate("localStorage.setItem('simple_ars_show_ok', ''); localStorage.setItem('simple_ars_show_ok', '1')")
+    b2.wait_for_timeout(1500)
+    check(p("10 storage events with the same screen address do not reload a loaded box"),
+          b2.evaluate("window.__loads") == 0, b2.evaluate("window.__loads"))
     set_all([b1, b2], "__office.setView('edit')")
     b1.wait_for_timeout(300)
     set_all([b1, b2], "__office.setView('read')")
@@ -406,7 +442,11 @@ def run_checks(name: str, boxes: Boxes, run: Run, closed_port: int) -> None:
     # 11. Save with an empty address box
     ctx = boxes.context(kept)
     pg = boxes.box(ctx, platform="PC", slideId=1)
+    clipboard_paste(pg, "#addr", f"https://other.example/present?key={KEY}")
+    check(p("11 a link pasted into the filled-in address box replaces it"),
+          pg.input_value("#addr") == "https://other.example", pg.input_value("#addr"))
     pg.fill("#addr", "")
+    pg.fill("#pin", "")
     pg.click("#save")
     pg.wait_for_timeout(300)
     check(p("11 Save with an empty address box keeps the kept address"), ls(pg, "simple_ars_address") == origin)

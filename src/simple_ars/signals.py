@@ -89,7 +89,9 @@ class SignalHub:
         self._sockets.add(ws)
         try:
             while True:
-                await ws.receive_text()  # phones send nothing we act on; read and discard
+                msg = await ws.receive()  # phones send nothing we act on; read and discard
+                if msg.get("type") == "websocket.disconnect":
+                    break
         except (WebSocketDisconnect, RuntimeError):
             pass
         finally:

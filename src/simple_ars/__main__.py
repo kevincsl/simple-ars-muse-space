@@ -14,7 +14,7 @@ import socket
 import subprocess
 import sys
 import webbrowser
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from datetime import datetime
 from pathlib import Path
 
@@ -242,9 +242,17 @@ def main(argv: list[str] | None = None) -> None:
 
 def signal_cap_for(args) -> int:
     """Signal sockets allowed: 100 on the Quick Tunnel simple-ars starts itself, else the default."""
-    if args.public_url or args.cloudflare_tunnel_config or args.no_tunnel:
+    if args.public_url:  # a Quick Tunnel started by hand has the same limit
+        host = (urlsplit(args.public_url).hostname or "").lower()
+        return QUICK_TUNNEL_SIGNAL_CAP if host.endswith(".trycloudflare.com") else DEFAULT_SIGNAL_CAP
+    if args.cloudflare_tunnel_config or args.no_tunnel:
         return DEFAULT_SIGNAL_CAP
     return QUICK_TUNNEL_SIGNAL_CAP
+
+
+def ws_limits() -> dict:
+    """uvicorn settings for /api/signal: phones send nothing, so frames stay tiny and uncompressed."""
+    return {"ws_max_size": 4096, "ws_per_message_deflate": False}
 
 
 def run_locked(args, qfile, pictures, page_pictures, question_file, run_dir) -> None:
@@ -357,7 +365,7 @@ def keep_awake() -> None:
 
 
 async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_dir: Path, cloudflared: str | None) -> int:
-    config = uvicorn.Config(app, host=host, port=args.port, log_level="warning", access_log=False, workers=1)
+    config = uvicorn.Config(app, host=host, port=args.port, log_level="warning", access_log=False, workers=1, **ws_limits())
     server = uvicorn.Server(config)
     if args.ai == "none":  # deliberate: no warnings about missing AI anywhere (state.py ai_off)
         engine.ai_off, engine.ai_available = True, False

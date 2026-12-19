@@ -451,3 +451,10 @@ def test_shutdown_closes_signal_sockets(tmp_path):
         if proc.poll() is None:
             proc.kill()
             proc.wait()
+
+
+def test_signal_cap_also_limited_for_public_url_on_a_quick_tunnel():
+    from simple_ars.__main__ import signal_cap_for
+    assert signal_cap_for(_args(public_url="https://abc-def.trycloudflare.com")) == 100
+    assert signal_cap_for(_args(public_url="https://abc-def.trycloudflare.com/")) == 100
+    assert signal_cap_for(_args(public_url="https://nottrycloudflare.com")) == 2000

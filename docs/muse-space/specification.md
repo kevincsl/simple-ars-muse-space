@@ -315,7 +315,7 @@ Tunnel session:
 | Action | Args | Behavior / returns |
 |---|---|---|
 | `tunnelstartsession` | `{setId}` | Loads set, POSTs relay `/tunnel/request` (payload §3). Returns starting status |
-| `tunnelstatus` | — | GET relay `/tunnel/status`, normalized for UI (state, title, presenter URL, audience URL, aiReady, startedAt, export/report paths, error, logTail, `link_gate` diagnosis on error/running). It must not return the join code, audience QR data, or expiry/countdown data to the space UI (the presenter phone QR link `presenterQrUrl` is returned — it is not audience QR data); on a link gate failure there are no URLs to return — the panel shows the error + link gate diagnosis instead |
+| `tunnelstatus` | — | GET relay `/tunnel/status`, normalized for UI (state, title, presenter URL, audience URL, aiReady, startedAt, requestedAt, export/report paths, error, logTail, `link_gate` diagnosis on error/running). It must not return the join code, audience QR data, or expiry/countdown data to the space UI (the presenter phone QR link `presenterQrUrl` is returned — it is not audience QR data); on a link gate failure there are no URLs to return — the panel shows the error + link gate diagnosis instead |
 | `tunnelstopsession` | — | POST relay `/tunnel/stop` |
 | `tunnelsendfiles` | — | POST relay `/tunnel/send-files`; ok → success copy says to check the **main chat** (en: "Sent — check your main chat"; zh-TW: 「已傳送，請到主聊天室查看」); 404 → no files yet |
 
@@ -324,15 +324,48 @@ AI question generation / modification (proposal + review):
 | Action | Args | Behavior / returns |
 |---|---|---|
 | `aigenerate` | `{prompt, images: [{mime, base64}], mode: "create"\|"modify", targetSetId?, revision?}` | First round: for modify, load target set and export its YAML via relay `/yaml/export` as `base_yaml`, plus `assets: [{path, asset_ref}]` mapping every `figures/...`/`logos/...` path in that YAML to the set's stored refs. Revision round (`revision: true`): read current proposal from relay `/ai/status` server-side, use its `proposal_yaml` as `base_yaml` and its `assets` as the mapping, keep same mode/target, increment `revision_round`. POST relay `/ai/generate`. Max 4 attachments; images ≤5 MB, PDFs ≤20 MB (validate client- and server-side) |
-| `aistatus` | — | GET relay `/ai/status` → `{state: idle\|generating\|proposal_ready\|error, mode?, target_set_id?, target_set_name?, set_name?, question_count?, summary?, proposal_yaml?, assets?, proposal_set?, warnings?, revision_round?, preserved_proposal?, preserved_proposal_set?, error?}` (`assets` = proposal picture mapping; `preserved_proposal` carries its own `assets`) |
+| `aistatus` | — | GET relay `/ai/status` → `{state: idle\|generating\|proposal_ready\|error, requested_at?, mode?, target_set_id?, target_set_name?, set_name?, question_count?, summary?, proposal_yaml?, assets?, proposal_set?, warnings?, revision_round?, preserved_proposal?, preserved_proposal_set?, error?}` (`assets` = proposal picture mapping; `preserved_proposal` carries its own `assets`) |
 | `aiaccept` | — | Read proposal from relay `/ai/status` server-side (never trust client YAML); require `proposal_ready`, or `error` with a `preserved_proposal` (accept the last good round after a failed revision; never while `generating`). Create: import `proposal_yaml` **with its `assets` mapping** (relay `/yaml/import` or `/bundle/import` `{yaml, assets}`) as a new set. Modify: same import, then replace target set settings+questions in place, preserving its id; error (keeping proposal) if target no longer exists. Then POST relay `/ai/discard` |
 | `aidiscard` | — | POST relay `/ai/discard`; proposal cleared, all sets untouched |
 
 UI behavior contract:
 
-- Single page: tunnel panel (when starting/running/stopping, or idle
-  with report/export available), start-class card (pick set +
-  start button), AI generation panel, question-set management.
+- One workspace with four areas: class (tunnel panel when
+  starting/running/stopping, or idle with report/export available,
+  plus the start-class card), AI generation, question-set
+  management, and more/advanced items. Layout is responsive:
+  phone and portrait tablet show a fixed top tab bar
+  (Class / AI questions / Question sets / More; zh-TW
+  「開課／AI 出題／題目組／更多」), one workspace at a time,
+  switchable by tap or horizontal swipe; landscape tablet uses a
+  left navigation rail + content; laptop/desktop keeps a
+  one-screen dashboard with the main areas visible together.
+  Switching areas never loses form input, selections, a generating
+  proposal, or a running session. A running session and a
+  generating AI proposal show an in-progress marker on their tab,
+  and phone/tablet layouts keep a compact bottom status summary
+  that jumps to the relevant area without covering controls.
+- Waiting panels (class starting/stopping and AI generating) must
+  prove the system is still working, not show static "please
+  wait" text: a large elapsed timer (`mm:ss`, updated every
+  second), a working/detecting indicator, how long ago the last
+  status poll succeeded, the current stage/round, and escalating
+  guidance when the wait is unusually long. Class start/stop:
+  about 30 s = longer than usual, about 90 s = possibly stuck
+  with next steps. AI generation is normally slower: about
+  60 s = still working, about 180 s = longer than usual but
+  detection is healthy, about 300 s = possibly stuck with next
+  steps (do not resubmit; screenshot/report, or discard and
+  retry); never auto-discard a proposal. A failed status poll
+  shows automatic retry plus the last successful update time
+  while the timer keeps running. Timer origin is the backend
+  `requested_at`/`startedAt` when available, otherwise the
+  click/first-seen-generating time persisted across reloads; a
+  new AI revision round restarts its timer. The waiting panel
+  uses a stable skeleton: tabular numerals, no flip/slide/pulse
+  animation that can ghost or overlap, fixed-height timer,
+  last-update, stage, progress, and notice slots, so changing
+  text length never rewraps the panel or changes card height.
 - Poll `tunnelstatus` every ~3 s while starting/running/stopping;
   poll `aistatus` every ~3 s while generating; check both once on
   page load so an in-progress session/generation/proposal reappears.
@@ -490,7 +523,10 @@ UI behavior contract:
   had no votes, the panel/delivery copy says so plainly (zip only,
   no report) instead of implying a missing file.
 - Advanced set/question fields may live in collapsible sections;
-  the editor must stay usable on mobile.
+  the editor must stay usable on mobile. Verify phone, portrait
+  tablet, landscape tablet, and laptop widths: no horizontal
+  overflow, no overlapping text, and waiting-panel height stays
+  stable as timer/last-update/stage text changes.
 
 ## 3. Relay HTTP API (`127.0.0.1:8100`)
 

@@ -201,6 +201,13 @@ Create a fullstack space (name it in the UI language, e.g.
   main chat" button, file attached in main chat by the send-files
   hook; Copy YAML via `POST /yaml/export`; no JSON import/export —
   internal storage/API stays JSON).
+- Responsive workspace: phone/portrait-tablet fixed top tabs
+  (Class / AI questions / Question sets / More), one area at a
+  time, tap or horizontal swipe, in-progress tab markers and a
+  compact bottom status summary; landscape tablet left rail +
+  content; laptop/desktop one-screen dashboard. Switching areas
+  preserves form input, selections, generating proposals, and
+  running sessions.
 - Start-class card + tunnel panel with 3 s status polling, a
   prominent Open-presenter-page button, AI-ready, elapsed session time (never an expiry countdown; Pinggy Pro has no fixed expiry),
   stop, send-files
@@ -211,7 +218,14 @@ Create a fullstack space (name it in the UI language, e.g.
   the public audience page verifies through the tunnel). Running
   panel shows the latency hint: AI
   grouping/AI moderation updates in ~15–35 s steps, placeholder
-  names resolve on their own.
+  names resolve on their own. Starting/stopping and AI-generating
+  waiting panels show a large per-second elapsed timer,
+  working/detecting state, last successful status-poll age,
+  stage/round, and escalating long-wait guidance (class
+  ~30/90 s; AI ~60/180/300 s, never auto-discard), with a stable
+  fixed-height skeleton, tabular numerals, and no animation that
+  ghosts, overlaps, rewraps, or changes card height; failed
+  polls show automatic retry while the timer continues.
 - **No joining information in the space:** do not render an audience QR code or join code in the running panel, and do not
   return code or audience QR data from `tunnelstatus` (the presenter
   phone QR link, 1.7.1, is allowed and required — not audience QR).
@@ -283,6 +297,11 @@ Verify:
       and import back unchanged. Legacy YAML (`name_check`,
       `select: many`) imports with migration warnings and re-exports
       only the new keys.
+- [ ] Responsive layout checked at phone, portrait-tablet,
+      landscape-tablet, and laptop widths: tabs/rail/dashboard as
+      specified, no horizontal overflow or overlapping text,
+      area switching preserves input, in-progress markers show,
+      and waiting-panel height is stable while timer text changes.
 - [ ] Running panel contains no audience QR code or join code, but does show clickable presenter, presenter-phone-QR and audience URLs for sharing; open `presenter_qr_url` and confirm a QR code page loads;
       its primary action opens the original presenter page, and the
       presenter first page shows QR/code plus, for the party sample (named, added through the welcome card), joined audience.

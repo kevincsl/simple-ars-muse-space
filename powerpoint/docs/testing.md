@@ -96,3 +96,10 @@ leaves `$errors` empty. Then:
 - a bad `-ManifestUrl`: nothing changed
 - installed under a path that contains `[1]` (for example `LOCALAPPDATA` redirected), then remove: the value is gone
 - the Traditional Chinese text in the saved manifest is intact
+
+## Results
+
+- 2026-12-19, PowerPoint for Mac: the checklist above was run on real PowerPoint by Samson, with the test site
+  served through a Quick Tunnel. Passed.
+- Windows: to be run after the first release, through the console's Settings › PowerPoint (Add) from the
+  published site, with this checklist and the console's Windows checklist.

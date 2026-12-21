@@ -101,8 +101,22 @@ def token_from_env(environ=None) -> str:
 
 # ---- ssh, its key and config ----
 
-def find_ssh(which: Callable[[str], str | None] | None = None) -> str:
-    exe = (which or shutil.which)("ssh")
+def find_tool(name: str, which: Callable[[str], str | None], platform: str = sys.platform,
+              environ=None) -> str | None:
+    """`ssh` or `ssh-keygen` on PATH; on Windows also the built-in OpenSSH (Windows 10 and later) in
+    %SystemRoot%\\System32\\OpenSSH, since some launchers start programs with a PATH that lacks it."""
+    exe = which(name)
+    if exe is None and platform == "win32":
+        root = (os.environ if environ is None else environ).get("SystemRoot") or r"C:\Windows"
+        built_in = Path(root) / "System32" / "OpenSSH" / f"{name}.exe"
+        if built_in.is_file():
+            exe = str(built_in)
+    return exe
+
+
+def find_ssh(which: Callable[[str], str | None] | None = None, platform: str = sys.platform,
+             environ=None) -> str:
+    exe = find_tool("ssh", which or shutil.which, platform, environ)
     if exe is None:
         raise TunnelSetupError(MESSAGES["ssh_missing"], code="ssh_missing")
     return exe
@@ -271,8 +285,8 @@ def prepare(mode: str, runs_dir: Path, environ=None, which=None, run=subprocess.
     """Check ssh, ssh-keygen and (for Pro) the token, and make our key, before anything starts.
     Raises TunnelSetupError with a code."""
     which = which or shutil.which
-    ssh = find_ssh(which)
-    keygen = which("ssh-keygen")
+    ssh = find_ssh(which, platform, environ)
+    keygen = find_tool("ssh-keygen", which, platform, environ)
     if keygen is None:
         raise TunnelSetupError(MESSAGES["ssh_missing"], code="ssh_missing")
     token = token_from_env(environ) if mode == "pro" else None

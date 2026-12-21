@@ -209,6 +209,21 @@ def test_ssh_missing(monkeypatch):
     assert pinggy.find_ssh(which=lambda name: "/usr/bin/ssh") == "/usr/bin/ssh"
 
 
+def test_windows_finds_built_in_openssh_when_path_lacks_it(tmp_path):
+    """Some launchers start simple-ars with a PATH without System32\\OpenSSH; Windows 10+ ships ssh there."""
+    folder = tmp_path / "System32" / "OpenSSH"
+    folder.mkdir(parents=True)
+    (folder / "ssh.exe").write_text("")
+    (folder / "ssh-keygen.exe").write_text("")
+    env = {"SystemRoot": str(tmp_path)}
+    none = lambda name: None
+    assert pinggy.find_tool("ssh", none, "win32", env) == str(folder / "ssh.exe")
+    assert pinggy.find_tool("ssh-keygen", none, "win32", env) == str(folder / "ssh-keygen.exe")
+    assert pinggy.find_tool("ssh", none, "linux", env) is None  # only on Windows
+    assert pinggy.find_tool("ssh", none, "win32", {"SystemRoot": str(tmp_path / "nowhere")}) is None
+    assert pinggy.find_tool("ssh", lambda n: "C:/x/ssh.exe", "win32", env) == "C:/x/ssh.exe"  # PATH first
+
+
 class FakeRun:
     """Stands in for subprocess.run: records calls; `ssh-keygen -f K` writes K and K.pub; `-y` checks K exists."""
 
@@ -240,7 +255,7 @@ def test_prepare_checks_ssh_and_token(tmp_path):
     assert ei.value.code == "token_missing"
     for found in ((), ("ssh",), ("ssh-keygen",)):
         with pytest.raises(TunnelSetupError) as ei:
-            pinggy.prepare("free", tmp_path, environ={}, which=_which(found), run=run)
+            pinggy.prepare("free", tmp_path, environ={}, which=_which(found), run=run, platform="linux")
         assert ei.value.code == "ssh_missing"
     env = {"SIMPLE_ARS_PINGGY_TOKEN": FAKE_TOKEN}
     s = pinggy.prepare("free", tmp_path, environ=env, which=_which(), run=run, platform="linux")

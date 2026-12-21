@@ -130,6 +130,10 @@ Whether a plain chat can copy a deck's videos into Claude's workspace, and hand 
 - `docs/decisions.md`: Q68 (this skill; A2 and A1; the export's CSP change; no core change). CLAUDE.md status line. `CHANGELOG.md` Unreleased line.
 - `docs/todo.md`: Muse items if any; Windows: test the output in Chrome and Edge on Windows.
 
+## 8b. Sample HTML (Samson, 2026-12-21)
+
+A ready-made sample deck with simple-ars built in, made with A1 from the small test deck and matched to `questions/sample.yaml`, so people can try it before using the skill: in the skill's `examples/` folder (so it is in the zip) and linked from the website section. Built with A1 so it holds only our own code. No sub-project folder: the skill stays in `.claude/skills/add-ars-to-slides/` (Samson, 2026-12-21).
+
 ## 9. Approaches considered
 
 - **A. Ship tested code; Claude writes only the map (chosen).** Same behavior every time, testable here.

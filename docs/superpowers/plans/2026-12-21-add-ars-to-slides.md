@@ -134,6 +134,8 @@ Tasks 1, 2 and 4 don't need the export; Task 3's tests and Task 5's A2 half wait
 - [ ] **Step 1: Extend the check** with `--a1` and `--a2` (default: all three parts): build the fixture with each script into a temp folder (map from `list`'s `note_ids`; the two-question slide mapped to its first id), open it in Chromium over `file://`, and run the layer checks of Task 2 against the real deck, plus: the export's own → / ← still move slides after a click in the frame (A2), fragments step before the next slide (A1), the `title` slide sends the run to the title page, and a restart of simple-ars with a new key on the same port → the frame shows the core's key box, "Link…" is visible without hovering, pasting the new link makes the next arrival work.
 - [ ] **Step 2: Run** `uv run --with playwright python tools/slides_skill_check.py` → all pass (A2 part skipped with a message if the export fixture is missing).
 - [ ] **Step 3: Commit** "Slides skill: browser check on both kinds of output".
+- [ ] **Step 4: The sample HTML (Samson, 2026-12-21).** Build the fixture deck with A1 (`build_deck.py`, map from its notes) into `.claude/skills/add-ars-to-slides/examples/simple-ars-sample-deck.html`, for people to try with `questions/sample.yaml` before running the skill. A1 only, so the file holds only our code. Add `tools/make_slides_sample.py` that rebuilds it, and a test `test_sample_html_up_to_date` (rebuilding gives the same bytes). The browser check opens it once (paste, one question slide works).
+- [ ] **Step 5: Commit** "Slides skill: a sample deck with simple-ars built in".
 
 ### Task 6: the skill's instructions
 
@@ -168,7 +170,7 @@ Tasks 1, 2 and 4 don't need the export; Task 3's tests and Task 5's A2 half wait
 - Modify: `tools/pack_skill.py`, `tests/test_pack_skill.py`, `.github/workflows/pages.yml` (only if its `paths` don't already cover `.claude/skills/**`)
 
 **Interfaces:**
-- Produces: `site/downloads/add-ars-to-slides.zip` holding `add-ars-to-slides/` with every file of the skill folder (SKILL.md, reference.md, the three Python files, the five JS/CSS files), nothing else. The existing zip and its `--out` option are unchanged; a second option `--slides-out PATH` sets the new zip's path.
+- Produces: `site/downloads/add-ars-to-slides.zip` holding `add-ars-to-slides/` with every file of the skill folder (SKILL.md, reference.md, the three Python files, the five JS/CSS files, `examples/simple-ars-sample-deck.html`), nothing else. The existing zip and its `--out` option are unchanged; a second option `--slides-out PATH` sets the new zip's path.
 
 - [ ] **Step 1: Write failing test** `test_pack_slides_skill` (exact name set of the new zip).
 - [ ] **Step 2: Run** `uv run pytest tests/test_pack_skill.py -v` → FAIL.
@@ -182,7 +184,7 @@ Tasks 1, 2 and 4 don't need the export; Task 3's tests and Task 5's A2 half wait
 - Modify: `site/index.html`, `site/zh-tw/index.html` (a section `id="add-ars-to-slides"` right after `#make-ars-questions`, and its nav link if the page lists sections), `docs/user-manual.md` and `docs/user-manual.zh-TW.md` (a subsection after "simple-ars embed: the presenter screen in your slides"), `docs/decisions.md` (Q68), `CLAUDE.md` (status sentence and the `tools/slides_skill_check.py` command), `CHANGELOG.md` (Unreleased line), `docs/todo.md` (Windows: test an output in Chrome and Edge; plain chat: try a deck with videos in a plain claude.ai chat and write the result into the manual's limits)
 - Test: `tests/test_site.py` (existing; must pass)
 
-- [ ] **Step 1: Write** the site section in the style of the "Make your questions with Claude" section: what it does in one sentence, "the result is a file to open in Chrome, not an artifact", the zip link `downloads/add-ars-to-slides.zip`, install steps as for `/make-ars-questions`, the two ways in one line each, a link to the manual. Brief. zh-TW in Taiwan usage.
+- [ ] **Step 1: Write** the site section in the style of the "Make your questions with Claude" section: what it does in one sentence, "the result is a file to open in Chrome, not an artifact", the zip link `downloads/add-ars-to-slides.zip`, install steps as for `/make-ars-questions`, the two ways in one line each, a "Try it first" link to the sample deck (also copied by the Pages deploy to `downloads/simple-ars-sample-deck.html`, or linked from the zip; pick one and say which), a link to the manual. Brief. zh-TW in Taiwan usage.
 - [ ] **Step 2: Write** the manual subsections: how to use it, what to start simple-ars with (`--presenter-key` keeps the saved link valid), the L key and "Link…", and the limits of spec §5. No design reasons (memory: manual says what/how).
 - [ ] **Step 3: Write** decisions.md Q68 (the skill, A1 and A2, the export's CSP change asked first, one saved link for every deck, no core change) and the other records.
 - [ ] **Step 4: Run** `uv run pytest` (whole core suite) → all pass.

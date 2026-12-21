@@ -127,7 +127,7 @@ Whether a plain chat can copy a deck's videos into Claude's workspace, and hand 
 - `tools/pack_skill.py` packs both skills: `site/downloads/add-ars-to-slides.zip` (SKILL.md, reference files, the shipped scripts and layer). `pages.yml` runs it as now.
 - Website (English and `zh-tw/`): a section "Present from a Claude Slides deck" right after "Make your questions with Claude": what it does, the zip link, install steps as for `/make-ars-questions`, and the two ways in one line each. Brief, in the site's style.
 - User manuals (`docs/user-manual.md`, `docs/user-manual.zh-TW.md`): a section with the same steps and the limits of §5.
-- `docs/decisions.md`: Q68 (this skill; A2 and A1; the export's CSP change; no core change). CLAUDE.md status line. `CHANGELOG.md` Unreleased line.
+- `docs/decisions.md`: the next free number, most likely Q70 (this skill; A2 and A1; the export's CSP change; no core change). CLAUDE.md status line. `CHANGELOG.md` Unreleased line.
 - `docs/todo.md`: Muse items if any; Windows: test the output in Chrome and Edge on Windows.
 
 ## 8b. Sample HTML (Samson, 2026-12-21)

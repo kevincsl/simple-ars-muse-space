@@ -183,12 +183,12 @@ The export fixture is the file at `$ADD_ARS_EXPORT` (outside the repo); never co
 ### Task 9: docs and records
 
 **Files:**
-- Modify: `site/index.html`, `site/zh-tw/index.html` (a section `id="add-ars-to-slides"` right after `#make-ars-questions`, and its nav link if the page lists sections), `docs/user-manual.md` and `docs/user-manual.zh-TW.md` (a subsection after "simple-ars embed: the presenter screen in your slides"), `docs/decisions.md` (Q68), `CLAUDE.md` (status sentence and the `tools/slides_skill_check.py` command), `CHANGELOG.md` (Unreleased line), `docs/todo.md` (Windows: test an output in Chrome and Edge; plain chat: try a deck with videos in a plain claude.ai chat and write the result into the manual's limits)
+- Modify: `site/index.html`, `site/zh-tw/index.html` (a section `id="add-ars-to-slides"` right after `#make-ars-questions`, and its nav link if the page lists sections), `docs/user-manual.md` and `docs/user-manual.zh-TW.md` (a subsection after "simple-ars embed: the presenter screen in your slides"), `docs/decisions.md` (the next free number: Q68 and Q69 are already taken on other branches, so most likely Q70; check main and open branches), `CLAUDE.md` (status sentence and the `tools/slides_skill_check.py` command), `CHANGELOG.md` (Unreleased line), `docs/todo.md` (Windows: test an output in Chrome and Edge; plain chat: try a deck with videos in a plain claude.ai chat and write the result into the manual's limits)
 - Test: `tests/test_site.py` (existing; must pass)
 
 - [ ] **Step 1: Write** the site section in the style of the "Make your questions with Claude" section: what it does in one sentence, "the result is a file to open in Chrome, not an artifact", the zip link `downloads/add-ars-to-slides.zip`, install steps as for `/make-ars-questions`, the two ways in one line each, a "Try it first" link to the sample deck (also copied by the Pages deploy to `downloads/simple-ars-sample-deck.html`, or linked from the zip; pick one and say which), a link to the manual. Brief. zh-TW in Taiwan usage.
 - [ ] **Step 2: Write** the manual subsections: how to use it, what to start simple-ars with (`--presenter-key` keeps the saved link valid), the L key and "Link…", and the limits of spec §5. No design reasons (memory: manual says what/how).
-- [ ] **Step 3: Write** decisions.md Q68 (the skill, A1 and A2, the export's CSP change asked first, one saved link for every deck, no core change) and the other records.
+- [ ] **Step 3: Write** decisions.md entry (the skill, A1 and A2, the export's CSP change asked first, one saved link for every deck, no core change) and the other records.
 - [ ] **Step 4: Run** `uv run pytest` (whole core suite) → all pass.
 - [ ] **Step 5: Commit** "Website and manual: present from a Claude Slides deck with /add-ars-to-slides" (records may be a second commit).
 

@@ -1,6 +1,6 @@
 # /add-ars-to-slides: the presenter screen inside a Claude Slides deck (design)
 
-Date: 2026-12-21. Status: draft for Samson's review.
+Date: 2026-12-21. Status: approved by Samson (2026-12-21).
 
 ## 1. Intent
 
@@ -85,7 +85,7 @@ The skill says the result is not guaranteed, then fits the same shipped layer in
 
 ### 4.5 The simple-ars layer (shared by A1, A2 and §4.4)
 
-`ars-layer.js` and `ars-layer.css`, the same behavior Samson approved in the second Loom copy:
+`ars-layer.js` and `ars-layer.css`, the same behavior Samson approved in the second Loom copy. That copy is the reference for how this part looks and behaves (Samson, 2026-12-21: "just use how I see in that HTML"): its paste box ("simple-ars presenter link", "Use this link", "Forget link", "Not now"), corner bar and keys help. The layer has no question or voting code: the presenter screen always comes from the running simple-ars in a frame.
 
 - **The link is never in the file.** A paste box asks for the presenter link when none is saved. One paste serves every slide. The link (address and key) is kept only in this browser's `localStorage`, under one name for every deck made by this skill (one paste per run, not per deck). An "Ask me at every presentation" box keeps it for this sitting only.
 - **A pasted link is taken apart** into address, key and `q` (ignored). The key is shown masked. A link without a key asks for the key.

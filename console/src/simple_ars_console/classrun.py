@@ -19,11 +19,13 @@ import httpx
 
 from . import winjob
 from .tunnelcfg import TunnelConfigError, named_tunnel_info
-from .settings import Settings, _atomic_write, log, mask
+from .settings import SECRET_KEYS, Settings, _atomic_write, env_value, log, mask
+from .tunnelcodes import CODES as TUNNEL_CODES, FATAL as FATAL_TUNNEL_CODES
 
 ATTEMPTS = 3
 BUSY = ("starting", "checking", "running", "stopping")
 PROGRESS_STAGES = ("tunnel_starting", "tunnel_address", "tunnel_testing")  # the core's PROGRESS_JSON stages
+PINGGY_MODES = {"pinggy": "free", "pinggy-pro": "pro"}  # the console's tunnel name -> the core's --pinggy value
 # Windows: the exit code of a program ended by a console event (its window closed, a log-off)
 STATUS_CONTROL_C_EXIT = 0xC000013A
 OFFLINE_HINT = "If this file is in Dropbox, Google Drive or iCloud, make it available offline and try again."
@@ -165,6 +167,10 @@ class ClassRun:
         self._env: dict[str, str] = {}
         self._path_dirs: list[str] = []
         self._st = self._idle()
+        # The public address of the last class that got one, and a count raised each time it really changes (also
+        # within a class): agents publish the link again when the count moves.
+        self._last_url: str | None = None
+        self.url_generation = 0
 
     # ---- status -------------------------------------------------------------------------------------
 
@@ -172,7 +178,7 @@ class ClassRun:
     def _idle() -> dict:
         return {"state": "idle", "set": None, "attempt": 0, "presenter_url": None, "presenter_remote_url": None,
                 "presenter_remote_qr_url": None, "audience_url": None, "ai": None, "tunnel": None, "progress": None,
-                "started_at": None,
+                "started_at": None, "public_url": None, "tunnel_status": None,
                 "error": None, "gate": None,
                 "results": {"run_dir": None, "report": None, "zip": None, "report_error": None}}
 
@@ -187,7 +193,18 @@ class ClassRun:
     def _links(self, info: dict | None) -> None:
         info = info or {}
         self._set(presenter_url=info.get("presenter_url"), presenter_remote_url=info.get("presenter_remote_url"),
-                  presenter_remote_qr_url=info.get("presenter_remote_qr_url"), audience_url=info.get("audience_url"))
+                  presenter_remote_qr_url=info.get("presenter_remote_qr_url"), audience_url=info.get("audience_url"),
+                  public_url=info.get("public_url"))
+        url = info.get("public_url")
+        with self._lock:
+            if url and url != self._last_url:
+                self._last_url = url
+                self.url_generation += 1
+
+    def _tunnel_status(self, code: str | None, message: str = "") -> None:
+        """Keep the last tunnel status code (None once a new address passed its check)."""
+        with self._lock:
+            self._st["tunnel_status"] = {"code": code, "message": message} if code else None
 
     # ---- class.json ---------------------------------------------------------------------------------
 
@@ -215,7 +232,8 @@ class ClassRun:
                          presenter_url=(info or {}).get("presenter_url"),
                          presenter_remote_url=(info or {}).get("presenter_remote_url"),
                          presenter_remote_qr_url=(info or {}).get("presenter_remote_qr_url"),
-                         audience_url=(info or {}).get("audience_url"), ai=st["ai"], gate=st["gate"],
+                         audience_url=(info or {}).get("audience_url"), public_url=(info or {}).get("public_url"),
+                         ai=st["ai"], gate=st["gate"],
                          path_dirs=self._path_dirs, started_at=st["started_at"], report_pending=report_pending)
 
     # ---- start --------------------------------------------------------------------------------------
@@ -241,7 +259,7 @@ class ClassRun:
             else:
                 fixed_port = tunnel.engine_port  # the same port every class, so slides keep their address
             if not port_free(fixed_port):
-                if tunnel.tunnel in ("quick", "none"):
+                if tunnel.tunnel in ("quick", "none", *PINGGY_MODES):
                     raise ClassRunError("port_busy", f"Port {fixed_port} is in use by another program or by a class "
                                                      "from before. Choose another port in Settings > Presenter screen.",
                                         reason="engine", vars={"port": fixed_port})
@@ -266,13 +284,15 @@ class ClassRun:
             self._cancel.clear()
             self._live = False
             self._path_dirs = [str(d) for d in [*ai_dirs, *self.extra_path(), self.data / "bin"]]
-            self._env = self._make_env(self._path_dirs, tunnel.presenter_key)
+            self._env = self._make_env(self._path_dirs)
             if tunnel.tunnel == "named":
                 tunnel_args = ["--cloudflare-tunnel-config", tunnel.tunnel_config]
             elif tunnel.tunnel == "public_url":
                 tunnel_args = ["--public-url", tunnel.public_url]
             elif tunnel.tunnel == "none":
                 tunnel_args = ["--no-tunnel"]
+            elif tunnel.tunnel in PINGGY_MODES:  # the system ssh; never cloudflared
+                tunnel_args = ["--pinggy", PINGGY_MODES[tunnel.tunnel]]
             else:
                 tunnel_args = []
             base = [sys.executable, "-m", "simple_ars", str(yaml)]
@@ -285,12 +305,15 @@ class ClassRun:
                  for i, a in enumerate(tunnel_args)]
         log(self.data, f"class: starting set {stem} ({' '.join([*ai_args, *shown])})")
 
-    @staticmethod
-    def _make_env(path_dirs: list[str], presenter_key: str = "") -> dict[str, str]:
+    def _make_env(self, path_dirs: list[str]) -> dict[str, str]:
+        """The engine's environment. The presenter key and the Pinggy token go here, never as flags: a real
+        environment variable set when the console started wins over <data>/.env (decision C20)."""
         env = dict(os.environ)
-        env.pop("SIMPLE_ARS_PRESENTER_KEY", None)  # only the console's setting counts, passed here, not as a flag
-        if presenter_key:
-            env["SIMPLE_ARS_PRESENTER_KEY"] = presenter_key
+        for key in SECRET_KEYS:
+            value = env_value(self.data, key)
+            env.pop(key, None)
+            if value:
+                env[key] = value
         env["PATH"] = os.pathsep.join([*path_dirs, env.get("PATH", "")])
         env["PYTHONUNBUFFERED"] = "1"
         env["PYTHONIOENCODING"] = "utf-8"
@@ -307,6 +330,11 @@ class ClassRun:
             if not why:
                 return
             log(self.data, f"class: attempt {attempt} failed: {why}")
+            with self._lock:
+                code = (self._st["tunnel_status"] or {}).get("code")
+            if code in FATAL_TUNNEL_CODES:  # trying again can't help (no token, no ssh, no cloudflared)
+                why = f"{why}: {code}"
+                break
         with self._lock:
             if self._cancel.is_set():
                 return
@@ -339,13 +367,15 @@ class ClassRun:
             if job is not None:
                 self._jobs[proc.pid] = job
             self._class_record(proc, port, None)
-        threading.Thread(target=self._read, args=(proc, ready, holder), daemon=True).start()
+        reader = threading.Thread(target=self._read, args=(proc, ready, holder), daemon=True)
+        reader.start()
 
         end = time.monotonic() + self.ready_timeout_s
         while not ready.wait(0.1):
             if self._cancel.is_set():
                 return "stopped"
             if proc.poll() is not None:
+                reader.join(timeout=2)  # its last lines (a TUNNEL_JSON code) are read before the attempt is judged
                 self._end_group(proc)
                 return f"simple-ars stopped before it was ready (exit code {proc.returncode})"
             if time.monotonic() > end:
@@ -363,6 +393,7 @@ class ClassRun:
             if self._cancel.is_set():
                 return "stopped"
             if result != "ok":
+                self._tunnel_status(f"gate_failed_{result}")
                 self._halt(proc, 10)
                 return f"the public link did not pass the check ({result})"
         with self._lock:
@@ -371,6 +402,7 @@ class ClassRun:
             died = proc.poll() is not None  # died after its link passed: not a running class
             if not died:
                 self._st["state"] = "running"
+                self._st["tunnel_status"] = None
                 self._links(info)
                 self._live = True
                 self._class_record(proc, port, info)
@@ -415,6 +447,10 @@ class ClassRun:
                 if line.startswith("PROGRESS_JSON "):
                     self._progress(proc, line[len("PROGRESS_JSON "):])
                     continue
+                if line.startswith("TUNNEL_JSON "):
+                    self._tunnel_line(proc, line[len("TUNNEL_JSON "):])
+                    self._echo(line)
+                    continue
                 if not line.startswith("READY_JSON "):
                     self._echo(line)
                     continue
@@ -454,6 +490,22 @@ class ClassRun:
             if proc is self._proc and self._st["state"] == "starting":
                 self._st["progress"] = {"stage": info["stage"], "attempt": attempt, "attempts": attempts}
 
+    def _tunnel_line(self, proc, text: str) -> None:
+        """The engine's tunnel status (core 2.2.0 and later): keep the last known code. Unknown codes and bad lines
+        are ignored."""
+        try:
+            info = json.loads(text)
+        except ValueError:
+            return
+        if not isinstance(info, dict) or info.get("code") not in TUNNEL_CODES:
+            return
+        with self._lock:
+            if proc is not self._proc:
+                return
+            message = info.get("message") if isinstance(info.get("message"), str) else ""
+            self._st["tunnel_status"] = {"code": info["code"], "message": message}
+        log(self.data, f"class: tunnel status {info['code']}")
+
     def _address_changed(self, proc, info: dict) -> None:
         """A Quick Tunnel came back with a new address: check the new link once before showing it."""
         with self._lock:
@@ -468,6 +520,7 @@ class ClassRun:
                 return
             self._st.update(state="running", gate=result,
                             error=None if result == "ok" else f"the new public link did not pass the check ({result})")
+            self._st["tunnel_status"] = None if result == "ok" else {"code": f"gate_failed_{result}", "message": ""}
             if result == "ok":
                 self._links(info)
                 self._class_record(proc, info.get("port"), info)

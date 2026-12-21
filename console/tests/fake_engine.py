@@ -9,6 +9,9 @@ Engine: fake_engine.py <yaml> --port N --runs-dir DIR [other flags...]
   FAKE_PROGRESS=<s> (prints the Quick Tunnel PROGRESS_JSON lines, a failed first tunnel and a second one, and
   waits s seconds at its test before READY_JSON),
   FAKE_DIE_AFTER_ECHO=1 (exits with code 3 right after answering POST /api/echo),
+  FAKE_TUNNEL_CODE=<code> (prints a TUNNEL_JSON line with that code before READY_JSON; with FAKE_TUNNEL_EXIT=1 it
+  then exits with code 2 instead, as the core does for a tunnel that can't start),
+  FAKE_CHANGE_URL=1 (the READY_JSON of FAKE_CHANGE_AFTER has a new public_url: http://localhost:<port>),
   FAKE_GRANDCHILD=<file> (starts a long-sleeping child in its own process group, like cloudflared, and
   appends that child's pid to <file>).
 Report: fake_engine.py report <run_dir> [flags...]  -- writes ars_report_<run>.pdf and prints "Report: <path>".
@@ -126,6 +129,12 @@ def engine(argv: list[str]) -> None:
                 line = {"stage": stage, "tunnel": "quick", "attempt": attempt, "attempts": 5}
                 print(f"PROGRESS_JSON {json.dumps(line)}", flush=True)
         time.sleep(wait)
+    code = os.environ.get("FAKE_TUNNEL_CODE")
+    if code:
+        line = {"code": code, "tunnel": "pinggy-pro", "message": f"English message for {code}"}
+        print(f"TUNNEL_JSON {json.dumps(line)}", flush=True)
+        if os.environ.get("FAKE_TUNNEL_EXIT"):
+            sys.exit(2)
     print("simple-ars 9.9.9 ready", flush=True)
     print(f"Presenter: {info['presenter_url']}", flush=True)
     if not os.environ.get("FAKE_NEVER_READY"):
@@ -141,6 +150,8 @@ def engine(argv: list[str]) -> None:
         if change_after and time.monotonic() - start > change_after:
             change_after = 0
             info = {**info, "audience_url": f"{public}/join?code=5678", "changed": True}
+            if os.environ.get("FAKE_CHANGE_URL"):
+                info["public_url"] = f"http://localhost:{port}"
             print(f"READY_JSON {json.dumps(info)}", flush=True)
 
 

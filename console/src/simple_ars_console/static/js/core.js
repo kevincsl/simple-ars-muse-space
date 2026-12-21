@@ -113,6 +113,8 @@ export const post = (path, body) => api("POST", path, body);
 // The text for an error answer: the translated code, then the console's detail (in English).
 export function errorText(data) {
   const code = (data && data.error) || "internal";
+  // A class start the console refused for its tunnel: the same message the state gives agents.
+  if (data && data.reason === "tunnel" && `tunnel.${code}` in S.en) return t(`tunnel.${code}`);
   const main = code === "offline" ? t("msg.offline") : t("error." + code);
   // An answer with a reason the page knows is said in the page's language instead of the English detail.
   const reasonKey = data && data.reason ? `error.${code}.${data.reason}` : "";

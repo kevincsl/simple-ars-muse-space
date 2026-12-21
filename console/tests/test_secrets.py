@@ -1,0 +1,108 @@
+"""Secrets only in .env (decision C20): write_env keeps what it did not write, a real environment variable wins,
+settings.json keeps unknown fields and never holds a secret."""
+import json
+import os
+import stat
+import sys
+
+import pytest
+
+from simple_ars_console import settings
+from simple_ars_console.settings import Settings
+
+TOKEN = "fakeTOKEN123"  # a placeholder, never a real Pinggy token
+
+
+def test_write_env_keeps_lines_and_keys_it_did_not_write(tmp_path):
+    (tmp_path / ".env").write_text(
+        "# seeded by an agent\n"
+        "SIMPLE_ARS_AI_MODEL=m1\n"
+        "export SIMPLE_ARS_SOMETHING_ELSE=keep-me\n"
+        "OTHER=1\n"
+        "\n"
+        "SIMPLE_ARS_AI_MODEL=duplicate\n", encoding="utf-8")
+    settings.write_env(tmp_path, {"SIMPLE_ARS_AI_MODEL": "m2", settings.ENV_PINGGY_TOKEN: TOKEN})
+    lines = (tmp_path / ".env").read_text(encoding="utf-8").splitlines()
+    assert lines == ["# seeded by an agent", "SIMPLE_ARS_AI_MODEL=m2", "export SIMPLE_ARS_SOMETHING_ELSE=keep-me",
+                     "OTHER=1", "", f"SIMPLE_ARS_PINGGY_TOKEN={TOKEN}"]
+    settings.write_env(tmp_path, {settings.ENV_PINGGY_TOKEN: None, "SIMPLE_ARS_AI_MODEL": ""})
+    text = (tmp_path / ".env").read_text(encoding="utf-8")
+    assert TOKEN not in text and "SIMPLE_ARS_AI_MODEL" not in text
+    assert "export SIMPLE_ARS_SOMETHING_ELSE=keep-me" in text and "OTHER=1" in text
+
+
+def test_read_env_reads_like_the_core(tmp_path):
+    (tmp_path / ".env").write_text(
+        "\ufeffexport SIMPLE_ARS_PRESENTER_KEY='slides-1'\n"
+        "SIMPLE_ARS_PINGGY_TOKEN=abc # a comment\n"
+        "SIMPLE_ARS_PRESENTER_KEY=second\n"
+        "SIMPLE_ARS_AI_MODEL=\n", encoding="utf-8")
+    from simple_ars.apirunners import load_env_file
+    core: dict = {}
+    load_env_file(tmp_path / ".env", core)
+    mine = settings.read_env(tmp_path)
+    assert mine == core == {"SIMPLE_ARS_PRESENTER_KEY": "slides-1", "SIMPLE_ARS_PINGGY_TOKEN": "abc"}
+
+
+def test_write_env_refuses_line_breaks(tmp_path):
+    with pytest.raises(ValueError):
+        settings.write_env(tmp_path, {settings.ENV_PRESENTER_KEY: "a\nb"})
+
+
+def test_a_real_environment_variable_wins_over_env_file(tmp_path):
+    settings.write_env(tmp_path, {settings.ENV_PINGGY_TOKEN: "from-file"})
+    assert settings.env_value(tmp_path, settings.ENV_PINGGY_TOKEN, environ={}) == "from-file"
+    assert settings.env_value(tmp_path, settings.ENV_PINGGY_TOKEN,
+                              environ={settings.ENV_PINGGY_TOKEN: "from-env"}) == "from-env"
+    assert settings.env_value(tmp_path, settings.ENV_PINGGY_TOKEN,
+                              environ={settings.ENV_PINGGY_TOKEN: "  "}) == "from-file"  # empty is not set
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes")
+def test_env_readable_by_others_is_noticed(tmp_path):
+    settings.write_env(tmp_path, {settings.ENV_PRESENTER_KEY: "slides-1"})
+    assert stat.S_IMODE(os.stat(tmp_path / ".env").st_mode) == 0o600
+    assert not settings.env_too_open(tmp_path)
+    os.chmod(tmp_path / ".env", 0o644)
+    assert settings.env_too_open(tmp_path)
+    assert not settings.env_too_open(tmp_path / "nowhere")
+
+
+def test_secrets_masked_in_the_log(tmp_path, monkeypatch):
+    monkeypatch.delenv(settings.ENV_PRESENTER_KEY, raising=False)
+    settings.write_env(tmp_path, {settings.ENV_PINGGY_TOKEN: TOKEN, settings.ENV_PRESENTER_KEY: "slides-key-1"})
+    settings.log(tmp_path, f"ssh said {TOKEN}; key slides-key-1; " + '{"pinggy_token": "x1"}')
+    text = (tmp_path / "console.log").read_text(encoding="utf-8")
+    assert TOKEN not in text and "slides-key-1" not in text and "x1" not in text
+
+
+def test_seeded_settings_missing_and_unknown_fields(tmp_path):
+    seed = {"ui_language": "zh-TW", "tunnel": "pinggy-pro", "agent_mode": True, "update_check": False,
+            "allow_cloudflared_download": False, "allowed_tunnels": ["pinggy", "pinggy-pro"], "engine_port": 8123,
+            "muse_relay": {"port": 9}, "note": "seeded"}
+    (tmp_path / "settings.json").write_text(json.dumps(seed), encoding="utf-8")
+    s = Settings.load(tmp_path)
+    assert (s.ui_language, s.tunnel, s.agent_mode, s.update_check, s.engine_port) == ("zh-TW", "pinggy-pro", True,
+                                                                                       False, 8123)
+    assert s.allow_cloudflared_download is False and s.allowed_tunnels == ["pinggy", "pinggy-pro"]
+    assert s.public_port == 8000 and s.ai is None  # missing: defaults
+    assert any("muse_relay" in n and "note" in n for n in s.notes)
+    s.open_folder = "x"
+    s.save(tmp_path)
+    again = json.loads((tmp_path / "settings.json").read_text(encoding="utf-8"))
+    assert again["muse_relay"] == {"port": 9} and again["note"] == "seeded" and again["open_folder"] == "x"
+
+
+def test_allowed_tunnels_parsing():
+    assert settings.parse_allowed("pinggy, named", "x") == (["named", "pinggy"], None)
+    kept, note = settings.parse_allowed(["pinggy", "ngrok"], "x")
+    assert kept == ["pinggy"] and "ngrok" in note
+    assert settings.parse_allowed([], "x")[0] is None
+    assert settings.parse_allowed("ngrok", "x")[0] is None
+    assert settings.parse_allowed(5, "x")[0] is None
+
+
+def test_bad_settings_file_is_noted(tmp_path):
+    (tmp_path / "settings.json").write_text("{nope", encoding="utf-8")
+    s = Settings.load(tmp_path)
+    assert s.tunnel == "quick" and s.notes

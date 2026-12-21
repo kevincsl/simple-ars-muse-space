@@ -61,7 +61,7 @@ def test_says_not_an_artifact():
 
 
 def test_names_powerpoint_addin_url():
-    assert "https://samsonchen.github.io/simple-ars/powerpoint/" in _read("SKILL.md")
+    assert "https://samsonchen.github.io/simple-ars/#powerpoint" in _read("SKILL.md")
 
 
 def test_names_sample_deck():

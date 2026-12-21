@@ -6,7 +6,7 @@ Date: 2026-12-21. Status: approved by Samson (2026-12-21).
 
 Presenters who build their talk as a **Claude Slides** deck can't use the PowerPoint add-in, and a Slides artifact can't show the presenter screen: an artifact page blocks frames to `localhost` and `trycloudflare`, and a Slides slide only allows its own small sandboxed `<x-embed>`. This skill turns a Slides deck into **one local HTML file** that shows the simple-ars presenter screen on the question slides, so the presenter runs the whole talk from one browser tab. It behaves like the PowerPoint add-in, as tested on the Loom deck (2026-12-19/21).
 
-It is a skill (`.claude/skills/add-ars-to-slides/`), next to `/make-ars-questions`, packed into its own zip for the website. It is not a sub-project: `powerpoint/` is for the add-in only.
+It is a skill (`.claude/skills/add-ars-to-slides/`), next to `/make-ars-questions`, packed into its own zip for the website. It is not a sub-project: the add-in's folder is for the add-in only.
 
 Why a skill with shipped code and not instructions only: two runs of the same request on the Loom deck produced two different players. The skill ships tested code; Claude only writes each deck's slide-to-question map and runs a script.
 
@@ -19,7 +19,7 @@ Goals:
 - Two ways to build, offered by the skill (§4): A2 (add simple-ars to Slides' own web-page export) and A1 (our own player built from the deck's files).
 
 Non-goals:
-- PowerPoint files: the skill says so and points to simple-ars for PowerPoint (`https://samsonchen.github.io/simple-ars/powerpoint/`).
+- PowerPoint files: the skill says so and points to simple-ars for PowerPoint (`https://samsonchen.github.io/simple-ars/#powerpoint`).
 - Other HTML decks are not supported. If the presenter insists, the skill says the result is not guaranteed and does its best (§4.4); it does not refuse.
 - No core change. The core embed contract (`/present?key=&q=`, `q=title`, `goto`) is used as it is (decisions.md Q66, docs/for-ai-agents.md).
 - No guessing of question ids from slide text without the question file.

@@ -308,7 +308,9 @@ class PinggyTunnel(QuickTunnel):
     """
 
     def __init__(self, setup: PinggySetup, port: int, on_status: Callable[[str, str | None], None]):
-        super().__init__(setup.ssh, port, on_status)
+        super().__init__(setup.ssh, port, self._status)
+        self._on_status = on_status
+        self._problem = False  # a TUNNEL_JSON problem code was printed since the tunnel last worked
         self.setup = setup
         self.mode = setup.mode
         self.name = TUNNEL_NAMES[setup.mode]
@@ -325,6 +327,14 @@ class PinggyTunnel(QuickTunnel):
 
     def report(self, code: str, message: str | None = None) -> None:
         tunnel_json(code, self.name, self._scrub(message or MESSAGES[code]))
+        self._problem = code != "ok"
+
+    def _status(self, status: str, url: str | None) -> None:
+        """Pass the status on; when the tunnel works again after a reported problem, say so with code "ok", so a
+        launcher can clear the problem it shows (a Pro reconnect on the same address prints no READY_JSON)."""
+        if status == "ready" and self._problem:
+            self.report("ok", f"The Pinggy tunnel works again at {url}.")
+        self._on_status(status, url)
 
     def _blocked_message(self) -> str:
         via = " through the proxy" if self.setup.proxy else ""

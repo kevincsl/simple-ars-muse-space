@@ -504,7 +504,8 @@ def test_free_session_expired_reconnects_with_new_url(tmp_path, monkeypatch, cap
     assert t.url == free_url(2)
     assert ("starting", free_url(2)) in statuses
     lines = tunnel_lines(capsys.readouterr().out)
-    assert [ln["code"] for ln in lines] == ["session_expired"] and lines[0]["tunnel"] == "pinggy"
+    assert [ln["code"] for ln in lines][:1] == ["session_expired"] and lines[0]["tunnel"] == "pinggy"
+    assert [ln["code"] for ln in lines][1:] in ([], ["ok"])  # "ok" once the new address passed its check
 
 
 def test_short_free_session_is_not_session_expired(tmp_path, monkeypatch, capsys):
@@ -532,6 +533,23 @@ def test_lost_connection_after_start_is_reported_once(tmp_path, monkeypatch, cap
     run_pinggy(setup_for(tmp_path, "free", exe), monkeypatch, after=_wait_for(lambda t: starts(tmp_path) >= 5))
     lines = tunnel_lines(capsys.readouterr().out)
     assert [ln["code"] for ln in lines] == ["connection_blocked"]
+
+
+def test_working_again_after_a_problem_says_ok(tmp_path, monkeypatch, capsys):
+    """After connection_blocked, a Pro reconnect on the same address prints TUNNEL_JSON "ok", so a launcher can
+    clear the problem it shows; without a problem before, a working tunnel prints nothing."""
+    patch_gate(monkeypatch, "ok")
+    statuses = []
+    exe = fake_ssh(tmp_path, {"out": PRO_OUT, "sleep": 0.3},
+                   {"err": ["client_loop: send disconnect: Broken pipe"], "sleep": 0},
+                   {"err": ["client_loop: send disconnect: Broken pipe"], "sleep": 0},
+                   {"err": ["client_loop: send disconnect: Broken pipe"], "sleep": 0},
+                   {"out": PRO_OUT, "sleep": 5})
+    run_pinggy(setup_for(tmp_path, "pro", exe, token=FAKE_TOKEN), monkeypatch, statuses,
+               after=_wait_for(lambda t: statuses.count(("ready", "https://dmksmrwbfg.a.pinggy.link")) >= 2))
+    lines = tunnel_lines(capsys.readouterr().out)
+    assert [ln["code"] for ln in lines] == ["connection_blocked", "ok"]
+    assert lines[1]["tunnel"] == "pinggy-pro"
 
 
 def test_tunnel_json_line(capsys):

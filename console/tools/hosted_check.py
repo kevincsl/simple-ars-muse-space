@@ -8,7 +8,8 @@ way an app's VM-side shim would. The check then walks the page: no request of th
 version notice; the class start steps with a faked connection_blocked and gate_failed_no_post; "Checking AI…";
 a started class opens the public presenter page and the phone QR page through openUrl; the results come as
 downloads through saveFile; pictures come as JSON once; Export; Settings without the console computer's own
-items; a too-large download names the limit; the Pinggy token is in no answer; Chinese.
+items; a too-large download names the limit; the Pinggy token is in no answer; Chinese; and the page on a phone
+(360 and 430 px wide), where nothing may be wider than the screen.
 
     uv run --directory console --with playwright python tools/hosted_check.py
 """
@@ -345,6 +346,95 @@ def run(page, app: str, console: str, data: Path, steps: Steps, shim: Shim, stor
     steps.ok(f"the Pinggy token is in none of the {len(shim.answers)} answers the app passed on")
 
 
+# Every element that sticks out past the screen's sides (not inside something that scrolls sideways), and text
+# squeezed into a column too narrow to read.
+OVERFLOW = """() => { const W = document.documentElement.clientWidth; const bad = [];
+  for (const e of document.querySelectorAll('body *')) {
+    const r = e.getBoundingClientRect();
+    if (!r.width || (r.right <= W + 1 && r.left >= -1) || getComputedStyle(e).position === 'fixed') continue;
+    let p = e.parentElement, scrolls = false;
+    while (p) { if (/(auto|scroll|hidden)/.test(getComputedStyle(p).overflowX)) { scrolls = true; break; } p = p.parentElement; }
+    if (!scrolls) bad.push((e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].join('.')));
+  }
+  const narrow = [...document.querySelectorAll('h2, h3, .row-title, .field-label, label, .page-desc')]
+    .filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.width < 60 && e.textContent.trim().length > 12; })
+    .map(e => e.className || e.tagName);
+  return {wide: document.documentElement.scrollWidth > W, bad: bad.slice(0, 6), narrow: narrow.slice(0, 6)}; }"""
+
+
+def check_phone(browser, app: str, shim: Shim, store: SetStore, steps: Steps) -> None:
+    """The page on a phone (360 and 430 px wide, touch), in both languages: no area, menu, editor or class state is
+    wider than the screen, and no title is squeezed."""
+    stem = next(s for s in store.all_sets() if s.endswith("sample-pictures"))
+
+    def faked(state):
+        def patch(st):
+            c = st["class"]
+            c.update(state=state, set=stem, attempt=1, tunnel="pinggy", started_at="2026-12-21T10:00:00+08:00",
+                     progress={"stage": "tunnel_testing", "tunnel": "pinggy", "attempt": 2, "attempts": 3})
+            st["settings"]["tunnel"] = "pinggy"
+            if state == "running":
+                c.update(presenter_url="http://localhost:8000/present?key=k", ai="claude",
+                         presenter_remote_url="https://abcdefgh.a.pinggy.link/present?key=k",
+                         presenter_remote_qr_url="https://abcdefgh.a.pinggy.link/present/qr",
+                         audience_url="https://abcdefgh.a.pinggy.link/join?code=1234")
+            return st
+        return patch
+
+    looked = 0
+    for width in (360, 430):
+        for lang in ("en", "zh-TW"):
+            context = browser.new_context(viewport={"width": width, "height": 800}, is_mobile=True, has_touch=True,
+                                          locale="en-US")
+            context.expose_function("hostRequest", shim.request)
+            context.expose_function("hostOpened", lambda url: None)
+            context.expose_function("hostSaved", lambda *a: None)
+            page = context.new_page()
+            page.goto(app + "/app/index.html")
+            expect(page.locator(".sidebar")).to_be_visible(timeout=20000)
+            page.select_option("#language", lang)
+            expect(page.locator("html")).to_have_attribute("lang", lang)
+
+            def look(name):
+                nonlocal looked
+                page.wait_for_timeout(700)
+                found = page.evaluate(OVERFLOW)
+                assert not found["wide"] and not found["bad"] and not found["narrow"], (width, lang, name, found)
+                looked += 1
+
+            def area(name):
+                page.click(f'.sidebar [data-area="{name}"]')
+                expect(page.locator(f'#area[data-area="{name}"]')).to_be_visible()
+                box = page.evaluate("""() => { const t = document.querySelector('.tab.active').getBoundingClientRect();
+                                               return [t.left, t.right, document.documentElement.clientWidth]; }""")
+                assert box[0] >= 0 and box[1] <= box[2], (name, box)  # the chosen area's tab is in view
+
+            for name in ("class", "sets", "ai", "results", "settings", "about"):
+                area(name)
+                look(name)
+            area("sets")
+            page.locator(f'[data-stem="{stem}"] [data-act="more"]').click()
+            look("sets menu")
+            page.keyboard.press("Escape")
+            page.locator(f'[data-stem="{stem}"] [data-act="edit"]').click()
+            page.click('[data-act="toggle-all"]')
+            look("editor")
+            page.click("#editor-back")
+            area("class")
+            page.click("#class-set")
+            look("set picker")
+            page.keyboard.press("Escape")
+            for state in ("starting", "running"):
+                shim.patch = faked(state)
+                expect(page.locator("#class-running" if state == "running" else ".start-steps")).to_be_visible(timeout=10000)
+                look("class " + state)
+            if lang == "en" and width == 360:
+                steps.shot(page, "hosted-phone-running-en")
+            shim.patch = None
+            context.close()
+    steps.ok(f"on a phone (360 and 430 px, both languages): {looked} screens, none wider than the screen, no squeezed titles")
+
+
 def main() -> int:
     scratch = Path(tempfile.mkdtemp(prefix="console-hosted-check-"))
     if sys.platform == "darwin":
@@ -385,6 +475,7 @@ def main() -> int:
         page.on("request", lambda r: direct.append(r.url) if "/api/" in r.url else None)
         try:
             run(page, app, console, data, steps, shim, capp.state.console.store, seen)
+            check_phone(browser, app, shim, capp.state.console.store, steps)
             if direct:
                 raise AssertionError("the page made requests of its own: " + ", ".join(direct[:5]))
             if problems:

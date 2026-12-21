@@ -643,6 +643,8 @@ window.SIMPLE_ARS_CONSOLE_HOST = {
 };
 ```
 
+The page also works on a phone (360 px wide and up); keep the app's own frame around it, and leave the page's width to the screen.
+
 With it, every request goes through `request`, links that open a new tab go through `openUrl`, and the page asks for the state every `pollMs` while something is going on (every 5 s otherwise, nothing while the page is hidden).
 
 **What hosted mode changes on the page:**

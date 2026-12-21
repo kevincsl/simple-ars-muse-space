@@ -181,6 +181,17 @@ function credit() {
 function drawNav() {
   const nav = document.querySelector(".sidebar");
   if (nav) nav.replaceWith(sidebar());
+  showActiveTab();
+}
+
+// On a phone the areas are one row that scrolls sideways: the chosen area's tab is always in view.
+function showActiveTab() {
+  const tabs = document.querySelector(".tabs");
+  const tab = tabs && tabs.querySelector(".tab.active");
+  if (!tab || tabs.scrollWidth <= tabs.clientWidth) return;
+  const left = tab.offsetLeft - tabs.offsetLeft, right = left + tab.offsetWidth;
+  if (left < tabs.scrollLeft) tabs.scrollLeft = left - 8;
+  else if (right > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = right - tabs.clientWidth + 8;
 }
 
 function rebuild() {
@@ -201,6 +212,7 @@ function rebuild() {
   if (S.state) AREAS[S.tab].build(main, S.state);
   else put(main, skeleton(4));
   drawWelcome();
+  showActiveTab();
 }
 
 let navSig = "";

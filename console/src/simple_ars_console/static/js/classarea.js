@@ -371,8 +371,9 @@ function runningPart(c) {
     panel({class: "class-links"},
       panelHead(t("class.links_title"), t("class.join_hint")),
       el("div", {class: "link-rows"},
-        c.presenter_url ? linkRow(t("class.presenter_link"), c.presenter_url, "link-presenter") : null,
-        c.presenter_remote_url && c.presenter_remote_url !== c.presenter_url
+        // hosted mode: the console's localhost address means nothing in the app, only the public one is listed
+        c.presenter_url && !hosted ? linkRow(t("class.presenter_link"), c.presenter_url, "link-presenter") : null,
+        c.presenter_remote_url && (hosted || c.presenter_remote_url !== c.presenter_url)
           ? linkRow(t("class.presenter_remote_link"), c.presenter_remote_url, "link-presenter-remote") : null,
         c.audience_url ? linkRow(t("class.audience_link"), c.audience_url, "link-audience")
           : el("p", {class: "status-line busy links-wait"}, t("class.links_wait")))));

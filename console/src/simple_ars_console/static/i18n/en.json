@@ -685,5 +685,6 @@
   "class.via_pinggy_pro": "The audience joins through your Pinggy Pro address.",
   "class.needs_pinggy_token": "Enter your Pinggy Pro access token in Settings first.",
   "error.tunnel_not_allowed.list": "It allows: {tunnels}.",
-  "error.token_invalid.core": "This simple-ars has no Pinggy support yet; update simple-ars."
+  "error.token_invalid.core": "This simple-ars has no Pinggy support yet; update simple-ars.",
+  "settings.pinggy_token_placeholder": "A token is saved"
 }

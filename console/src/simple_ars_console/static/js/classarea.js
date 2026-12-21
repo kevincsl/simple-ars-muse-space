@@ -20,7 +20,8 @@ export function build(main, st) {
 }
 
 export function update(main, st) {
-  const sig = JSON.stringify([st.class, st.recovery, st.report, st.cloudflared, st.settings.tunnel,
+  const sig = JSON.stringify([st.class, st.recovery, st.report, st.cloudflared, st.settings.tunnel, st.tunnel_status,
+                              st.pinggy_token_set,
                               st.settings.public_url, st.settings.tunnel_config, st.tunnel_check, st.sets.map((s) => [s.stem, s.title]), st.ai.state,
                               st.ai.picked, st.welcome, S.lang]);
   if (sig !== C.sig) {
@@ -164,11 +165,19 @@ function tunnelText(st) {
   if (st.settings.tunnel === "none") return t("class.via_none");
   if (st.settings.tunnel === "named") return t("class.via_named", {url: st.tunnel_check?.url || "-"});
   if (st.settings.tunnel === "public_url") return t("class.via_public", {url: st.settings.public_url || "-"});
+  if (st.settings.tunnel === "pinggy") return t("class.via_pinggy");
+  if (st.settings.tunnel === "pinggy-pro") return t("class.via_pinggy_pro");
   return t("class.via_quick");
 }
 
 function tunnelIcon(st) {
-  return {none: "wifi", public_url: "link"}[st.settings.tunnel] || "cloud";
+  return {none: "wifi", public_url: "link", "pinggy-pro": "key"}[st.settings.tunnel] || "cloud";
+}
+
+// The tunnel's last status (the engine's code, a failed link check, or a start the console refused), in words.
+function tunnelNotice(st, kind) {
+  const ts = st.tunnel_status;
+  return ts ? notice(kind, el("p", {id: "class-tunnel-status", "data-code": ts.code}, ts.message)) : null;
 }
 
 function drawMain(box, st) {
@@ -182,7 +191,7 @@ function drawMain(box, st) {
     return;
   }
   if (c.state === "running") {
-    put(box, runningPart(c));
+    put(box, tunnelNotice(st, "warn"), runningPart(c));
     return;
   }
   if (c.state === "stopping") {
@@ -196,7 +205,10 @@ function drawMain(box, st) {
     put(box, notice("error",
       el("p", {class: "strong"}, t("class.failed")),
       c.error ? el("p", {class: "mono detail"}, c.error) : null,
-      c.gate && c.gate !== "ok" ? el("p", {}, gateText(c.gate)) : null));
+      st.tunnel_status ? el("p", {id: "class-tunnel-status", "data-code": st.tunnel_status.code}, st.tunnel_status.message)
+        : c.gate && c.gate !== "ok" ? el("p", {}, gateText(c.gate)) : null));
+  } else if (st.tunnel_status && c.state !== "finished") {
+    put(box, tunnelNotice(st, "error"));  // a start the console refused before any engine ran
   }
   if (c.state === "finished") put(box, resultsPart(c));
   put(box, startPart(st));
@@ -232,6 +244,7 @@ function startPart(st) {
   const menu = setPicker(sets);
   const checking = st.ai.state === "checking";
   const blocked = ["quick", "named"].includes(st.settings.tunnel) && !st.cloudflared.found;
+  const noToken = st.settings.tunnel === "pinggy-pro" && !st.pinggy_token_set;
   return panel({id: "class-start-form", class: "class-start"},
     panelHead(t("class.start_title")),
     el("div", {class: "class-stack"},
@@ -242,7 +255,8 @@ function startPart(st) {
                   t("class.change_ai")))),
     el("div", {class: "class-foot"},
       blocked ? el("p", {class: "class-blocked"}, icon("alert", 16), t("class.needs_cloudflared")) : null,
-      btn(t("class.start"), {class: "primary big", icon: "play", id: "class-start", disabled: checking || blocked,
+      noToken ? el("p", {class: "class-blocked", id: "class-needs-token"}, icon("alert", 16), t("class.needs_pinggy_token")) : null,
+      btn(t("class.start"), {class: "primary big", icon: "play", id: "class-start", disabled: checking || blocked || noToken,
         onclick: busyClick(() => act("/api/class/start", {stem: S.classSet}))})));
 }
 

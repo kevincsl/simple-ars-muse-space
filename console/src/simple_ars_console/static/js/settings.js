@@ -9,6 +9,9 @@ const G = {sig: "", aiSig: "", dirSig: "", checkSig: "", tunnel: null, edits: 0,
            pp: null, ppBusy: "", ppMsg: null, ppRestart: false};
 // The PowerPoint add-in's page (powerpoint.py's HOME_URL); its Mac part has the steps for a Mac.
 const POWERPOINT_HOME = "https://samsonchen.github.io/simple-ars/powerpoint/";
+// The user manual's section on getting a Pinggy Pro access token, in the console's language.
+const PINGGY_GUIDE = {en: "https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.md#pinggy-pro",
+                      "zh-TW": "https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.zh-TW.md#pinggy-pro"};
 
 export function build(main, st) {
   G.sig = G.aiSig = G.dirSig = G.presenterSig = "";
@@ -46,11 +49,13 @@ export function update(main, st, all) {
     drawAi(bodyOf("ai"), st);
   }
   updatePresenter(st, all);
-  const sig = JSON.stringify([st.settings, st.versions, st.tunnel_check, S.lang]);
+  const sig = JSON.stringify([st.settings, st.versions, st.tunnel_check, st.pinggy_token_set, st.allowed_tunnels,
+                              st.warnings, S.lang]);
   if (sig === G.sig && !all) return;
   G.sig = sig;
   // A chosen config file changes what the card shows; an unsaved radio choice in the draft is kept.
-  const checkSig = JSON.stringify([st.settings.tunnel_config, st.tunnel_check]);
+  const checkSig = JSON.stringify([st.settings.tunnel_config, st.tunnel_check, st.pinggy_token_set, st.allowed_tunnels,
+                                   st.warnings]);
   const checkChanged = checkSig !== G.checkSig;
   G.checkSig = checkSig;
   if (all || !G.tunnel || checkChanged) drawTunnel(bodyOf("tunnel"), st);
@@ -244,6 +249,25 @@ function drawTunnelNow(box, st) {
     (G.tunnel || draft).public_port = port.value;
     touched();
   });
+  // The Pinggy Pro token is masked like the AI key and never sent back by the console: a saved one only shows as
+  // "saved"; what is typed replaces it on Save.
+  const token = el("input", {type: "password", id: "pinggy-token", autocomplete: "off", spellcheck: "false",
+                             value: draft.pinggy_token || "", disabled: draft.tunnel !== "pinggy-pro",
+                             placeholder: st.pinggy_token_set ? t("settings.pinggy_token_placeholder") : ""});
+  token.addEventListener("input", () => {
+    (G.tunnel || draft).pinggy_token = token.value;
+    touched();
+  });
+  const guide = el("a", {href: PINGGY_GUIDE[S.lang] || PINGGY_GUIDE.en, target: "_blank", rel: "noopener",
+                         id: "pinggy-guide"}, t("settings.pinggy_guide"), icon("external", 14));
+  const removeToken = !st.pinggy_token_set ? null : btn(t("settings.pinggy_remove"), {
+    icon: "trash", class: "ghost danger small", id: "pinggy-token-remove", type: "button", onclick: async () => {
+      const r = await post("/api/settings", {pinggy_token: ""});
+      if (!r.ok) return slotSay("tunnel-message", errorText(r.data), "error");
+      await S.refresh();
+      drawTunnel(bodyOf("tunnel"), S.state);
+      slotSay("tunnel-message", t("settings.pinggy_removed"), "ok");
+    }});
   const choose = btn(t("settings.tunnel_config_choose"), {icon: "file", id: "tunnel-config-choose", disabled: draft.tunnel !== "named"});
   choose.addEventListener("click", async () => {
     choose.disabled = true;
@@ -297,12 +321,16 @@ function drawTunnelNow(box, st) {
       touched();
       url.disabled = port.disabled = value !== "public_url";
       choose.disabled = importBtn.disabled = value !== "named";
+      token.disabled = value !== "pinggy-pro";
       // A Replace question belongs to the named tunnel; another choice drops it (the server forgets it on save).
       if (value !== "named" && G.replace) {
         G.replace = null;
         document.getElementById("tunnel-import-replace")?.remove();
       }
     });
+    // An agent may allow only some tunnels: the others are not offered (the console refuses them anyway).
+    const allowed = st.allowed_tunnels;
+    if (allowed && !allowed.includes(value)) return null;
     return choiceCard(input, label, hint, iconName, null, body);
   };
   const chosen = st.settings.tunnel_config || "";
@@ -311,16 +339,20 @@ function drawTunnelNow(box, st) {
     ? el("p", {class: "message ok", id: "tunnel-config-check"}, t("settings.tunnel_config_ok", {url: check.url, port: check.port}))
     : el("p", {class: "message error", id: "tunnel-config-check"}, t("settings.tunnel_config_error"), " ",
          el("span", {class: "mono"}, check.error || "")));
-  put(box,
+  // What the console noticed about its settings (a tunnel outside the allowed ones, a .env others can read).
+  const warnings = (st.warnings || []).map((w) => notice("warn", el("p", {"data-warning": w.code}, w.message)));
+  put(box, ...warnings,
     el("form", {class: "settings-form", novalidate: true, onsubmit: async (e) => {
       e.preventDefault();
       const sent = G.tunnel || draft;
       const edits = G.edits;
       const body = {tunnel: sent.tunnel, public_url: sent.public_url.trim()};
       if (sent.tunnel === "public_url") body.public_port = parseInt(sent.public_port, 10);
+      if (sent.tunnel === "pinggy-pro" && (sent.pinggy_token || "").trim()) body.pinggy_token = sent.pinggy_token.trim();
       const r = await post("/api/settings", body);
       if (!r.ok) return slotSay("tunnel-message", errorText(r.data), "error");
       if (G.edits === edits) G.tunnel = null;  // typed while saving: keep that as the new draft
+      if (body.pinggy_token) drawTunnel(bodyOf("tunnel"), S.state);  // the typed token goes; "saved" shows
       await S.refresh();
       for (const id of ["tunnel-save", "tunnel-cancel"]) {
         const now = document.getElementById(id);
@@ -340,6 +372,13 @@ function drawTunnelNow(box, st) {
             el("span", {class: "hint"}, t("settings.tunnel_import_hint"))),
           question,
           checkLine),
+        radio("pinggy", t("settings.tunnel_pinggy"), t("settings.tunnel_pinggy_hint"), "cloud"),
+        radio("pinggy-pro", t("settings.tunnel_pinggy_pro"), t("settings.tunnel_pinggy_pro_hint"), "key",
+          el("div", {class: "field-with-action", id: "pinggy-pro-part"},
+            field(t("settings.pinggy_token"), token, t("settings.pinggy_token_hint")),
+            st.pinggy_token_set ? el("p", {class: "hint", id: "pinggy-token-saved"}, t("settings.pinggy_token_saved")) : null,
+            removeToken),
+          el("p", {class: "hint"}, guide)),
         radio("public_url", t("settings.tunnel_public"), t("settings.tunnel_public_hint"), "globe",
           el("div", {class: "address-row"},
             field(t("settings.public_url"), url),

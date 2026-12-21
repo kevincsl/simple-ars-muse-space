@@ -685,5 +685,6 @@
   "class.via_pinggy_pro": "聽眾透過你的 Pinggy Pro 網址加入。",
   "class.needs_pinggy_token": "請先在「設定」輸入你的 Pinggy Pro 存取權杖。",
   "error.tunnel_not_allowed.list": "允許的方式：{tunnels}。",
-  "error.token_invalid.core": "這個版本的 simple-ars 還不支援 Pinggy，請更新 simple-ars。"
+  "error.token_invalid.core": "這個版本的 simple-ars 還不支援 Pinggy，請更新 simple-ars。",
+  "settings.pinggy_token_placeholder": "已儲存權杖"
 }

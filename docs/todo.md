@@ -10,7 +10,25 @@ Muse; never edit those files here.
 
 ## Since core 2.1.0 and console 1.7.0 (main at 3601c75, 2026-12-19)
 
-Nothing open yet. The items below are still open.
+The items below this section are still open too.
+
+### Windows: Pinggy tunnels and the console's Pinggy choices
+
+Pinggy (issue #5, decisions.md Q69, console C20/C21; branch `pinggy-agent`). Test on Windows 11 and note what fails:
+
+- [ ] ssh with simple-ars's own key: the first `--pinggy free` start makes `runs/.pinggy/pinggy_key`, and the `icacls` rule leaves it readable only by you (`icacls runs\.pinggy\pinggy_key` shows only your user); ssh accepts it without "UNPROTECTED PRIVATE KEY FILE".
+- [ ] ProxyCommand through a proxy, with a Python path that has spaces (for example a user name with a space, or Python under `C:\Program Files`): set `https_proxy` to a local HTTP proxy and start `--pinggy free`; the tunnel comes up through the proxy.
+- [ ] Pinggy Free end to end: `uv run simple-ars questions/sample.yaml --pinggy free`; the plain http address opens on a phone, votes arrive.
+- [ ] Pinggy Pro end to end with a real token in `SIMPLE_ARS_PINGGY_TOKEN` (never in a file in the repo): the fixed https address works; a wrong token stops with `token_invalid`.
+- [ ] Ctrl-C during a Pinggy class stops ssh and the proxy helper (no `ssh.exe` or `python.exe` left in Task Manager), and `runs/.pinggy/ssh_config` is gone.
+- [ ] Console: Settings shows Pinggy Free and Pinggy Pro after the named tunnel; the Pinggy Pro access token field is masked, "How to get the token" opens the user manual's Pinggy Pro section, a pasted dashboard command saves only the token (in `.env`, not `settings.json`), and Remove the saved token works.
+- [ ] Console messages in both languages: a refused token (`tok en`), Pinggy Pro with no token (the Class tab asks for one), no ssh (rename `ssh.exe` out of the way or use a user without OpenSSH Client: `ssh_missing`), and no network (`connection_blocked`).
+- [ ] Console: a class started with Pinggy Free and with Pinggy Pro from the Class tab runs, shows the links, and stops cleanly.
+
+### Console follow-up (needs the core release with Pinggy first)
+
+- [ ] Raise `MIN_CORE_VERSION` in `console/src/simple_ars_console/__init__.py` and the console README's "Needs simple-ars" line to the core release that has `--pinggy` and `TUNNEL_JSON`. Until then a Pinggy choice with an older core fails at class start (the engine does not know `--pinggy`), and the token field says the core has no Pinggy support.
+- [ ] The core prints no line when a Pinggy Pro tunnel comes back on the same address after `connection_blocked`, so the console's `tunnel_status` keeps `connection_blocked` until the next address change or class. A `TUNNEL_JSON` line with a recovery code (for example `{"code": "ok"}`) would let launchers clear it.
 
 ## Since core 2.0.0 and console 1.6.1 (main at e521647, 2026-12-19)
 

@@ -292,8 +292,10 @@ the audit that led here and the review scores are in `docs/redesign/` (decision 
 `%APPDATA%\simple-ars-console` (Windows), `~/Library/Application Support/simple-ars-console` (macOS),
 `~/.local/share/simple-ars-console` (Linux); `--data-dir` overrides. Holds `sets/` (the default question sets
 folder; a folder chosen in Settings is used instead, and only the sets move there), `backups/`, `runs/`,
-`logs/`, `bin/` (downloaded `cloudflared`), `.env` (AI API settings, never logged), `settings.json`,
-`console.log` (presenter key and join code masked), and, since the Mac app (C12), `app/<version-commit>/` (the
+`logs/`, `bin/` (downloaded `cloudflared`), `.env` (every secret, owner-only, never logged: the AI API settings,
+`SIMPLE_ARS_PINGGY_TOKEN` and `SIMPLE_ARS_PRESENTER_KEY`; C20), `settings.json` (no secrets; agent-mode fields, C21),
+`runs/.pinggy/` (the core's own ssh key, known-hosts file and, during a Pinggy class, its ssh config),
+`console.log` (presenter key, join code and secrets masked), and, since the Mac app (C12), `app/<version-commit>/` (the
 console's files for that version, copied from the Mac app) and `python/` (the uv environment the Mac start script
 sets with `UV_PROJECT_ENVIRONMENT`). Nothing in the unzipped program folder or the Mac app is written to
 except uv's environment on Windows. All settings live here; the page keeps nothing in the browser (no localStorage,

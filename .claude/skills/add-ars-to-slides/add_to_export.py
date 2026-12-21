@@ -33,6 +33,7 @@ CSP_META = re.compile(r"""<meta\b(?:[^>"']|"[^"]*"|'[^']*')*>""", re.I)
 CONTENT = re.compile(r"""\scontent\s*=\s*("[^"]*"|'[^']*')""", re.I)
 # Slides' player writes the slide number into the address: history.replaceState(…, "#" + n)
 PLAYER_HASH = re.compile(r"""replaceState\([^;]{0,80}?["']#["']\s*\+""")
+BODY_START = re.compile(r"<body\b", re.I)
 BODY_END = re.compile(r"</body\s*>", re.I)
 # Each relaxed directive and the directives it falls back to when missing (CSP 3)
 RELAX = {"frame-src": ("child-src", "default-src"), "connect-src": ("default-src",)}
@@ -156,8 +157,8 @@ def build(export: Path, map_path: Path, questions: Path, out: Path) -> None:
             raise ExportError(f"The slide map names slide {n}, but the export has no slide {n} "
                               f"(it has slides {min(numbers)} to {max(numbers)}).")
 
-    head_end = text.find("<body")
-    head_end = head_end if head_end >= 0 else len(text)
+    body = BODY_START.search(text)
+    head_end = body.start() if body else len(text)  # CSP metas are only read in the head
     head = CSP_META.sub(lambda m: _relax_meta(m.group(0)), text[:head_end])
 
     layer_css = (HERE / "ars-layer.css").read_text(encoding="utf-8")

@@ -196,3 +196,14 @@ def test_codex_windows_candidate(monkeypatch):
 def test_codex_on_path_adds_no_extra_dir():
     makers, _ = fakes(codex=(True, ""))
     assert extra_path(run(which=lambda n: "/bin/" + n, makers=makers)) == []
+
+
+def test_only_checks_just_that_ai():
+    """Agent mode with a seeded `ai`: only that AI is checked, so no other AI service is called at start."""
+    makers, calls = fakes(claude=(True, ""), codex=(True, ""))
+    st = asyncio.run(detect({}, which=lambda n: "/bin/" + n, makers=makers, exists=lambda p: False, only="codex"))
+    assert [c[0] for c in calls] == ["codex"] and st.chosen == "codex"
+    assert st.missing == [] and set(st.details) <= {"codex"}  # AIs not checked are not called "not found"
+    makers, calls = fakes(claude=(True, ""))
+    st = asyncio.run(detect({}, which=lambda n: "/bin/" + n, makers=makers, exists=lambda p: False, only="none"))
+    assert calls == [] and st.chosen == "none" and st.available == []

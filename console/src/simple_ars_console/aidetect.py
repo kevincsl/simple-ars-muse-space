@@ -120,9 +120,15 @@ def api_kind(env: Mapping[str, str]) -> str:
 
 
 async def detect(env: Mapping[str, str], which=shutil.which, makers: Mapping[str, Maker] = DEFAULT_MAKERS,
-                 exists=os.path.isfile, api: str | None = None) -> AiStatus:
-    """`api`: the API kind the teacher chose ("openai" or "anthropic"); else it follows the service address."""
+                 exists=os.path.isfile, api: str | None = None, only: str | None = None) -> AiStatus:
+    """`api`: the API kind the teacher chose ("openai" or "anthropic"); else it follows the service address.
+    `only`: check just this AI ("none": no AI at all), so no other AI service is called (agent mode)."""
     status = AiStatus()
+    if only == "none":
+        return AiStatus(chosen="none")
+    if only in ("openai", "anthropic"):
+        api = only
+    skip = (lambda name: False) if only is None else (lambda name: name != only)
     key = (env.get(ENV_API_KEY) or "").strip()
 
     def note(name: str, why: str) -> None:
@@ -139,33 +145,35 @@ async def detect(env: Mapping[str, str], which=shutil.which, makers: Mapping[str
         return name, ok, why
 
     jobs = []
-    claude = find_claude(which, exists)
+    claude = None if skip("claude") else find_claude(which, exists)
     if claude:
         jobs.append(run("claude", claude))
         if not which("claude"):
             status.exe_dirs.append(Path(claude).parent)
-    else:
+    elif not skip("claude"):
         note("claude", "Claude Code not found")
         status.missing.append("claude")
-    agy = which("agy")
+    agy = None if skip("antigravity") else which("agy")
     if agy:
         jobs.append(run("antigravity", agy))
-    else:
+    elif not skip("antigravity"):
         note("antigravity", "Antigravity (agy) not found")
         status.missing.append("antigravity")
 
-    codex = find_codex(which, exists)
+    codex = None if skip("codex") else find_codex(which, exists)
     if codex:
         jobs.append(run("codex", codex))
         if not which("codex"):
             status.exe_dirs.append(Path(codex).parent)
-    else:
+    elif not skip("codex"):
         note("codex", "Codex not found")
         status.missing.append("codex")
 
     api = api if api in ("openai", "anthropic") else api_kind(env)
     status.api = api
-    if not key:
+    if skip(api):
+        pass
+    elif not key:
         note(api, "no API key in the AI settings")
         status.missing.append(api)
     elif api == "openai" and not (env.get(ENV_MODEL) or "").strip():

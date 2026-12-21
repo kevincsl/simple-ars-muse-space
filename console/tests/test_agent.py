@@ -362,3 +362,22 @@ def test_public_url_and_generation_follow_the_class(data):
         for p in fake.procs:
             if p.poll() is None:
                 p.kill()
+
+
+def test_agent_mode_checks_only_the_seeded_ai(data):
+    """Agent mode: a seeded `ai` is the only AI checked at start ("none": none), so no other AI service is called.
+    Outside agent mode, or with no `ai` seeded, every AI found is checked as before."""
+    seen = []
+
+    async def detect(env, api=None, only=None):
+        seen.append(only)
+        return AiStatus()
+
+    for fields, expected in (({"agent_mode": True, "ai": "none"}, "none"),
+                             ({"agent_mode": True, "ai": "codex"}, "codex"),
+                             ({"agent_mode": True}, None),
+                             ({"ai": "none"}, None)):
+        seed(data, **fields)
+        c = TestClient(app_module.create_app(data, detect=detect), base_url=BASE)
+        wait(lambda: c.get("/api/state").json()["ai"]["state"] == "done")
+        assert seen[-1] == expected, fields

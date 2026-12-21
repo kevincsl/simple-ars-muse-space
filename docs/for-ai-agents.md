@@ -335,7 +335,7 @@ In agent mode:
 - The console's update check (GitHub) is off, whatever `update_check` says.
 - The engine always gets `--no-update-check`, in every mode, so a class start makes no update check either. If you start the core directly, set `SIMPLE_ARS_NO_UPDATE_CHECK=1` yourself (see "New version notice").
 - The default tunnel does not change (it is still `quick`). Seed the tunnel you want in `settings.json`.
-- The AI check still runs. At start (and after `POST /api/ai/check`) the console checks every AI it finds, whatever `ai` says: the Claude Code, Antigravity and Codex CLIs when they are installed, and the API when `.env` has a key. Each check sends the AI a one-line test prompt, so with the Claude CLI it is a call to Anthropic's service (a network call, not a download). Seeding `"ai": "none"` or an API runner chooses which AI is used but does not skip these checks; if the calls are unwanted, start the console where those CLIs are not installed.
+- Only the AI you seed is checked. At start (and after `POST /api/ai/check`) the console sends a one-line test prompt to see which AI works; with a CLI such as Claude Code that is a call to its service (a network call, not a download). In agent mode with `"ai"` seeded, only that AI is checked, and `"ai": "none"` checks none and calls no AI service. Without `"ai"` (and outside agent mode) every AI the console finds is checked: the Claude Code, Antigravity and Codex CLIs when installed, and the API when `.env` has a key.
 
 Agent mode and the allow-list can't be changed through the API: `POST /api/settings` with `agent_mode` or `allowed_tunnels` answers `400 bad_request`.
 

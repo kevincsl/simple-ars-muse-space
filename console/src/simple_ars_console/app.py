@@ -546,9 +546,11 @@ class Console:
     def _detect(self) -> None:
         with self.lock:
             wanted = self.settings.ai
+            only = wanted if self.agent_mode() and wanted else None  # agent mode: call no other AI service
         api = wanted if wanted in ("openai", "anthropic") else None
         try:
-            status = asyncio.run(self.detect(self.env(), api=api))
+            kw = {"only": only} if only else {}
+            status = asyncio.run(self.detect(self.env(), api=api, **kw))
         except Exception as e:  # detection must never take the console down
             status = AiStatus(details={"error": str(e)[:200]})
         with self.lock:

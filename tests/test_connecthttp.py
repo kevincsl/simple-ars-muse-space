@@ -202,3 +202,12 @@ def test_chunked_answers_are_decoded():
     raw = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nok\r\n3\r\n!!!\r\n0\r\n\r\n"
     assert connecthttp._complete(raw)
     assert connecthttp._parse(raw) == (200, b"ok!!!")
+
+
+def test_an_unreadable_proxy_url_fails_without_showing_the_password():
+    url = "http://check.invalid:8000/healthz"
+    for proxy in ("http://alice:se/cret@proxy.example:3128", "http://alice:123/cret@proxy.example:3128"):
+        with pytest.raises(connecthttp.sshproxy.ProxyError) as ei:
+            connecthttp.request(url, proxy=proxy, timeout=1)
+        assert "cret" not in str(ei.value) and "alice" not in str(ei.value) and "123" not in str(ei.value)
+        assert connecthttp.check_get(url, proxy, timeout=1) is None

@@ -19,20 +19,35 @@ import threading
 from urllib.parse import unquote, urlsplit
 
 CONNECT_TIMEOUT_S = 20.0
+UNREADABLE_PROXY = "the proxy address in https_proxy can't be read"
+
+
+class ProxyError(Exception):
+    pass
 
 
 def parse_proxy(url: str) -> tuple[str, str, int, str | None]:
-    """(scheme, host, port, Proxy-Authorization value or None) of a proxy URL; no scheme means http."""
-    if "://" not in url:
-        url = "http://" + url
-    parts = urlsplit(url)
-    scheme = (parts.scheme or "http").lower()
-    port = parts.port or (443 if scheme == "https" else 80)
-    auth = None
-    if parts.username is not None:
-        pair = f"{unquote(parts.username)}:{unquote(parts.password or '')}".encode()
-        auth = "Basic " + base64.b64encode(pair).decode()
-    return scheme, parts.hostname or "", port, auth
+    """(scheme, host, port, Proxy-Authorization value or None) of a proxy URL; no scheme means http.
+    A URL that can't be read raises ProxyError(UNREADABLE_PROXY), which holds no part of the URL: an unencoded
+    "/", "#" or "?" in the password ends the host part early, and the rest of the password would otherwise show
+    up as the host or port, or in an error message."""
+    try:
+        if "://" not in url:
+            url = "http://" + url
+        parts = urlsplit(url)
+        if "@" in url.split("://", 1)[1] and "@" not in parts.netloc:
+            raise ValueError  # user name and password cut off at a "/", "#" or "?"
+        scheme = (parts.scheme or "http").lower()
+        port = parts.port or (443 if scheme == "https" else 80)
+        if not parts.hostname:
+            raise ValueError
+        auth = None
+        if parts.username is not None:
+            pair = f"{unquote(parts.username)}:{unquote(parts.password or '')}".encode()
+            auth = "Basic " + base64.b64encode(pair).decode()
+        return scheme, parts.hostname, port, auth
+    except ValueError:
+        raise ProxyError(UNREADABLE_PROXY) from None
 
 
 def no_proxy_matches(host: str, no_proxy: str) -> bool:
@@ -59,10 +74,6 @@ def proxy_for(host: str, environ=None) -> str | None:
         return None
     no_proxy = environ.get("no_proxy") or environ.get("NO_PROXY") or ""
     return None if no_proxy_matches(host, no_proxy) else proxy
-
-
-class ProxyError(Exception):
-    pass
 
 
 def open_tunnel(host: str, port: int, proxy: str | None,
@@ -142,6 +153,9 @@ def main(argv: list[str] | None = None) -> int:
         sock, first = open_tunnel(host, port, proxy_for(host))
     except (ProxyError, OSError) as e:
         print(f"sshproxy: {e}", file=sys.stderr, flush=True)
+        return 1
+    except ValueError:  # never show the error itself: it may hold part of the proxy URL
+        print(f"sshproxy: {UNREADABLE_PROXY}", file=sys.stderr, flush=True)
         return 1
     pump(sock, first)
     return 0

@@ -9,6 +9,7 @@ import sys
 import threading
 from pathlib import Path
 
+import pytest
 
 from simple_ars import sshproxy
 
@@ -166,3 +167,36 @@ def test_helper_is_stdlib_only():
     text = HELPER.read_text(encoding="utf-8")
     code = text.split('"""', 2)[-1]
     assert "simple_ars" not in code and "httpx" not in code
+
+
+# A password with an unencoded "/", "#" or "?" ends the URL's host part early, so part of the password would
+# land in the host or port. None of it may show: not in an error, not in a traceback.
+UNREADABLE = [
+    "http://alice:se/cret@proxy.example:3128",
+    "http://alice:se#cret@proxy.example:3128",
+    "http://alice:se?cret@proxy.example:3128",
+    "http://alice:123/cret@proxy.example:3128",  # digits: urlsplit would read "alice" as the host, 123 as the port
+    "alice:se/cret@proxy.example:3128",
+    "http://[alice:se/cret@proxy.example:3128",
+]
+
+
+def _secret_free(text: str) -> bool:
+    return not any(s in text for s in ("alice", "se/", "cret", "123"))
+
+
+@pytest.mark.parametrize("url", UNREADABLE)
+def test_unreadable_proxy_url_gives_a_fixed_message(url):
+    with pytest.raises(sshproxy.ProxyError) as ei:
+        sshproxy.parse_proxy(url)
+    assert str(ei.value) == sshproxy.UNREADABLE_PROXY
+    assert ei.value.__cause__ is None and ei.value.__suppress_context__
+
+
+@pytest.mark.parametrize("url", UNREADABLE)
+def test_helper_never_prints_any_part_of_an_unreadable_proxy_url(url):
+    r = _run_helper(["a.pinggy.io", "443"], {"https_proxy": url})
+    err = r.stderr.decode()
+    assert r.returncode == 1
+    assert err.strip() == f"sshproxy: {sshproxy.UNREADABLE_PROXY}"
+    assert "Traceback" not in err and _secret_free(err)

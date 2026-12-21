@@ -534,3 +534,41 @@ def test_note_ids_text_after_the_id():
     assert deckmap.note_ids("simple_ars 題目 weaver-1820，選擇題，開票前隱藏。") == ["weaver-1820"]
     assert deckmap.note_ids("simple-ars: q1 (two options)") == ["q1"]
     assert deckmap.note_ids("simple-ars: q1x") == ["q1x"]
+
+
+def test_deckmap_has_future_import():
+    assert "from __future__ import annotations" in (SKILL / "deckmap.py").read_text(encoding="utf-8")
+
+
+def test_lists_run_with_python39():
+    import shutil as sh
+
+    py = sh.which("python3.9") or ("/usr/bin/python3" if Path("/usr/bin/python3").exists() else None)
+    if not py:
+        pytest.skip("no python3.9 or /usr/bin/python3")
+    for script, target in ((ADD, EXPORT), (BUILD, DECK)):
+        r = subprocess.run([py, "-I", str(script), "list", str(target)], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+
+
+def test_question_file_not_utf8_exit_2(tmp_path):
+    bad = tmp_path / "q.yaml"
+    bad.write_bytes(b"- id: \xff\xfe\n")
+    m = tmp_path / "map.json"
+    m.write_text('{"slides": {}}', encoding="utf-8")
+    for script, target in ((ADD, EXPORT), (BUILD, DECK)):
+        r = subprocess.run([sys.executable, str(script), "build", str(target), str(m), "--questions", str(bad),
+                            "-o", str(tmp_path / "o.html")], capture_output=True, text=True)
+        assert r.returncode == 2 and "question file" in r.stderr and "UTF-8" in r.stderr, r.stderr
+
+
+def test_deck_css_and_slide_not_utf8_exit_2(tmp_path):
+    d = _deck_copy(tmp_path)
+    (d / "project" / "deck.css").write_bytes(b"/* \xff */")
+    r = _run("list", d)
+    assert r.returncode == 2 and "deck.css" in r.stderr and "UTF-8" in r.stderr, r.stderr
+    (tmp_path / "x").mkdir()
+    d2 = _deck_copy(tmp_path / "x")
+    next((d2 / "project" / "slides").glob("*.html")).write_bytes(b"<section>\xff</section>")
+    r = _run("list", d2)
+    assert r.returncode == 2 and "UTF-8" in r.stderr, r.stderr

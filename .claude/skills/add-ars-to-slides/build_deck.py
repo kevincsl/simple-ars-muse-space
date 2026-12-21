@@ -23,6 +23,7 @@ import sys
 from html.parser import HTMLParser
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # nothing written into the skill folder
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import deckmap  # noqa: E402
@@ -159,6 +160,12 @@ def _slide_path(deckdir: Path, sid: str) -> Path:
     return p
 
 
+def _unreadable(what: str, e: Exception) -> str:
+    if isinstance(e, UnicodeDecodeError):
+        return f"{what} is not a UTF-8 text file, so it cannot be read."
+    return f"Cannot read {what}: {e}"
+
+
 def read_deck(deckdir: Path) -> dict:
     """deck.json, deck.css and every slide in `order`, with what `list` reports."""
     try:
@@ -169,11 +176,17 @@ def read_deck(deckdir: Path) -> dict:
         raise BuildError("project/deck.json has no slide order.")
     inline = "format" not in meta
     css_path = deckdir / "project" / "deck.css"
-    css = css_path.read_text(encoding="utf-8") if css_path.is_file() else ""
+    try:
+        css = css_path.read_text(encoding="utf-8") if css_path.is_file() else ""
+    except (OSError, UnicodeDecodeError) as e:
+        raise BuildError(_unreadable("project/deck.css", e)) from e
     slides = []
     n = 0
     for sid in meta["order"]:
-        text = _slide_path(deckdir, str(sid)).read_text(encoding="utf-8")
+        try:
+            text = _slide_path(deckdir, str(sid)).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as e:
+            raise BuildError(_unreadable(f"The file of slide {sid}", e)) from e
         r = _SlideReader()
         r.feed(text)
         r.close()
@@ -391,8 +404,8 @@ def build(deckdir: Path, map_path: Path, questions: Path, out: Path, no_videos: 
     """Write the one-file deck; returns the slides that show a still picture in place of a video."""
     try:
         ids = deckmap.question_ids(questions.read_text(encoding="utf-8"))
-    except OSError as e:
-        raise BuildError(f"Cannot read the question file: {e}") from e
+    except (OSError, UnicodeDecodeError) as e:
+        raise BuildError(_unreadable("The question file", e)) from e
     try:
         slide_map = deckmap.load_map(map_path, ids)
     except deckmap.MapError as e:

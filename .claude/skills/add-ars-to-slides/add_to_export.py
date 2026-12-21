@@ -144,6 +144,8 @@ def build(export: Path, map_path: Path, questions: Path, out: Path) -> None:
         raise ExportError("The output must be a new file, not the export itself: pick a new name.")
     try:
         ids = deckmap.question_ids(questions.read_text(encoding="utf-8"))
+    except UnicodeDecodeError as e:
+        raise ExportError("The question file is not a UTF-8 text file, so it cannot be read.") from e
     except OSError as e:
         raise ExportError(f"Cannot read the question file: {e.strerror or e}.") from e
     try:

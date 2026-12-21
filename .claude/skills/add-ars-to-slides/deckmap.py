@@ -2,6 +2,8 @@
 
 Python 3 standard library only (runs in Claude's code-execution sandbox).
 """
+from __future__ import annotations
+
 import json
 import re
 

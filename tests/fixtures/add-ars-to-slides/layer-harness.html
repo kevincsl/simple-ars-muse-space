@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>simple-ars layer harness</title>
+<!-- A fake deck for tools/slides_skill_check.py: five 1920x1080 slides, arrows move, #N in the address. -->
+<link rel="stylesheet" href="../../../.claude/skills/add-ars-to-slides/ars-layer.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  #stage > section { position: absolute; inset: 0; display: none; box-sizing: border-box; padding: 120px;
+                     background: #f4f1ea; color: #222; font: 700 96px/1.2 Arial, sans-serif; }
+  #stage > section.cur { display: block; }
+  #sink { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <section>Slide 1: cover</section>
+  <section>Slide 2: a question</section>
+  <section>Slide 3: plain</section>
+  <section>Slide 4: a question</section>
+  <section>Slide 5: join page</section>
+</div>
+<button id="sink" tabindex="-1" aria-hidden="true"></button>
+<script type="application/json" id="ars-map">{"slides": {"2": "trucks-who-pays", "4": "compas-95", "5": "title"}}</script>
+<script src="../../../.claude/skills/add-ars-to-slides/ars-layer.js"></script>
+<script>
+(function () {
+  const stage = document.getElementById('stage');
+  const slides = Array.from(stage.children);
+  const sink = document.getElementById('sink');
+  const listeners = [];
+  let cur = 0;
+  function fit() {
+    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = 'translate(' + (innerWidth - 1920 * s) / 2 + 'px,' + (innerHeight - 1080 * s) / 2 + 'px) scale(' + s + ')';
+  }
+  function go(n) {
+    n = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach(function (s, i) { s.classList.toggle('cur', i === n); });
+    cur = n;
+    history.replaceState(null, '', '#' + (n + 1));
+    listeners.forEach(function (cb) { cb(); });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); go(cur + 1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(cur - 1); }
+  });
+  addEventListener('resize', fit);
+  fit();
+  go((parseInt(location.hash.slice(1), 10) || 1) - 1);
+  sink.focus();
+  window.ArsLayer.start({
+    adapter: {
+      getSlide: function () { return cur + 1; },
+      onSlideChange: function (cb) { listeners.push(cb); },
+      stageRect: function () { return stage.getBoundingClientRect(); },
+      refocus: function () { sink.focus({ preventScroll: true }); }
+    }
+  });
+})();
+</script>
+</body>
+</html>

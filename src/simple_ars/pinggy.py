@@ -311,6 +311,7 @@ class PinggyTunnel(QuickTunnel):
         super().__init__(setup.ssh, port, self._status)
         self._on_status = on_status
         self._problem = False  # a TUNNEL_JSON problem code was printed since the tunnel last worked
+        self._ready_url: str | None = None  # the address that last passed its check
         self.setup = setup
         self.mode = setup.mode
         self.name = TUNNEL_NAMES[setup.mode]
@@ -334,6 +335,11 @@ class PinggyTunnel(QuickTunnel):
         launcher can clear the problem it shows (a Pro reconnect on the same address prints no READY_JSON)."""
         if status == "ready" and self._problem:
             self.report("ok", f"The Pinggy tunnel works again at {url}.")
+        if status == "ready" and url:
+            if self._ready_url is not None:  # a reconnect: leave a trace in the log
+                same = "same address" if url == self._ready_url else "new address"
+                print(f"Pinggy tunnel reconnected: {url} ({same})", file=sys.stderr, flush=True)
+            self._ready_url = url
         self._on_status(status, url)
 
     def _blocked_message(self) -> str:

@@ -525,6 +525,17 @@ def test_short_free_session_is_not_session_expired(tmp_path, monkeypatch, capsys
     assert tunnel_lines(capsys.readouterr().out) == []
 
 
+def test_reconnect_leaves_a_line_in_the_log(tmp_path, monkeypatch, capsys):
+    """A Pro reconnect on the same address prints no READY_JSON; one plain line on stderr records it."""
+    patch_gate(monkeypatch, "ok")
+    statuses = []
+    exe = fake_ssh(tmp_path, {"out": PRO_OUT, "sleep": 0.3}, {"out": PRO_OUT, "sleep": 5})
+    run_pinggy(setup_for(tmp_path, "pro", exe, token=FAKE_TOKEN), monkeypatch, statuses,
+               after=_wait_for(lambda t: statuses.count(("ready", "https://dmksmrwbfg.a.pinggy.link")) >= 2))
+    err = capsys.readouterr().err
+    assert err.count("Pinggy tunnel reconnected: https://dmksmrwbfg.a.pinggy.link (same address)") == 1
+
+
 def test_pro_reconnect_keeps_the_same_url(tmp_path, monkeypatch, capsys):
     patch_gate(monkeypatch, "ok")
     statuses = []

@@ -151,7 +151,7 @@ codex login    # 用 ChatGPT 帳號登入</code></pre>
               <li>如果你拿到的是 tunnel 的 zip 檔，按「匯入 tunnel 檔案（.zip）…」並選擇它。主控台會把裡面的檔案放進 <code>.cloudflared</code> 資料夾（沒有這個資料夾就會建立），並選好設定檔。再次匯入時，如果有不同的檔案要被取代，會先問你。</li>
               <li>在 Mac 上，於檔案對話框按 <kbd>⌘</kbd><kbd>⇧</kbd><kbd>.</kbd> 可以顯示隱藏的資料夾，例如 <code>.cloudflared</code>。</li>
             </ul></li>
-          <li>「Pinggy Free」和「Pinggy Pro」：只在不能用 Cloudflare 的地方使用，例如擋掉 Cloudflare 的網路。simple-ars 支援 Pinggy，是因為它只需要這台電腦的 <code>ssh</code>；但整班同時使用時它比 Cloudflare 慢很多，所以只要 Cloudflare 能用，就用 Cloudflare。Pinggy Free 每堂課給一個新的未加密 <code>http</code> 網址，每次最多 60 分鐘；Pinggy Pro 給固定的 <code>https</code> 網址，需要你的存取權杖（<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.zh-TW.md#pinggy-pro">怎麼取得</a>）。</li>
+          <li>「Pinggy Free」和「Pinggy Pro」：只在不能用 Cloudflare 的地方使用，例如擋掉 Cloudflare 的網路。simple-ars 支援 Pinggy，是因為它只需要這台電腦的 <code>ssh</code>：只有在 ssh 是唯一能連出去的方式時才選它，只要 Cloudflare 能用，就用 Cloudflare。Pinggy Free 每堂課給一個新的未加密 <code>http</code> 網址，每次最多 60 分鐘；Pinggy Pro 給固定的 <code>https</code> 網址，需要你的存取權杖（<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.zh-TW.md#pinggy-pro">怎麼取得</a>）。</li>
           <li>「我自己的網址」：你自己執行的 tunnel 的固定網址。填入網址和「這台電腦的連接埠」（預設 8000）。上課時讓你的 tunnel 保持執行，並指向 <code>http://127.0.0.1</code> 和這個連接埠。</li>
           <li>「只限相同 Wi-Fi」：聽眾的手機要連上和這台電腦相同的 Wi-Fi，不需要網路。</li>
         </ul>

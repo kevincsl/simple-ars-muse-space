@@ -10,6 +10,7 @@ A host listed in NO_PROXY / no_proxy is reached directly. Standard library only,
 from __future__ import annotations
 
 import base64
+import contextlib
 import os
 import socket
 import ssl
@@ -98,14 +99,16 @@ def open_tunnel(host: str, port: int, proxy: str | None) -> tuple[socket.socket,
 
 
 def pump(sock: socket.socket, first: bytes) -> None:
-    """Copy stdin → socket in a thread and socket → stdout here, until the server closes."""
+    """Copy stdin → socket in a thread and socket → stdout here, until the server closes. Buffered reads
+    with read1 and a flush after each write: tested on Windows pipes as well as on macOS and Linux."""
     sock.settimeout(None)
+    stdin, stdout = sys.stdin.buffer, sys.stdout.buffer
 
     def up() -> None:
         try:
-            while data := os.read(0, 65536):
+            while data := stdin.read1(65536):
                 sock.sendall(data)
-        except OSError:
+        except (OSError, ValueError):
             pass
         try:
             sock.shutdown(socket.SHUT_WR)  # ssh closed its side: tell the server
@@ -113,13 +116,13 @@ def pump(sock: socket.socket, first: bytes) -> None:
             pass
 
     threading.Thread(target=up, daemon=True).start()
-    if first:
-        os.write(1, first)
     try:
+        if first:
+            stdout.write(first)
+            stdout.flush()
         while data := sock.recv(65536):
-            view = memoryview(data)
-            while view:
-                view = view[os.write(1, view):]
+            stdout.write(data)
+            stdout.flush()
     except OSError:
         pass
 
@@ -141,5 +144,6 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     code = main()
-    sys.stdout.flush()
+    with contextlib.suppress(OSError, ValueError):
+        sys.stdout.flush()
     os._exit(code)  # don't wait for the stdin thread, which may still be blocked in a read

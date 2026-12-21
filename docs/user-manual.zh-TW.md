@@ -303,7 +303,7 @@ Press Ctrl-C to stop. Results are saved when it stops.
 | `--no-tunnel` | 只限同一個 Wi-Fi（`http://<筆電 IP>:8000`）。在家測試用。 |
 | `--cloudflare-tunnel-config FILE` | 你的 Cloudflare named tunnel，從它的設定檔讀取（例如 `~/.cloudflared/my-ars-tunnel.yml`）。固定網址，實測比 Quick Tunnel 快很多；simple-ars 會啟動、重新啟動和停止 `cloudflared`。見 [tunnel-setup.md](tunnel-setup.md)（英文）§2。 |
 | `--public-url URL` | 你自己執行連到 `http://127.0.0.1:<port>` 的 tunnel；見 [tunnel-setup.md](tunnel-setup.md)（英文）。 |
-| `--pinggy free\|pro` | 透過電腦本身的 `ssh` 使用 Pinggy tunnel，給不能用 Cloudflare 的地方用。`free`：不需要帳號，網址是未加密的 `http`，每次啟動和每 60 分鐘都會改變。`pro`：固定的 `https` 網址，需要 `SIMPLE_ARS_PINGGY_TOKEN`。整班同時使用時比 Cloudflare 慢。見下面的 [Pinggy Pro](#pinggy-pro) 和 [tunnel-setup.md](tunnel-setup.md)（英文）§3。 |
+| `--pinggy free\|pro` | 透過電腦本身的 `ssh` 使用 Pinggy tunnel，給不能用 Cloudflare 的地方用。`free`：不需要帳號，網址是未加密的 `http`，每次啟動和每 60 分鐘都會改變。`pro`：固定的 `https` 網址，需要 `SIMPLE_ARS_PINGGY_TOKEN`。見下面的 [Pinggy Pro](#pinggy-pro) 和 [tunnel-setup.md](tunnel-setup.md)（英文）§3。 |
 | `--no-browser` | 不打開講者畫面。 |
 | `--no-update-check` | 啟動時不檢查有沒有新版 simple-ars（也可以設 `SIMPLE_ARS_NO_UPDATE_CHECK=1`）。平常 simple-ars 會到 GitHub 看一次，有新版時會印出 `simple-ars 1.6.0 is available (you have 1.5.1)` 和更新方法（在 simple-ars 資料夾執行 `git pull`）。它不會自己更新；連不到 GitHub 時什麼都不顯示。 |
 | `--runs-dir DIR` | 結果存放的位置（預設 `runs/`，在你執行指令的資料夾裡）。 |
@@ -320,9 +320,9 @@ Press Ctrl-C to stop. Results are saved when it stops.
 <a id="pinggy-pro"></a>
 ### Pinggy Pro
 
-**請使用 Cloudflare。** 讓手機連到 simple-ars，建議用 Cloudflare Quick Tunnel（預設）或你自己的 Cloudflare 具名 tunnel。simple-ars 支援 Pinggy 只有一個原因：它只需要電腦本身的 `ssh`，所以在不能用 Cloudflare 的地方也能用，例如擋掉 Quick Tunnel 的網路或 AI 代理程式的虛擬機。只有在那種地方才用 Pinggy。simple-ars 透過電腦本身的 `ssh` 執行它，不需要另外安裝任何東西。整班同時使用時，它比 Cloudflare 慢，加入也比較久，所以比較適合小團體。細節和實測數字：[tunnel-setup.md §3](tunnel-setup.md#3-pinggy---pinggy-free-or---pinggy-pro)（英文）。
+**請使用 Cloudflare。** 讓手機連到 simple-ars，建議用 Cloudflare Quick Tunnel（預設）或你自己的 Cloudflare 具名 tunnel。simple-ars 支援 Pinggy 只有一個原因：它只需要電腦本身的 `ssh`，所以在不能用 Cloudflare 的地方也能用，例如擋掉 Quick Tunnel 的網路或 AI 代理程式的虛擬機。只有在 ssh 是唯一能連出去的方式時，才選 Pinggy。simple-ars 透過電腦本身的 `ssh` 執行它，不需要另外安裝任何東西。細節：[tunnel-setup.md §3](tunnel-setup.md#3-pinggy---pinggy-free-or---pinggy-pro)（英文）。
 
-**1. Pro 比 Free 多了什麼。** Pinggy Free（`--pinggy free`，或主控台的 Pinggy Free）不需要帳號。它的網址是未加密的 `http`，裡面含有你電腦的公開 IP 位址，每次啟動都會改變，而且一個 tunnel 只能用 60 分鐘：時間到了 simple-ars 會用新網址重新連線，手機要重新掃描新的 QR code。Pinggy Pro 讓每個存取權杖有一個固定的 `https` 網址（像 `https://<name>.a.pinggy.link`），每堂課都一樣。Pinggy 的文件沒有寫 Pro 的時間限制。Pro 沒有比 Free 快，所以不要為了速度買它：只有在非用 Pinggy 不可、又想要固定的 https 網址時才買。
+**1. Pro 比 Free 多了什麼。** Pinggy Free（`--pinggy free`，或主控台的 Pinggy Free）不需要帳號。它的網址是未加密的 `http`，裡面含有你電腦的公開 IP 位址，每次啟動都會改變，而且一個 tunnel 只能用 60 分鐘：時間到了 simple-ars 會用新網址重新連線，手機要重新掃描新的 QR code。Pinggy Pro 讓每個存取權杖有一個固定的 `https` 網址（像 `https://<name>.a.pinggy.link`），每堂課都一樣。Pinggy 的文件沒有寫 Pro 的時間限制。只有在非用 Pinggy 不可、又想要固定的 https 網址時，才買 Pro。
 
 **2. 訂閱。** 在 pinggy.io 訂閱 Pinggy Pro，然後到 dashboard.pinggy.io 登入控制台。
 

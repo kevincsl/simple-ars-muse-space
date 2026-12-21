@@ -7,7 +7,7 @@ How phones reach the server on your laptop. simple-ars has no server or domain o
 | **Quick Tunnel** (default) | `uv run simple-ars q.yaml` | none | random `*.trycloudflare.com`, new on every start | audiences of up to about 100 people |
 | **Your Cloudflare named tunnel** | `uv run simple-ars q.yaml --cloudflare-tunnel-config ~/.cloudflared/my-ars-tunnel.yml` | free Cloudflare account + your own domain | stable, much faster than the Quick Tunnel in our tests | audiences of more than about 100 people, or a short, typeable URL |
 | **Your own public URL** | `uv run simple-ars q.yaml --public-url https://vote.example.com` | depends on the tunnel you run | stable | any other tunnel you run yourself |
-| **Pinggy Free** | `uv run simple-ars q.yaml --pinggy free` | none | `http://….run.pinggy-free.link:<port>`, new on every start and after 60 minutes | places where Cloudflare can't be used; small groups |
+| **Pinggy Free** | `uv run simple-ars q.yaml --pinggy free` | none | `http://….run.pinggy-free.link:<port>`, new on every start and after 60 minutes | only when ssh is the only way out and Cloudflare can't be used |
 | **Pinggy Pro** | `uv run simple-ars q.yaml --pinggy pro` | a Pinggy Pro plan (access token in `SIMPLE_ARS_PINGGY_TOKEN`) | fixed `https://….a.pinggy.link` | the same, with https and a fixed address |
 | **Same Wi-Fi only** | `uv run simple-ars q.yaml --no-tunnel` | none | `http://<laptop LAN IP>:8000` | testing at home |
 
@@ -55,7 +55,7 @@ The app starts no tunnel of its own. At startup it checks that `<public-url>/hea
 
 ### Option A: Cloudflare named tunnel (free, needs a domain on Cloudflare DNS)
 
-It was very fast in our tests: much faster than the Quick Tunnel on a laptop, and much faster than Pinggy in Muse, which was very slow (the measurements in §3 agree). In Muse a class still takes longer to start than on a laptop, depending on how busy Muse's cloud is.
+It was very fast in our tests, much faster than the Quick Tunnel on a laptop. In Muse a class still takes longer to start than on a laptop, depending on how busy Muse's cloud is.
 
 The setup below is done once. After that, `--cloudflare-tunnel-config` runs the tunnel for you.
 
@@ -130,7 +130,7 @@ Anything that gives an HTTPS URL to the laptop works, for example Tailscale Funn
 
 ## 3. Pinggy (`--pinggy free` or `--pinggy pro`)
 
-**Use Cloudflare.** The Cloudflare Quick Tunnel (the default) or your own Cloudflare named tunnel is the recommended way for phones to reach simple-ars. simple-ars supports Pinggy for one reason only: it needs nothing but the computer's own `ssh`, so it works where Cloudflare can't be used, for example on a network or in an AI agent's VM that blocks the Quick Tunnel. Use Pinggy only there. With a full class it is much slower than Cloudflare (see "Speed" below), so it fits small groups best. If a Cloudflare tunnel works where you present, use that.
+**Use Cloudflare.** The Cloudflare Quick Tunnel (the default) or your own Cloudflare named tunnel is the recommended way for phones to reach simple-ars. simple-ars supports Pinggy for one reason only: it needs nothing but the computer's own `ssh`, so it works where Cloudflare can't be used, for example on a network or in an AI agent's VM that blocks the Quick Tunnel. Choose Pinggy only when ssh is the only way out. If a Cloudflare tunnel works where you present, use that.
 
 simple-ars runs the computer's own `ssh` client. Nothing is downloaded, and the Pinggy program is not needed. macOS and Linux usually have `ssh`; on Windows 10 and 11 it is the optional feature "OpenSSH Client". Tested on macOS, Windows 11 (built-in OpenSSH 9.5) and Linux (Ubuntu, OpenSSH 9.6).
 
@@ -162,20 +162,6 @@ SIMPLE_ARS_PINGGY_TOKEN=<your-token>
 ```
 
 Keep `.env` readable only by you (`chmod 600 .env` on macOS and Linux). Paste only the token, or the whole command from the Pinggy dashboard: simple-ars keeps only the part before `@pro.pinggy.io`. A token is 1 to 200 letters, digits and keyboard symbols, with no spaces, no `@ " ' \ % $` `` ` `` and no `-` at the start; anything else is refused with `token_invalid`. The token is never printed, logged or put on a command line.
-
-### Speed
-
-Measured on 2026-12-21 with 100 simulated phones, on Linux in Taiwan, with the same scripts for each tunnel:
-
-| Tunnel | 95% of polls answered within | Slowest poll | 100 phones connecting at once |
-|---|---|---|---|
-| Cloudflare Quick Tunnel | 0.05 s | — | all within 1.25 s |
-| Pinggy Free | 1.4 s | 11.6 s; no errors | up to about 12 s (Pinggy takes new connections about 0.12 s apart) |
-| Pinggy Pro | 1.9 s | 10.5 s; about 2.5% of polls dropped (phones retry by themselves) | up to about 12 s |
-
-In a 3-minute class simulation on Pinggy Pro, 95% of polls were answered within 2.6 s.
-
-Both Pinggy plans work with 100 phones, but votes and screen changes reach phones later than with Cloudflare, and joining takes longer. Our target for 100 phones (95% of polls within 0.5 s) is met only by Cloudflare. Pro is not faster than Free: it adds https, no screening page and a fixed address. This matches what we saw in Muse, where Pinggy was very slow (§2, Option A).
 
 ### What simple-ars does
 

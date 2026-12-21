@@ -16,7 +16,7 @@ A small self-hosted audience response system for talks, classes and meetups of u
 - **Info pages** (`type: page`). A break, a section title or a full-screen slide picture on the projector between questions; phones just wait.
 - **Party games** (`audience: named`). Audience members type a name; the projector shows who joined, the fastest after each question, and scoreboards that count down to first place. For a wedding, a year-end party or a team night.
 
-It runs on your laptop. Phones reach it through a free Cloudflare Quick Tunnel: no accounts, no app install, no cloud database. There is no simple-ars server or domain; if you want a fixed address, use your own domain with `--public-url`. Cloudflare is the recommended way. Only where Cloudflare can't be used, `--pinggy free` or `--pinggy pro` opens a Pinggy tunnel through the computer's own ssh (much slower with a full class); how to get a Pinggy Pro token: [user manual, Pinggy Pro](docs/user-manual.md#pinggy-pro).
+It runs on your laptop. Phones reach it through a free Cloudflare Quick Tunnel: no accounts, no app install, no cloud database. There is no simple-ars server or domain; if you want a fixed address, use your own domain with `--public-url`. Cloudflare is the recommended way. Only where Cloudflare can't be used, `--pinggy free` or `--pinggy pro` opens a Pinggy tunnel through the computer's own ssh, for when ssh is the only way out; how to get a Pinggy Pro token: [user manual, Pinggy Pro](docs/user-manual.md#pinggy-pro).
 
 🎉 simple-ars is free. If it helped you, you can [buy me a coffee](https://paypal.me/samsonchensc/5USD).
 

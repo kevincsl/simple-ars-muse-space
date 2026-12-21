@@ -130,7 +130,7 @@ Anything that gives an HTTPS URL to the laptop works, for example Tailscale Funn
 
 ## 3. Pinggy (`--pinggy free` or `--pinggy pro`)
 
-Pinggy is for places where Cloudflare can't be used, for example an AI agent's VM where the Quick Tunnel is blocked. With a full class it is much slower than Cloudflare (see "Speed" below), so it fits small groups best. If a Cloudflare tunnel works where you present, use that.
+**Use Cloudflare.** The Cloudflare Quick Tunnel (the default) or your own Cloudflare named tunnel is the recommended way for phones to reach simple-ars. simple-ars supports Pinggy for one reason only: it needs nothing but the computer's own `ssh`, so it works where Cloudflare can't be used, for example on a network or in an AI agent's VM that blocks the Quick Tunnel. Use Pinggy only there. With a full class it is much slower than Cloudflare (see "Speed" below), so it fits small groups best. If a Cloudflare tunnel works where you present, use that.
 
 simple-ars runs the computer's own `ssh` client. Nothing is downloaded, and the Pinggy program is not needed. macOS and Linux usually have `ssh`; on Windows 10 and 11 it is the optional feature "OpenSSH Client". Tested on macOS, Windows 11 (built-in OpenSSH 9.5) and Linux (Ubuntu, OpenSSH 9.6).
 

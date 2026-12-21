@@ -183,7 +183,7 @@ READY_JSON {"version": "1.8.0", "port": 8000, "presenter_url": "http://localhost
 
 ## Pinggy tunnels (`--pinggy free|pro`)
 
-For an environment where Cloudflare's Quick Tunnel is blocked but outbound ssh on port 443 works (some agent VMs), the core can open a Pinggy tunnel itself through the system `ssh` client. Nothing is downloaded and no Pinggy binary is used. simple-ars offers the options; the agent decides which tunnel fits its environment. Background, limits and measured speed: [tunnel-setup.md §3](tunnel-setup.md#3-pinggy---pinggy-free-or---pinggy-pro). With 100 phones both plans are much slower than Cloudflare (95% of polls within 1.4 to 2.6 s, against 0.05 s), so prefer a Cloudflare tunnel when one works.
+Cloudflare (the Quick Tunnel, or a named tunnel) stays the recommended tunnel; simple-ars supports Pinggy only because it needs nothing but ssh. For an environment where Cloudflare's Quick Tunnel is blocked but outbound ssh on port 443 works (some agent VMs), the core can open a Pinggy tunnel itself through the system `ssh` client. Nothing is downloaded and no Pinggy binary is used. simple-ars offers the options; the agent decides which tunnel fits its environment. Background, limits and measured speed: [tunnel-setup.md §3](tunnel-setup.md#3-pinggy---pinggy-free-or---pinggy-pro). With 100 phones both plans are much slower than Cloudflare (95% of polls within 1.4 to 2.6 s, against 0.05 s), so prefer a Cloudflare tunnel when one works.
 
 ```bash
 SIMPLE_ARS_NO_UPDATE_CHECK=1 uv run simple-ars questions/talk.yaml --pinggy free --no-browser

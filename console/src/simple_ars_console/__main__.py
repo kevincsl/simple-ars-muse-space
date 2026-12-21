@@ -17,7 +17,7 @@ import uvicorn
 from . import __version__, classrun, updates
 from .app import create_app
 from .paths import data_dir
-from .settings import Settings, log
+from .settings import TUNNELS, Settings, log, parse_allowed
 
 HOST = "127.0.0.1"
 KEEP_OPEN = ("Keep this window open during class. Stop the class first, then close this window to quit.",
@@ -54,7 +54,8 @@ def say(pair: tuple[str, str], file=None, **kw) -> None:
 def running_console(port: int) -> bool:
     """True when the console is already answering on this port."""
     try:
-        with urllib.request.urlopen(f"http://{HOST}:{port}/api/healthz", timeout=2) as r:
+        direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # never through http_proxy
+        with direct.open(f"http://{HOST}:{port}/api/healthz", timeout=2) as r:
             return json.loads(r.read().decode("utf-8")).get("app") == "simple-ars-console"
     except Exception:
         return False
@@ -76,8 +77,26 @@ def open_browser(url: str) -> None:
         pass
 
 
-def _start_update_check(found: list[str], data) -> None:
-    if not Settings.load(data).update_check or os.environ.get("SIMPLE_ARS_CONSOLE_NO_UPDATE_CHECK") == "1":
+def agent_options(args, environ=None) -> tuple[bool | None, list[str] | None, list[str]]:
+    """Agent mode and the tunnel allow-list for this start (a flag, else the environment; None: settings.json
+    decides), and notes for the log about values that can't be used (decision C21)."""
+    environ = os.environ if environ is None else environ
+    notes = []
+    agent = True if args.agent_mode or environ.get("SIMPLE_ARS_CONSOLE_AGENT_MODE") == "1" else None
+    raw, where = args.allowed_tunnels, "--allowed-tunnels"
+    if raw is None and environ.get("SIMPLE_ARS_CONSOLE_ALLOWED_TUNNELS"):
+        raw, where = environ["SIMPLE_ARS_CONSOLE_ALLOWED_TUNNELS"], "SIMPLE_ARS_CONSOLE_ALLOWED_TUNNELS"
+    allowed = None
+    if raw is not None:
+        allowed, note = parse_allowed(raw, where)
+        if note:
+            notes.append(note)
+    return agent, allowed, notes
+
+
+def _start_update_check(found: list[str], data, agent: bool = False) -> None:
+    """The console's own update check (GitHub): never in agent mode, nor when switched off."""
+    if agent or not Settings.load(data).update_check or os.environ.get("SIMPLE_ARS_CONSOLE_NO_UPDATE_CHECK") == "1":
         return
     def work():
         v = updates.latest()
@@ -114,6 +133,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--data-dir", default=None)
     p.add_argument("--no-browser", action="store_true")
     p.add_argument("--version", action="store_true")
+    p.add_argument("--agent-mode", action="store_true",
+                   help="for an AI agent's VM: no downloads at start unless allowed, no update check "
+                        "(also SIMPLE_ARS_CONSOLE_AGENT_MODE=1, or agent_mode in settings.json)")
+    p.add_argument("--allowed-tunnels", metavar="LIST",
+                   help=f"comma-separated tunnels this console accepts, from {', '.join(TUNNELS)} "
+                        "(also SIMPLE_ARS_CONSOLE_ALLOWED_TUNNELS, or allowed_tunnels in settings.json)")
     args = p.parse_args(sys.argv[1:] if argv is None else argv)
     if args.version:
         print(f"simple-ars-console {__version__}")
@@ -131,9 +156,13 @@ def main(argv: list[str] | None = None) -> int:
 
     data = data_dir(args.data_dir)
     found: list[str] = []
-    app = create_app(data, update_notice=lambda: found[0] if found else None, port=args.port)
+    agent, allowed, notes = agent_options(args)
+    for note in notes:
+        log(data, "settings: " + note)
+    app = create_app(data, update_notice=lambda: found[0] if found else None, port=args.port, agent_mode=agent,
+                     allowed_tunnels=allowed)
     app.state.console.classrun.echo = sys.stdout  # the engine's messages also show in this window
-    _start_update_check(found, data)
+    _start_update_check(found, data, app.state.console.agent_mode())
 
     def cloudflared_done(result: dict) -> None:
         if result["state"] == "done":

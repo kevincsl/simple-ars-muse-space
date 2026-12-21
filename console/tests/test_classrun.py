@@ -11,7 +11,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from simple_ars_console import classrun, winjob
+from simple_ars_console import classrun, settings, winjob
 from simple_ars_console.classrun import ClassRun, free_port, ClassRunError, link_gate, pid_alive
 from simple_ars_console.paths import data_dir
 from simple_ars_console.sets import SetStore
@@ -90,6 +90,15 @@ def wait_state(cr, *states, timeout=20.0):
             return st
         time.sleep(0.05)
     raise AssertionError(f"still {cr.status()['state']!r}, wanted {states}")
+
+
+def wait(cond, timeout=20.0):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if cond():
+            return
+        time.sleep(0.05)
+    raise AssertionError("timed out")
 
 
 def class_json(data: Path):
@@ -640,20 +649,144 @@ def test_class_start_engine_port_busy_names_the_port(env):
 
 def test_presenter_key_goes_in_the_environment_only(env, monkeypatch):
     data, store, stem, fake, make = env
-    monkeypatch.setenv("SIMPLE_ARS_PRESENTER_KEY", "from-the-shell")
+    monkeypatch.delenv("SIMPLE_ARS_PRESENTER_KEY", raising=False)
+    settings.write_env(data, {"SIMPLE_ARS_PRESENTER_KEY": "slides-key"})
     cr = make()
-    cr.start(stem, ["--ai", "none"], Settings(presenter_key="slides-key"))
+    cr.start(stem, ["--ai", "none"], Settings())
     wait_state(cr, "running")
     cmd, kw = fake.engine_calls()[0]
     cr.stop()
     assert kw["env"]["SIMPLE_ARS_PRESENTER_KEY"] == "slides-key"
     assert "slides-key" not in " ".join(cmd)
+    monkeypatch.setenv("SIMPLE_ARS_PRESENTER_KEY", "from-the-shell")  # a real environment variable wins
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings())
+    wait_state(cr, "running")
+    cmd, kw = fake.engine_calls()[-1]
+    cr.stop()
+    assert kw["env"]["SIMPLE_ARS_PRESENTER_KEY"] == "from-the-shell"
+    monkeypatch.delenv("SIMPLE_ARS_PRESENTER_KEY")
+    settings.write_env(data, {"SIMPLE_ARS_PRESENTER_KEY": None})
     cr = make()
     cr.start(stem, ["--ai", "none"], Settings())
     wait_state(cr, "running")
     cmd, kw = fake.engine_calls()[-1]
     cr.stop()
     assert "SIMPLE_ARS_PRESENTER_KEY" not in kw["env"]
+
+
+def test_pinggy_token_goes_in_the_environment_only(env, monkeypatch):
+    data, store, stem, fake, make = env
+    monkeypatch.delenv("SIMPLE_ARS_PINGGY_TOKEN", raising=False)
+    settings.write_env(data, {"SIMPLE_ARS_PINGGY_TOKEN": "fakeTOKEN1"})
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings(tunnel="pinggy-pro"))
+    wait_state(cr, "running")
+    cmd, kw = fake.engine_calls()[0]
+    cr.stop()
+    assert kw["env"]["SIMPLE_ARS_PINGGY_TOKEN"] == "fakeTOKEN1"
+    assert "fakeTOKEN1" not in " ".join(cmd) and "fakeTOKEN1" not in all_logs(data)
+    monkeypatch.setenv("SIMPLE_ARS_PINGGY_TOKEN", "fakeFromShell")
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings(tunnel="pinggy-pro"))
+    wait_state(cr, "running")
+    kw = fake.engine_calls()[-1][1]
+    cr.stop()
+    assert kw["env"]["SIMPLE_ARS_PINGGY_TOKEN"] == "fakeFromShell"
+
+
+@pytest.mark.parametrize("tunnel, args", [
+    ("quick", []), ("pinggy", ["--pinggy", "free"]), ("pinggy-pro", ["--pinggy", "pro"]),
+    ("none", ["--no-tunnel"]), ("public_url", ["--public-url", "http://127.0.0.1:{port}"])])
+def test_every_engine_start_gets_no_update_check(env, tunnel, args):
+    data, store, stem, fake, make = env
+    port = free_port()
+    s = Settings(tunnel=tunnel, engine_port=port, public_port=port, public_url=f"http://127.0.0.1:{port}")
+    cr = make()
+    cr.start(stem, ["--ai", "none"], s)
+    wait_state(cr, "running")
+    cmd = fake.engine_calls()[0][0]
+    cr.stop()
+    assert "--no-update-check" in cmd
+    assert cmd[-len(args):] == [a.format(port=port) for a in args] if args else "--pinggy" not in cmd
+    assert "--cloudflare-tunnel-config" not in cmd
+
+
+def test_tunnel_json_code_is_kept_in_the_status(env, monkeypatch):
+    data, store, stem, fake, make = env
+    monkeypatch.setenv("FAKE_TUNNEL_CODE", "session_expired")
+    monkeypatch.setenv("FAKE_DIE_AFTER", "30")
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings(tunnel="pinggy"))
+    st = wait_state(cr, "running")
+    # a code printed before the address passed its check: the working address clears it
+    assert st["tunnel_status"] is None
+    proc = fake.procs[0]
+    cr._tunnel_line(proc, '{"code": "connection_blocked", "tunnel": "pinggy", "message": "m"}')
+    assert cr.status()["tunnel_status"] == {"code": "connection_blocked", "message": "m"}
+    cr._tunnel_line(proc, '{"code": "not_a_code"}')
+    cr._tunnel_line(proc, "not json")
+    assert cr.status()["tunnel_status"]["code"] == "connection_blocked"
+    cr._tunnel_line(proc, '{"code": "ok", "tunnel": "pinggy", "message": "works again"}')  # the tunnel recovered
+    assert cr.status()["tunnel_status"] is None
+    cr.stop()
+
+
+def test_fatal_tunnel_code_stops_trying(env, monkeypatch):
+    data, store, stem, fake, make = env
+    monkeypatch.setenv("FAKE_TUNNEL_CODE", "token_missing")
+    monkeypatch.setenv("FAKE_TUNNEL_EXIT", "1")
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings(tunnel="pinggy-pro"))
+    st = wait_state(cr, "error")
+    assert len(fake.engine_calls()) == 1  # no second try: a missing token stays missing
+    assert st["tunnel_status"] == {"code": "token_missing", "message": "English message for token_missing"}
+    assert "token_missing" in st["error"]
+
+
+def test_gate_failure_is_a_tunnel_status(env, monkeypatch):
+    data, store, stem, fake, make = env
+    monkeypatch.setenv("FAKE_NO_POST", "1")
+    cr = make()
+    cr.start(stem, ["--ai", "none"], Settings(tunnel="pinggy"))
+    st = wait_state(cr, "error", timeout=60)
+    assert st["gate"] == "no_post" and st["tunnel_status"]["code"] == "gate_failed_no_post"
+
+
+def test_url_generation_counts_real_changes(env, monkeypatch):
+    data, store, stem, fake, make = env
+    port = free_port()
+    cr = make()
+    assert cr.url_generation == 0
+    cr.start(stem, ["--ai", "none"], Settings(tunnel="pinggy-pro", engine_port=port))
+    st = wait_state(cr, "running")
+    assert st["public_url"] == f"http://127.0.0.1:{port}" and cr.url_generation == 1
+    cr.stop()
+    assert cr.status()["public_url"] is None
+    cr.start(stem, ["--ai", "none"], Settings(tunnel="pinggy-pro", engine_port=port))  # the same address again
+    wait_state(cr, "running")
+    assert cr.url_generation == 1
+    cr.stop()
+    # a reconnect that gives the same address: a "changed" line without a new URL is not a change
+    monkeypatch.setenv("FAKE_CHANGE_AFTER", "0.3")
+    cr.start(stem, ["--ai", "none"], Settings(tunnel="pinggy-pro", engine_port=port))
+    wait_state(cr, "running")
+    wait(lambda: (cr.status()["audience_url"] or "").endswith("code=5678"))
+    assert cr.url_generation == 1
+    cr.stop()
+    monkeypatch.setenv("FAKE_CHANGE_URL", "1")  # Free: a new session, a new address
+    cr.start(stem, ["--ai", "none"], Settings(tunnel="pinggy-pro", engine_port=port))
+    wait_state(cr, "running")
+    assert cr.url_generation == 1
+    wait(lambda: cr.status()["public_url"] == f"http://localhost:{port}")
+    assert cr.url_generation == 2 and cr.status()["tunnel_status"] is None
+    cr.stop()
+    other = free_port()
+    monkeypatch.delenv("FAKE_CHANGE_AFTER")
+    cr.start(stem, ["--ai", "none"], Settings(tunnel="pinggy-pro", engine_port=other))  # a new class, a new address
+    wait_state(cr, "running")
+    assert cr.url_generation == 3
+    cr.stop()
 
 
 def test_class_start_named_bad_config(env, tmp_path):
@@ -720,6 +853,8 @@ def test_port_free_sees_listeners(host):
 
 def test_port_free_after_a_connection_closed():
     srv = socket.socket()
+    if os.name != "nt":  # as uvicorn does; Linux lets a port in TIME_WAIT be bound again only then
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     srv.bind(("127.0.0.1", 0))
     srv.listen()
     port = srv.getsockname()[1]

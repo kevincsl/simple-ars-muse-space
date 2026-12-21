@@ -27,3 +27,15 @@ def data_dir(override: str | None = None, platform: str = sys.platform,
     for sub in SUBFOLDERS:
         (d / sub).mkdir(parents=True, exist_ok=True)
     return d
+
+
+# The copies of the core's sample question sets and question-writing rules that the console's wheel
+# carries (pyproject.toml, force-include), for installs that are not a source checkout.
+BUNDLED = Path(__file__).resolve().parent / "bundled"
+
+
+def core_checkout() -> Path:
+    """The folder the core would sit in if it is a source checkout (editable install or uv run):
+    the folder above src/simple_ars/. For a core in site-packages this is not a checkout."""
+    import simple_ars
+    return Path(simple_ars.__file__).resolve().parents[2]

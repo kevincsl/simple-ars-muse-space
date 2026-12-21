@@ -9,8 +9,7 @@ from pathlib import Path
 
 import yaml
 
-import simple_ars
-
+from . import paths
 from .bundle import ImportRefused, import_file
 from .sets import SetStore, picture_values
 
@@ -20,9 +19,12 @@ FOLDER = {"en": "Samples", "zh-TW": "範例題組"}
 
 
 def default_dir() -> Path | None:
-    """The core's questions/ folder next to a source checkout, if it holds samples."""
-    folder = Path(simple_ars.__file__).resolve().parents[2] / "questions"
-    return folder if folder.is_dir() and any(folder.glob("sample*.yaml")) else None
+    """The core's questions/ folder next to a source checkout, if it holds samples; otherwise the copy
+    the console's wheel carries, if there is one."""
+    for folder in (paths.core_checkout() / "questions", paths.BUNDLED / "questions"):
+        if folder.is_dir() and any(folder.glob("sample*.yaml")):
+            return folder
+    return None
 
 
 def files(folder: Path, language: str) -> list[Path]:

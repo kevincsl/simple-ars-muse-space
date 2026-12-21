@@ -497,3 +497,191 @@ def test_check_warns_about_an_animated_gif_over_1_mb_but_accepts_it(tmp_path, ca
     assert "  warning: question 1: picture spin.gif is an animated GIF of " in out
     assert "every phone downloads it (100 phones: about " in out
     assert "  warning: question 3: info-page picture page.gif is an animated GIF of " in out
+
+
+# ---- Pinggy (--pinggy free|pro, decisions.md Q69) ----
+
+def test_pinggy_option_is_one_of_the_tunnels(capsys):
+    from simple_ars.__main__ import parse_args
+    assert parse_args(["q.yaml", "--pinggy", "free"]).pinggy == "free"
+    assert parse_args(["q.yaml", "--pinggy", "pro"]).pinggy == "pro"
+    assert parse_args(["q.yaml"]).pinggy is None
+    for other in (["--public-url", "https://a.b"], ["--no-tunnel"], ["--cloudflare-tunnel-config", "x.yml"]):
+        with pytest.raises(SystemExit):
+            parse_args(["q.yaml", "--pinggy", "free", *other])
+    with pytest.raises(SystemExit):
+        parse_args(["q.yaml", "--pinggy", "pinggy"])
+
+
+def test_signal_cap_for_pinggy():
+    from simple_ars.__main__ import signal_cap_for
+    assert signal_cap_for(_args(pinggy="free")) == 100
+    assert signal_cap_for(_args(pinggy="pro")) == 2000
+
+
+def _main_exit(argv, capsys):
+    from simple_ars.__main__ import main
+    with pytest.raises(SystemExit) as ei:
+        main(argv)
+    return ei.value.code, capsys.readouterr()
+
+
+def _tunnel_lines(out):
+    import json
+    return [json.loads(ln[len("TUNNEL_JSON "):]) for ln in out.splitlines() if ln.startswith("TUNNEL_JSON ")]
+
+
+def test_pinggy_setup_errors_exit_2_with_tunnel_json_and_never_touch_cloudflared(tmp_path, monkeypatch, capsys):
+    from pathlib import Path
+
+    import simple_ars.__main__ as m
+    from simple_ars import pinggy
+
+    def no_cloudflared(*a, **k):
+        raise AssertionError("Pinggy must never look for or fetch cloudflared")
+    monkeypatch.setattr(m, "preflight", no_cloudflared)
+    monkeypatch.chdir(tmp_path)  # no .env here
+    monkeypatch.delenv("SIMPLE_ARS_PINGGY_TOKEN", raising=False)
+    sample = str(Path(__file__).resolve().parents[1] / "questions" / "sample.yaml")
+    runs = str(tmp_path / "runs")
+
+    monkeypatch.setattr(pinggy.shutil, "which", lambda name: f"/usr/bin/{name}")
+    code, out = _main_exit([sample, "--pinggy", "pro", "--runs-dir", runs, "--no-browser", "--ai", "none"], capsys)
+    assert code == 2
+    assert [(ln["code"], ln["tunnel"]) for ln in _tunnel_lines(out.out)] == [("token_missing", "pinggy-pro")]
+    assert "SIMPLE_ARS_PINGGY_TOKEN" in out.err
+
+    monkeypatch.setenv("SIMPLE_ARS_PINGGY_TOKEN", "ssh -o ProxyCommand=evil x")
+    code, out = _main_exit([sample, "--pinggy", "pro", "--runs-dir", runs, "--no-browser", "--ai", "none"], capsys)
+    assert code == 2 and [ln["code"] for ln in _tunnel_lines(out.out)] == ["token_invalid"]
+    assert "ProxyCommand" not in out.out + out.err
+
+    monkeypatch.setattr(pinggy.shutil, "which", lambda name: None)
+    monkeypatch.setattr(pinggy, "find_tool", lambda *a, **k: None)  # nor Windows' built-in OpenSSH
+    code, out = _main_exit([sample, "--pinggy", "free", "--runs-dir", runs, "--no-browser", "--ai", "none"], capsys)
+    assert code == 2
+    assert [(ln["code"], ln["tunnel"]) for ln in _tunnel_lines(out.out)] == [("ssh_missing", "pinggy")]
+
+
+def test_missing_cloudflared_reports_its_code(tmp_path, monkeypatch, capsys):
+    from pathlib import Path
+
+    from simple_ars import tunnel
+    monkeypatch.setattr(tunnel.shutil, "which", lambda name: None)
+    monkeypatch.chdir(tmp_path)
+    sample = str(Path(__file__).resolve().parents[1] / "questions" / "sample.yaml")
+    code, out = _main_exit([sample, "--runs-dir", str(tmp_path / "runs"), "--no-browser", "--ai", "none"], capsys)
+    assert code == 2
+    assert [(ln["code"], ln["tunnel"]) for ln in _tunnel_lines(out.out)] == [("cloudflared_missing", "quick")]
+
+
+def test_address_change_prints_ready_json_only_for_a_new_url(qfile, sink, tmp_path, capsys):
+    import json
+    from types import SimpleNamespace
+
+    from simple_ars.__main__ import tunnel_status_handler
+    from simple_ars.state import Engine
+
+    engine = Engine(qfile, run_secret=b"s" * 32, presenter_key="k" * 24, sink=sink)
+    on_status = tunnel_status_handler(engine, SimpleNamespace(port=8123), tmp_path)
+    on_status("ready", "https://same.a.pinggy.link")
+    on_status("down", "https://same.a.pinggy.link")
+    on_status("starting", "https://same.a.pinggy.link")  # a Pro reconnect: same address
+    assert "READY_JSON" not in capsys.readouterr().out
+    on_status("starting", "http://new.run.pinggy-free.link:4000")  # a Free reconnect: new address
+    out = capsys.readouterr().out
+    ready = [json.loads(ln[len("READY_JSON "):]) for ln in out.splitlines() if ln.startswith("READY_JSON ")]
+    assert len(ready) == 1 and ready[0]["changed"] is True
+    assert ready[0]["public_url"] == "http://new.run.pinggy-free.link:4000"
+    assert "Tunnel address changed" in out
+
+
+FAKE_SSH_BIN = """#!{python}
+import json, os, sys, time
+from pathlib import Path
+args = sys.argv[1:]
+cfg = Path(args[args.index("-F") + 1])
+Path({record!r}).write_text(json.dumps({{"argv": args, "config": cfg.read_text(),
+                                         "token_env": "SIMPLE_ARS_PINGGY_TOKEN" in os.environ}}))
+port = [a for a in args if a.startswith("-R0:")][0].rsplit(":", 1)[1]
+print("You are not authenticated.", flush=True)
+print("tcp://127.0.0.1:" + port, flush=True)
+time.sleep(600)
+"""
+
+FAKE_KEYGEN_BIN = """#!{python}
+import sys
+from pathlib import Path
+args = sys.argv[1:]
+key = Path(args[args.index("-f") + 1])
+if "-y" in args:
+    sys.exit(0 if key.exists() else 1)
+key.write_text("PRIVATE")
+key.with_suffix(".pub").write_text("ssh-ed25519 AAAA simple-ars-pinggy")
+"""
+
+
+def test_pinggy_free_end_to_end_with_a_fake_ssh(tmp_path):
+    """The whole start with a fake ssh that 'forwards' to the local server: the startup check really runs
+    (GET /healthz + POST /api/echo), READY_JSON comes out, and stopping removes the config file."""
+    import json
+    import os
+    import signal
+    import socket
+    import subprocess
+    import sys
+    import time
+    from pathlib import Path
+
+    if sys.platform == "win32":
+        pytest.skip("fake ssh as a script on PATH: POSIX only")
+    root = Path(__file__).resolve().parent.parent
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    record = tmp_path / "ssh-call.json"
+    for name, text in (("ssh", FAKE_SSH_BIN.format(python=sys.executable, record=str(record))),
+                       ("ssh-keygen", FAKE_KEYGEN_BIN.format(python=sys.executable))):
+        (bindir / name).write_text(text)
+        (bindir / name).chmod(0o755)
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    token = "Zx9fakeTok3n"
+    env = {**os.environ, "PYTHONPATH": str(root / "src"), "SIMPLE_ARS_NO_UPDATE_CHECK": "1",
+           "PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}", "SIMPLE_ARS_PINGGY_TOKEN": token}
+    env.pop("https_proxy", None)
+    env.pop("HTTPS_PROXY", None)
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "simple_ars", str(root / "questions" / "sample.yaml"), "--pinggy", "free",
+         "--no-browser", "--ai", "none", "--port", str(port), "--runs-dir", str(tmp_path / "runs")],
+        cwd=tmp_path, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+    lines = []
+    try:
+        info = None
+        deadline = time.time() + 60
+        while info is None and time.time() < deadline:
+            line = proc.stdout.readline()
+            if not line:
+                break
+            lines.append(line)
+            if line.startswith("READY_JSON "):
+                info = json.loads(line[len("READY_JSON "):])
+        assert info, "no READY_JSON line:\n" + "".join(lines)
+        assert info["public_url"] == f"http://127.0.0.1:{port}"
+        assert info["audience_url"].startswith(f"http://127.0.0.1:{port}/join")
+        call = json.loads(record.read_text())
+        cfg = tmp_path / "runs" / ".pinggy" / f"ssh_config.{proc.pid}"  # one per engine process
+        assert call["argv"] == ["-F", str(cfg), "-T", f"-R0:127.0.0.1:{port}", "a.pinggy.io"]
+        assert "User tcp" in call["config"] and token not in call["config"]  # Free never uses the token
+        assert call["token_env"] is False  # read once, then taken out of the environment child programs get
+        assert cfg.exists()
+        proc.send_signal(signal.SIGINT)
+        rest, _ = proc.communicate(timeout=20)
+        lines.append(rest)
+        assert not cfg.exists()
+        assert (tmp_path / "runs" / ".pinggy" / "pinggy_key").exists()  # the key stays for the next run
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+    assert token not in "".join(lines)

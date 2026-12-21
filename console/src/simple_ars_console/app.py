@@ -47,10 +47,13 @@ from .aidetect import AiStatus
 from .bundle import ImportRefused, export_set, import_file
 from .classrun import BUSY, OFFLINE_HINT, ClassRun, ClassRunError
 from .sets import SetChanged, SetLocked, SetStore, check_text, set_yaml
-from . import filedialog, layout, powerpoint, runs, samples, setmoves, setpaths, setsdir, support, trash
+from . import filedialog, layout, powerpoint, runs, samples, setmoves, setpaths, setsdir, support, trash, tunnelcodes
 from .tunnelcfg import named_tunnel_info
 from .tunnelzip import TunnelZip, TunnelZipError, differing, install, read_zip
-from .settings import ENV_KEYS, LANGUAGES, TUNNELS, Settings, key_problem, log, mask, read_env, write_env
+from .settings import (
+    AI_KEYS, ENV_PINGGY_TOKEN, ENV_PRESENTER_KEY, LANGUAGES, TUNNELS, Settings, env_too_open, env_value, key_problem,
+    log, mask, parse_allowed, read_env, secret_values, write_env,
+)
 
 MAX_BODY = 120 * 1024 * 1024
 MAX_PICTURE_BYTES = 20 * 1024 * 1024
@@ -72,12 +75,17 @@ ERROR_CODES = (
     "dialog_open", "no_file_dialog", "no_tunnel_config", "tunnel_config_bad", "port_busy", "bad_key", "bad_tunnel_zip", "cant_write_cloudflared", "nothing_to_replace",
     "sets_dir_bad", "sets_dir_busy", "sets_dir_missing", "set_changed", "name_refused", "set_unreadable",
     "not_windows", "network", "not_xml", "wrong_id", "wrong_source", "cant_write",
+    "token_invalid", "token_missing", "tunnel_not_allowed", "cloudflared_missing",
 )
+
+# The console's API contract for agents (docs/for-ai-agents.md). Raised only when a documented request or answer
+# changes in a way that breaks an agent (a field removed or renamed, a meaning changed); new fields don't count.
+API_VERSION = 1
 
 # The AI settings form's fields, and the .env keys they are kept under.
 ENV_FIELDS = {"base_url": ENV_BASE_URL, "api_key": ENV_API_KEY, "model": ENV_MODEL,
               "sort_model": ENV_SORT_MODEL, "timeout": ENV_TIMEOUT, "reasoning_effort": ENV_REASONING}
-assert set(ENV_FIELDS.values()) == set(ENV_KEYS)
+assert set(ENV_FIELDS.values()) == set(AI_KEYS)
 
 
 class ApiError(Exception):
@@ -122,10 +130,40 @@ def version_at_least(have: str, need: str) -> bool:
     return not h[1] or n[1]
 
 
+_COMMIT: list[str | None] = []
+
+
+def git_commit() -> str | None:
+    """The short git commit of the console's files when it runs from a clone (or from a copy that kept the commit
+    in its folder name, as the Mac and Windows start scripts make: app/<version>-<commit>/); else None."""
+    if _COMMIT:
+        return _COMMIT[0]
+    here = Path(__file__).resolve()
+    found = None
+    try:
+        r = subprocess.run(["git", "rev-parse", "--show-toplevel", "--short", "HEAD"], cwd=here.parent,
+                           capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL)
+        lines = r.stdout.split("\n")
+        # only this project's own clone (an installed copy may sit inside some other repository)
+        if r.returncode == 0 and len(lines) >= 2 and re.fullmatch(r"[0-9a-f]{7,40}", lines[1].strip()) \
+                and here.is_relative_to(Path(lines[0].strip()).resolve() / "console"):
+            found = lines[1].strip()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    if found is None:
+        for parent in here.parents:
+            m = re.fullmatch(r"\d+\.\d+\.\d+[^-]*-([0-9a-f]{7,40})", parent.name)
+            if m:
+                found = m.group(1)
+                break
+    _COMMIT.append(found)
+    return found
+
+
 def _versions() -> dict:
     core = core_version()
     return {"version": __version__, "core_version": core, "core_ok": version_at_least(core, MIN_CORE_VERSION),
-            "min_core_version": MIN_CORE_VERSION}
+            "min_core_version": MIN_CORE_VERSION, "commit": git_commit()}
 
 
 # ---- opening files with the system ------------------------------------------------------------------------------
@@ -261,12 +299,14 @@ class ReviseBody(_Body):
 class SettingsBody(_Body):
     ui_language: Literal["en", "zh-TW"] | None = None
     ai: Literal["claude", "antigravity", "codex", "openai", "anthropic", "none"] | None = None  # None: choose by itself
-    tunnel: Literal["quick", "named", "public_url", "none"] | None = None
+    tunnel: Literal["quick", "named", "pinggy", "pinggy-pro", "public_url", "none"] | None = None
     public_url: str | None = None
     public_port: StrictInt | None = None
-    presenter_key: str | None = None
+    presenter_key: str | None = None  # kept in .env (decision C20); "" for a random key each class
+    pinggy_token: str | None = Field(default=None, max_length=2000)  # write-only, kept in .env; "" removes it
     engine_port: StrictInt | None = None
     update_check: StrictBool | None = None
+    allow_cloudflared_download: StrictBool | None = None  # None: the default (yes, except in agent mode)
 
 
 class SetsDirBody(_Body):
@@ -294,7 +334,8 @@ class AiEnvBody(_Body):
 
 
 # The literals above must stay the same as the settings module's lists and the detection order.
-assert set(LANGUAGES) == {"en", "zh-TW"} and set(TUNNELS) == {"quick", "named", "public_url", "none"}
+assert set(LANGUAGES) == {"en", "zh-TW"} and set(TUNNELS) == {"quick", "named", "pinggy", "pinggy-pro", "public_url",
+                                                              "none"}
 assert set(aidetect.ORDER) == {"claude", "antigravity", "codex", "openai", "anthropic"}
 assert set(QUESTION_LANGUAGES) == {"en", "zh-TW", "bilingual"}
 
@@ -400,7 +441,8 @@ class Console:
     """Everything the routes share. Background work reports through `state()`."""
 
     def __init__(self, data: Path, detect, classrun: ClassRun | None, proposals,
-                 update_notice: Callable[[], str | None], samples_dir: Path | None = None):
+                 update_notice: Callable[[], str | None], samples_dir: Path | None = None,
+                 agent_mode: bool | None = None, allowed_tunnels: list[str] | None = None):
         self.dialog_open = False
         self.pending_import: tuple[str, TunnelZip] | None = None
         self.data = Path(data)
@@ -415,6 +457,12 @@ class Console:
         self.classrun = classrun
         self.store: SetStore = classrun.store
         self.settings = Settings.load(self.data)
+        # A flag or environment value for this start wins over settings.json (decision C21).
+        self.agent_override = agent_mode
+        self.allowed_override = allowed_tunnels
+        self.warnings: list[str] = []  # codes the state shows (in the console's language) until fixed
+        self.refusal: str | None = None  # the tunnel code of the last class start the console refused itself
+        self._settings_at_start()
         self.store.sets_dir = self.sets_dir()
         self.moving_sets = False  # the question sets folder is being changed
         # (when read, every (set id, title), every folder path) for state()
@@ -434,6 +482,72 @@ class Console:
         self.recovery = self.classrun.recover()
         self.check_ai()
 
+    # -- settings, secrets, agent mode -------------------------------------------------------------------------
+
+    def _settings_at_start(self) -> None:
+        """Log what a seeded settings.json said that can't be used; move an old presenter key into .env; keep the
+        chosen tunnel inside the allow-list. A seeded file is never replaced by defaults."""
+        for note in self.settings.notes:
+            log(self.data, "settings: " + note)
+        if self.settings.had_presenter_key:  # decision C20: the key moves to .env, the field leaves settings.json
+            if self.settings.legacy_presenter_key and not read_env(self.data).get(ENV_PRESENTER_KEY):
+                write_env(self.data, {ENV_PRESENTER_KEY: self.settings.legacy_presenter_key})
+            self.settings.save(self.data)
+            log(self.data, "settings: the presenter key moved from settings.json to .env")
+        if self.settings.had_pinggy_token:  # a token seeded into settings.json: to .env, never kept there
+            token = self.settings.legacy_pinggy_token
+            if token and not read_env(self.data).get(ENV_PINGGY_TOKEN):
+                write_env(self.data, {ENV_PINGGY_TOKEN: token})
+                log(self.data, "settings: the Pinggy token moved from settings.json to .env")
+            elif token:
+                log(self.data, "settings: the Pinggy token in settings.json was dropped; .env already has one")
+            else:
+                log(self.data, "settings: the Pinggy token in settings.json was dropped; it is not a valid token")
+            self.settings.save(self.data)
+        allowed = self.allowed()
+        if allowed and self.settings.tunnel not in allowed:
+            log(self.data, f"settings: tunnel {self.settings.tunnel} is not in the allowed tunnels "
+                           f"({', '.join(allowed)}); {allowed[0]} is used")
+            self.settings.tunnel = allowed[0]
+            self.warnings.append("tunnel_not_allowed")
+        if env_too_open(self.data):
+            log(self.data, "settings: warning: .env can be read by other users of this computer; "
+                           "make it owner-only (chmod 600 .env)")
+        if self.agent_mode():
+            log(self.data, "settings: agent mode (no downloads at start unless allowed, no update check)")
+
+    def agent_mode(self) -> bool:
+        return self.settings.agent_mode if self.agent_override is None else self.agent_override
+
+    def allowed(self) -> list[str] | None:
+        return self.settings.allowed_tunnels if self.allowed_override is None else self.allowed_override
+
+    def download_allowed(self) -> bool:
+        """May cloudflared be downloaded without being asked? Yes, except in agent mode, unless set."""
+        wanted = self.settings.allow_cloudflared_download
+        return (not self.agent_mode()) if wanted is None else wanted
+
+    def refuse_tunnel(self, tunnel: str) -> None:
+        allowed = self.allowed()
+        if allowed and tunnel not in allowed:
+            raise ApiError(400, "tunnel_not_allowed",
+                           f"This console only allows these tunnels: {', '.join(allowed)}.", allowed=allowed,
+                           reason="list", vars={"tunnels": ", ".join(allowed)})
+
+    def language(self) -> str:
+        return self.settings.ui_language or "en"
+
+    def settings_view(self) -> dict:
+        """The settings as the page and agents see them: settings.json's fields plus the presenter key (from .env
+        or the environment; the Settings page shows it), never the Pinggy token."""
+        return {**asdict(self.settings), "presenter_key": env_value(self.data, ENV_PRESENTER_KEY)}
+
+    def tunnel_status(self) -> dict | None:
+        """The last tunnel status code of the class, or of a start the console refused itself, with its message in
+        the console's language."""
+        code = (self.classrun.status().get("tunnel_status") or {}).get("code") or self.refusal
+        return tunnelcodes.status(code, self.language())
+
     # -- AI ----------------------------------------------------------------------------------------------------
 
     def env(self) -> dict[str, str]:
@@ -449,9 +563,11 @@ class Console:
     def _detect(self) -> None:
         with self.lock:
             wanted = self.settings.ai
+            only = wanted if self.agent_mode() and wanted else None  # agent mode: call no other AI service
         api = wanted if wanted in ("openai", "anthropic") else None
         try:
-            status = asyncio.run(self.detect(self.env(), api=api))
+            kw = {"only": only} if only else {}
+            status = asyncio.run(self.detect(self.env(), api=api, **kw))
         except Exception as e:  # detection must never take the console down
             status = AiStatus(details={"error": str(e)[:200]})
         with self.lock:
@@ -506,6 +622,9 @@ class Console:
         the same way as the Download cloudflared button. False when nothing is needed. after(result) runs when
         the download ends; if it fails, the Class tab shows the button as before."""
         if self.settings.tunnel not in ("quick", "named") or cloudflared.find(self.data, which) is not None:
+            return False
+        if not self.download_allowed():
+            log(self.data, "cloudflared: missing, and downloading it is not allowed (agent mode)")
             return False
         try:
             self.download_cloudflared(after)
@@ -729,8 +848,8 @@ class Console:
         ai_env = {field: env.get(key, "") for field, key in ENV_FIELDS.items() if field != "api_key"}
         ai_env["key_set"] = bool(env.get(ENV_API_KEY))
         with self.lock:
-            settings = asdict(self.settings)
-            cf = {**self.cf, "found": cloudflared.find(self.data) is not None}
+            settings = self.settings_view()
+            cf = {**self.cf, "found": cloudflared.find(self.data) is not None, "download_allowed": self.download_allowed()}
             report = dict(self.report)
             recovery = self.recovery
             tunnel_check = dict(self.tunnel_check)
@@ -739,11 +858,21 @@ class Console:
                         "default": not self.settings.sets_dir}
             welcome = {"ask_language": self.settings.ui_language is None,
                        "ask_samples": self.samples_dir is not None and not sets}
-        return {"welcome": welcome, "sets": sets, "class": self.classrun.status(), "ai": self._ai_block(), "proposal": proposal,
-                "settings": settings, "ai_env": ai_env, "update": self.update_notice(), "recovery": recovery,
-                "cloudflared": cf, "report": report, "versions": _versions(), "tunnel_check": tunnel_check,
-                "trash": trash.kind(), "sets_notice": sets_notice, "sets_dir": sets_dir,
-                "folders": _tree_mark(folders)}
+            lang = self.language()
+            warnings = list(self.warnings) + (["env_readable"] if env_too_open(self.data) else [])
+            agent = {"agent_mode": self.agent_mode(), "allowed_tunnels": self.allowed()}
+        klass = self.classrun.status()
+        tunnel_status = self.tunnel_status()
+        klass["tunnel_status"] = tunnel_status if klass.get("tunnel_status") else None
+        return {"api_version": API_VERSION, "welcome": welcome, "sets": sets, "class": klass, "ai": self._ai_block(),
+                "proposal": proposal, "settings": settings, "ai_env": ai_env, "update": self.update_notice(),
+                "recovery": recovery, "cloudflared": cf, "report": report, "versions": _versions(),
+                "tunnel_check": tunnel_check, "trash": trash.kind(), "sets_notice": sets_notice, "sets_dir": sets_dir,
+                "folders": _tree_mark(folders), "public_url": klass.get("public_url"),
+                "url_generation": self.classrun.url_generation, "tunnel_status": tunnel_status,
+                "pinggy_token_set": bool(env_value(self.data, ENV_PINGGY_TOKEN)),
+                "presenter_key_set": bool(settings["presenter_key"]), **agent,
+                "warnings": [{"code": w, "message": tunnelcodes.message(w, lang)} for w in warnings]}
 
 
 def _tree_mark(folders: list[str]) -> str:
@@ -773,11 +902,13 @@ _DEFAULT = object()
 def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None = None, proposals=None,
                update_notice: Callable[[], str | None] = lambda: None, port: int = 8300,
                samples_dir: Path | None | object = _DEFAULT, choose_file=filedialog.choose_file,
-               choose_folder=filedialog.choose_folder, open_runner=None) -> FastAPI:
+               choose_folder=filedialog.choose_folder, open_runner=None, agent_mode: bool | None = None,
+               allowed_tunnels: list[str] | None = None) -> FastAPI:
     data = Path(data)
     if samples_dir is _DEFAULT:
         samples_dir = samples.default_dir()
-    con = Console(data, detect, classrun, proposals, update_notice, samples_dir)
+    con = Console(data, detect, classrun, proposals, update_notice, samples_dir, agent_mode=agent_mode,
+                  allowed_tunnels=allowed_tunnels)
     if isinstance(con.proposals, aiq.Proposals) and con.proposals.log is None:
         con.proposals.log = lambda msg: log(data, msg)
     api = FastAPI(title="simple-ars-console", docs_url=None, redoc_url=None, openapi_url=None)
@@ -798,7 +929,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.exception_handler(Exception)
     async def _internal(request: Request, e: Exception):
-        secrets = [read_env(data).get(ENV_API_KEY, "")]
+        secrets = secret_values(data)
         log(data, f"error in {request.method} {request.url.path}:\n"
                   + "".join(traceback.format_exception(e)).rstrip())
         return _error(500, "internal", mask(f"{type(e).__name__}: {e}", secrets)[:300])
@@ -832,7 +963,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
     def save_settings(body: SettingsBody):
         given = body.model_fields_set
         if "tunnel" in given and body.tunnel is None:
-            raise ApiError(400, "bad_request", "tunnel: choose quick, named, public_url or none")
+            raise ApiError(400, "bad_request", "tunnel: choose " + ", ".join(TUNNELS))
         if "update_check" in given and body.update_check is None:
             raise ApiError(400, "bad_request", "update_check: true or false")
         if body.public_url is not None and len(body.public_url) > 500:
@@ -847,20 +978,42 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
             why = key_problem(body.presenter_key)
             if why:
                 raise ApiError(400, "bad_key", "the presenter key needs 4 to 200 characters and no spaces", reason=why)
+        token = None
+        if "pinggy_token" in given:
+            if body.pinggy_token is None:
+                raise ApiError(400, "bad_request", "pinggy_token: text, or empty to remove it")
+            token = _pinggy_token(body.pinggy_token)
+        if "tunnel" in given:
+            con.refuse_tunnel(body.tunnel)
+        secrets_given = {"presenter_key": ENV_PRESENTER_KEY, "pinggy_token": ENV_PINGGY_TOKEN}
         with con.lock:
-            for name in given:
+            changes = {}
+            if "presenter_key" in given:
+                changes[ENV_PRESENTER_KEY] = body.presenter_key
+            if "pinggy_token" in given:
+                changes[ENV_PINGGY_TOKEN] = token
+            if changes:
+                write_env(data, changes)
+            for name in given - set(secrets_given):
                 value = getattr(body, name)
-                setattr(con.settings, name, "" if name in ("public_url", "presenter_key") and value is None else value)
-            con.settings.save(data)
+                setattr(con.settings, name, "" if name == "public_url" and value is None else value)
+            if given - set(secrets_given):
+                con.settings.save(data)
+            if "tunnel" in given and con.settings.tunnel in (con.allowed() or TUNNELS):
+                if "tunnel_not_allowed" in con.warnings:
+                    con.warnings.remove("tunnel_not_allowed")
             if con.settings.tunnel != "named":
                 con.pending_import = None  # a waiting Replace question belongs to the named tunnel choice
-            shown = [f"{n}={getattr(con.settings, n)}" if n in ("tunnel", "ai", "update_check", "ui_language", "engine_port") else n
-                     for n in sorted(given)]
+            shown = [f"{n}={getattr(con.settings, n)}"
+                     if n in ("tunnel", "ai", "update_check", "ui_language", "engine_port", "allow_cloudflared_download")
+                     else n + (" (value not logged)" if n in secrets_given else "") for n in sorted(given)]
             log(data, "settings: changed " + ", ".join(shown))
-            return asdict(con.settings)
+            return {**con.settings_view(), "pinggy_token_set": bool(env_value(data, ENV_PINGGY_TOKEN)),
+                    "presenter_key_set": bool(env_value(data, ENV_PRESENTER_KEY))}
 
     @api.post("/api/settings/tunnel-config/choose")
     def choose_tunnel_config(body: _Body):
+        con.refuse_tunnel("named")
         with con.lock:
             if con.dialog_open:
                 raise ApiError(409, "dialog_open", "A file dialog is already open.")
@@ -898,6 +1051,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.post("/api/settings/tunnel-config/import")
     def import_tunnel_zip(body: _Body):
+        con.refuse_tunnel("named")
         with con.lock:
             if con.dialog_open:
                 raise ApiError(409, "dialog_open", "A file dialog is already open.")
@@ -992,18 +1146,12 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     @api.post("/api/settings/ai-env")
     def save_ai_env(body: AiEnvBody):
-        values = read_env(data)
-        for name in body.model_fields_set:
-            value = (getattr(body, name) or "").strip()
-            key = ENV_FIELDS[name]
-            if value:
-                values[key] = value
-            else:
-                values.pop(key, None)
+        changes = {ENV_FIELDS[name]: (getattr(body, name) or "").strip() for name in body.model_fields_set}
         try:
-            write_env(data, values)
+            write_env(data, changes)
         except ValueError as e:
-            raise ApiError(400, "bad_request", str(e).replace(values.get(ENV_API_KEY) or "\0", "***")) from None
+            raise ApiError(400, "bad_request", str(e).replace(changes.get(ENV_API_KEY) or "\0", "***")) from None
+        values = read_env(data)
         log(data, "settings: AI settings changed: " + ", ".join(sorted(body.model_fields_set)) + " (values not logged)")
         return {"ok": True, "key_set": bool(values.get(ENV_API_KEY))}
 
@@ -1245,6 +1393,8 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         with con.lock:
             tunnel = Settings(**asdict(con.settings))
             dirs = aidetect.extra_path(con.ai_status) if con.ai_status else []
+            con.refusal = None
+        _tunnel_ready(con, tunnel.tunnel)
         con.classrun.start(body.stem, ["--ai", picked], tunnel, ai_dirs=dirs)
         return {"ok": True}
 
@@ -1321,7 +1471,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
             ai_lines=aidetect.describe(st) if st else ["not checked yet"], tunnel=settings.tunnel,
             public_url=settings.public_url,
             tunnel_config=settings.tunnel_config, public_port=settings.public_port, named_host=named_host)
-        target = support.make_zip(data, about, secrets=[read_env(data).get(ENV_API_KEY, "")])
+        target = support.make_zip(data, about, secrets=secret_values(data))
         log(data, f"support: made {target.name}")
         return {"name": target.name, "path": str(target)}
 
@@ -1401,6 +1551,40 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
 
     api.add_middleware(Guard, port=port)
     return api
+
+
+def _pinggy_token(raw: str) -> str:
+    """The Pinggy Pro token from what was typed or pasted (the core's own clean-up and check): "" removes it."""
+    if not raw.strip():
+        return ""
+    try:
+        from simple_ars.pinggy import parse_token
+        from simple_ars.tunnel import TunnelSetupError
+    except ImportError:  # a core before Pinggy support
+        raise ApiError(400, "token_invalid", "This simple-ars core has no Pinggy support; update simple-ars.",
+                       reason="core") from None
+    try:
+        return parse_token(raw)
+    except TunnelSetupError as e:  # the rule, never the input
+        raise ApiError(400, "token_invalid", str(e), reason="rule") from None
+
+
+def _tunnel_ready(con: Console, tunnel: str) -> None:
+    """Refuse a class start that can't work, before an engine starts: a tunnel outside the allow-list, a Cloudflare
+    tunnel without cloudflared, Pinggy Pro without a token. The code shows as the state's tunnel_status."""
+    def refuse(code: str, detail: str) -> None:
+        with con.lock:
+            con.refusal = code
+        log(con.data, f"class: not started: {code}")
+        raise ApiError(409, code, detail, reason="tunnel")
+
+    allowed = con.allowed()
+    if allowed and tunnel not in allowed:
+        refuse("tunnel_not_allowed", f"This console only allows these tunnels: {', '.join(allowed)}.")
+    if tunnel in ("quick", "named") and cloudflared.find(con.data) is None:
+        refuse("cloudflared_missing", tunnelcodes.message("cloudflared_missing", "en"))
+    if tunnel == "pinggy-pro" and not env_value(con.data, ENV_PINGGY_TOKEN):
+        refuse("token_missing", tunnelcodes.message("token_missing", "en"))
 
 
 def _found(con: Console, fn, *args, **kwargs):

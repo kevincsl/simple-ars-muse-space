@@ -14,7 +14,10 @@ ALLOWED = {"tools/release.py", "tests/test_release.py", "CLAUDE.md", "CHANGELOG.
            "site/zh-tw/console.html", "site/zh-tw/console-quick-start.html",
            # the PowerPoint add-in's design and plan name the console files its console task changes
            "powerpoint/docs/superpowers/specs/2026-12-19-powerpoint-addin-design.md",
-           "powerpoint/docs/superpowers/plans/2026-12-19-powerpoint-addin.md"}
+           "powerpoint/docs/superpowers/plans/2026-12-19-powerpoint-addin.md",
+           # issue #5: the Pinggy and agent-mode design has a console part, and the agent contract documents the
+           # console's local API for AI agents
+           "docs/superpowers/specs/2026-12-21-pinggy-agent-design.md", "docs/for-ai-agents.md"}
 
 
 def test_nothing_outside_console_mentions_it():

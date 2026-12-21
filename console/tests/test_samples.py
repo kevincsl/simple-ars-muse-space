@@ -162,6 +162,7 @@ def test_default_dir_none_without_samples(tmp_path, monkeypatch):
     fake.parent.mkdir(parents=True)
     fake.write_text("")
     monkeypatch.setattr(simple_ars, "__file__", str(fake))
+    monkeypatch.setattr(samples.paths, "BUNDLED", tmp_path / "bundled")
     assert default_dir() is None
 
 

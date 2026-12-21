@@ -6,7 +6,7 @@ a choice question with a picture, a select-all question with two correct answers
 with a picture, see a check error in both languages, export, import, write a new set with the
 (fake) AI and accept it, preview a proposal with a select-all question and an info page, convert an attached quiz sheet PDF (the preview shows the cut-out pictures) and accept it, change a set with AI from Question sets (and from the editor) and accept it, choose the AI in Settings (API fields, No AI, an AI that is not ready), see the no-AI
 note, choose the tunnel in Settings (my Cloudflare named tunnel with a fake file dialog: good and bad config file;
-my own address with a port), the PowerPoint section (this system's view, then Windows with a stand-in registry
+my own address with a port; Pinggy Free and Pinggy Pro with its masked access token field and an agent's allow-list), the PowerPoint section (this system's view, then Windows with a stand-in registry
 and Linux), start a class on the same Wi-Fi (no tunnel, no AI) and stop it,
 and take a screenshot of each area in both languages. It also checks the welcome card on a first start (language, then the sample question sets, shown whenever there are no sets: Add the samples).
 Prints OK per step and the screenshot folder at the end.
@@ -40,6 +40,7 @@ from simple_ars_console import app as app_module
 from simple_ars_console import powerpoint as pp_mod
 from simple_ars_console import trash as trash_mod
 from simple_ars_console.sets import SetStore
+from simple_ars_console.settings import read_env
 
 BIN = {"mac": "Trash", "windows": "Recycle Bin"}.get(trash_mod.kind(), "trash")  # the page's word for this system
 
@@ -278,6 +279,107 @@ class _FakeRegistry:
 
     def delete(self, name):
         self.data.pop(name, None)
+
+
+TOKEN = "fakeUiToken7"  # a placeholder, never a real Pinggy token
+
+
+def check_pinggy(page, base: str, data: Path, steps, area, lang) -> None:
+    """Pinggy Free and Pinggy Pro in Settings: the masked token field, its hint and guide link, a pasted dashboard
+    command, a refused token in both languages, Remove, the Class tab's note, and the allow-list."""
+    expect(page.locator('input[data-tunnel="pinggy"]')).to_have_count(1)
+    expect(page.locator("#pinggy-token")).to_be_disabled()
+    page.check('input[data-tunnel="pinggy"]')
+    page.click("#tunnel-save")
+    expect(page.locator("#tunnel-message")).to_contain_text("Saved.")
+    assert json.loads((data / "settings.json").read_text(encoding="utf-8"))["tunnel"] == "pinggy"
+    area("class")
+    expect(page.locator(".class-line-text").first).to_have_text(
+        "The audience joins through Pinggy Free (a new address each class).")
+    area("settings")
+    page.check('input[data-tunnel="pinggy-pro"]')
+    token = page.locator("#pinggy-token")
+    expect(token).to_be_enabled()
+    assert token.get_attribute("type") == "password"
+    pro = page.locator("#pinggy-pro-part")
+    expect(pro).to_contain_text("Pinggy Pro access token")
+    expect(pro).to_contain_text("The code before @pro.pinggy.io in your Pinggy dashboard command.")
+    guide = page.locator("#pinggy-guide")
+    assert guide.get_attribute("href").endswith("/docs/user-manual.md#pinggy-pro"), guide.get_attribute("href")
+    assert guide.get_attribute("target") == "_blank"
+    token.fill("tok en")
+    page.click("#tunnel-save")
+    expect(page.locator("#tunnel-message")).to_contain_text("This is not a Pinggy Pro access token.")
+    expect(page.locator("#tunnel-message")).to_contain_text("the code before @pro.pinggy.io")
+    assert "SIMPLE_ARS_PINGGY_TOKEN" not in read_env(data)
+    steps.shot_of(page.locator("#settings-tunnel"), "settings-tunnel-pinggy-bad-en")
+    lang("zh-TW")
+    area("settings")
+    page.check('input[data-tunnel="pinggy-pro"]')
+    expect(page.locator("#pinggy-pro-part")).to_contain_text("Pinggy Pro 存取權杖")
+    assert page.locator("#pinggy-guide").get_attribute("href").endswith("/docs/user-manual.zh-TW.md#pinggy-pro")
+    page.fill("#pinggy-token", "a@b")
+    page.click("#tunnel-save")
+    expect(page.locator("#tunnel-message")).to_contain_text("這不是 Pinggy Pro 存取權杖。")
+    expect(page.locator("#tunnel-message")).not_to_contain_text("letters")  # no English rule in the Chinese page
+    steps.shot_of(page.locator("#settings-tunnel"), "settings-tunnel-pinggy-bad-zh-TW")
+    lang("en")
+    area("settings")
+    page.check('input[data-tunnel="pinggy-pro"]')
+    expect(page.locator("#pinggy-token")).to_have_value("a@b")  # the draft keeps what was typed
+    page.fill("#pinggy-token", "")
+    page.click("#tunnel-save")  # Pro without a token can be chosen; a class can't start
+    expect(page.locator("#tunnel-message")).to_contain_text("Saved.")
+    area("class")
+    expect(page.locator("#class-needs-token")).to_have_text("Enter your Pinggy Pro access token in Settings first.")
+    expect(page.locator("#class-start")).to_be_disabled()
+    area("settings")
+    expect(page.locator('input[data-tunnel="pinggy-pro"]')).to_be_checked()
+    page.fill("#pinggy-token", f"ssh -p 443 -R0:localhost:8000 -o StrictHostKeyChecking=no {TOKEN}@pro.pinggy.io")
+    page.click("#tunnel-save")
+    expect(page.locator("#tunnel-message")).to_contain_text("Saved.")
+    assert read_env(data)["SIMPLE_ARS_PINGGY_TOKEN"] == TOKEN  # only the token, from the pasted command
+    assert TOKEN not in (data / "settings.json").read_text(encoding="utf-8")
+    expect(page.locator("#pinggy-token")).to_have_value("")  # never shown again
+    expect(page.locator("#pinggy-token")).to_have_attribute("placeholder", "A token is saved")
+    expect(page.locator("#pinggy-token-saved")).to_have_text("A token is saved. Type a new one to replace it.")
+    assert TOKEN not in page.content()
+    steps.shot_of(page.locator("#settings-tunnel"), "settings-tunnel-pinggy-pro-en")
+    area("class")
+    expect(page.locator("#class-needs-token")).to_have_count(0)
+    expect(page.locator(".class-line-text").first).to_have_text("The audience joins through your Pinggy Pro address.")
+    area("settings")
+    page.click("#pinggy-token-remove")
+    expect(page.locator("#tunnel-message")).to_contain_text("Token removed.")
+    assert "SIMPLE_ARS_PINGGY_TOKEN" not in read_env(data)
+    expect(page.locator("#pinggy-token-remove")).to_have_count(0)
+    steps.ok("settings: Pinggy Free and Pro; the token field is masked, links to the guide, takes a pasted command, "
+             "refuses a bad token in both languages, Remove; the Class tab asks for a token")
+    # an agent's allow-list: the menu offers only those tunnels
+    console = _console_of(base)
+    console.allowed_override = ["pinggy", "none"]
+    page.reload()
+    area("settings")
+    radios = page.locator('#settings-tunnel input[name="tunnel"]')
+    expect(radios).to_have_count(2)  # once the page has the new state
+    assert [radios.nth(i).get_attribute("value") for i in range(radios.count())] == ["pinggy", "none"]
+    r = httpx.post(base + "/api/settings", json={"tunnel": "quick"}, headers={"X-Console": "1"})
+    assert r.status_code == 400 and r.json()["error"] == "tunnel_not_allowed", r.text
+    console.allowed_override = None
+    page.reload()
+    area("settings")
+    expect(radios).to_have_count(6)
+    page.check('input[data-tunnel="none"]')
+    page.click("#tunnel-save")
+    expect(page.locator("#tunnel-message")).to_contain_text("Saved.")
+    steps.ok("settings: with an allow-list only the allowed tunnels are offered, and others are refused")
+
+
+CONSOLES: dict[str, object] = {}  # base address -> the Console object, for steps that set what an agent would
+
+
+def _console_of(base: str):
+    return CONSOLES[base]
 
 
 def check_powerpoint(page, data: Path, steps, area, lang) -> None:
@@ -1366,7 +1468,8 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     # -- class: same Wi-Fi, no AI --------------------------------------------------------------------------
     area("settings")
     radios = page.locator('#settings-tunnel input[name="tunnel"]')
-    assert [radios.nth(i).get_attribute("value") for i in range(radios.count())] == ["quick", "named", "public_url", "none"]
+    assert [radios.nth(i).get_attribute("value") for i in range(radios.count())] == [
+        "quick", "named", "pinggy", "pinggy-pro", "public_url", "none"]
     good = write_tunnel_config(scratch / "tunnel-good", "config.yml", True)
     bad = write_tunnel_config(scratch / "tunnel-bad", "config.yml", False)
     page.check('input[data-tunnel="named"]')
@@ -1518,6 +1621,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(page.locator("#tunnel-message")).to_contain_text("Saved.")
     assert json.loads((data / "settings.json").read_text(encoding="utf-8"))["tunnel"] == "none"
     steps.ok("settings: same Wi-Fi only saved")
+    check_pinggy(page, base, data, steps, area, lang)
 
     # -- presenter screen: key and port ---------------------------------------------------------------------
     expect(page.locator("#settings-presenter h2, #settings-presenter h3").first).to_have_text("Presenter screen")
@@ -1549,7 +1653,8 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.click("#presenter-save")
     expect(page.locator("#presenter-message")).to_contain_text("Saved.")
     saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
-    assert saved["presenter_key"] == "slides-2026" and saved["engine_port"] == 8456, saved
+    assert "presenter_key" not in saved and saved["engine_port"] == 8456, saved  # the key is kept in .env (C20)
+    assert read_env(data)["SIMPLE_ARS_PRESENTER_KEY"] == "slides-2026"
     expect(page.locator("#presenter-save")).to_be_disabled()
     assert page.get_attribute("#presenter-key", "type") == "password"
     page.click("#presenter-key-show")
@@ -1583,8 +1688,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(page.locator("#presenter-cancel")).to_be_enabled()
     expect(page.locator("#presenter-random")).to_be_hidden()  # the draft has no key now
     expect(page.locator("#presenter-key-show")).to_have_count(1)
-    saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
-    assert saved["presenter_key"] == "slides-2026", saved  # nothing saved yet
+    assert read_env(data)["SIMPLE_ARS_PRESENTER_KEY"] == "slides-2026"  # nothing saved yet
     page.click("#presenter-cancel")
     expect(page.locator("#presenter-key")).to_have_value("slides-2026")
     expect(page.locator("#presenter-random")).to_be_visible()
@@ -1592,7 +1696,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.click("#presenter-save")
     expect(page.locator("#presenter-message")).to_contain_text("Saved.")
     saved = json.loads((data / "settings.json").read_text(encoding="utf-8"))
-    assert not saved.get("presenter_key") and saved["engine_port"] == 8456, saved
+    assert "SIMPLE_ARS_PRESENTER_KEY" not in read_env(data) and saved["engine_port"] == 8456, saved
     expect(page.locator("#presenter-key")).to_have_value("")
     expect(page.locator("#presenter-random")).to_have_count(0)  # no key saved: no button
     page.fill("#presenter-key", "slides-2026")
@@ -1985,6 +2089,7 @@ def main() -> int:
     store = SetStore(data)
     app = create_app(data, detect=fake_detect, proposals=Proposals(store, fake_call_ai), port=port,
                      choose_file=fake_choose_file, choose_folder=fake_choose_folder, open_runner=OPENED_DIRS.append)
+    CONSOLES[base] = app.state.console
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()

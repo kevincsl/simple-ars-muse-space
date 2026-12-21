@@ -48,15 +48,16 @@ def test_settings_roundtrip(tmp_path):
     assert not list(tmp_path.glob("*.tmp"))
 
 
-def test_settings_presenter_key_and_engine_port(tmp_path):
-    s = Settings(presenter_key="slides-key", engine_port=8456)
+def test_settings_engine_port_and_no_presenter_key_in_the_file(tmp_path):
+    s = Settings(engine_port=8456)
     s.save(tmp_path)
     assert Settings.load(tmp_path) == s
-    assert Settings().presenter_key == "" and Settings.__dataclass_fields__["engine_port"].default == 8000
+    assert "presenter_key" not in (tmp_path / "settings.json").read_text(encoding="utf-8")
+    assert Settings.__dataclass_fields__["engine_port"].default == 8000
     for key, port in (("a b", 80), ("abc", 70000), (5, "8000"), ("x" * 201, True)):
         (tmp_path / "settings.json").write_text(json.dumps({"presenter_key": key, "engine_port": port}))
         got = Settings.load(tmp_path)
-        assert (got.presenter_key, got.engine_port) == ("", got.engine_port) and got.engine_port != port, (key, port)
+        assert got.legacy_presenter_key == "" and got.had_presenter_key and got.engine_port != port, (key, port)
 
 
 def test_settings_defaults_when_missing(tmp_path):
@@ -72,7 +73,7 @@ def test_settings_bad_json_gives_defaults(tmp_path, text):
     assert s.tunnel == "quick" and s.ui_language is None
 
 
-def test_env_only_ai_keys(tmp_path):
+def test_env_only_console_keys(tmp_path):
     settings.write_env(tmp_path, {
         "SIMPLE_ARS_AI_API_KEY": "sk-secret", "SIMPLE_ARS_AI_MODEL": "m1",
         "PATH": "/evil", "OTHER": "x",

@@ -19,7 +19,8 @@ Students read the pictures **on their phones** (Samson, 2026-12-12), so phones m
 
 - A question (choice or text) can have **one** optional picture.
 - Each choice option can be text only, a picture only, or text with a picture: **one** picture per option at most.
-- Only PNG and JPEG.
+- Only PNG and JPEG. *(GIF added 2026-12-21, decisions.md Q68: a still GIF is treated like a PNG, an
+  animated GIF is sent as it is, with a warning above 1 MB.)*
 - On phones, a tap on any picture opens it full screen inside the page, with pinch zoom. It never opens a new tab.
 - Phones load the **next** question's pictures ahead of time, so the pictures are already there when the presenter
   presses Next, without showing anything further ahead (Samson, 2026-12-12, see Early loading).
@@ -35,7 +36,7 @@ Students read the pictures **on their phones** (Samson, 2026-12-12), so phones m
 
 - Pictures inside a sentence. The text says 「如圖」; the picture always goes in a fixed place.
 - More than one picture per question or per option.
-- SVG, GIF, WebP or other formats.
+- SVG, WebP or other formats. (GIF was a non-goal here until 2026-12-21; reversed in decisions.md Q68.)
 - Pictures on scoreboard items, or in typed answers.
 - Cropping figures out of a PDF. That is the teacher's work for now (possibly a later skill feature).
 - Changing, replacing or writing next to the teacher's picture files.

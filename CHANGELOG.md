@@ -6,6 +6,8 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+- Pictures can be GIF files, animated GIFs included, for questions, options and info pages. A still GIF is shrunk like a PNG; an animated GIF is always sent as it is, so every phone downloads the whole file (a 3 MB GIF to 100 phones is about 300 MB). `--check` and the start-up line name animated GIFs, and warn about any over 1 MB.
+
 ## 2.1.0 — 2026-12-19
 
 ### New

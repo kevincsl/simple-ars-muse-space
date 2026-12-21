@@ -10,7 +10,13 @@ Muse; never edit those files here.
 
 ## Since core 2.1.0 and console 1.7.0 (main at 3601c75, 2026-12-19)
 
-Nothing open yet. The items below are still open.
+The items in the older sections below are still open.
+
+### Muse: GIF pictures
+
+- [ ] Pictures may now be GIF files, animated GIFs included (decisions.md Q68, branch `gif-pictures`). `docs/muse-space/README.md` and `architecture.md`
+      still say pictures are PNG/JPEG. Animated GIFs are sent as they are (never shrunk) with a warning above 1 MB;
+      a Muse build that makes pictures should keep animated GIFs well under 1 MB.
 
 ## Since core 2.0.0 and console 1.6.1 (main at e521647, 2026-12-19)
 

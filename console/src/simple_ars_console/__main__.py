@@ -54,7 +54,8 @@ def say(pair: tuple[str, str], file=None, **kw) -> None:
 def running_console(port: int) -> bool:
     """True when the console is already answering on this port."""
     try:
-        with urllib.request.urlopen(f"http://{HOST}:{port}/api/healthz", timeout=2) as r:
+        direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # never through http_proxy
+        with direct.open(f"http://{HOST}:{port}/api/healthz", timeout=2) as r:
             return json.loads(r.read().decode("utf-8")).get("app") == "simple-ars-console"
     except Exception:
         return False

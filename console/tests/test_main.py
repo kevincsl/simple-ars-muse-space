@@ -118,3 +118,20 @@ def test_port_free_right_after_a_console_closed():
     cli.close()
     srv.close()
     assert cli_port_free(port) is True
+
+
+def test_running_console_never_asks_a_proxy(monkeypatch):
+    """Behind an egress proxy (an agent's VM), the check of our own port must go straight to 127.0.0.1."""
+    import urllib.request
+    used = {}
+    real = urllib.request.build_opener
+
+    def spy(*handlers):
+        used["handlers"] = handlers
+        return real(*handlers)
+
+    monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")  # nothing listens there
+    monkeypatch.setattr(urllib.request, "build_opener", spy)
+    cli.running_console(1)  # port 1: nothing answers either way
+    proxies = [h for h in used.get("handlers", ()) if isinstance(h, urllib.request.ProxyHandler)]
+    assert proxies and proxies[0].proxies == {}

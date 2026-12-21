@@ -126,3 +126,234 @@ def test_layer_storage_keys():
     calls = re.findall(r"localStorage\.(\w+)\(([^,)]*)", src)
     assert calls and all(arg.strip() == "k" for _, arg in calls), calls
     assert src.count("localStorage") == len(calls)
+
+
+# --- A1: build_deck.py (the shipped player) ---
+
+import base64
+import shutil
+import subprocess
+import sys
+
+BUILD = SKILL / "build_deck.py"
+DECK = ROOT / "tests" / "fixtures" / "add-ars-to-slides" / "deck"
+SAMPLE_Q = ROOT / "questions" / "sample.yaml"
+# A 1x1 PNG
+PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+MP4 = b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom" + b"\x00" * 64
+
+
+def _run(*args):
+    return subprocess.run([sys.executable, str(BUILD), *map(str, args)], capture_output=True, text=True)
+
+
+def _deck_copy(tmp_path):
+    d = tmp_path / "deck"
+    shutil.copytree(DECK, d)
+    return d
+
+
+def _edit_slide(d, sid, old, new):
+    p = d / "project" / "slides" / f"{sid}.html"
+    text = p.read_text(encoding="utf-8")
+    assert old in text
+    p.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+def _map(tmp_path, slides=None):
+    p = tmp_path / "map.json"
+    p.write_text(json.dumps({"slides": slides or {"2": "opening-most-complex", "3": "trucks-who-pays", "5": "title"}}),
+                 encoding="utf-8")
+    return p
+
+
+def _build(tmp_path, d, *extra):
+    out = tmp_path / "out.html"
+    r = _run("build", d, _map(tmp_path), "--questions", SAMPLE_Q, "-o", out, *extra)
+    return r, out
+
+
+def _templates(html_text):
+    import re
+
+    return re.findall(r'<template class="pl-slide" data-id="([^"]+)"', html_text)
+
+
+def test_list_counts_and_note_ids():
+    r = _run("list", DECK)
+    assert r.returncode == 0, r.stderr
+    rows = json.loads(r.stdout)
+    assert [x["id"] for x in rows] == ["cover", "q-opening", "two-questions", "shapes", "join"]
+    assert [x["n"] for x in rows] == [1, 2, 3, 4, 5]
+    assert [x["hidden"] for x in rows] == [False] * 5
+    by = {x["id"]: x for x in rows}
+    assert by["cover"]["label"] == "AI and the Future of Work"
+    assert by["cover"]["notes"] == "The cover. No simple-ars here."
+    assert by["q-opening"]["label"] == "What\u2019s the most complex thing you\u2019ve done with AI?"
+    assert by["q-opening"]["note_ids"] == ["opening-most-complex"]
+    assert by["two-questions"]["note_ids"] == ["trucks-who-pays", "ai-dividend"]
+    assert by["join"]["note_ids"] == ["title"]
+    assert by["cover"]["note_ids"] == []
+
+
+def test_list_flags_unsupported():
+    rows = {x["id"]: x for x in json.loads(_run("list", DECK).stdout)}
+    assert "x-shape" in rows["shapes"]["unsupported"]
+    assert all(rows[s]["unsupported"] == [] for s in ("cover", "q-opening", "two-questions", "join"))
+
+
+def test_list_flags_inline_deck_and_other_features(tmp_path):
+    d = _deck_copy(tmp_path)
+    dj = d / "project" / "deck.json"
+    data = json.loads(dj.read_text(encoding="utf-8"))
+    del data["format"]
+    dj.write_text(json.dumps(data), encoding="utf-8")
+    _edit_slide(d, "cover", "<aside>", '<x-icon name="Check"></x-icon><p data-build-in="fade" data-timing="x">a</p>'
+                '<div data-artifact="https://claude.ai/x" data-live></div><x-connector x1="0" y1="0" x2="9" y2="9">'
+                '</x-connector><aside>')
+    rows = {x["id"]: x for x in json.loads(_run("list", d).stdout)}
+    assert set(rows["cover"]["unsupported"]) >= {"inline-styles", "x-icon", "x-connector", "data-timing",
+                                                  "data-artifact", "data-build-in"}
+    assert "inline-styles" in rows["join"]["unsupported"]
+
+
+def test_list_flags_code_frames(tmp_path):
+    d = _deck_copy(tmp_path)
+    _edit_slide(d, "cover", '<p class="eyebrow">', '<x-embed id="scene" style="position:absolute;left:0;top:0;'
+                'width:1920px;height:1080px"><p>x</p></x-embed><p class="eyebrow">')
+    rows = {x["id"]: x for x in json.loads(_run("list", d).stdout)}
+    assert "scene" in rows["cover"]["unsupported"]
+
+
+def test_hidden_slide_left_out(tmp_path):
+    d = _deck_copy(tmp_path)
+    _edit_slide(d, "two-questions", '<section id="two-questions">', '<section id="two-questions" hidden>')
+    rows = json.loads(_run("list", d).stdout)
+    by = {x["id"]: x for x in rows}
+    assert by["two-questions"]["hidden"] is True and by["two-questions"]["n"] is None
+    assert [by[s]["n"] for s in ("cover", "q-opening", "shapes", "join")] == [1, 2, 3, 4]
+    out = tmp_path / "out.html"
+    r = _run("build", d, _map(tmp_path, {"2": "opening-most-complex", "4": "title"}), "--questions", SAMPLE_Q,
+             "-o", out)
+    assert r.returncode == 0, r.stderr
+    assert _templates(out.read_text(encoding="utf-8")) == ["cover", "q-opening", "shapes", "join"]
+
+
+def test_build_one_file_in_order(tmp_path):
+    r, out = _build(tmp_path, DECK)
+    assert r.returncode == 0, r.stderr
+    text = out.read_text(encoding="utf-8")
+    assert text.startswith("<!DOCTYPE html>")
+    assert _templates(text) == ["cover", "q-opening", "two-questions", "shapes", "join"]
+    assert 'class="note fragment"' in text  # fragments are the player's steps
+    import re
+
+    m = re.search(r'<script type="application/json" id="ars-map">(.*?)</script>', text, re.S)
+    assert json.loads(m.group(1)) == {"slides": {"2": "opening-most-complex", "3": "trucks-who-pays", "5": "title"}}
+    assert "window.ArsLayer" in text and "ArsLayer.start" in text  # layer and player adapter
+    assert "#ars-box" in text and "#pl-stage" in text  # both style sheets
+    assert "simple-ars presenter link" in text  # keys help names L
+    assert '<script src=' not in text and '<link rel="stylesheet" href="http' not in text  # nothing to fetch
+    deck = json.loads(re.search(r'<script type="application/json" id="pl-deck">(.*?)</script>', text, re.S).group(1))
+    assert (deck["w"], deck["h"]) == (1920, 1080)
+
+
+def test_build_size_and_fonts(tmp_path):
+    d = _deck_copy(tmp_path)
+    (d / "assets").mkdir()
+    (d / "assets" / "font1").write_bytes(b"wOF2" + b"\x00" * 40)
+    (d / "project" / "ds" / "acme" / "fonts").mkdir(parents=True)
+    (d / "project" / "ds" / "acme" / "fonts" / "Bold.woff2").write_bytes(b"wOF2" + b"\x01" * 40)
+    dj = d / "project" / "deck.json"
+    data = json.loads(dj.read_text(encoding="utf-8"))
+    data["size"] = "4:3"
+    data["faces"] = {
+        "inter": {"family": "Inter", "href": "https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap"},
+        "acme-sans": {"family": "Acme Sans", "src": "/_blob/font1",
+                      "files": [{"src": "/_blob/font1", "weight": 400},
+                                {"src": "project/ds/acme/fonts/Bold.woff2", "weight": 700, "style": "italic"}]},
+    }
+    dj.write_text(json.dumps(data), encoding="utf-8")
+    r, out = _build(tmp_path, d)
+    assert r.returncode == 0, r.stderr
+    text = out.read_text(encoding="utf-8")
+    assert '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&amp;display=swap">' in text
+    assert text.count("font-family:\"Acme Sans\"") == 2 and "font/woff2;base64," in text
+    assert "font-weight:700;font-style:italic" in text
+    assert "_blob/" not in text and "project/ds/" not in text
+    import re
+
+    deck = json.loads(re.search(r'<script type="application/json" id="pl-deck">(.*?)</script>', text, re.S).group(1))
+    assert (deck["w"], deck["h"]) == (1440, 1080)
+
+
+def test_deck_size_values():
+    bd = _load("build_deck")
+    assert bd.deck_size(None) == (1920, 1080)
+    assert bd.deck_size("16:9") == (1920, 1080)
+    assert bd.deck_size("4:3") == (1440, 1080)
+    assert bd.deck_size("16:10") == (1728, 1080)
+    assert bd.deck_size("9:16") == (1080, 1920)
+    assert bd.deck_size("210:297") == (1080, 1527)
+
+
+def test_build_inlines_assets(tmp_path):
+    d = _deck_copy(tmp_path)
+    (d / "assets").mkdir()
+    (d / "assets" / "abc123").write_bytes(PNG)
+    _edit_slide(d, "cover", "<aside>", '<img src="/_blob/abc123" alt="a dot" style="width:10px;height:10px"><aside>')
+    r, out = _build(tmp_path, d)
+    assert r.returncode == 0, r.stderr
+    text = out.read_text(encoding="utf-8")
+    assert "data:image/png;base64," + base64.b64encode(PNG).decode() in text
+    assert "_blob/" not in text
+
+
+def test_missing_asset_exit_2(tmp_path):
+    d = _deck_copy(tmp_path)
+    _edit_slide(d, "shapes", "<aside>", '<img src="/_blob/nothere" alt="x"><aside>')
+    r, out = _build(tmp_path, d)
+    assert r.returncode == 2
+    assert "shapes" in r.stderr and "nothere" in r.stderr
+    assert not out.exists()
+
+
+def test_build_rejects_unknown_question_id(tmp_path):
+    out = tmp_path / "out.html"
+    r = _run("build", DECK, _map(tmp_path, {"2": "no-such-question"}), "--questions", SAMPLE_Q, "-o", out)
+    assert r.returncode == 2 and "no-such-question" in r.stderr
+    r = _run("build", DECK, _map(tmp_path, {"9": "title"}), "--questions", SAMPLE_Q, "-o", out)
+    assert r.returncode == 2 and "9" in r.stderr
+
+
+def _video_deck(tmp_path):
+    d = _deck_copy(tmp_path)
+    (d / "assets").mkdir()
+    (d / "assets" / "still1").write_bytes(PNG)
+    (d / "assets" / "clip1").write_bytes(MP4)
+    _edit_slide(d, "shapes", "<aside>", '<img src="/_blob/still1" data-video="/_blob/clip1" data-video-start="click" '
+                'data-video-sound="on" alt="a clip" style="width:400px;height:300px"><aside>')
+    return d
+
+
+def test_videos_become_blocks(tmp_path):
+    d = _video_deck(tmp_path)
+    r, out = _build(tmp_path, d)
+    assert r.returncode == 0, r.stderr
+    text = out.read_text(encoding="utf-8")
+    assert base64.b64encode(MP4).decode() in text
+    assert '<script type="application/octet-stream" data-vid="clip1" data-mime="video/mp4">' in text
+    assert '<video class="pl-video" data-vid="clip1"' in text and 'data-start="click"' in text
+    assert "_blob/" not in text
+
+
+def test_no_videos_flag(tmp_path):
+    d = _video_deck(tmp_path)
+    (d / "assets" / "clip1").unlink()  # not needed without videos
+    r, out = _build(tmp_path, d, "--no-videos")
+    assert r.returncode == 0, r.stderr
+    text = out.read_text(encoding="utf-8")
+    assert '<script type="application/octet-stream"' not in text and "<video " not in text
+    assert base64.b64encode(MP4).decode() not in text
+    assert "data:image/png;base64," in text and "data-video" not in text and "_blob/" not in text
+    assert "4" in r.stderr and "shapes" in r.stderr  # the slides that show a still picture instead

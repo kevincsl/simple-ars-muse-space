@@ -85,8 +85,9 @@ def link_gate(base: str, budget_s: float = 75, http=httpx.Client, interval_s: fl
     deadline = time.monotonic() + budget_s
     base = base.rstrip("/")
     seen_get = False
-    proxy = _connect_proxy(base) if (http is httpx.Client if via_connect is None else via_connect) else None
-    with http(timeout=min(10.0, max(budget_s, 0.1)), follow_redirects=False) as c:
+    real = http is httpx.Client if via_connect is None else via_connect
+    proxy = _connect_proxy(base) if real else None
+    with _gate_client(http, base, min(GATE_REQUEST_S, max(budget_s, 0.1))) as c:
         while True:
             get_ok = post_ok = False
             try:
@@ -101,7 +102,7 @@ def link_gate(base: str, budget_s: float = 75, http=httpx.Client, interval_s: fl
                 except httpx.HTTPError:
                     pass
             if not (get_ok and post_ok) and proxy is not None:
-                step = max(0.1, min(10.0, deadline - time.monotonic()))
+                step = max(0.1, min(GATE_REQUEST_S, deadline - time.monotonic()))
                 get_ok, post_ok = _gate_via_connect(base, proxy, step)
                 seen_get = seen_get or get_ok
             if get_ok and post_ok:
@@ -109,6 +110,33 @@ def link_gate(base: str, budget_s: float = 75, http=httpx.Client, interval_s: fl
             if time.monotonic() + interval_s >= deadline or (cancel is not None and cancel.is_set()):
                 return "no_post" if seen_get else "none"
             time.sleep(interval_s)
+
+
+# The longest one request of the link check may wait: through an AI agent VM's egress proxy and Pinggy a request
+# took about 12 s.
+GATE_REQUEST_S = 20.0
+
+
+def _gate_client(http, base: str, timeout: float):
+    """The link check's client with the system's proxy settings. httpx refuses some NO_PROXY values when it makes
+    the client (a bracketed IPv6 entry such as `[::1]` raises InvalidURL); then the proxy is picked by the core's
+    own reading of them, which skips what it doesn't understand."""
+    try:
+        return http(timeout=timeout, follow_redirects=False)
+    except httpx.InvalidURL:
+        pass
+    url = httpx.URL(base)
+    env = os.environ
+    no_proxy = env.get("no_proxy") or env.get("NO_PROXY") or ""
+    proxy = (env.get("http_proxy") or env.get("HTTP_PROXY") if url.scheme == "http"
+             else env.get("https_proxy") or env.get("HTTPS_PROXY")) or None
+    try:
+        from simple_ars.sshproxy import no_proxy_matches
+        if proxy and no_proxy_matches(url.host, no_proxy):
+            proxy = None
+    except ImportError:
+        pass
+    return http(timeout=timeout, follow_redirects=False, trust_env=False, proxy=proxy and proxy.strip() or None)
 
 
 def _connect_proxy(base: str) -> str | None:

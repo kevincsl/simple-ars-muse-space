@@ -425,6 +425,37 @@ def test_link_gate_none_when_nothing_answers():
     assert link_gate("http://127.0.0.1:9", budget_s=0.3, interval_s=0.1) == "none"
 
 
+def test_link_gate_survives_a_no_proxy_value_httpx_refuses(monkeypatch):
+    """An AI agent's VM had bracketed IPv6 entries in NO_PROXY: httpx raised InvalidURL while making the client,
+    and the class stayed at "testing"."""
+    for name in ("NO_PROXY", "no_proxy"):
+        monkeypatch.setenv(name, "127.0.0.1,localhost,[::1],[fd00::1]:8080")
+    monkeypatch.setenv("https_proxy", "http://proxy.example:3128")
+    with pytest.raises(httpx.InvalidURL):
+        httpx.Client()
+    made = []
+
+    def handler(request):
+        if request.url.path == "/api/healthz":
+            return httpx.Response(200, json={"ok": True})
+        return httpx.Response(200, json={"nonce": json.loads(request.content)["nonce"]})
+
+    def http(**kw):
+        made.append(kw)
+        if kw.get("trust_env", True):
+            return httpx.Client(**kw)  # raises, as the real one does here
+        rest = {k: v for k, v in kw.items() if k != "proxy"}  # noted above; the stand-in network has no proxy
+        return httpx.Client(transport=httpx.MockTransport(handler), **rest)
+
+    assert link_gate("https://vote.example.site", budget_s=5, http=http, via_connect=False) == "ok"
+    assert made[-1]["trust_env"] is False and made[-1]["proxy"] == "http://proxy.example:3128"
+    assert made[-1]["timeout"] == 5  # never more than the budget; up to 20 s a request
+    for name in ("NO_PROXY", "no_proxy"):
+        monkeypatch.setenv(name, "vote.example.site,[::1]")
+    assert link_gate("https://vote.example.site", budget_s=5, http=http, via_connect=False) == "ok"
+    assert made[-1]["proxy"] is None  # the address is in NO_PROXY: no proxy
+
+
 @pytest.mark.slow
 def test_real_engine_no_tunnel(tmp_path):
     data = data_dir(str(tmp_path / "data"))

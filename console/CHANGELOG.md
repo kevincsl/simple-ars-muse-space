@@ -2,14 +2,66 @@
 
 ## Unreleased
 
+## 1.8.0 (2026-12-21)
+
+Comes with simple-ars core 2.2.0 (the previous console release had 2.1.0).
+
+### New
 - Question, option and info-page pictures can be GIF files, animated GIFs included. The editor's file picker offers them and shows them, and an animated GIF is saved as it is.
-- Settings › How the audience joins has **Pinggy Free** and **Pinggy Pro** (through this computer's ssh; needs a simple-ars core with Pinggy support). Pinggy Pro has a field for the access token, with a link to how to get it; pasting the whole command from the Pinggy dashboard also works.
+- Settings › How the audience joins has **Pinggy Free** and **Pinggy Pro**. They work through this computer's ssh and need a simple-ars core with Pinggy support. Pinggy Pro has a masked field for the access token, with a link to how to get it. Pasting the whole command from the Pinggy dashboard also works.
 - Starting a class with Pinggy shows the same steps as the Quick Tunnel: getting an address from Pinggy, then waiting until it works (with the try number).
-- Secrets are kept only in the data folder's `.env` file: the Pinggy Pro token, and now also the presenter key, which moves there from `settings.json` by itself at the first start.
-- For AI agents that run the console in their own VM: agent mode (no downloads at start unless allowed, no update check), a list of allowed tunnels, and more in the console state (`api_version`, the public address and a counter that moves when it changes, the tunnel's status). See `docs/for-ai-agents.md`.
-- AI settings and the presenter key are saved in `.env` exactly as typed: a value in quotes, one with ` #` in it, or one with spaces at either end now reads back unchanged. A value with a line break or another control character is refused.
+- Secrets are kept only in the data folder's `.env` file: the Pinggy Pro token, and now also the presenter key. The presenter key moves there from `settings.json` by itself at the first start. A Pinggy token found in `settings.json` also moves to `.env` and is never written back.
+- Agent mode for AI agents that run the console in their own VM:
+  - No downloads at start unless allowed, and no update check.
+  - A list of allowed tunnels.
+  - The start check looks only at the seeded AI, so no other AI service is called. AIs that were left out say "not checked".
+  - The console state now includes `api_version`, the public address, a counter that moves when it changes, and the tunnel's status.
+  - See `docs/for-ai-agents.md`.
 - Write with AI takes PDFs and pictures with an OpenAI-compatible service too, if its model can read pictures.
-- Installed with `pip install ./simple-ars ./simple-ars/console` from a copy of the repository, the console now finds the sample question sets and Write with AI works: the console carries its own copies of the samples and the question-writing rules.
+
+### Changed
+- The Quick Tunnel is marked as recommended. The Pinggy hints say to choose Pinggy only when ssh is the only way out, or where Cloudflare can't be used.
+- On Windows, the `.env` file with the tokens can be read only by the user.
+- The console needs simple-ars 2.2.0 or newer (for Pinggy tunnels and GIF pictures).
+
+### Fixed
+- AI settings and the presenter key are saved in `.env` exactly as typed. A value in quotes, one with ` #` in it, or one with spaces at either end now reads back unchanged. A value with a line break or another control character is refused.
+- Installed with `pip install ./simple-ars ./simple-ars/console` from a copy of the repository, the console now finds the sample question sets and Write with AI works. The console carries its own copies of the samples and the question-writing rules.
+- A tunnel problem message now goes away when the tunnel works again.
+- The link check of a Pinggy Free address also works behind a proxy that only allows CONNECT.
+- The check for a console that is already running no longer goes through a proxy.
+
+<details>
+<summary>All commits (26)</summary>
+
+- Console separation rule: the root README may link to the console's README (c08c4fd)
+- Console: question, option and info-page pictures can be GIF files, animated GIFs kept as they are (5a5384b)
+- Console docs: GIF pictures in the changelog and the UI checklist (c1016b0)
+- Console: Pinggy Free and Pinggy Pro tunnels; secrets only in .env (the presenter key moves there); agent mode, cloudflared download opt-in and tunnel allow-list for AI agents (e8ebdba)
+- Console Settings: Pinggy Free and Pinggy Pro, with a masked field for the Pinggy Pro access token and a link to how to get it (492f495)
+- Console: Write with AI takes PDFs and pictures with an OpenAI-compatible service too, as long as its model can read pictures (e13a5cc)
+- Console decisions C20 (secrets only in .env, presenter key moved) and C21 (agent mode, download opt-in, tunnel allow-list, api_version); changelog; Windows test items for Pinggy (606ff1f)
+- Console: clear the tunnel problem when the engine says the tunnel works again (d8315b3)
+- Agent docs: how AI agents set up and drive the console (agent mode, seeding, tunnel codes, local API) (94ddf8a)
+- Console: find the sample sets and Write with AI's rules when installed with pip from a copy of the repository (5b12477)
+- Console: the link check of a Pinggy Free address also works behind an egress proxy that only allows CONNECT (4c4d513)
+- Console agent mode: check only the seeded AI at start, so no other AI service is called (05aff61)
+- Console: the check for a console already running never goes through a proxy (9e06dc2)
+- Console agent mode: AIs left out of the start check say "not checked" (7cc079f)
+- Console: plainer wording for AIs agent mode did not check (1698d14)
+- Console on Windows: the .env file with the tokens is readable only by the user (4fcf983)
+- Console: settings saved in .env read back exactly (quotes, " #" and outer spaces kept), and a value with a line break or control character is refused (d9517c7)
+- Console: a Pinggy token put in settings.json moves to .env at start and is never written back to settings.json (7cf5fa4)
+- Console changelog: .env values read back exactly (223defc)
+- Console test: the port check test sets SO_REUSEADDR as the engine does, so it passes on Linux (0e08370)
+- Console test: .env on Windows uses the core's owner-only rule with Administrators and SYSTEM removed (90e7581)
+- Console: the Quick Tunnel is marked as recommended, and Pinggy says to use it only where Cloudflare can't be used (2aec3fd)
+- Console: starting a class with Pinggy shows its steps (address from Pinggy, then waiting until it works) (63cc88e)
+- Console: the Pinggy hints say to choose it only when ssh is the only way out, without a speed comparison (7b18fa7)
+- Console: new website screenshots with Pinggy Free and Pinggy Pro in Settings; the editor shot no longer has the sticky bar across it (05b7fd4)
+- Console needs simple-ars 2.2.0 or newer (Pinggy tunnels and GIF pictures) (54cb13e)
+
+</details>
 
 ## 1.7.0 (2026-12-19)
 

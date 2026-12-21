@@ -50,6 +50,7 @@
   --subpage-max: 880px;   /* a set's own pages: the editor, Change with AI */
   --doc-max: 760px;       /* documents and forms: Class, Write with AI, About */
   --float-bar-h: 48px;    /* the floating selection bar */
+  --host-bottom: 0px;     /* hosted mode: the strip at the bottom that the app draws its own controls over (insets.bottom) */
   --form-max: 560px;
 
   /* motion */

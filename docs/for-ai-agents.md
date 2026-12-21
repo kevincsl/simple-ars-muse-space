@@ -640,10 +640,11 @@ window.SIMPLE_ARS_CONSOLE_HOST = {
   saveFile: ({filename, mime, data}) => {},
   pollMs: 3000,                    // optional: the fastest the page asks again (default 3000, at least 1000)
   maxFileBytes: 20 * 1024 * 1024,  // optional: the largest file your saveFile takes (default 20 MB)
+  insets: {bottom: 0},             // optional: CSS pixels at the bottom of the page your app draws over (0 to 400)
 };
 ```
 
-The page also works on a phone (360 px wide and up); keep the app's own frame around it, and leave the page's width to the screen.
+The page also works on a phone (360 px wide and up); keep the app's own frame around it, and leave the page's width to the screen. If your app draws its own controls over the bottom of the page (a floating tab bar on a phone), set `insets.bottom` to the height they cover: the selection bar, the page's messages and its last line then stay above them. `bottom` may also be a function returning the number; the page asks it again whenever the window changes size.
 
 With it, every request goes through `request`, links that open a new tab go through `openUrl`, and the page asks for the state every `pollMs` while something is going on (every 5 s otherwise, nothing while the page is hidden).
 

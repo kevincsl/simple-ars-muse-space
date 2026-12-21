@@ -91,6 +91,8 @@ pre.mono {
 
 .content { min-width: 0; padding: var(--sp-8) var(--sp-10) var(--sp-6); display: flex; flex-direction: column; }
 .content-inner { flex: 1 0 auto; width: 100%; }
+/* hosted mode: the page's last line (the credit line) scrolls clear of the app's own bottom controls */
+.content::after { content: ""; flex: none; height: var(--host-bottom); }
 /* one quiet line at the bottom of every page (it sits at the window's bottom when the page is short) */
 .credit {
   max-width: var(--content-max); width: 100%; margin: var(--sp-12) auto 0; padding-top: var(--sp-4);
@@ -404,11 +406,11 @@ label.radio .hint { font-size: var(--fs-sm); }
 /* ---- toast (#page-message) ------------------------------------------------------------------------------------- */
 
 #page-message {
-  position: fixed; left: calc(50% + var(--sidebar-w) / 2); bottom: var(--sp-6); transform: translateX(-50%);
+  position: fixed; left: calc(50% + var(--sidebar-w) / 2); bottom: calc(var(--sp-6) + var(--host-bottom)); transform: translateX(-50%);
   z-index: 50; width: max-content; max-width: min(640px, calc(100vw - var(--sidebar-w) - 48px));
 }
 /* a floating bar at the bottom (the selection bar of a list) lifts the toast above it: body.bar-up */
-body.bar-up #page-message { bottom: calc(var(--sp-6) + var(--float-bar-h) + var(--sp-3)); }
+body.bar-up #page-message { bottom: calc(var(--sp-6) + var(--float-bar-h) + var(--sp-3) + var(--host-bottom)); }
 /* room under the page for the bar, so it never covers the last line (the credit line moves, the list does not) */
 body.bar-up .content { padding-bottom: calc(var(--float-bar-h) + 2 * var(--sp-6)); }
 #page-message .toast {

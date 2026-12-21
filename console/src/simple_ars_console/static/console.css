@@ -55,7 +55,7 @@ input.num { width: 96px; }
 
 /* the selection bar floats at the bottom of the window, over the content column: rows never move for it */
 .float-bar {
-  position: fixed; z-index: 40; bottom: var(--sp-6); left: var(--sidebar-w); right: 0; margin: 0 auto;
+  position: fixed; z-index: 40; bottom: calc(var(--sp-6) + var(--host-bottom)); left: var(--sidebar-w); right: 0; margin: 0 auto;
   width: max-content; max-width: calc(100vw - var(--sidebar-w) - var(--sp-12)); min-height: var(--float-bar-h);
   display: flex; align-items: center; gap: var(--sp-1); padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4);
   background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-lg); box-shadow: var(--shadow-lg);
@@ -68,7 +68,7 @@ input.num { width: 96px; }
 .float-bar .confirm-slot { position: absolute; right: 0; bottom: calc(100% + var(--sp-2)); }
 .float-bar .confirm-slot:empty { display: none; }
 .float-bar .confirm { white-space: normal; max-width: 520px; }
-#sets-list.bar-space { padding-bottom: calc(var(--float-bar-h) + var(--sp-6) + var(--sp-4)); }
+#sets-list.bar-space { padding-bottom: calc(var(--float-bar-h) + var(--sp-6) + var(--sp-4) + var(--host-bottom)); }
 @media (max-width: 860px) { .float-bar { left: 0; max-width: calc(100vw - var(--sp-8)); } }
 
 .move-list {

@@ -297,6 +297,7 @@ Options:
 | `--no-tunnel` | Same Wi-Fi only (`http://<laptop IP>:8000`). For testing at home. |
 | `--cloudflare-tunnel-config FILE` | Your Cloudflare named tunnel, from its config file (e.g. `~/.cloudflared/my-ars-tunnel.yml`). Fixed address, much faster than the Quick Tunnel in our tests; simple-ars starts, restarts and stops `cloudflared`. See [tunnel-setup.md](tunnel-setup.md) §2. |
 | `--public-url URL` | You run your own tunnel to `http://127.0.0.1:<port>`; see [tunnel-setup.md](tunnel-setup.md). |
+| `--pinggy free\|pro` | A Pinggy tunnel through the computer's own `ssh`, for places where Cloudflare can't be used. `free`: no account, a plain `http` address that changes on every start and after 60 minutes. `pro`: a fixed `https` address; needs `SIMPLE_ARS_PINGGY_TOKEN`. Slower than Cloudflare with a full class. See [Pinggy Pro](#pinggy-pro) below and [tunnel-setup.md](tunnel-setup.md) §3. |
 | `--no-browser` | Don't open the presenter page. |
 | `--no-update-check` | Don't check for a newer simple-ars at start (also `SIMPLE_ARS_NO_UPDATE_CHECK=1`). Normally simple-ars looks once at GitHub and, when a newer release exists, prints `simple-ars 1.6.0 is available (you have 1.5.1)` with how to update (`git pull` in the simple-ars folder). It never updates anything itself, and if GitHub can't be reached it says nothing. |
 | `--runs-dir DIR` | Where results go (default `runs/`, inside the folder you run the command from). |
@@ -309,6 +310,47 @@ To stop: press Ctrl-C in the terminal. Results are saved when it stops.
 **If it stopped by accident**, run the same command again. Every start is a new run in a new folder, with a new session; phones reconnect by themselves, but the votes of the stopped run are not carried over. With the Quick Tunnel the address is new, so the audience scans the new QR code. To get the results of the run that stopped, run `uv run simple-ars-report runs/<folder>`; it writes the CSV files and the report.
 
 The presenter address contains a key. Anyone with that address can control the screen, so don't share it. Each new run makes a new key unless you set one with `--presenter-key` or `SIMPLE_ARS_PRESENTER_KEY`; after starting a new run, open the new Presenter address from the terminal. A presenter page that has no key, or an old one, shows a box for the key.
+
+<a id="pinggy-pro"></a>
+### Pinggy Pro
+
+Pinggy is a tunnel for places where Cloudflare can't be used. simple-ars runs it through the computer's own `ssh`; nothing else is installed. With a full class it is slower than Cloudflare, and joining takes longer, so it fits small groups best. Details and measurements: [tunnel-setup.md §3](tunnel-setup.md#3-pinggy---pinggy-free-or---pinggy-pro).
+
+**1. What Pro adds over Free.** Pinggy Free (`--pinggy free`, or Pinggy Free in the console) needs no account. Its address is a plain `http` address that contains your computer's public IP address, it changes on every start, and a tunnel lasts 60 minutes: then simple-ars reconnects with a new address and phones must scan the new QR code. Pinggy Pro gives each access token a fixed `https` address (like `https://<name>.a.pinggy.link`) that stays the same from class to class. Pinggy's docs give no time limit for Pro. Pro is not faster than Free.
+
+**2. Subscribe.** Subscribe to Pinggy Pro at pinggy.io, then sign in to the dashboard at dashboard.pinggy.io.
+
+**3. Find the access token.** On the **Configure Tunnel** page, the token is in the **Access token** field, with buttons to show and copy it. It is also in the command shown there, as the code before `@pro.pinggy.io`:
+
+```
+ssh -p 443 -R0:localhost:8000 … <your-token>@pro.pinggy.io
+```
+
+All your tokens are listed under **Manage Tokens**.
+
+**4. Note the address.** The dashboard shows the fixed address for that token. This is the address the audience will use; simple-ars puts it in the QR code.
+
+**5. Give the token to simple-ars.**
+
+- In the console: Settings → How the audience joins → choose **Pinggy Pro**, and paste the token into the field "Pinggy Pro access token". Pasting the whole command from the dashboard also works: simple-ars keeps only the token.
+- In a terminal: put this line in `.env` in the folder you run simple-ars from (copy `.env.example`), or set it as an environment variable, then start with `--pinggy pro`:
+
+  ```
+  SIMPLE_ARS_PINGGY_TOKEN=<your-token>
+  ```
+
+- On a computer without a screen, or when an AI agent runs simple-ars: the same line goes in the console's `.env` file in its data folder, or in the environment. See [for-ai-agents.md](for-ai-agents.md).
+
+**6. Keep the token private.** Anyone with it can use your Pinggy Pro plan. Don't show it in screenshots or chats, and don't put it in a repository. Keep `.env` readable only by you (on macOS and Linux: `chmod 600 .env`). If the token leaks, regenerate it in the Pinggy dashboard, then enter the new one in simple-ars. The old token then stops working everywhere it was used.
+
+**7. If it doesn't work.**
+
+| Message | What to do |
+|---|---|
+| Pinggy Pro needs an access token (`token_missing`) | No token is set. Enter it in the console, or set `SIMPLE_ARS_PINGGY_TOKEN` (step 5). |
+| Pinggy did not accept the access token, or This is not a Pinggy Pro access token (`token_invalid`) | The token is wrong, was regenerated, or was not copied whole. Copy it again from **Configure Tunnel** or **Manage Tokens**. |
+| Could not connect to Pinggy with ssh on port 443 (`connection_blocked`) | The network blocks ssh on port 443. Try another network, such as your phone's hotspot. Behind a proxy, check `https_proxy`. In an AI agent's VM, check that the agent allows this connection (a network permission may be waiting for approval). |
+| No ssh client found (`ssh_missing`) | Windows 10 and 11: turn on the optional feature "OpenSSH Client". Linux: install `openssh-client`. macOS has ssh. |
 
 ---
 
@@ -667,6 +709,7 @@ More on tunnels and venue networks: [tunnel-setup.md](tunnel-setup.md).
 | "Tunnel failed its test; starting a new one in 3 s (try 2 of 5)" | Nothing to do; wait. |
 | "Tunnel failed: cloudflared could not create a working tunnel after 5 tries" | Try again later: Cloudflare may be refusing new tunnels from your network for a while. Or connect the laptop to your phone's hotspot, or use `--public-url` with your own tunnel, or `--no-tunnel` (same Wi-Fi only). |
 | Tunnel never becomes ready | The venue network may block it. Connect the laptop to your phone's hotspot, or use your own tunnel (`--cloudflare-tunnel-config` or `--public-url`). |
+| A Pinggy message (`token_missing`, `token_invalid`, `connection_blocked`, `ssh_missing`) | See [Pinggy Pro](#pinggy-pro), step 7, and [tunnel-setup.md](tunnel-setup.md) §3. |
 | Presenter page says the key is missing or out of date | The app was restarted as a new run. Open the new Presenter address from the terminal, or type the key in the box. To keep one key for every run, set `SIMPLE_ARS_PRESENTER_KEY` in `.env`. |
 | "AI grouping unavailable. claude said: Not logged in" (or a message about `claude setup-token`) | Claude Code on this laptop is not logged in, or its login expired. Run `claude` in a terminal and log in, check that `claude -p "hi"` answers, then restart the app. Details of any failed call are in `ai_calls.jsonl`. |
 | "AI grouping unavailable. agy -p said: … authentication required" | Run `agy` in a terminal, log in with Google, check `agy -p "hi"` answers, then restart. |

@@ -79,10 +79,6 @@ The shipped player: 1920×1080 stage scaled to the window (other `size` values f
 
 Slides features the player does not draw (at least `<x-shape>`, `<x-icon>`, `<x-connector>`, `data-timing` animations, `data-artifact` live embeds, code frames, inline "flat" slides without `format`): `build_deck.py` lists every slide that uses one, and the skill tells the presenter those slides may look different and suggests A2. The exact list is the builder's, checked against the Slides type's `format.md`.
 
-### 4.6 A plain chat (my call)
-
-Whether a plain chat can copy a deck's videos into Claude's workspace, and hand back a file of tens of MB as a download, is not tested yet. The skill does not assume it: it tries, and if an asset can't be copied or the file can't be handed back, it stops and says so in plain words. It then offers two things: open the same request in Cowork with a folder, or build without the videos, with each video slide showing its still picture and the skill naming those slides. The builder tests both in a real chat and writes the result into the manual's limits.
-
 ### 4.4 Another HTML deck
 
 The skill says the result is not guaranteed, then fits the same shipped layer into that deck: it finds how the deck's player says which slide is showing (an address hash, a class on the current slide, an event) and writes a small adapter for it. Nothing about this path is tested here.
@@ -101,6 +97,10 @@ The skill says the result is not guaranteed, then fits the same shipped layer in
   - The deck can't tell a wrong key (the address still answers), so the "Link…" tooltip says: "Change or forget the presenter link. If the presenter screen asks for a key, simple-ars was restarted with a new key: paste the new link here."
 - **The keyboard stays with the deck.** After a click inside the presenter screen, focus returns to the deck, so arrows and the clicker move slides, not questions.
 - An adapter interface so A1, A2 and §4.4 plug in the same way: `getSlide() -> number`, `onSlideChange(callback)`, `stageRect() -> where the slide is drawn`, `refocus()`.
+
+### 4.6 A plain chat (my call)
+
+Whether a plain chat can copy a deck's videos into Claude's workspace, and hand back a file of tens of MB as a download, is not tested yet. The skill does not assume it: it tries, and if an asset can't be copied or the file can't be handed back, it stops and says so in plain words. It then offers two things: open the same request in Cowork with a folder, or build without the videos, with each video slide showing its still picture and the skill naming those slides. The builder tests both in a real chat and writes the result into the manual's limits.
 
 ## 5. Accepted limits (said at hand-over)
 

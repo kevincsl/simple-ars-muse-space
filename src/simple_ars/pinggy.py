@@ -141,7 +141,10 @@ def owner_only(path: Path, run=subprocess.run, platform: str = sys.platform) -> 
         if user:
             who = f"{domain}\\{user}" if domain else user
             try:
-                ok = run(["icacls", str(path), "/inheritance:r", "/grant:r", f"{who}:F"],
+                # ssh-keygen writes Administrators (S-1-5-32-544) and SYSTEM (S-1-5-18) as explicit entries,
+                # which /inheritance:r keeps: remove them too, so only the user is left (tested on Windows 11)
+                ok = run(["icacls", str(path), "/inheritance:r", "/grant:r", f"{who}:F",
+                          "/remove:g", "*S-1-5-32-544", "*S-1-5-18"],
                          capture_output=True, check=False, timeout=30).returncode == 0
             except (OSError, subprocess.SubprocessError):
                 ok = False

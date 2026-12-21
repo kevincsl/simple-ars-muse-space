@@ -317,11 +317,11 @@ def test_windows_restricts_key_and_config_with_icacls(tmp_path, monkeypatch):
     run = FakeRun()
     key = tmp_path / ".pinggy" / "pinggy_key"
     pinggy.ensure_key(key, "ssh-keygen.exe", run=run, platform="win32")
-    assert ["icacls", str(key), "/inheritance:r", "/grant:r", "teacher:F"] in run.calls
+    assert ["icacls", str(key), "/inheritance:r", "/grant:r", "teacher:F", "/remove:g", "*S-1-5-32-544", "*S-1-5-18"] in run.calls
     run.calls.clear()
     cfg = tmp_path / ".pinggy" / "ssh_config"
     pinggy.write_config(cfg, "Host x\n", run=run, platform="win32")
-    assert run.calls == [["icacls", str(cfg), "/inheritance:r", "/grant:r", "teacher:F"]]
+    assert run.calls == [["icacls", str(cfg), "/inheritance:r", "/grant:r", "teacher:F", "/remove:g", "*S-1-5-32-544", "*S-1-5-18"]]
     run.calls.clear()
     pinggy.write_config(cfg, "Host x\n", run=run, platform="linux")
     assert run.calls == []
@@ -333,7 +333,7 @@ def test_windows_grants_the_domain_user(tmp_path, monkeypatch, capsys):
     run = FakeRun()
     f = tmp_path / "pinggy_key"
     pinggy.owner_only(f, run=run, platform="win32")
-    assert run.calls == [["icacls", str(f), "/inheritance:r", "/grant:r", "SCHOOL\\teacher:F"]]
+    assert run.calls == [["icacls", str(f), "/inheritance:r", "/grant:r", "SCHOOL\\teacher:F", "/remove:g", "*S-1-5-32-544", "*S-1-5-18"]]
     assert capsys.readouterr().err == ""
 
 
@@ -392,6 +392,7 @@ def test_percent_in_paths_is_escaped(tmp_path):
     assert '"/tmp/100%%/kh"' in text
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX paths: Windows file names can't hold \" and read \\ as a separator")
 def test_quotes_and_backslashes_in_paths_are_escaped():
     text = pinggy.config_text("free", Path('/tmp/my "runs"\\x/kh'), Path('/tmp/my "runs"\\x/k'), token=None,
                               proxy_command=None)

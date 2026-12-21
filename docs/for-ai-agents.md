@@ -640,10 +640,11 @@ window.SIMPLE_ARS_CONSOLE_HOST = {
   saveFile: ({filename, mime, data}) => {},
   pollMs: 3000,                    // optional: the fastest the page asks again (default 3000, at least 1000)
   maxFileBytes: 20 * 1024 * 1024,  // optional: the largest file your saveFile takes (default 20 MB)
+  insets: {bottom: 0},             // optional: CSS pixels at the bottom of the page your app draws over (0 to 400)
 };
 ```
 
-The page also works on a phone (360 px wide and up); keep the app's own frame around it, and leave the page's width to the screen.
+The page also works on a phone (360 px wide and up); keep the app's own frame around it, and leave the page's width to the screen. If your app draws its own controls over the bottom of the page (a floating tab bar on a phone), set `insets.bottom` to the height they cover: the selection bar, the page's messages and its last line then stay above them. `bottom` may also be a function returning the number; the page asks it again whenever the window changes size.
 
 With it, every request goes through `request`, links that open a new tab go through `openUrl`, and the page asks for the state every `pollMs` while something is going on (every 5 s otherwise, nothing while the page is hidden).
 
@@ -652,6 +653,7 @@ With it, every request goes through `request`, links that open a new tab go thro
 - Pictures (set editor, AI proposals) come as JSON, once per picture for the visit, as thumbnails at most 480 px; never in the state poll.
 - Export, and on Class and Results **Download report** and **Download results (CSV zip)**, go to `saveFile`. A file over `maxFileBytes` answers `413 too_large`, and the page names the limit.
 - Hidden, because your app owns the VM's folders, ports, AI and updates: the question sets folder (seed it, see "Seeding" above), the system file dialogs, Open folder, Open logs and the data folder, the PowerPoint section, the presenter port (`engine_port`; the presenter key stays), the update-check switch (the whole "Other" section), and the tunnels "My own address" and "Same Wi-Fi only" (the audience's phones can't reach the VM). The tunnel menu also follows `allowed_tunnels`.
+- **About** tells the teacher to ask your app's AI agent for the console's logs when something goes wrong. Your agent calls `POST /api/support/logs` (with `X-Console: 1`): it makes a zip in the data folder, with secrets such as the Pinggy token taken out, and answers `{name, path}`; hand that file to the teacher.
 - **AI** is shown read-only: the AI in use, "provided by your app" and whether it works. There are no choices, no Check again and no setup help; when it doesn't work, the page tells the teacher to ask the app.
 - **My Cloudflare named tunnel** tells the teacher to ask your app's AI agent in the chat to set it up. Your agent installs the tunnel's files and sets `tunnel_config` (see "Seeding" above). If your app can't do that, leave `named` out of `allowed_tunnels`.
 - While `request` can't reach the console (`status: 0`, for example while your app restarts it after its VM was replaced), the page says your app may be restarting it, keeps asking at its usual pace, and goes on by itself when answers come back. A class that was running when the console stopped has ended; its votes are kept, and Results makes its report.

@@ -88,7 +88,6 @@
 .class-line { display: flex; align-items: flex-start; gap: var(--sp-2); color: var(--text-2); font-size: var(--fs-sm); line-height: var(--lh-sm); }
 .class-line-icon { display: flex; align-items: center; height: var(--lh-sm); color: var(--text-3); }
 .class-line-text { min-width: 0; overflow-wrap: anywhere; }
-.class-line button.link { height: var(--lh-sm); font-size: var(--fs-sm); flex: none; margin-left: var(--sp-1); }
 /* the panel ends in its one action, at the bottom right (no band: like every other panel) */
 .class-foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-4); margin-top: var(--sp-6); }
 .class-foot .class-blocked { margin-right: auto; }

@@ -55,6 +55,7 @@ window.SIMPLE_ARS_CONSOLE_HOST = {
   saveFile: (file) => { window.hostSaved(file.filename, file.mime, file.data.length); },
   pollMs: 1500,
   maxFileBytes: Number(new URLSearchParams(location.search).get("max")) || undefined,
+  insets: {bottom: Number(new URLSearchParams(location.search).get("bottom")) || 0},
 };
 """
 
@@ -212,6 +213,10 @@ def run(page, app: str, console: str, data: Path, steps: Steps, shim: Shim, stor
     steps.ok("Settings: only what means something in the app (no folders, port, AI choices, updates, Same Wi-Fi or "
              "own address); the presenter key saves without touching the port; a named tunnel's zip goes to the agent")
     steps.shot(page, "hosted-settings-en")
+    area("about")
+    expect(page.locator("#area")).to_contain_text("ask your app's AI agent in the chat to save the console's logs")
+    expect(page.locator("#area")).to_contain_text("It runs in your app")
+    expect(page.locator("#about-to-settings")).to_have_count(0)
     httpx.post(console + "/api/settings", json={"pinggy_token": TOKEN, "ai": "none"}, headers={"X-Console": "1"})
     page.reload()
     area("settings")
@@ -452,6 +457,37 @@ def check_phone(browser, app: str, shim: Shim, store: SetStore, steps: Steps) ->
             shim.patch = None
             context.close()
     steps.ok(f"on a phone (360 and 430 px, both languages): {looked} screens, none wider than the screen, no squeezed titles")
+
+    # -- the app draws its own controls over the bottom 96 px (insets.bottom): nothing of ours goes under them -----
+    cover = 96
+    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+                                  locale="en-US")
+    context.expose_function("hostRequest", shim.request)
+    context.expose_function("hostOpened", lambda url: None)
+    context.expose_function("hostSaved", lambda *a: None)
+    page = context.new_page()
+    page.goto(app + f"/app/index.html?bottom={cover}")
+    expect(page.locator(".sidebar")).to_be_visible(timeout=20000)
+    page.click('.sidebar [data-area="sets"]')
+    page.locator('[data-act="tick"]').first.check()
+    expect(page.locator("#sets-bar")).to_be_visible()
+    page.wait_for_timeout(500)  # the bar's rise animation
+    line = 844 - cover
+    bar = page.locator("#sets-bar").bounding_box()
+    assert bar["y"] + bar["height"] <= line, (bar, line)
+    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+    page.wait_for_timeout(300)
+    credit = page.locator(".credit, footer").last.bounding_box()
+    assert credit["y"] + credit["height"] <= line, (credit, line)
+    shim.down = True  # the console can't be reached: the message shows
+    msg = page.locator("#page-message .toast")
+    expect(msg).to_be_visible(timeout=15000)
+    box = msg.bounding_box()
+    assert box["y"] + box["height"] <= bar["y"], (box, bar)  # above the selection bar, so above the app's controls
+    shim.down = False
+    steps.shot(page, "hosted-phone-insets")
+    context.close()
+    steps.ok(f"the app's insets.bottom ({cover} px): the selection bar, messages and the last line stay above it")
 
 
 def main() -> int:

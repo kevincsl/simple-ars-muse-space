@@ -90,7 +90,7 @@ export function field(label, control, hint) {
 // An app that can reach the console only through its own JSON calls copies this folder into its own page and
 // defines window.SIMPLE_ARS_CONSOLE_HOST before console.js runs (docs/for-ai-agents.md, "Hosted mode"):
 // {request(method, path, body) -> {status, data}, openUrl(url), saveFile({filename, mime, data}), pollMs,
-// maxFileBytes}. Without it nothing here changes the page.
+// maxFileBytes, insets}. Without it nothing here changes the page.
 
 const HOST = typeof window !== "undefined" && window.SIMPLE_ARS_CONSOLE_HOST
   && typeof window.SIMPLE_ARS_CONSOLE_HOST.request === "function" ? window.SIMPLE_ARS_CONSOLE_HOST : null;
@@ -100,6 +100,24 @@ export const canSave = Boolean(HOST && typeof HOST.saveFile === "function");
 const HOST_POLL_MS = HOST ? Math.max(1000, Number(HOST.pollMs) || 3000) : 0;
 const MAX_FILE_BYTES = HOST && Number(HOST.maxFileBytes) > 0 ? Math.floor(Number(HOST.maxFileBytes)) : 20 * 1024 * 1024;
 const THUMB_PX = 480;
+
+// insets.bottom: how many CSS pixels at the bottom of the page the app draws its own controls over (a floating
+// tab bar on a phone). Everything the console fixes to the bottom (the selection bar, messages) and the page's last
+// line move up by that much. A function is asked again when the window changes size (a phone turned sideways).
+function hostBottom() {
+  let v = HOST && HOST.insets ? HOST.insets.bottom : 0;
+  try { if (typeof v === "function") v = v(); } catch { v = 0; }
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(400, Math.max(0, Math.round(n))) : 0;
+}
+function applyHostInsets() {
+  if (!HOST || typeof document === "undefined") return;
+  document.documentElement.style.setProperty("--host-bottom", hostBottom() + "px");
+}
+if (HOST && typeof window !== "undefined") {
+  applyHostInsets();
+  window.addEventListener("resize", applyHostInsets);
+}
 
 // How often to ask again: the area's own pace, never faster than the app allows.
 export function pace(ms) {

@@ -277,11 +277,11 @@ def _cut(text: str, n: int = 2000) -> str:
 
 
 def _safe_embed_path(path: str) -> str | None:
-    """The relative path if it is a plain png/jpg path inside the set's folder, else None."""
+    """The relative path if it is a plain png/jpg/gif path inside the set's folder, else None."""
     if not isinstance(path, str) or "\\" in path or ":" in path:
         return None
     p = PurePosixPath(path)
-    if p.is_absolute() or ".." in p.parts or p.suffix.lower() not in (".png", ".jpg", ".jpeg") or len(p.parts) < 2:
+    if p.is_absolute() or ".." in p.parts or p.suffix.lower() not in (".png", ".jpg", ".jpeg", ".gif") or len(p.parts) < 2:
         return None
     return str(p)
 
@@ -517,7 +517,7 @@ class Proposals:
             path = _safe_embed_path(item.get("path")) if isinstance(item, dict) else None
             n = item.get("page") if isinstance(item, dict) else None
             if path is None:
-                problems.append(f"embed path {item.get('path') if isinstance(item, dict) else item!r} must be a relative png or jpg path like figures/name/q1.png")
+                problems.append(f"embed path {item.get('path') if isinstance(item, dict) else item!r} must be a relative png, jpg or gif path like figures/name/q1.png")
             elif not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= len(pages):
                 problems.append(f"embed {path}: page {n!r} does not exist" + (
                     f" (pages 1 to {len(pages)})" if pages else " (there are no attached pages)"))

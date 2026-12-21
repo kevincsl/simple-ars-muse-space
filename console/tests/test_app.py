@@ -1611,3 +1611,29 @@ def test_search_has_a_limit(client, monkeypatch):
 
 def test_search_without_a_sets_folder(client):
     assert search(client, "anything")["sets"] == []
+
+
+def test_gif_picture_uploaded_and_previewed_as_gif(client):
+    import io as _io
+
+    from PIL import Image as _Image
+    imgs = [_Image.new("RGB", (8, 6), c).convert("P") for c in ("red", "blue", "green")]
+    out = _io.BytesIO()
+    imgs[0].save(out, "GIF", save_all=True, append_images=imgs[1:], duration=100, loop=0)
+    gif = out.getvalue()
+    stem = post(client, "/api/sets/create", {"title": "Gifs", "language": "en"}).json()["stem"]
+    path = post(client, "/api/sets/picture", {"stem": stem, "name": "spin.gif", "data": b64(gif)}).json()["path"]
+    assert path == f"figures/{stem}/spin.gif"
+    r = client.get("/api/sets/picture", params={"stem": stem, "path": path})
+    assert r.status_code == 200 and r.content == gif and r.headers["content-type"] == "image/gif"
+
+
+def test_picture_media_type_comes_from_the_bytes():
+    gif = b"GIF89a" + bytes([8, 0, 6, 0]) + b"\x00" * 3
+    assert app_module.picture_media_type(gif) == "image/gif"
+    assert app_module.picture_media_type(PNG) == "image/png"
+    from PIL import Image as _Image
+    jpg = io.BytesIO()
+    _Image.new("RGB", (4, 4), "red").save(jpg, "JPEG")
+    assert app_module.picture_media_type(jpg.getvalue()) == "image/jpeg"
+    assert app_module.picture_media_type(b"not a picture") == "application/octet-stream"

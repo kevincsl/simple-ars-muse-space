@@ -488,8 +488,9 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     expect(page.locator("#welcome .welcome")).to_have_count(0)
     steps.ok("create a set: the editor opens, and the samples offer is gone")
 
-    picture = scratch / "planet.png"
-    Image.new("RGB", (120, 80), (40, 90, 160)).save(picture)
+    picture = scratch / "planet.gif"  # an animated GIF: kept as it is, previewed like any picture
+    frames = [Image.new("RGB", (120, 80), c).convert("P") for c in ((40, 90, 160), (200, 120, 40), (40, 160, 90))]
+    frames[0].save(picture, save_all=True, append_images=frames[1:], duration=150, loop=0)
     page.click("#add-choice")
     card = page.locator(".question").last
     card.locator('[data-key="title"]').fill("Which planet is the largest?")
@@ -504,9 +505,11 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     saved_set = store.get(stem)
     q = saved_set["questions"][-1]
     assert q["image"].startswith(f"figures/{stem}/") and q["options"] == ["Jupiter", "Mars"] and q["answer"] == 1, q
-    assert (store.yaml_path(stem).parent / q["image"]).is_file()
+    assert q["image"].endswith(".gif") and (store.yaml_path(stem).parent / q["image"]).read_bytes() == picture.read_bytes()
+    accept = card.locator('.q-more [data-picture="image"] [data-key="image-file"]').get_attribute("accept")
+    assert "image/gif" in accept, accept
     expect(page.locator("#editor-check .check-title.ok")).to_be_visible()
-    steps.ok("add a choice question with a picture and a correct answer; saved and checked")
+    steps.ok("add a choice question with an animated GIF picture and a correct answer; saved as it is and checked")
 
     expect(page.locator("#editor-cancel")).to_be_disabled()  # nothing to drop
     card = page.locator(".question").last

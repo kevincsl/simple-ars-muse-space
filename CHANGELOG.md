@@ -6,11 +6,142 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
-- Pictures can be GIF files, animated GIFs included, for questions, options and info pages. A still GIF is shrunk like a PNG; an animated GIF is always sent as it is, so every phone downloads the whole file (a 3 MB GIF to 100 phones is about 300 MB). `--check` and the start-up line name animated GIFs, and warn about any over 1 MB.
-- New tunnel for places where Cloudflare can't be used: `--pinggy free` (no account, a plain http address that changes every 60 minutes) or `--pinggy pro` (a fixed https address with your Pinggy Pro access token in `SIMPLE_ARS_PINGGY_TOKEN`). It uses the computer's own ssh and works through a proxy. Cloudflare stays the recommended tunnel: choose Pinggy only when ssh is the only way out. How to get the token: the user manual's "Pinggy Pro" section.
-- For scripts and AI agents: tunnel problems are also printed as `TUNNEL_JSON` lines with a code, such as `token_invalid` or `connection_blocked` (docs/for-ai-agents.md).
+## 2.2.0 — 2026-12-21
+
+### New
+
+- Pictures can be GIF files, animated GIFs included, for questions, options and info pages. A still GIF is shrunk like a PNG. An animated GIF is always sent as it is, so every phone downloads the whole file (a 3 MB GIF to 100 phones is about 300 MB). `--check` and the start-up line name animated GIFs, and warn about any over 1 MB.
+- New tunnel for places where Cloudflare can't be used: `--pinggy free` (no account, a plain http address that changes every 60 minutes) or `--pinggy pro` (a fixed https address, with your Pinggy Pro access token in `SIMPLE_ARS_PINGGY_TOKEN`). It uses the computer's own ssh and works through a proxy. Cloudflare stays the recommended tunnel: choose Pinggy only when ssh is the only way out. To get the token, see the "Pinggy Pro" section of the user manual.
 - A Pinggy tunnel prints the same `PROGRESS_JSON` start stages as the Quick Tunnel, so launchers can show its progress.
-- New skill `/add-ars-to-slides`: puts the presenter screen into a Claude Slides deck, as one HTML file to present from Chrome. Download it, and a sample deck to try, from the website.
+- For scripts and AI agents: tunnel problems are also printed as `TUNNEL_JSON` lines with a code, such as `token_invalid` or `connection_blocked`. A `TUNNEL_JSON` line with the code `ok` says when the tunnel works again after a problem. See docs/for-ai-agents.md.
+- New skill `/add-ars-to-slides`: puts the presenter screen into a Claude Slides deck, as one HTML file to present from Chrome. Download it, and a sample deck to try, from the website. It needs simple-ars 2.1.0.
+- `/make-ars-questions` now writes notes lines with question ids, and points to `/add-ars-to-slides`.
+
+### Changed
+
+- The console marks the Quick Tunnel as recommended. Its Pinggy hints say to use Pinggy only where Cloudflare can't be used.
+- The console clears a tunnel problem when the engine says the tunnel works again.
+- A Pinggy Free session that ends after 60 minutes ("Time exceeded") is now recognized as the end of that session.
+- A Pinggy reconnect leaves one line in the log, saying whether the address stayed the same.
+- The link check also works for a plain-http address (Pinggy Free) behind a proxy that only allows CONNECT.
+- Settings saved in the console's `.env` read back exactly as saved. A value with a line break or control character is refused.
+- A Pinggy token put in the console's `settings.json` moves to `.env` at start and is never written back to `settings.json`.
+- Phone pages show a link to the simple-ars website in their credit line.
+- The website and user manual now cover presenter buttons, run folder files, AI calls and the embed details. The README is shorter, with a quick start, and links to the website, the user manual and the console's README. New users start with the console.
+- New website screenshots, including Pinggy Free and Pinggy Pro in Settings.
+
+### Fixed
+
+- The PDF report works with snap browsers on Ubuntu.
+- The PDF report's print browser no longer makes network calls while printing, so it can't call Google.
+- Pinggy works on Windows even when the built-in OpenSSH is not in `PATH`.
+- Pinggy through a proxy: a proxy address with an unencoded `/`, `#` or `?` in the password gives a fixed message and never shows any part of the address.
+- Pinggy through a proxy also works when the login shell is fish, nushell or PowerShell.
+- Pinggy works with a runs folder that has a double quote in its path. A runs folder with `${` in its path is refused with a clear message before anything starts.
+- Two simple-ars runs with the same runs folder each keep their own ssh settings file, so stopping one no longer breaks the other.
+- The Pinggy Pro access token is taken out of the environment once read, so the AI helpers, the PDF browser and ssh never get it.
+- On Windows, the Pinggy key and settings file can be read only by the user.
+- The `/add-ars-to-slides` skill works with Slides web-page exports, and with the python3 that comes with macOS. It gives a plain message for files that aren't UTF-8. It also finds the body tag in any letter case, accepts speaker-note ids with text after them, and no longer moves the slides when you click the link box or bar.
+
+<details>
+<summary>All commits (94)</summary>
+
+- To do: new section since core 2.1.0 and console 1.7.0 (135fde3)
+- Website and manual: presenter buttons, run folder files, AI calls and the embed details, which were only in the README (c162d8a)
+- README: short quick start; everything else is on the website and in the user manual (6171bc7)
+- README: timed questions and tips are on the website (04df710)
+- README: a short section on the console, linking to its README (f0a5f75)
+- Console separation rule: the root README may link to the console's README (c08c4fd)
+- First-time users start with the console; the terminal quick start is for core-only use (13ee6de)
+- docs(muse-space): update Muse Space reference to simple-ars 2.0.0 (#4) (02f8e1b)
+- Design for Pinggy tunnels and agent mode (issue #5) (1549b7c)
+- Add an ssh helper that connects through an HTTP proxy (https_proxy), for tunnels that run over ssh (8de82d5)
+- ssh proxy helper: copy with buffered reads and flushes, as tested on Windows pipes (3407a44)
+- Pictures can be GIF files; animated GIFs are sent as they are, with a warning above 1 MB (6981a71)
+- Picture sample: a question with a small animated GIF of a bouncing ball (f4f40e5)
+- Docs: pictures can be GIFs; animated GIFs are sent as they are and cost every phone their full size (8bd2345)
+- To do: the console's lowest core version goes up with the GIF release (8141691)
+- Pinggy tunnels through the system ssh: --pinggy free (plain http address) and --pinggy pro (fixed https address, token in SIMPLE_ARS_PINGGY_TOKEN) (a63e10b)
+- Decision Q68: Pinggy as a built-in tunnel; spec updated after the Windows test (own ssh key, 127.0.0.1, -T) (60a0b01)
+- Pinggy decision is Q69 (Q68 is taken by GIF pictures) (261d660)
+- Pinggy on Windows: find the built-in OpenSSH even when PATH lacks it (37a04d6)
+- Tests: skip the Muse tunnel-session tests on Windows, which has no fcntl (a01c499)
+- Docs: Pinggy Free and Pinggy Pro in the tunnel setup guide, with their limits and measured speed (e47f883)
+- User manual: how to get a Pinggy Pro access token and use it, and the --pinggy option (English and Chinese) (7045490)
+- Docs for AI agents: starting simple-ars with --pinggy, the Pinggy token, proxies, TUNNEL_JSON codes and turning off the update check (853e55f)
+- Decision Q69: Pinggy's limits and measured speed with 100 phones; Pinggy is for places where Cloudflare can't be used (1d5384b)
+- README, changelog and CLAUDE.md: Pinggy tunnels (--pinggy free|pro) and the link to the Pinggy Pro manual section (2f51081)
+- Signal socket limit for Pinggy: say why, as in Q69 (aa58abe)
+- Console decisions C20 (secrets only in .env, presenter key moved) and C21 (agent mode, download opt-in, tunnel allow-list, api_version); changelog; Windows test items for Pinggy (606ff1f)
+- Todo: name the console's MIN_CORE_VERSION without a console path (separation rule) (61a2509)
+- Pinggy: say when the tunnel works again after a problem (TUNNEL_JSON code ok) (5570a7c)
+- Console: clear the tunnel problem when the engine says the tunnel works again (d8315b3)
+- CLAUDE.md: the agent docs may describe the console's API (058665c)
+- Pinggy Free: recognize Pinggy's "Time exceeded" message as the end of a 60-minute session (0583929)
+- Agent docs: how AI agents set up and drive the console (agent mode, seeding, tunnel codes, local API) (94ddf8a)
+- Link check of a plain-http address (Pinggy Free) now also works behind an egress proxy that only allows CONNECT (33dee89)
+- Agent docs: link checks go through the proxy, with CONNECT for Pinggy Free's plain-http address; the console's AI check calls the AI service (1e5a001)
+- Console agent mode: check only the seeded AI at start, so no other AI service is called (05aff61)
+- PDF report: the headless browser makes no background network calls while printing (3ac278e)
+- PDF report works with snap browsers on Ubuntu: the page to print is written next to the PDF (e0d1c8c)
+- Tests: ssh-missing tests no longer find Windows' built-in OpenSSH (one started a real tunnel) (4973f18)
+- PDF report: the print browser's network goes nowhere, so it can't call Google while printing (253f83d)
+- Pinggy: a reconnect leaves one line in the log, with whether the address stayed the same (3bf646a)
+- Pinggy through a proxy: a proxy address with an unencoded / # or ? in the password gives a fixed message and never shows any part of the address (44ff29d)
+- Pinggy through a proxy: ssh runs the proxy helper with /bin/sh, so it also works when the login shell is fish, nushell or PowerShell (0842939)
+- Pinggy: a runs folder with a double quote in its path works, and one with "${" is refused with a clear message before anything starts (fcef93a)
+- Pinggy: two simple-ars runs with the same runs folder each keep their own ssh settings file, so stopping one no longer breaks the other (f1250f3)
+- Pinggy Pro: the access token is taken out of the environment once read, so the AI helpers, the PDF browser and ssh never get it (bcc3fb3)
+- Windows: the Pinggy key and settings file are made readable by DOMAIN\user, and a failed icacls leaves a warning line (e45cda3)
+- Console: settings saved in .env read back exactly (quotes, " #" and outer spaces kept), and a value with a line break or control character is refused (d9517c7)
+- Console: a Pinggy token put in settings.json moves to .env at start and is never written back to settings.json (7cf5fa4)
+- Pinggy on Windows: the key and config are readable by the user only (Administrators and SYSTEM removed too) (377f2f4)
+- To do: the Windows Pinggy tests that passed on 2026-12-21 (d3f1ec6)
+- Design: /add-ars-to-slides, the presenter screen inside a Claude Slides deck (b8013b1)
+- Design: put the plain-chat section in order (9316b48)
+- Docs: Cloudflare is the recommended tunnel; Pinggy is supported only because it needs nothing but ssh (6cecfac)
+- Console: the Quick Tunnel is marked as recommended, and Pinggy says to use it only where Cloudflare can't be used (2aec3fd)
+- Design: /add-ars-to-slides approved; the second Loom copy is the reference for the simple-ars part (77e616a)
+- Plan: /add-ars-to-slides (f9d2ad4)
+- Plan and design: a sample deck with simple-ars built in; no sub-project folder (6541366)
+- Plan: the Slides export test file stays outside the repo (e2a7d19)
+- Design: /add-ars-to-slides, the presenter screen inside a Claude Slides deck (154b33f)
+- Design: put the plain-chat section in order (81536b8)
+- Design: /add-ars-to-slides approved; the second Loom copy is the reference for the simple-ars part (3ef509f)
+- Plan: /add-ars-to-slides (70ce100)
+- Plan and design: a sample deck with simple-ars built in; no sub-project folder (3ab95d8)
+- Plan: the Slides export test file stays outside the repo (804f3bf)
+- Plan and design: the decision number is the next free one (Q68 and Q69 are taken) (367f8d3)
+- Test fixtures: a small Claude Slides deck (2175fc7)
+- Slides skill: read question ids from speaker notes and the question file (4755519)
+- Slides skill: the simple-ars layer (paste box, frame per slide, corner bar, L key) (28213a9)
+- Slides skill: build one HTML file from a Slides deck with the shipped player (cb659ed)
+- Slides skill: browser check on our own player's output (3ee306c)
+- Slides skill: a sample deck with simple-ars built in (b0bb091)
+- Slides skill: instructions for Claude (75e6df9)
+- Slides skill: ask for the export, where notes go, stricter key test (98845ec)
+- /make-ars-questions: notes lines with question ids, and a pointer to /add-ars-to-slides (aad5877)
+- Website download: the /add-ars-to-slides skill zip (7f31d01)
+- Website download: the sample deck with simple-ars built in (d777d3a)
+- Website and manual: present from a Claude Slides deck with /add-ars-to-slides (2641494)
+- Records: decision, status, changelog and to-do for /add-ars-to-slides (f1d9883)
+- Docs: /add-ars-to-slides needs simple-ars 2.1.0; tidy pack checks (7179f7e)
+- Slides skill: add simple-ars to a Slides web-page export (209d0cd)
+- Slides skill: in a Slides web-page export, clicks on the link box and bar no longer move the slides (aeb420d)
+- Slides skill: browser check on a Slides web-page export (5123334)
+- Slides skill: find the export's body tag in any letter case (3a7937b)
+- Slides skill: an id in the speaker notes may have text after it (c3ef5bc)
+- Slides skill: works with the python3 that comes with macOS; plain message for files that aren't UTF-8 (762abd5)
+- A Pinggy tunnel prints its start progress (started, address, testing), like the Quick Tunnel (26adb5d)
+- To do: the Muse docs still say pictures are PNG or JPEG only; where to change them for GIF (cacb2a7)
+- /add-ars-to-slides points PowerPoint users to the website's PowerPoint section, so nothing outside the add-in names its pages (2db222e)
+- Docs: no speed comparison for Pinggy; Cloudflare stays recommended, and Pinggy is the choice only when ssh is the only way out (94a1ada)
+- Console: the Pinggy hints say to choose it only when ssh is the only way out, without a speed comparison (7b18fa7)
+- Console: new website screenshots with Pinggy Free and Pinggy Pro in Settings; the editor shot no longer has the sticky bar across it (05b7fd4)
+- Website: new screenshots; phone pages show the link to the simple-ars website in their credit line (8f42abe)
+- To do: the console's website screenshots are retaken (d340ced)
+
+</details>
 
 ## 2.1.0 — 2026-12-19
 

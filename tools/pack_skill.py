@@ -3,11 +3,13 @@
 pictures of the picture sample) into a zip
 for the website. Standard library only (runs on the Pages runner's python3).
 
-    python3 tools/pack_skill.py [--out PATH] [--slides-out PATH]
+    python3 tools/pack_skill.py [--out PATH] [--slides-out PATH] [--sample-out PATH]
 
-Also packs the /add-ars-to-slides skill (every git-tracked file of its folder) into its own zip.
+Also packs the /add-ars-to-slides skill (every git-tracked file of its folder) into its own zip, and copies
+its sample deck to the downloads folder so the website can link to it.
 """
 import argparse
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -39,6 +41,8 @@ DEFAULT_OUT = ROOT / "site" / "downloads" / f"{NAME}.zip"
 SLIDES_NAME = "add-ars-to-slides"
 SLIDES_DIR = ROOT / ".claude" / "skills" / SLIDES_NAME
 DEFAULT_SLIDES_OUT = ROOT / "site" / "downloads" / f"{SLIDES_NAME}.zip"
+SAMPLE_DECK = SLIDES_DIR / "examples" / "simple-ars-sample-deck.html"
+DEFAULT_SAMPLE_OUT = ROOT / "site" / "downloads" / SAMPLE_DECK.name
 
 
 def slides_files() -> list[Path]:
@@ -62,6 +66,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--slides-out", type=Path, default=DEFAULT_SLIDES_OUT)
+    ap.add_argument("--sample-out", type=Path, default=DEFAULT_SAMPLE_OUT)
     args = ap.parse_args()
     out = args.out
 
@@ -89,6 +94,13 @@ def main() -> int:
         for f in slides:
             z.write(f, f"{SLIDES_NAME}/{f.relative_to(SLIDES_DIR).as_posix()}")
     print(f"wrote {args.slides_out} ({len(slides)} files)")
+
+    if not SAMPLE_DECK.is_file():
+        print(f"pack_skill: missing file:\n  {SAMPLE_DECK}", file=sys.stderr)
+        return 1
+    args.sample_out.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(SAMPLE_DECK, args.sample_out)
+    print(f"wrote {args.sample_out}")
     return 0
 
 

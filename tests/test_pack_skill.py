@@ -93,3 +93,14 @@ def test_pack_slides_skill(tmp_path):
         assert not any("__pycache__" in n or n.endswith(".pyc") for n in names)
         for n in names:
             assert z.read(n) == (ROOT / ".claude" / "skills" / n).read_bytes()
+
+
+def test_copies_sample_deck(tmp_path):
+    """The sample deck is also served on its own, so the website can link to it."""
+    out = tmp_path / "d" / "deck.html"
+    r = subprocess.run([sys.executable, str(SCRIPT), "--out", str(tmp_path / "q.zip"),
+                        "--slides-out", str(tmp_path / "s.zip"), "--sample-out", str(out)],
+                       capture_output=True, text=True, cwd=tmp_path)
+    assert r.returncode == 0, r.stderr
+    src = ROOT / ".claude" / "skills" / "add-ars-to-slides" / "examples" / "simple-ars-sample-deck.html"
+    assert out.read_bytes() == src.read_bytes()

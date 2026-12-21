@@ -18,6 +18,11 @@ The items in the older sections below are still open.
       still say pictures are PNG/JPEG. Animated GIFs are sent as they are (never shrunk) with a warning above 1 MB;
       a Muse build that makes pictures should keep animated GIFs well under 1 MB.
 
+### Console follow-up: GIF pictures
+
+- [ ] After the core release with GIF pictures (decisions.md Q68), raise the console's lowest core version to it
+      (and its README's "Needs simple-ars" line): with an older core the console refuses GIF uploads.
+
 ## Since core 2.0.0 and console 1.6.1 (main at e521647, 2026-12-19)
 
 ### Muse

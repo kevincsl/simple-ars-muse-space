@@ -219,6 +219,8 @@ SIMPLE_ARS_NO_UPDATE_CHECK=1 uv run simple-ars questions/talk.yaml --pinggy pro 
 
 If `https_proxy` or `HTTPS_PROXY` is set in the environment, ssh connects through it with HTTP CONNECT, using a small helper that ships with simple-ars (`sshproxy.py`, standard-library Python, run with the same Python as simple-ars). It works the same on macOS, Windows and Linux. `http://` and `https://` proxy addresses work; a `user:password@` in the address is sent as Basic auth and never printed. A host matched by `NO_PROXY` / `no_proxy` is reached directly. With no proxy set, ssh connects directly. The proxy variables are read from the environment only, not from `.env`. The proxy must allow CONNECT to `a.pinggy.io:443` (Free) or `pro.pinggy.io:443` (Pro).
 
+The link checks (the core's check before `READY_JSON` and its later checks, and the console's check before a class starts) also go through the proxy. Pinggy Free gives a plain-http address on a random high port (`http://<name>.run.pinggy-free.link:<port>`); for such an address, the check first asks the proxy the usual way (an absolute-form `GET http://…`, which a proxy that forwards plain HTTP answers), and when that gets no answer it tries the same `GET /healthz` and `POST /api/echo` again through a CONNECT tunnel to the address's host and port via `https_proxy` (same `NO_PROXY` rules, every step with a timeout). https addresses always use CONNECT. So the egress proxy must allow CONNECT to Pinggy's port 443 for ssh and, for Free, CONNECT to the tunnel's high port (or forward plain HTTP); otherwise the check fails (`gate_failed_none` in the console) although phones on the internet would reach the address.
+
 ### TUNNEL_JSON
 
 Tunnel problems are printed on stdout as one machine-readable line each, in addition to the human message on stderr:
@@ -333,6 +335,7 @@ In agent mode:
 - The console's update check (GitHub) is off, whatever `update_check` says.
 - The engine always gets `--no-update-check`, in every mode, so a class start makes no update check either. If you start the core directly, set `SIMPLE_ARS_NO_UPDATE_CHECK=1` yourself (see "New version notice").
 - The default tunnel does not change (it is still `quick`). Seed the tunnel you want in `settings.json`.
+- The AI check still runs. At start (and after `POST /api/ai/check`) the console checks every AI it finds, whatever `ai` says: the Claude Code, Antigravity and Codex CLIs when they are installed, and the API when `.env` has a key. Each check sends the AI a one-line test prompt, so with the Claude CLI it is a call to Anthropic's service (a network call, not a download). Seeding `"ai": "none"` or an API runner chooses which AI is used but does not skip these checks; if the calls are unwanted, start the console where those CLIs are not installed.
 
 Agent mode and the allow-list can't be changed through the API: `POST /api/settings` with `agent_mode` or `allowed_tunnels` answers `400 bad_request`.
 
@@ -623,7 +626,7 @@ A class that got no answers has `run_dir` and no report or zip. `GET /api/runs` 
 - New version notice: `src/simple_ars/updatecheck.py`, tests in `tests/test_updatecheck.py`.
 - Start information: `ready_info` in `src/simple_ars/__main__.py` (printed as `READY_JSON`), tests in `tests/test_cli.py`.
 - Start progress: `progress` in `src/simple_ars/tunnel.py` (printed as `PROGRESS_JSON`), tests in `tests/test_tunnel.py`.
-- Pinggy: `src/simple_ars/pinggy.py` (ssh, token, codes), `src/simple_ars/sshproxy.py` (proxy helper), `tunnel_json` in `src/simple_ars/tunnel.py` (printed as `TUNNEL_JSON`), tests in `tests/test_pinggy.py` and `tests/test_sshproxy.py`.
+- Pinggy: `src/simple_ars/pinggy.py` (ssh, token, codes), `src/simple_ars/sshproxy.py` (proxy helper), `src/simple_ars/connecthttp.py` (link checks of a plain-http address through CONNECT), `tunnel_json` in `src/simple_ars/tunnel.py` (printed as `TUNNEL_JSON`), tests in `tests/test_pinggy.py`, `tests/test_sshproxy.py` and `tests/test_connecthttp.py`.
 - Stopping: `stop_signals` in `src/simple_ars/__main__.py`, tests in `tests/test_cli.py`.
 - No AI: `--ai none` in `src/simple_ars/__main__.py` (`engine.ai_off` in `src/simple_ars/state.py`), tests in `tests/test_state.py` and `tests/test_cli.py`.
 - The console for agents: `console/src/simple_ars_console/app.py` (routes, `Guard`, `API_VERSION`, `Console.state`), `settings.py` (`settings.json`, `.env`), `__main__.py` (flags), `classrun.py` (class, results, `url_generation`), `tunnelcodes.py` (codes and messages), `aiq.py` (proposals, attachments); tests in `console/tests/test_api_contract.py` (the stable subset above), `test_agent.py` and `test_secrets.py`. Decisions: `console/docs/decisions.md` C20 (secrets only in `.env`) and C21 (agent mode, download opt-in, allow-list, `api_version`).

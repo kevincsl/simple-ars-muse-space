@@ -6,6 +6,8 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+- New skill `/add-ars-to-slides`: puts the presenter screen into a Claude Slides deck, as one HTML file to present from Chrome. Download it, and a sample deck to try, from the website.
+
 ## 2.1.0 — 2026-12-19
 
 ### New

@@ -10,7 +10,21 @@ Muse; never edit those files here.
 
 ## Since core 2.1.0 and console 1.7.0 (main at 3601c75, 2026-12-19)
 
-Nothing open yet. The items below are still open.
+The items below this section are still open too.
+
+### Windows: /add-ars-to-slides
+
+- [ ] Open an `/add-ars-to-slides` output (the sample deck `downloads/simple-ars-sample-deck.html`, and a file made
+      from a Slides web-page export) in Chrome and in Edge on Windows, with simple-ars started with
+      `--presenter-key`: paste the link, the presenter screen on each question slide, arrows and the clicker after
+      a click in the frame, L and "Link…", the local-network prompt.
+
+### Next design: /add-ars-to-slides
+
+- [ ] Try a deck with videos in a plain claude.ai chat (not Cowork): can the videos be copied and the file handed
+      back as a download? Write the result into the limits in both user manuals.
+- [ ] Try the split of a slide with several questions for A2 (a copy of the deck as a new Slides artifact named
+      "<deck title> (simple-ars)") with the real artifact tools, and note what fails.
 
 ## Since core 2.0.0 and console 1.6.1 (main at e521647, 2026-12-19)
 

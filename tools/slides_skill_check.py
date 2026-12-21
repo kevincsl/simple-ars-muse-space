@@ -10,8 +10,11 @@ One function per part; pick parts with flags (all parts when none is given):
               file://: the layer on the real deck, Start Vote clicked in the frame, fragments as steps, the title
               slide, fast arrows, a restart of simple-ars with a new key on the same port ("Link…", paste again);
               then the sample deck in the skill's examples/ once (paste, one question slide works)
-    --a2      Slides' own web-page export with add_to_export.py; needs ADD_ARS_EXPORT=<the export's .html>,
-              skipped with a message when it is not set or the file is missing
+    --a2      Slides' own web-page export of the fixture deck with add_to_export.py (map from the notes), file://:
+              paste, a frame per question slide with the right q, the title slide, keys typed in the box stay
+              there, Start Vote clicked in the frame, L, fast arrows, a restart with a new key ("Link…", paste
+              again), the key never in the file; needs ADD_ARS_EXPORT=<the export's .html> (read only, the copy
+              goes to a temp folder), skipped with a message when it is not set or the file is missing
 
     uv run --with playwright python tools/slides_skill_check.py [--layer] [--a1] [--a2]
 """
@@ -568,6 +571,34 @@ async def a1_part(browser, run: Run) -> None:
 
 # ---------------------------------------------------------------- A2: Slides' own export
 
+ADD_TO_EXPORT = ROOT / ".claude" / "skills" / "add-ars-to-slides" / "add_to_export.py"
+# The layer sits exactly on the shown slide's canvas
+ON_SLIDE_JS = """() => {
+  const f = document.getElementById('ars-frame');
+  const s = document.getElementById(location.hash.slice(1));
+  const c = s && s.querySelector('.slide');
+  if (!f || !c) return null;
+  const a = f.getBoundingClientRect(), b = c.getBoundingClientRect();
+  return Math.max(Math.abs(a.left - b.left), Math.abs(a.top - b.top), Math.abs(a.width - b.width),
+                  Math.abs(a.height - b.height)) < 1.5;
+}"""
+
+
+def build_export(export: Path) -> tuple[Path, dict]:
+    """add_to_export.py on the export, each slide mapped to the first id in its notes; the copy in a temp folder."""
+    folder = Path(tempfile.mkdtemp(prefix="slides_skill_a2_"))
+    rows = json.loads(subprocess.run([sys.executable, str(ADD_TO_EXPORT), "list", str(export)],
+                                     capture_output=True, text=True, check=True).stdout)
+    slides = {str(r["n"]): r["note_ids"][0] for r in rows if r["note_ids"]}
+    (folder / "map.json").write_text(json.dumps({"slides": slides}), encoding="utf-8")
+    out = folder / "a2-deck.html"
+    r = subprocess.run([sys.executable, str(ADD_TO_EXPORT), "build", str(export), str(folder / "map.json"),
+                        "--questions", str(SAMPLE), "-o", str(out)], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit(f"add_to_export.py failed: {r.stderr.strip()}")
+    return out, slides
+
+
 async def a2_part(browser, run: Run) -> None:
     export = os.environ.get("ADD_ARS_EXPORT", "")
     if not export or not Path(export).is_file():
@@ -575,9 +606,189 @@ async def a2_part(browser, run: Run) -> None:
         print(f"SKIP a2: {why}. Set ADD_ARS_EXPORT to Slides' web-page export of the fixture deck to run it.")
         skipped.append("a2")
         return
-    # The A2 steps (add_to_export.py on the export, then the layer checks) arrive together with add_to_export.py.
-    print(f"SKIP a2: the A2 steps are not part of this check yet ({export} is not used).")
-    skipped.append("a2")
+    before = Path(export).read_bytes()
+    out, slides = build_export(Path(export))
+    check("a2: the map from the export's notes", slides == {"2": "opening-most-complex", "3": "trucks-who-pays",
+                                                             "5": "title"}, slides)
+    url = out.as_uri()
+    q_index = {q: i for i, q in enumerate(run.ids)}
+    present = lambda q: f"{run.base}/present?key={run.key}&q={q}"  # noqa: E731
+    ctx = await browser.new_context(viewport={"width": 1280, "height": 720})
+    page = await ctx.new_page()
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    slide = lambda: page.evaluate("() => location.hash")  # noqa: E731
+
+    async def frame_src_is(want: str) -> bool:
+        return await wait_until(page, "(w) => { const f = [...document.querySelectorAll('#ars-frame')];"
+                                      " return f.length === 1 && f[0].src === w; }", arg=want)
+
+    async def screen():
+        h = await page.wait_for_selector("#ars-frame")
+        return await h.content_frame()
+
+    async def go_to(want: str, key: str = "ArrowRight", presses: int = 4) -> bool:
+        """Press the key until the deck shows slide #want (a click step on the way takes one press more)."""
+        for _ in range(presses):
+            if await slide() == want:
+                return True
+            await page.keyboard.press(key)
+            await wait_until(page, "(w) => location.hash === w", 800, arg=want)
+        return await slide() == want
+
+    nothing_js = ("() => [document.querySelectorAll('#ars-frame').length, document.getElementById('ars-bar').hidden,"
+                  " document.getElementById('ars-box').hidden]")
+    try:
+        await run.goto("ai-dividend")
+        await run.wait_index(q_index["ai-dividend"])
+        await page.goto(url)
+        await page.wait_for_selector("#ars-layer", state="attached")
+        await asyncio.sleep(0.5)
+        plain = await page.evaluate(nothing_js)
+        check("a2: slide 1 (cover): no frame, no bar, no box", plain == [0, True, True], plain)
+
+        # 1. the paste box on the first question slide; typing (arrows too) stays in the box
+        await page.keyboard.press("ArrowRight")
+        check("a2: arriving on question slide 2 opens the paste box", await wait_until(page, BOX_OPEN_JS))
+        await page.fill("#ars-box input[type=password]", run.link)
+        await page.press("#ars-box input[type=password]", "ArrowRight")
+        await page.press("#ars-box input[type=password]", "PageDown")
+        await page.press("#ars-box input[type=password]", " ")
+        await asyncio.sleep(0.4)
+        check("a2: typing in the box (arrows, Page Down, space) does not move the deck", await slide() == "#2",
+              await slide())
+        await page.click("#ars-box button.save")
+        await asyncio.sleep(0.4)
+        check("a2: clicking \u201cUse this link\u201d does not move the deck (the player moves on any click)",
+              await slide() == "#2", await slide())
+        stored = await page.evaluate(f"() => localStorage.getItem('{LINK_STORE}')")
+        check("a2: the link is saved (address and key)",
+              stored and json.loads(stored) == {"address": run.base, "key": run.key}, stored)
+        ok = await frame_src_is(present("opening-most-complex"))
+        check("a2: one #ars-frame on slide 2 with q=opening-most-complex", ok, await page.evaluate(FRAMES_JS))
+        cur = await run.wait_index(q_index["opening-most-complex"])
+        check("a2: the run moved to opening-most-complex", cur == q_index["opening-most-complex"], cur)
+        fr = await screen()
+        check("a2: the presenter screen loads in the frame (the export's CSP allows it)",
+              await wait_until(fr, SCREEN_UP_JS, 10000))
+        check("a2: the presenter screen sits exactly on the slide", await page.evaluate(ON_SLIDE_JS))
+        await page.evaluate("() => { document.getElementById('ars-frame').dataset.old = '1'; }")
+        await page.click("#ars-bar button.redraw")
+        ok = await wait_until(page, "() => { const f = document.getElementById('ars-frame'); return !!f && !f.dataset.old; }")
+        check("a2: Redraw reloads the presenter screen, the deck stays", ok and await slide() == "#2", await slide())
+
+        # 2. slide 3 (two questions): its first id; Start Vote clicked in the frame; focus comes back
+        await page.keyboard.press("ArrowRight")
+        ok = await frame_src_is(present("trucks-who-pays"))
+        cur = await run.wait_index(q_index["trucks-who-pays"])
+        check("a2: slide 3 loads q=trucks-who-pays and moves the run", ok and cur == q_index["trucks-who-pays"],
+              [await page.evaluate(FRAMES_JS), cur])
+        fr = await screen()
+        await wait_until(fr, SCREEN_UP_JS, 10000)
+        await page.evaluate("() => { window.__blurs = 0; addEventListener('blur', () => window.__blurs++); }")
+        await fr.locator("#stage .foot .btn.primary").first.click()
+        st = None
+        for _ in range(50):
+            st = await run.session_state()
+            if st == "voting":
+                break
+            await asyncio.sleep(0.1)
+        check("a2: Start Vote clicked in the frame opened voting", st == "voting", st)
+        await asyncio.sleep(0.6)
+        active = await page.evaluate("() => [window.__blurs, document.activeElement && document.activeElement.tagName]")
+        check("a2: the click took focus into the frame, and focus is back with the deck",
+              active[0] >= 1 and active[1] != "IFRAME", active)
+        await page.keyboard.press("ArrowRight")
+        await asyncio.sleep(0.5)
+        gone = await page.evaluate("() => [location.hash, document.querySelectorAll('#ars-frame').length,"
+                                   " document.getElementById('ars-bar').hidden]")
+        check("a2: \u2192 after the click moved the deck to slide 4; no frame, no bar there", gone == ["#4", 0, True], gone)
+
+        # 3. slide 5 sends the run to the title page
+        await go_to("#5")
+        ok = await frame_src_is(present("title"))
+        cur = await run.wait_index(-1)
+        check("a2: slide 5 loads q=title and the run goes to the title page", ok and cur == -1,
+              [await slide(), await page.evaluate(FRAMES_JS), cur])
+
+        # 4. back to slide 1: nothing there; L opens the box, Esc closes it
+        await go_to("#1", "ArrowLeft", 8)
+        await asyncio.sleep(0.4)
+        plain = await page.evaluate(nothing_js)
+        check("a2: back on slide 1: no frame, no bar", await slide() == "#1" and plain[:2] == [0, True],
+              [await slide(), plain])
+        await page.keyboard.press("l")
+        check("a2: L opens the box on a plain slide", await wait_until(page, BOX_OPEN_JS, 2000))
+        await page.keyboard.press("Escape")
+        check("a2: Esc closes the box", await wait_until(page, "() => document.getElementById('ars-box').hidden", 2000))
+
+        # 5. fast arrows from slide 1 to slide 5: only slide 5's frame is ever inserted
+        await run.goto("ai-dividend")
+        await run.wait_index(q_index["ai-dividend"])
+        await page.evaluate("""() => { window.__srcs = []; window.__maxFrames = 0;
+            new MutationObserver(ms => {
+              for (const m of ms) for (const n of m.addedNodes) if (n.id === 'ars-frame') window.__srcs.push(n.src);
+              window.__maxFrames = Math.max(window.__maxFrames, document.querySelectorAll('#ars-frame').length);
+            }).observe(document.body, {childList: true, subtree: true}); }""")
+        for _ in range(6):  # 1→2→3→4, its click step, →5 (one press more does nothing on the last slide)
+            await page.keyboard.press("ArrowRight")
+        await wait_until(page, "() => document.querySelectorAll('#ars-frame').length === 1")
+        await asyncio.sleep(1.5)
+        info = await page.evaluate("() => [location.hash, window.__maxFrames, window.__srcs]")
+        check("a2: fast arrows: only slide 5's frame (q=title) was inserted",
+              info[0] == "#5" and info[1] <= 1 and info[2] == [present("title")], info)
+        cur = await run.wait_index(-1)
+        check("a2: after the fast arrows the run is on the title page", cur == -1, cur)
+
+        # 6. a smaller, taller window: the presenter screen still sits on the slide
+        await page.set_viewport_size({"width": 1000, "height": 800})
+        await asyncio.sleep(0.6)
+        check("a2: after a resize the presenter screen still sits on the slide", await page.evaluate(ON_SLIDE_JS))
+        await page.set_viewport_size({"width": 1280, "height": 720})
+
+        # 7. the key only in its one place; the built file has no link or key
+        leaks = await page.evaluate(KEY_LEAKS_JS, run.key)
+        text = out.read_text(encoding="utf-8")
+        check("a2: the key is only in simple-ars-deck-link (and the frame's address), never in the file",
+              not leaks and run.key not in text and f":{run.port}" not in text, leaks)
+        check("a2: the export itself is unchanged", Path(export).read_bytes() == before)
+
+        # 8. simple-ars restarted with a new key: the core's key box, "Link…" visible, paste, next arrival
+        await go_to("#1", "ArrowLeft", 8)
+        await asyncio.sleep(0.3)
+        old_key = run.key
+        run.restart()
+        await page.mouse.move(5, 5)
+        await page.keyboard.press("ArrowRight")  # slide 2, the old key
+        fr = await screen()
+        ok = await wait_until(fr, "() => !!document.querySelector('.keybox input[type=password]')", 10000)
+        srcs = await page.evaluate(FRAMES_JS)
+        check("a2: after the restart the frame (old key) shows the core's key box",
+              ok and srcs == [f"{run.base}/present?key={old_key}&q=opening-most-complex"], srcs)
+        await asyncio.sleep(0.5)
+        seen = await page.evaluate(LINK_SEEN_JS)
+        check("a2: \u201cLink\u2026\u201d is visible without hovering (opacity > 0, in the window, on top)",
+              seen is not None and seen[0] > 0 and seen[1] and seen[2] and seen[3] == "visible", seen)
+        await page.click("#ars-bar button.link")
+        await wait_until(page, BOX_OPEN_JS, 2000)
+        await page.fill("#ars-box input[type=password]", run.link)
+        await page.click("#ars-box button.save")
+        stored = await page.evaluate(f"() => localStorage.getItem('{LINK_STORE}')")
+        check("a2: the new link replaced the old one in storage",
+              stored and json.loads(stored) == {"address": run.base, "key": run.key}, stored)
+        await page.keyboard.press("ArrowRight")  # the next arrival: slide 3
+        ok = await frame_src_is(present("trucks-who-pays"))
+        up = await wait_until(await screen(), SCREEN_UP_JS, 10000)
+        cur = await run.wait_index(q_index["trucks-who-pays"])
+        check("a2: with the new link the next question slide loads (no key box) and moves the run",
+              ok and up and cur == q_index["trucks-who-pays"], [await page.evaluate(FRAMES_JS), up, cur])
+        check("a2: no script errors on the page", not errors, errors)
+    except Exception as e:
+        check("a2 part ran to the end", False, repr(e))
+    finally:
+        if not all(results):
+            await shot(page, "a2")
+        await ctx.close()
 
 
 # ---------------------------------------------------------------- main

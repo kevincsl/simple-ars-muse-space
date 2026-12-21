@@ -22,9 +22,8 @@ from pathlib import Path, PurePosixPath
 
 import yaml
 
-import simple_ars
 
-from . import setmoves, sources
+from . import paths, setmoves, sources
 from .aidetect import AiStatus
 from .sets import CheckResult, SetStore, check_text, picture_values
 from .sources import SourceError, SourcePage
@@ -108,7 +107,10 @@ class Attachment:
 # ---- prompt ---------------------------------------------------------------
 
 def rules_path() -> Path:
-    return Path(simple_ars.__file__).parents[2] / ".claude" / "skills" / "make-ars-questions" / "rules.md"
+    """The make-ars-questions skill's rules: from the source checkout when there is one, otherwise the copy
+    the console's wheel carries."""
+    source = paths.core_checkout() / ".claude" / "skills" / "make-ars-questions" / "rules.md"
+    return source if source.is_file() else paths.BUNDLED / "rules.md"
 
 
 def read_rules() -> str:

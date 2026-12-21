@@ -6,6 +6,7 @@
 - Secrets are kept only in the data folder's `.env` file: the Pinggy Pro token, and now also the presenter key, which moves there from `settings.json` by itself at the first start.
 - For AI agents that run the console in their own VM: agent mode (no downloads at start unless allowed, no update check), a list of allowed tunnels, and more in the console state (`api_version`, the public address and a counter that moves when it changes, the tunnel's status). See `docs/for-ai-agents.md`.
 - Write with AI takes PDFs and pictures with an OpenAI-compatible service too, if its model can read pictures.
+- Installed with `pip install ./simple-ars ./simple-ars/console` from a copy of the repository, the console now finds the sample question sets and Write with AI works: the console carries its own copies of the samples and the question-writing rules.
 
 ## 1.7.0 (2026-12-19)
 

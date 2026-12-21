@@ -32,6 +32,33 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/simple_ars_console"]
 
+# The core's sample question sets and the question-writing rules, for installs that are not a source
+# checkout (pip install ./ ./console). Only the samples git tracks: questions/ also holds the author's own,
+# git-ignored files, so the yaml files and logos are listed one by one; the two figure folders hold only
+# sample pictures and are taken whole. tests/test_bundled.py checks this list against git.
+[tool.hatch.build.targets.wheel.force-include]
+"../.claude/skills/make-ars-questions/rules.md" = "simple_ars_console/bundled/rules.md"
+"../questions/sample.yaml" = "simple_ars_console/bundled/questions/sample.yaml"
+"../questions/sample.zh-TW.yaml" = "simple_ars_console/bundled/questions/sample.zh-TW.yaml"
+"../questions/sample-classroom.yaml" = "simple_ars_console/bundled/questions/sample-classroom.yaml"
+"../questions/sample-classroom.zh-TW.yaml" = "simple_ars_console/bundled/questions/sample-classroom.zh-TW.yaml"
+"../questions/sample-math.yaml" = "simple_ars_console/bundled/questions/sample-math.yaml"
+"../questions/sample-math.zh-TW.yaml" = "simple_ars_console/bundled/questions/sample-math.zh-TW.yaml"
+"../questions/sample-math-ee.yaml" = "simple_ars_console/bundled/questions/sample-math-ee.yaml"
+"../questions/sample-math-ee.zh-TW.yaml" = "simple_ars_console/bundled/questions/sample-math-ee.zh-TW.yaml"
+"../questions/sample-party.yaml" = "simple_ars_console/bundled/questions/sample-party.yaml"
+"../questions/sample-party.zh-TW.yaml" = "simple_ars_console/bundled/questions/sample-party.zh-TW.yaml"
+"../questions/sample-pictures.yaml" = "simple_ars_console/bundled/questions/sample-pictures.yaml"
+"../questions/sample-pictures.zh-TW.yaml" = "simple_ars_console/bundled/questions/sample-pictures.zh-TW.yaml"
+"../questions/sample-pop-culture.yaml" = "simple_ars_console/bundled/questions/sample-pop-culture.yaml"
+"../questions/sample-pop-culture.zh-TW.yaml" = "simple_ars_console/bundled/questions/sample-pop-culture.zh-TW.yaml"
+"../questions/sample-quiz.yaml" = "simple_ars_console/bundled/questions/sample-quiz.yaml"
+"../questions/sample-quiz.zh-TW.yaml" = "simple_ars_console/bundled/questions/sample-quiz.zh-TW.yaml"
+"../questions/logos/sample-party.svg" = "simple_ars_console/bundled/questions/logos/sample-party.svg"
+"../questions/logos/sample-party.zh-TW.svg" = "simple_ars_console/bundled/questions/logos/sample-party.zh-TW.svg"
+"../questions/figures/sample-pictures" = "simple_ars_console/bundled/questions/figures/sample-pictures"
+"../questions/figures/sample-math-ee" = "simple_ars_console/bundled/questions/figures/sample-math-ee"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["slow: slow tests that may need network (deselect with -m 'not slow')"]

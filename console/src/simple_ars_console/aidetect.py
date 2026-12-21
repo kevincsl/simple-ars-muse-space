@@ -125,10 +125,14 @@ async def detect(env: Mapping[str, str], which=shutil.which, makers: Mapping[str
     `only`: check just this AI ("none": no AI at all), so no other AI service is called (agent mode)."""
     status = AiStatus()
     if only == "none":
-        return AiStatus(chosen="none")
+        return AiStatus(chosen="none", details={n: "not checked (agent mode: no AI)" for n in ORDER})
     if only in ("openai", "anthropic"):
         api = only
-    skip = (lambda name: False) if only is None else (lambda name: name != only)
+    def skip(name: str) -> bool:
+        if only is None or name == only:
+            return False
+        status.details[name] = f"not checked (agent mode: only {only})"
+        return True
     key = (env.get(ENV_API_KEY) or "").strip()
 
     def note(name: str, why: str) -> None:

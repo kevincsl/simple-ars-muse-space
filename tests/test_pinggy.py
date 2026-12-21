@@ -32,6 +32,7 @@ args = sys.argv[1:]
 cfg = Path(args[args.index("-F") + 1])
 (d / f"config{{n}}.txt").write_text(cfg.read_text())
 (d / f"mode{{n}}").write_text(oct(stat.S_IMODE(os.stat(cfg).st_mode)))
+(d / f"env{{n}}.json").write_text(json.dumps({{k: os.environ.get(k) for k in ("SHELL", "SIMPLE_ARS_PINGGY_TOKEN")}}))
 scenarios = json.loads({scenarios!r})
 s = scenarios[min(n, len(scenarios)) - 1]
 for line in s.get("err", []):
@@ -413,6 +414,18 @@ def test_free_tunnel_gives_http_url_and_removes_its_config(tmp_path, monkeypatch
     assert not cfg.exists()  # deleted when the tunnel stopped
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="ssh starts ProxyCommand directly on Windows")
+def test_ssh_runs_the_proxy_command_with_bin_sh_whatever_the_login_shell(tmp_path, monkeypatch):
+    """ssh runs ProxyCommand with $SHELL; our line is quoted for /bin/sh, which fish, nushell or pwsh may not
+    read the same way."""
+    monkeypatch.setenv("SHELL", "/usr/local/bin/fish")
+    patch_gate(monkeypatch, "ok")
+    exe = fake_ssh(tmp_path, {"out": FREE_OUT})
+    run_pinggy(setup_for(tmp_path, "free", exe), monkeypatch)
+    assert json.loads((tmp_path / "fake" / "env1.json").read_text())["SHELL"] == "/bin/sh"
+    assert os.environ["SHELL"] == "/usr/local/bin/fish"  # only ssh's own environment changes
+
+
 def test_pro_token_only_in_the_config_file_never_in_argv_or_output(tmp_path, monkeypatch, capsys):
     patch_gate(monkeypatch, "ok")
     exe = fake_ssh(tmp_path, {"out": PRO_OUT})
@@ -583,3 +596,9 @@ def test_every_code_has_a_message():
     for code in ("token_missing", "token_invalid", "connection_blocked", "gate_failed_no_post", "gate_failed_none",
                  "session_expired", "ssh_missing"):
         assert pinggy.MESSAGES[code]
+
+
+def test_ssh_env_sets_bin_sh_except_on_windows():
+    assert pinggy.ssh_env("linux", {"SHELL": "/usr/bin/nu", "PATH": "/bin"}) == {"SHELL": "/bin/sh", "PATH": "/bin"}
+    assert pinggy.ssh_env("darwin", {})["SHELL"] == "/bin/sh"
+    assert pinggy.ssh_env("win32", {"SHELL": "x"}) is None

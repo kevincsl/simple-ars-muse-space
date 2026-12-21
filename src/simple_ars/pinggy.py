@@ -174,8 +174,8 @@ def _pct(s: str) -> str:
 
 def proxy_command(python: str = sys.executable, platform: str = sys.platform) -> str:
     """The ProxyCommand value: our stdlib-only helper (sshproxy.py), run with `python -I` so nothing from its
-    folder or the PYTHON* variables is loaded. ssh hands the value to /bin/sh on macOS and Linux (hence shell
-    quoting) and starts it directly on Windows (hence double quotes)."""
+    folder or the PYTHON* variables is loaded. On macOS and Linux ssh runs the value with $SHELL, so we start ssh
+    with SHELL=/bin/sh (ssh_env) and quote for /bin/sh; Windows ssh starts it directly (hence double quotes)."""
     script = str(Path(sshproxy.__file__).resolve())
     if platform == "win32":
         q = lambda s: f'"{s}"'  # noqa: E731
@@ -223,6 +223,15 @@ def write_config(path: Path, text: str, run=subprocess.run, platform: str = sys.
     with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
     owner_only(path, run, platform)  # also for a file that already existed with other bits
+
+
+def ssh_env(platform: str = sys.platform, environ=None) -> dict[str, str] | None:
+    """ssh's environment: ours, but with SHELL=/bin/sh on macOS and Linux, since ssh runs ProxyCommand with
+    $SHELL and a login shell like fish, nushell or pwsh may not read our /bin/sh quoting. None on Windows."""
+    if platform == "win32":
+        return None
+    environ = os.environ if environ is None else environ
+    return {**environ, "SHELL": "/bin/sh"}
 
 
 def ssh_command(ssh: str, config: Path, port: int, mode: str) -> list[str]:
@@ -418,6 +427,7 @@ class PinggyTunnel(QuickTunnel):
             stdin=asyncio.subprocess.PIPE,  # kept open: an end of input could end the session
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            env=ssh_env(),
         )
         proc = self.proc
         if self._stopping:  # stop() ran while ssh was starting

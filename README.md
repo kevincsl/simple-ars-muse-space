@@ -16,7 +16,7 @@ A small self-hosted audience response system for talks, classes and meetups of u
 - **Info pages** (`type: page`). A break, a section title or a full-screen slide picture on the projector between questions; phones just wait.
 - **Party games** (`audience: named`). Audience members type a name; the projector shows who joined, the fastest after each question, and scoreboards that count down to first place. For a wedding, a year-end party or a team night.
 
-It runs on your laptop. Phones reach it through a free Cloudflare Quick Tunnel: no accounts, no app install, no cloud database. There is no simple-ars server or domain; if you want a fixed address, use your own domain with `--public-url`.
+It runs on your laptop. Phones reach it through a free Cloudflare Quick Tunnel: no accounts, no app install, no cloud database. There is no simple-ars server or domain; if you want a fixed address, use your own domain with `--public-url`. Where Cloudflare can't be used, `--pinggy free` or `--pinggy pro` opens a Pinggy tunnel through the computer's own ssh (slower with a full class); how to get a Pinggy Pro token: [user manual, Pinggy Pro](docs/user-manual.md#pinggy-pro).
 
 🎉 simple-ars is free. If it helped you, you can [buy me a coffee](https://paypal.me/samsonchensc/5USD).
 
@@ -44,7 +44,7 @@ Prefer the terminal, run on Linux, or start simple-ars from your own script or A
 ### Requirements
 
 - [uv](https://docs.astral.sh/uv/) (installs Python 3.12+ for you)
-- `cloudflared`: macOS `brew install cloudflared`; Windows `winget install --id Cloudflare.cloudflared -e`; Linux: download the single binary (steps in [user manual §1](docs/user-manual.md#1-install-once)) or see https://developers.cloudflare.com/tunnel/downloads/
+- `cloudflared` (not needed with `--pinggy`, which uses ssh): macOS `brew install cloudflared`; Windows `winget install --id Cloudflare.cloudflared -e`; Linux: download the single binary (steps in [user manual §1](docs/user-manual.md#1-install-once)) or see https://developers.cloudflare.com/tunnel/downloads/
 - An AI CLI for grouping text answers (optional; polls work without it). Either:
   - [Claude Code](https://claude.com/claude-code) (default), **logged in**: run `claude` once and log in, then check `claude -p "Reply with the word OK."` prints `OK`. Used only for grouping text answers; polls work without it. Folder trust is not needed (`-p` mode doesn't ask, and the app runs it from a temporary folder).
   - or Google's [Antigravity CLI](https://antigravity.google/docs/cli/headless/) (`agy`), logged in with Google; start with `--ai antigravity`. simple-ars locks its tools (it can't switch them off itself) and tests the lock at startup. Setup: [user manual §1](docs/user-manual.md#or-google-antigravity-cli-instead-of-claude).

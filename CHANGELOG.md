@@ -6,6 +6,9 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+- New tunnel for places where Cloudflare can't be used: `--pinggy free` (no account, a plain http address that changes every 60 minutes) or `--pinggy pro` (a fixed https address with your Pinggy Pro access token in `SIMPLE_ARS_PINGGY_TOKEN`). It uses the computer's own ssh and works through a proxy. With a full class it is slower than Cloudflare. How to get the token: the user manual's "Pinggy Pro" section.
+- For scripts and AI agents: tunnel problems are also printed as `TUNNEL_JSON` lines with a code, such as `token_invalid` or `connection_blocked` (docs/for-ai-agents.md).
+
 ## 2.1.0 — 2026-12-19
 
 ### New

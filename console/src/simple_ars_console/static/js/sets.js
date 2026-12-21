@@ -2,7 +2,8 @@
 // new folder, rename, tick to move or delete, new set, import, export, duplicate; the editor and the Change with
 // AI view open here.
 import {S, t, el, clear, put, api, post, errorText, message, note, failed, noteText, fileToBase64, checkBox,
-        confirmInline, formatDate, select, field, setTitle, looseKey, rememberTitle, countText} from "./core.js";
+        confirmInline, formatDate, select, field, setTitle, looseKey, rememberTitle, countText,
+        hosted, canSave, saveFrom} from "./core.js";
 import * as editor from "./editor.js";
 import {btn, icon, menu, filePicker, keepFocus, pageHeader, panel, badge, emptyState, skeleton, notice as noticeBox} from "./ui.js";
 import {usable, active, errorPart, attachPart, attachments, send, proposalPart} from "./proposal.js";
@@ -592,6 +593,18 @@ function folderRow(f, found) {
 }
 
 // A set row; in search results (found) its meta line starts with the folder it is in.
+// Export: a download link on the console's own computer; in hosted mode the file goes through the app (and there
+// is no Export when the app can't take files).
+function exportItem(stem) {
+  const path = `/api/export?stem=${encodeURIComponent(stem)}`;
+  if (!hosted) return {label: t("btn.export"), icon: "download", act: "export", href: path};
+  if (!canSave) return null;
+  return {label: t("btn.export"), icon: "download", act: "export", onclick: async () => {
+    const problem = await saveFrom("GET", path);
+    if (problem) S.toast(errorText(problem), "error");
+  }};
+}
+
 function setRow(s, ai, found) {
   const confirmSlot = el("span", {class: "confirm-slot"});
   const editing = F.edit?.kind === "set" && F.edit.key === s.stem;
@@ -603,7 +616,7 @@ function setRow(s, ai, found) {
     btn(t("btn.edit"), {class: "ghost small", icon: "edit", "data-act": "edit", onclick: () => openEditor(s.stem)}),
     menu(t("btn.more"), [
       ai && !s.locked ? {label: t("sets.change_ai"), icon: "ai", act: "change-ai", onclick: () => openChange(s.stem)} : null,
-      {label: t("btn.export"), icon: "download", act: "export", href: `/api/export?stem=${encodeURIComponent(s.stem)}`},
+      exportItem(s.stem),
       {label: t("btn.duplicate"), icon: "duplicate", act: "duplicate", onclick: () => duplicate(s.stem)},
       editing ? null : {label: t("sets.rename_file"), icon: "rename", act: "rename-file", disabled: s.locked, onclick: () => {
         F.edit = {kind: "set", key: s.stem, value: s.name};

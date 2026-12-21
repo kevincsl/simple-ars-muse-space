@@ -1,7 +1,7 @@
 // The console page: sidebar (areas, language menu), notices, the six areas, and polling GET /api/state.
 // Every setting, the page language included, is saved through POST /api/settings; the page keeps nothing in
 // the browser.
-import {S, t, el, clear, put, api, post, errorText, select, rememberTitle} from "./js/core.js";
+import {S, t, el, clear, put, api, post, errorText, select, rememberTitle, hosted, pace} from "./js/core.js";
 import * as sets from "./js/sets.js";
 import * as ai from "./js/ai.js";
 import * as classArea from "./js/classarea.js";
@@ -13,8 +13,8 @@ import {icon, btn, liveDot, notice as uiNotice, skeleton} from "./js/ui.js";
 
 const AREAS = {sets, ai, class: classArea, results, settings, about};
 const BUSY_CLASS = ["starting", "checking", "running", "stopping"];
-const FAST_MS = 1000;
-const SLOW_MS = 5000;
+const FAST_MS = pace(1000);
+const SLOW_MS = pace(5000);
 
 let pollTimer = null;
 let polling = false;
@@ -23,10 +23,22 @@ let pollErrorShown = false;  // the toast shows the state poll's own error, whic
 
 async function loadText() {
   const [en, zh, engine] = await Promise.all(
-    ["/i18n/en.json", "/i18n/zh-TW.json", "/i18n/engine.zh-TW.json"].map((p) => fetch(p).then((r) => r.json())));
+    ["i18n/en.json", "i18n/zh-TW.json", "i18n/engine.zh-TW.json"].map((p) => fetch(p).then((r) => r.json())));
   S.en = en;
   S.texts = {"en": en, "zh-TW": zh};
   S.engine = engine;
+  // the page's own version (hosted mode: the app's copy of this folder may be older or newer than the console)
+  S.page = await fetch("version.json").then((r) => r.json()).catch(() => null);
+}
+
+// Hosted mode: the page copied into the app must match the console it talks to. A different API version stops
+// class starts (S.contractOk); a different console version only shows the notice.
+function pageMismatch(st) {
+  if (!hosted || !st || !st.versions) return null;
+  const page = S.page || {};
+  if (page.api_version !== st.api_version) return "api";
+  if (page.console !== st.versions.version) return "version";
+  return null;
 }
 
 function browserLanguage() {
@@ -86,6 +98,12 @@ function notices(st) {
     out.push(uiNotice("info", t("header.update", {version: st.update}), " ",
       el("a", {href: "https://github.com/samsonchen/simple-ars/releases", target: "_blank", rel: "noopener"},
          t("header.update_link"))));
+  }
+  const mismatch = pageMismatch(st);
+  if (mismatch) {
+    out.push(uiNotice(mismatch === "api" ? "error" : "info",
+      t(mismatch === "api" ? "header.page_api" : "header.page_version",
+        {page: (S.page && S.page.console) || "?", console: st.versions.version})));
   }
   if (st && st.versions && !st.versions.core_ok) {
     out.push(uiNotice("error",
@@ -222,6 +240,7 @@ async function refresh() {
     if (r.ok) {
       const first = S.state === null;
       S.state = r.data;
+      S.contractOk = pageMismatch(r.data) !== "api";
       for (const s of r.data.sets) rememberTitle(s.stem, s.title);
       if (S.folder === null) S.folder = r.data.settings.open_folder || "";
       if (r.data.sets_notice && r.data.sets_notice.length) S.setsNotice = r.data.sets_notice;

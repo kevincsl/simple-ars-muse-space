@@ -1,6 +1,7 @@
 // The set editor: a form over the set's YAML data. Keys the form doesn't know are shown as "set in the file"
 // and kept as they are. Every change is checked by the console (the engine's own rules) after a short pause.
 import {S, t, el, clear, put, api, post, errorText, message, note, failed, fileToBase64, checkBox, confirmInline, select,
+        picture, forgetPictures,
         field, itemCounts, countText, rememberTitle} from "./core.js";
 import {openChange, openEditor} from "./sets.js";
 import {usable, correctIndexes, isSelectAll} from "./proposal.js";
@@ -441,6 +442,7 @@ function pictureField(obj, key, label, onset, opts = {}) {
     message(slot, t("editor.uploading"), "info");
     const r = await post("/api/sets/picture", {stem: E.stem, name: f.name, data: await fileToBase64(f)});
     if (!r.ok) return message(slot, errorText(r.data), "error");
+    forgetPictures();  // a picture of the same name shows its new content
     if (onset) onset(r.data.path);
     else obj[key] = r.data.path;
     changed(true);
@@ -455,7 +457,7 @@ function pictureField(obj, key, label, onset, opts = {}) {
       parts = [
         canShow
           ? el("button", {type: "button", class: "thumb-button", title: value, "aria-label": t("editor.change_picture"),
-                          onclick: choose}, el("img", {class: "thumb", src: pictureUrl(value), alt: ""}))
+                          onclick: choose}, picture(pictureUrl(value), {class: "thumb", alt: ""}))
           : el("code", {class: "path", title: isString ? value : null}, isString ? value : shown(value)),
         canShow ? null : btn(t("editor.change_picture"), {icon: "image", iconOnly: true, class: "ghost small", onclick: choose}),
         btn(t("editor.remove_picture"), {icon: "x", iconOnly: true, class: "ghost small", onclick: remove})];
@@ -468,7 +470,7 @@ function pictureField(obj, key, label, onset, opts = {}) {
       ? el("div", {class: "picture-row"}, el("span", {class: "hint"}, t("editor.no_picture")),
           btn(t("editor.add_picture"), {class: "small", icon: "upload", onclick: choose}))
       : el("div", {class: "picture-row"},
-          canShow ? el("img", {class: "thumb", src: pictureUrl(value), alt: ""}) : null,
+          canShow ? picture(pictureUrl(value), {class: "thumb", alt: ""}) : null,
           el("div", {class: "picture-main"},
             el("code", {class: "path"}, isString ? value : shown(value)),
             el("div", {class: "actions"},

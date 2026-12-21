@@ -389,3 +389,14 @@ def test_same_core_is_said_but_not_in_the_changelog(repo, capsys):
     release.main(["--dry-run", "--no-ai"], root=repo, **MAC)
     out = capsys.readouterr().out
     assert "Comes with" not in out and "simple-ars core: 1.8.2, the same as in the last console release." in out
+
+
+def test_page_version_file_matches_the_console():
+    import json as _json
+
+    from simple_ars_console import app as app_module
+    root = Path(__file__).resolve().parents[2]
+    text = (root / "console" / release.VERSION_FILE).read_text(encoding="utf-8")
+    version = release.VERSION_LINE.search((root / "console" / "pyproject.toml").read_text(encoding="utf-8")).group(1)
+    assert _json.loads(text) == {"console": version, "api_version": app_module.API_VERSION}
+    assert text == release.version_json(version, root)

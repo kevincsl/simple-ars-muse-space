@@ -1,7 +1,7 @@
 // The Class area: start a class with a set, follow its start, open the presenter page, copy the links, stop it,
 // and open the results. Also: a class from before (reconnect, or make its report) and downloading cloudflared.
 import {S, t, el, clear, put, post, message, failed, aiName, setTitle, confirmInline,
-        formatTime, formatDate, looseKey} from "./core.js";
+        formatTime, formatDate, looseKey, hosted, canSave, openUrl, saveFrom} from "./core.js";
 import {openEditor} from "./sets.js";
 import {btn, icon, pageHeader, panel, panelHead, liveDot, notice, emptyState, keepFocus} from "./ui.js";
 
@@ -118,8 +118,8 @@ function drawRecovery(box, st) {
           await act("/api/report/discard");  // the message shows only once
           S.show("results");
         }}),
-        btn(t("class.open_folder"), {icon: "folder", id: "class-lost-open",
-                                     onclick: () => openPath("results", rec.run_dir)})));
+        hosted ? null : btn(t("class.open_folder"), {icon: "folder", id: "class-lost-open",
+                                                     onclick: () => openPath("results", rec.run_dir)})));
   } else if (report.state === "done") {
     box.hidden = true;
   }
@@ -144,7 +144,7 @@ function drawCloudflared(box, st) {
     put(body, el("p", {class: "status-line busy", id: "cf-progress"}, cf.total
       ? t("cf.progress", {done: megabytes(cf.done), total: megabytes(cf.total)})
       : t("cf.progress_unknown", {done: megabytes(cf.done)})),
-      pct !== null ? el("div", {class: "meter", "aria-hidden": "true"}, el("span", {style: `width: ${pct}%`})) : null);
+      pct !== null ? el("div", {class: "meter", "aria-hidden": "true"}, meterBar(pct)) : null);
     return;
   }
   if (cf.state === "error") {
@@ -256,7 +256,9 @@ function startPart(st) {
     el("div", {class: "class-foot"},
       blocked ? el("p", {class: "class-blocked"}, icon("alert", 16), t("class.needs_cloudflared")) : null,
       noToken ? el("p", {class: "class-blocked", id: "class-needs-token"}, icon("alert", 16), t("class.needs_pinggy_token")) : null,
-      btn(t("class.start"), {class: "primary big", icon: "play", id: "class-start", disabled: checking || blocked || noToken,
+      S.contractOk ? null : el("p", {class: "class-blocked", id: "class-needs-page"}, icon("alert", 16), t("class.needs_page")),
+      btn(t("class.start"), {class: "primary big", icon: "play", id: "class-start",
+        disabled: checking || blocked || noToken || !S.contractOk,
         onclick: busyClick(() => act("/api/class/start", {stem: S.classSet}))})));
 }
 
@@ -342,8 +344,10 @@ function linkRow(label, url, id) {
 }
 
 function runningPart(c) {
-  const open = (url) => () => window.open(url, "_blank", "noopener");
-  const go = c.presenter_url || c.presenter_remote_qr_url;
+  const open = (url) => () => openUrl(url);
+  // hosted mode: the app's page is not on the console's computer, so its localhost address means nothing there
+  const presenter = hosted ? c.presenter_remote_url : c.presenter_url;
+  const go = presenter || c.presenter_remote_qr_url;
   return el("div", {class: "class-running", id: "class-running"},
     // the running class is one panel: the status strip is its head, the two ways to present sit under it
     panel({class: "class-live"},
@@ -359,8 +363,8 @@ function runningPart(c) {
       c.error ? notice("error", el("p", {}, c.error)) : null,
       go ? el("div", {class: "class-go"},
         el("div", {class: "actions"},
-          c.presenter_url ? btn(t("class.open_presenter"), {class: "primary big", icon: "external",
-            id: "class-open-presenter", onclick: open(c.presenter_url)}) : null,
+          presenter ? btn(t("class.open_presenter"), {class: "primary big", icon: "external",
+            id: "class-open-presenter", onclick: open(presenter)}) : null,
           c.presenter_remote_qr_url ? btn(t("class.phone_qr"), {class: "big", icon: "phone", id: "class-phone-qr",
             onclick: open(c.presenter_remote_qr_url)}) : null),
         c.presenter_remote_qr_url ? el("p", {class: "hint"}, t("class.phone_qr_hint")) : null) : null),
@@ -379,6 +383,19 @@ async function openPath(what, path) {
   if (!r.ok) say(failed(r.data), "error");
 }
 
+// Hosted mode: the class's report or results zip, handed to the user through the app.
+async function download(runDir, what) {
+  const name = String(runDir || "").split(/[\\/]/).pop();
+  const problem = await saveFrom("POST", "/api/runs/file", {name, what});
+  if (problem) say(failed(problem), "error");
+}
+
+function meterBar(pct) {
+  const bar = el("span");
+  bar.style.width = `${pct}%`;  // a style property, not a style attribute (allowed by a strict content policy)
+  return bar;
+}
+
 function resultsPart(c) {
   const res = c.results || {};
   const started = c.started_at ? Date.parse(c.started_at) : NaN;
@@ -391,7 +408,12 @@ function resultsPart(c) {
         res.run_dir ? null : el("p", {class: "hint"}, t("class.no_results")))),
     res.report_error ? notice("error", el("p", {}, t("class.report_failed")),
                               el("p", {class: "mono detail"}, res.report_error)) : null,
-    res.run_dir || res.report || res.zip ? el("div", {class: "actions"},
+    hosted && res.run_dir ? (canSave && (res.report || res.zip) ? el("div", {class: "actions"},
+      res.report ? btn(t("class.download_report"), {class: "primary", icon: "download", id: "open-report",
+                                                    onclick: () => download(res.run_dir, "report")}) : null,
+      res.zip ? btn(t("class.download_zip"), {icon: "download", id: "open-zip",
+                                              onclick: () => download(res.run_dir, "zip")}) : null) : null)
+    : res.run_dir || res.report || res.zip ? el("div", {class: "actions"},
       res.report ? btn(t("class.open_report"), {class: "primary", icon: "report", id: "open-report",
                                                 onclick: () => openPath("report", res.report)}) : null,
       res.run_dir ? btn(t("class.open_folder"), {icon: "folder", id: "open-results", title: res.run_dir,

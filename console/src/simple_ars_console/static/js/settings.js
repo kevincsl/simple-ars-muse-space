@@ -1,6 +1,6 @@
 // The Settings area: how students join (tunnel), the presenter screen, PowerPoint, which AI to use (API settings
 // go in .env in the data folder), the update check, the data folder and support logs. Everything is saved by the console in its data folder.
-import {S, t, el, clear, put, api, post, errorText, message, field, aiName, note, failed, noteText} from "./core.js";
+import {S, t, el, clear, put, api, post, errorText, message, field, aiName, note, failed, noteText, hosted} from "./core.js";
 import {hasUnsaved, closeEditor} from "./editor.js";
 import {btn, icon, pageHeader, section, badge, notice} from "./ui.js";
 
@@ -25,14 +25,16 @@ export function build(main, st) {
       section({id: "settings-sets-dir"}, t("setsdir.title"), t("setsdir.hint"), slot("sets-dir")),
       section({id: "settings-tunnel"}, t("settings.tunnel_title"), t("settings.tunnel_intro"), slot("tunnel")),
       section({id: "settings-presenter"}, t("settings.presenter_title"), t("settings.presenter_intro"), slot("presenter")),
-      section({id: "settings-powerpoint", hidden: !shownPowerPoint()}, t("settings.powerpoint_title"),
-              t("settings.powerpoint_intro"), slot("powerpoint")),
+      hosted ? null : section({id: "settings-powerpoint", hidden: !shownPowerPoint()}, t("settings.powerpoint_title"),
+                              t("settings.powerpoint_intro"), slot("powerpoint")),
       section({id: "settings-ai"}, t("settings.ai_title"), t("settings.ai_intro"), slot("ai"), help),
       section({id: "settings-other"}, t("settings.other_title"), t("settings.other_desc"), slot("other"))));
   drawHelp(help);
   update(main, st, true);
-  drawPowerPoint();
-  loadPowerPoint();
+  if (!hosted) {  // PowerPoint is on the console's own computer
+    drawPowerPoint();
+    loadPowerPoint();
+  }
 }
 
 // Forms the teacher is changing are drawn again only when the whole area is built (new language).
@@ -181,10 +183,23 @@ export function setsDirPart(st, redraw, full) {
     el("p", {class: `message ${msg.kind}`, role: msg.kind === "error" ? "alert" : "status"}, noteText(msg.text)),
     msg.left.length ? el("div", {class: "in-file"}, el("p", {class: "hint"}, t("setsdir.left")),
                          el("ul", {}, msg.left.map((line) => el("li", {class: "mono"}, line)))) : null);
+  // hosted mode: no folder dialog or Open folder on the console's computer; the folder's path is typed
+  const typed = hosted ? el("input", {type: "text", class: "mono", id: "sets-dir-typed", spellcheck: "false",
+                                      autocomplete: "off", "aria-label": t("setsdir.typed"),
+                                      placeholder: t("setsdir.typed")}) : null;
+  const useTyped = () => {
+    const path = typed.value.trim();
+    if (blocked() || !path) return;
+    DIR.msg = null;
+    DIR.ask = {path};
+    redraw();
+  };
   return el("div", {class: "sets-dir-part"},
     el("div", {class: "actions"},
-      btn(t("setsdir.choose"), {icon: "folder", id: "sets-dir-choose", disabled: DIR.busy, onclick: choose}),
-      full ? btn(t("setsdir.open"), {icon: "external", id: "sets-dir-open", class: "ghost", disabled: !sd.available, onclick: async () => {
+      hosted ? typed : null,
+      hosted ? btn(t("setsdir.typed_use"), {icon: "folder", id: "sets-dir-typed-use", disabled: DIR.busy, onclick: useTyped})
+        : btn(t("setsdir.choose"), {icon: "folder", id: "sets-dir-choose", disabled: DIR.busy, onclick: choose}),
+      full && !hosted ? btn(t("setsdir.open"), {icon: "external", id: "sets-dir-open", class: "ghost", disabled: !sd.available, onclick: async () => {
         const r = await post("/api/sets_dir/open", {});
         if (!r.ok) say(failed(r.data), "error");
       }}) : null,
@@ -368,8 +383,9 @@ function drawTunnelNow(box, st) {
             el("div", {class: "path-line"},
               icon("file"), el("span", {class: chosen ? "mono path" : "path-none", id: "tunnel-config-path"},
                                chosen || t("settings.tunnel_config_none"))),
-            el("div", {class: "actions"}, choose, importBtn),
-            el("span", {class: "hint"}, t("settings.tunnel_import_hint"))),
+            // hosted mode: no file dialogs on the console's computer; the app sets the config (docs/for-ai-agents.md)
+            hosted ? null : el("div", {class: "actions"}, choose, importBtn),
+            el("span", {class: "hint"}, t(hosted ? "settings.tunnel_config_hosted" : "settings.tunnel_import_hint"))),
           question,
           checkLine),
         radio("pinggy", t("settings.tunnel_pinggy"), t("settings.tunnel_pinggy_hint"), "cloud"),
@@ -746,8 +762,9 @@ function drawOther(box, st) {
     el("label", {class: "check-line setting-line"}, update,
        el("span", {class: "grow"}, el("span", {class: "strong"}, t("settings.update_check")),
           el("span", {class: "hint"}, t("settings.update_check_hint")))),
-    line(t("settings.data_hint"), btn(t("settings.open_data"), {icon: "folder", id: "open-data", onclick: () => openFolder("data")})),
-    line(t("settings.support_logs_hint"), btn(t("settings.support_logs"), {icon: "download", id: "support-logs", onclick: async (e) => {
+    hosted ? null : line(t("settings.data_hint"), btn(t("settings.open_data"), {icon: "folder", id: "open-data",
+                                                                               onclick: () => openFolder("data")})),
+    hosted ? null : line(t("settings.support_logs_hint"), btn(t("settings.support_logs"), {icon: "download", id: "support-logs", onclick: async (e) => {
       const button = e.currentTarget;
       button.classList.add("busy");
       const r = await post("/api/support/logs");

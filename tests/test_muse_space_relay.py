@@ -5,6 +5,11 @@ import types
 import zipfile
 from pathlib import Path
 
+import pytest
+
+# Muse's tunnel_session.py runs in Muse's Linux VM and imports fcntl, which Windows lacks.
+needs_fcntl = pytest.mark.skipif(importlib.util.find_spec("fcntl") is None, reason="fcntl: POSIX only")
+
 
 ROOT = Path(__file__).parents[1]
 REFERENCE = ROOT / "docs" / "muse-space" / "reference"
@@ -163,6 +168,7 @@ def test_package_latest_run_entry_point(tmp_path, monkeypatch):
         ]
 
 
+@needs_fcntl
 def test_tunnel_session_stop_entry_point(tmp_path, monkeypatch):
     tunnel_session = load_module("muse_space_tunnel_session_stop",
                                  REFERENCE / "tunnel_session.py")
@@ -215,6 +221,7 @@ def completed(returncode=0, stdout="", stderr=""):
         returncode=returncode, stdout=stdout, stderr=stderr)
 
 
+@needs_fcntl
 def test_make_report_finishes_state_only_run_before_judging_votes(
         tmp_path, monkeypatch):
     run = tmp_path / "runs" / "20261219-120000"
@@ -250,6 +257,7 @@ def test_make_report_finishes_state_only_run_before_judging_votes(
     assert skipped is None
 
 
+@needs_fcntl
 def test_make_report_no_finished_questions_is_zip_only_skip(
         tmp_path, monkeypatch):
     run = tmp_path / "runs" / "20261219-120000"
@@ -274,6 +282,7 @@ def test_make_report_no_finished_questions_is_zip_only_skip(
     assert "no votes were recorded" in skipped
 
 
+@needs_fcntl
 def test_make_report_finish_failure_is_not_no_votes(tmp_path, monkeypatch):
     run = tmp_path / "runs" / "20261219-120000"
     run.mkdir(parents=True)

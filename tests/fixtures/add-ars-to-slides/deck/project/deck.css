@@ -1,0 +1,12 @@
+section { padding:128px; background:#F6F4EF; color:#1E2430; font-family: Arial, sans-serif; box-sizing:border-box; }
+section.dark { background:#1E2430; color:#F6F4EF; }
+.eyebrow { font-size:28px; font-weight:700; color:#B4532A; margin:0 0 24px; letter-spacing:0.02em; }
+section.dark .eyebrow { color:#E8A87C; }
+h1 { font-family: Georgia, serif; font-size:96px; line-height:1.05; margin:0 0 32px; }
+h2 { font-family: Georgia, serif; font-size:64px; line-height:1.1; margin:0 0 40px; }
+.lead { font-size:36px; line-height:1.4; margin:0; color:#4A5260; }
+section.dark .lead { color:#C9CED8; }
+.qlist { font-size:40px; line-height:1.45; margin:0; padding-left:48px; }
+.note { font-size:28px; color:#4A5260; margin:0; }
+.fragment { opacity:0; }
+.fragment.visible { opacity:1; transition:opacity .4s; }

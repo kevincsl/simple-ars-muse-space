@@ -17,6 +17,8 @@ from typing import Callable
 import httpx
 import yaml
 
+from . import connecthttp
+
 STARTUP_ATTEMPTS = 5  # tunnels in all at startup: no address (e.g. Cloudflare's 429) and failed echoes share it
 ECHO_RETRY_WAIT_S = 3.0  # after a Quick Tunnel failed its echo test: kill it, wait, start a new one
 
@@ -113,9 +115,14 @@ async def self_test(url: str, timeout: float = 30.0, transport: httpx.AsyncBaseT
     "ok": GET <url>/healthz says ok and POST <url>/api/echo sends our nonce back.
     "no_post": the GET works but the POST echo never came back, so votes may not get through.
     "none": no answer at all. New trycloudflare hostnames can take a while to resolve on the laptop.
+
+    An http:// address that fails the normal way is tried again through a CONNECT tunnel via the https
+    proxy (connecthttp.py), for CONNECT-only egress proxies that refuse to forward plain HTTP. Not with a
+    `transport` given (the caller then controls the network).
     """
     deadline = time.monotonic() + timeout
     get_ok = False
+    proxy = connecthttp.proxy_for_url(url) if transport is None else None
     async with httpx.AsyncClient(timeout=5.0, transport=transport) as client:
         while time.monotonic() < deadline:
             try:
@@ -128,8 +135,29 @@ async def self_test(url: str, timeout: float = 30.0, transport: httpx.AsyncBaseT
                         return "ok"
             except (httpx.HTTPError, ValueError, AttributeError):
                 pass
+            if proxy is not None:
+                result = await asyncio.to_thread(_self_test_via_connect, url, proxy,
+                                                 max(0.1, min(5.0, deadline - time.monotonic())))
+                if result == "ok":
+                    return "ok"
+                get_ok = get_ok or result == "no_post"
             await asyncio.sleep(1.0)
     return "no_post" if get_ok else "none"
+
+
+def _self_test_via_connect(url: str, proxy: str, timeout: float) -> str:
+    """One try of self_test's GET + POST echo through a CONNECT tunnel via `proxy`: "ok", "no_post" or "none"."""
+    got = connecthttp.check_get(f"{url}/healthz", proxy, timeout)
+    if got is None or got[0] != 200 or got[1].strip() != b"ok":
+        return "none"
+    nonce = secrets.token_hex(8)
+    got = connecthttp.check_post_json(f"{url}/api/echo", {"nonce": nonce}, proxy, timeout)
+    try:
+        if got is not None and got[0] == 200 and json.loads(got[1]).get("nonce") == nonce:
+            return "ok"
+    except (ValueError, AttributeError):
+        pass
+    return "no_post"
 
 
 NO_POST_WARNING = ("warning: {url} answers, but a POST through it did not come back unchanged — votes may not "

@@ -65,36 +65,41 @@ class ProxyError(Exception):
     pass
 
 
-def open_tunnel(host: str, port: int, proxy: str | None) -> tuple[socket.socket, bytes]:
+def open_tunnel(host: str, port: int, proxy: str | None,
+                timeout: float = CONNECT_TIMEOUT_S) -> tuple[socket.socket, bytes]:
     """A socket connected to host:port (through `proxy` if given), plus any bytes that came after the
-    proxy's answer and belong to the tunnelled stream."""
+    proxy's answer and belong to the tunnelled stream. `timeout` bounds each connect, send and read."""
     if proxy is None:
-        return socket.create_connection((host, port), timeout=CONNECT_TIMEOUT_S), b""
+        return socket.create_connection((host, port), timeout=timeout), b""
     scheme, phost, pport, auth = parse_proxy(proxy)
     try:
-        sock = socket.create_connection((phost, pport), timeout=CONNECT_TIMEOUT_S)
+        sock = socket.create_connection((phost, pport), timeout=timeout)
     except OSError as e:
         raise ProxyError(f"can't reach the proxy {phost}:{pport}: {e.strerror or e}") from e
-    if scheme == "https":
-        sock = ssl.create_default_context().wrap_socket(sock, server_hostname=phost)
-    target = f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
-    head = f"CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n"
-    if auth:
-        head += f"Proxy-Authorization: {auth}\r\n"
-    sock.sendall((head + "\r\n").encode())
-    answer = b""
-    while b"\r\n\r\n" not in answer:
-        chunk = sock.recv(4096)
-        if not chunk:
-            raise ProxyError(f"the proxy {phost}:{pport} closed the connection")
-        answer += chunk
-        if len(answer) > 65536:
-            raise ProxyError(f"the proxy {phost}:{pport} sent a header that is too long")
-    head_b, rest = answer.split(b"\r\n\r\n", 1)
-    status_line = head_b.split(b"\r\n", 1)[0].decode("latin-1")
-    fields = status_line.split()
-    if len(fields) < 2 or not fields[1].startswith("2"):
-        raise ProxyError(f"the proxy {phost}:{pport} refused the connection to {target}: {status_line[:200]}")
+    try:
+        if scheme == "https":
+            sock = ssl.create_default_context().wrap_socket(sock, server_hostname=phost)
+        target = f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
+        head = f"CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n"
+        if auth:
+            head += f"Proxy-Authorization: {auth}\r\n"
+        sock.sendall((head + "\r\n").encode())
+        answer = b""
+        while b"\r\n\r\n" not in answer:
+            chunk = sock.recv(4096)
+            if not chunk:
+                raise ProxyError(f"the proxy {phost}:{pport} closed the connection")
+            answer += chunk
+            if len(answer) > 65536:
+                raise ProxyError(f"the proxy {phost}:{pport} sent a header that is too long")
+        head_b, rest = answer.split(b"\r\n\r\n", 1)
+        status_line = head_b.split(b"\r\n", 1)[0].decode("latin-1")
+        fields = status_line.split()
+        if len(fields) < 2 or not fields[1].startswith("2"):
+            raise ProxyError(f"the proxy {phost}:{pport} refused the connection to {target}: {status_line[:200]}")
+    except BaseException:
+        sock.close()  # a check that gives up must not leave the connection open
+        raise
     return sock, rest
 
 

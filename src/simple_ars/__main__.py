@@ -33,10 +33,14 @@ from .signals import DEFAULT_SIGNAL_CAP, QUICK_TUNNEL_SIGNAL_CAP
 from .state import Engine
 from . import updatecheck
 from .storage import QUESTION_COPY, RunLock, RunStorage, copy_questions
-from .tunnel import NamedTunnel, QuickTunnel, TunnelSetupError, preflight, read_named_config, self_test, NO_POST_WARNING
+from . import pinggy
+from .pinggy import PinggySetup, PinggyTunnel
+from .tunnel import (NamedTunnel, QuickTunnel, TunnelSetupError, preflight, read_named_config, self_test, NO_POST_WARNING,
+                     tunnel_json)
 from .winfix import patch_connection_lost
 
 QUICK_TUNNEL_STARTUP_S = 720  # fits 5 tunnels with their back-off, registration wait and echo test
+PINGGY_STARTUP_S = 300  # fits 3 ssh starts with their connect timeout, back-off and check
 
 
 async def wait_first_url(tunnel: QuickTunnel, server_task: asyncio.Task, timeout: float) -> bool:
@@ -106,6 +110,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     g.add_argument("--cloudflare-tunnel-config", metavar="FILE",
                    help="run your Cloudflare named tunnel from its config file, e.g. ~/.cloudflared/my-ars-tunnel.yml "
                         "(fixed address; simple-ars starts, restarts and stops cloudflared)")
+    g.add_argument("--pinggy", choices=("free", "pro"),
+                   help="use a Pinggy tunnel through the system ssh (no download): free (a plain http address with a "
+                        "port, which changes every 60 minutes) or pro (a fixed https address; needs your access token "
+                        "in SIMPLE_ARS_PINGGY_TOKEN, which may be in .env). Goes through https_proxy if set")
     p.add_argument("--runs-dir", default="runs", help="where per-run results go (default: runs/)")
     p.add_argument("--no-browser", action="store_true", help="don't open the presenter page")
     p.add_argument("--ai", choices=("claude", "antigravity", "codex", "openai", "anthropic", "none"), default="claude",
@@ -243,6 +251,11 @@ def main(argv: list[str] | None = None) -> None:
 
 def signal_cap_for(args) -> int:
     """Signal sockets allowed: 100 on the Quick Tunnel simple-ars starts itself, else the default."""
+    mode = getattr(args, "pinggy", None)
+    if mode:
+        # Provisional (2026-12-21): Pinggy documents no connection cap for Free TCP tunnels; until one is measured,
+        # Free gets the Quick Tunnel's limit and Pro the default.
+        return QUICK_TUNNEL_SIGNAL_CAP if mode == "free" else DEFAULT_SIGNAL_CAP
     if args.public_url:  # a Quick Tunnel started by hand has the same limit
         host = (urlsplit(args.public_url).hostname or "").lower()
         return QUICK_TUNNEL_SIGNAL_CAP if host.endswith(".trycloudflare.com") else DEFAULT_SIGNAL_CAP
@@ -269,7 +282,17 @@ def run_locked(args, qfile, pictures, page_pictures, question_file, run_dir) -> 
 
     engine.question_copy = question_copy
     cloudflared = None
-    if args.public_url:
+    pinggy_setup = None
+    if args.pinggy:  # the system ssh; never cloudflared (no lookup, no download)
+        try:
+            pinggy_setup = pinggy.prepare(args.pinggy, Path(args.runs_dir))
+        except TunnelSetupError as e:
+            tunnel_json(e.code or "connection_blocked", pinggy.TUNNEL_NAMES[args.pinggy], str(e))
+            print(str(e), file=sys.stderr)
+            sys.exit(2)
+        engine.tunnel_status = "starting"
+        host = "127.0.0.1"
+    elif args.public_url:
         engine.public_url = args.public_url.rstrip("/")
         engine.tunnel_status = "starting"
         host = "127.0.0.1"
@@ -278,6 +301,8 @@ def run_locked(args, qfile, pictures, page_pictures, question_file, run_dir) -> 
             cloudflared = preflight(quick=False)
             engine.public_url = read_named_config(args.cloudflare_tunnel_config, args.port)
         except TunnelSetupError as e:
+            if e.code:
+                tunnel_json(e.code, "named", str(e))
             print(str(e), file=sys.stderr)
             sys.exit(2)
         engine.tunnel_status = "starting"
@@ -290,6 +315,8 @@ def run_locked(args, qfile, pictures, page_pictures, question_file, run_dir) -> 
         try:
             cloudflared = preflight()
         except TunnelSetupError as e:
+            if e.code:
+                tunnel_json(e.code, "quick", str(e))
             print(str(e), file=sys.stderr)
             sys.exit(2)
         engine.tunnel_status = "starting"
@@ -306,7 +333,7 @@ def run_locked(args, qfile, pictures, page_pictures, question_file, run_dir) -> 
     patch_connection_lost()  # Windows: a phone's reset connection must not hang Ctrl-C
     code = 0
     try:
-        code = asyncio.run(serve(app, engine, host, args, run_dir, cloudflared))
+        code = asyncio.run(serve(app, engine, host, args, run_dir, cloudflared, pinggy_setup))
     except KeyboardInterrupt:
         pass
     finally:
@@ -366,7 +393,22 @@ def keep_awake() -> None:
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001 | 0x00000002)
 
 
-async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_dir: Path, cloudflared: str | None) -> int:
+def tunnel_status_handler(engine: Engine, args: argparse.Namespace, run_dir: Path):
+    """on_status for tunnels whose address can change on a restart (Quick Tunnel, Pinggy): a new address is
+    printed with a `READY_JSON {…, "changed": true}` line; a restart on the same address prints nothing."""
+    def on_tunnel(status: str, url: str | None) -> None:
+        old = engine.public_url
+        engine.set_tunnel(status, url)
+        if old and url and url != old:  # restart: the remote presenter link changed too
+            print(f"Tunnel address changed. Audience: {title_join_url(engine)}", flush=True)
+            for line in remote_link_lines(engine, args.port):
+                print(line, flush=True)
+            print(f"READY_JSON {json.dumps({**ready_info(engine, args, run_dir), 'changed': True})}", flush=True)
+    return on_tunnel
+
+
+async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_dir: Path, cloudflared: str | None,
+                pinggy_setup: PinggySetup | None = None) -> int:
     config = uvicorn.Config(app, host=host, port=args.port, log_level="warning", access_log=False, workers=1, **ws_limits())
     server = uvicorn.Server(config)
     if args.ai == "none":  # deliberate: no warnings about missing AI anywhere (state.py ai_off)
@@ -495,18 +537,29 @@ async def serve(app, engine: Engine, host: str, args: argparse.Namespace, run_di
             server.should_exit = True
             await task
             return 2
+    elif pinggy_setup is not None:
+        label = "Pinggy Free (TCP, plain http)" if pinggy_setup.mode == "free" else "Pinggy Pro"
+        print(f"Starting {label} tunnel through ssh…", flush=True)
+        tunnel = PinggyTunnel(pinggy_setup, args.port, tunnel_status_handler(engine, args, run_dir))
+        side_tasks.append(asyncio.create_task(tunnel.run()))
+        try:  # up to 3 ssh starts, each address checked (GET + POST echo) before anything is printed
+            if not await wait_first_url(tunnel, task, PINGGY_STARTUP_S):
+                return await stop_early()
+        except asyncio.CancelledError:  # Ctrl-C
+            await stop_early()
+            raise
+        except (TunnelSetupError, asyncio.TimeoutError) as e:
+            if isinstance(e, asyncio.TimeoutError):  # the tunnel reported its other failures itself
+                tunnel_json("connection_blocked", tunnel.name, pinggy.MESSAGES["connection_blocked"].format(via=""))
+            msg = str(e) or f"Pinggy did not give a working address within {PINGGY_STARTUP_S}s."
+            print(f"Tunnel failed: {msg}", file=sys.stderr)
+            await tunnel.stop()
+            server.should_exit = True
+            await task
+            return 2
     elif cloudflared:
         print("Starting Cloudflare Quick Tunnel…", flush=True)
-        def on_tunnel(status: str, url: str | None) -> None:
-            old = engine.public_url
-            engine.set_tunnel(status, url)
-            if old and url and url != old:  # restart: the remote presenter link changed too
-                print(f"Tunnel address changed. Audience: {title_join_url(engine)}", flush=True)
-                for line in remote_link_lines(engine, args.port):
-                    print(line, flush=True)
-                print(f"READY_JSON {json.dumps({**ready_info(engine, args, run_dir), 'changed': True})}", flush=True)
-
-        tunnel = QuickTunnel(cloudflared, args.port, on_tunnel)
+        tunnel = QuickTunnel(cloudflared, args.port, tunnel_status_handler(engine, args, run_dir))
         side_tasks.append(asyncio.create_task(tunnel.run()))
         try:  # up to 5 tunnels, each proven by an echo through it before anything is printed
             if not await wait_first_url(tunnel, task, QUICK_TUNNEL_STARTUP_S):

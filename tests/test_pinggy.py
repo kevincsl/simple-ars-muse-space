@@ -1,0 +1,531 @@
+"""Pinggy tunnels over the system ssh (pinggy.py, decisions.md Q68). A fake ssh (a Python script) plays Pinggy;
+no network, no real ssh. Tokens here are made up."""
+
+import asyncio
+import contextlib
+import gc
+import json
+import os
+import stat
+import sys
+from pathlib import Path
+
+import pytest
+
+from simple_ars import pinggy, tunnel
+from simple_ars.apirunners import load_env_file
+from simple_ars.pinggy import PinggySetup, PinggyTunnel
+from simple_ars.tunnel import TunnelSetupError
+
+FAKE_TOKEN = "Zx9fakeTok3n"  # not a real token
+
+# The fake ssh: start n (counted in a file) plays scenario n (the last one repeats). It writes its argv and a
+# copy of the -F file (text and permission bits) so tests can check what ssh got.
+FAKE_SSH = """import json, sys, time, os, stat
+from pathlib import Path
+d = Path({folder!r})
+count = d / "count"
+n = int(count.read_text() if count.exists() else 0) + 1
+count.write_text(str(n))
+args = sys.argv[1:]
+(d / f"argv{{n}}.json").write_text(json.dumps(args))
+cfg = Path(args[args.index("-F") + 1])
+(d / f"config{{n}}.txt").write_text(cfg.read_text())
+(d / f"mode{{n}}").write_text(oct(stat.S_IMODE(os.stat(cfg).st_mode)))
+scenarios = json.loads({scenarios!r})
+s = scenarios[min(n, len(scenarios)) - 1]
+for line in s.get("err", []):
+    print(line.replace("N", str(n)), file=sys.stderr, flush=True)
+for line in s.get("out", []):
+    print(line.replace("N", str(n)), flush=True)
+time.sleep(s.get("sleep", 30))
+sys.exit(255)
+"""
+
+FREE_OUT = ["You are not authenticated.",
+            "Your tunnel will expire in 60 minutes. Upgrade to Pinggy Pro to get unrestricted tunnels. "
+            "https://dashboard.pinggy.io",
+            "tcp://pqkvw-2001-b011-7c04-9539-269c-310-c35-4b9-N.run.pinggy-free.link:3884N",
+            "RB: 0, SB: 0, TC: 0, AC: 0               RB: 356, SB: 1024, TC: 1, AC: 1" + " " * 70000]
+PRO_OUT = ["You are authenticated as someone@example.com", "https://dmksmrwbfg.a.pinggy.link",
+           "RB: 0, SB: 0, TC: 0, AC: 0" + "\r" + "RB: 12, SB: 40, TC: 1, AC: 1"]
+PRO_BAD_TOKEN_OUT = ["You are not authenticated.",
+                     "Your tunnel will expire in 60 minutes. Upgrade to Pinggy Pro to get unrestricted tunnels. "
+                     "https://dashboard.pinggy.io",
+                     "https://pnpms-1-2-3-4.free.pinggy.net", "https://shmfs-1-2-3-4.run.pinggy-free.link"]
+
+
+def free_url(n):
+    return f"http://pqkvw-2001-b011-7c04-9539-269c-310-c35-4b9-{n}.run.pinggy-free.link:3884{n}"
+
+
+@pytest.fixture(autouse=True)
+def run_py_fakes(monkeypatch):
+    real_exec = asyncio.create_subprocess_exec
+
+    async def exec_py(program, *args, **kwargs):
+        if str(program).endswith(".py"):
+            return await real_exec(sys.executable, str(program), *args, **kwargs)
+        return await real_exec(program, *args, **kwargs)
+    monkeypatch.setattr(tunnel.asyncio, "create_subprocess_exec", exec_py)
+
+
+_real_sleep = asyncio.sleep
+
+
+async def _fast_sleep(s):
+    await _real_sleep(min(s, 0.01))
+
+
+def fake_ssh(tmp_path, *scenarios):
+    d = tmp_path / "fake"
+    d.mkdir(exist_ok=True)
+    exe = d / "ssh.py"
+    exe.write_text(FAKE_SSH.format(folder=str(d), scenarios=json.dumps(list(scenarios))), encoding="utf-8")
+    return str(exe)
+
+
+def starts(tmp_path):
+    f = tmp_path / "fake" / "count"
+    return int(f.read_text()) if f.exists() else 0
+
+
+def patch_gate(monkeypatch, *answers):
+    """self_test answers these in turn (the last one repeats); returns the tested URLs."""
+    tested = []
+
+    async def fake_self_test(url, timeout=30.0, transport=None):
+        tested.append(url)
+        return answers[min(len(tested), len(answers)) - 1]
+    monkeypatch.setattr(pinggy, "self_test", fake_self_test)
+    monkeypatch.setattr(tunnel, "self_test", fake_self_test)
+    return tested
+
+
+def setup_for(tmp_path, mode, exe, token=None):
+    folder = tmp_path / "runs" / ".pinggy"
+    return PinggySetup(mode=mode, ssh=exe, folder=folder, key=folder / "pinggy_key", token=token)
+
+
+def run_pinggy(setup, monkeypatch, statuses=None, after=None, port=8765):
+    monkeypatch.setattr(tunnel.asyncio, "sleep", _fast_sleep)
+    statuses = [] if statuses is None else statuses
+
+    async def go():
+        t = PinggyTunnel(setup, port, lambda st, url: statuses.append((st, url)))
+        task = asyncio.create_task(t.run())
+        try:
+            url = await asyncio.wait_for(asyncio.shield(t.first_url), 20)
+            if after:
+                await after(t)
+            return url, t
+        finally:
+            await t.stop()
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+            gc.collect()
+    return asyncio.run(go())
+
+
+def tunnel_lines(out):
+    return [json.loads(ln[len("TUNNEL_JSON "):]) for ln in out.splitlines() if ln.startswith("TUNNEL_JSON ")]
+
+
+# ---- the token ----
+
+@pytest.mark.parametrize("raw", [
+    FAKE_TOKEN,
+    f"  {FAKE_TOKEN}\n",
+    f"{FAKE_TOKEN}@pro.pinggy.io",
+    f"ssh -p 443 -R0:localhost:3000 -o StrictHostKeyChecking=no -o ServerAliveInterval=30 {FAKE_TOKEN}@pro.pinggy.io",
+    f"ssh -p 443 -R0:localhost:8000 -L4300:localhost:4300 {FAKE_TOKEN}@pro.pinggy.io  ",
+])
+def test_parse_token_takes_the_token_only(raw):
+    assert pinggy.parse_token(raw) == FAKE_TOKEN
+
+
+def test_parse_token_keeps_every_typable_character_but_the_unsafe_ones():
+    odd = "a-b_c.d+e~f!g#h&i*j(k)l=m[n]o{p}q|r;s:t<u>v?w,x/y^z"
+    assert pinggy.parse_token(odd) == odd
+    assert pinggy.parse_token(f"{FAKE_TOKEN}+force@pro.pinggy.io") == f"{FAKE_TOKEN}+force"
+
+
+def test_parse_token_drops_a_tunnel_type_keyword():
+    """Pro runs in HTTP mode: a pasted `<token>+tcp@pro.pinggy.io` would make Pinggy open a TCP tunnel instead."""
+    for kw in ("tcp", "tls", "tlstcp", "udp", "TCP"):
+        assert pinggy.parse_token(f"{FAKE_TOKEN}+{kw}@pro.pinggy.io") == FAKE_TOKEN
+    assert pinggy.parse_token(f"{FAKE_TOKEN}+force+tcp") == f"{FAKE_TOKEN}+force"
+
+
+@pytest.mark.parametrize("raw", [
+    "", "   ", "-oProxyCommand=sh", "-F", "tok en", "tok\ten", "tok@evil.example", "a\"b", "a'b", "a\\b",
+    "a%b", "a$b", "a`b", "tok\x00", "tok\x7f", "токен", "x" * 201,
+    "ssh -o ProxyCommand=evil @pro.pinggy.io",
+])
+def test_parse_token_rejects_commands_and_unsafe_input(raw):
+    with pytest.raises(TunnelSetupError) as ei:
+        pinggy.parse_token(raw)
+    assert ei.value.code == "token_invalid"
+    if raw.strip() and len(raw) < 100:
+        assert raw.strip() not in str(ei.value)  # the message gives the rule, never the input
+
+
+def test_token_from_environment_and_env_file(tmp_path):
+    assert pinggy.token_from_env({"SIMPLE_ARS_PINGGY_TOKEN": f"{FAKE_TOKEN}@pro.pinggy.io"}) == FAKE_TOKEN
+    with pytest.raises(TunnelSetupError) as ei:
+        pinggy.token_from_env({})
+    assert ei.value.code == "token_missing"
+    with pytest.raises(TunnelSetupError) as ei:
+        pinggy.token_from_env({"SIMPLE_ARS_PINGGY_TOKEN": "  "})
+    assert ei.value.code == "token_missing"
+    with pytest.raises(TunnelSetupError) as ei:
+        pinggy.token_from_env({"SIMPLE_ARS_PINGGY_TOKEN": "-oProxyCommand=x"})
+    assert ei.value.code == "token_invalid"
+    env_file = tmp_path / ".env"
+    env_file.write_text(f"SIMPLE_ARS_PINGGY_TOKEN=\"ssh -p 443 -R0:localhost:8000 {FAKE_TOKEN}@pro.pinggy.io\"\n")
+    environ = {}
+    assert load_env_file(env_file, environ) == ["SIMPLE_ARS_PINGGY_TOKEN"]
+    assert pinggy.token_from_env(environ) == FAKE_TOKEN
+    env_file.write_text("SIMPLE_ARS_PINGGY_TOKEN=bad$token\n")
+    environ = {}
+    load_env_file(env_file, environ)
+    with pytest.raises(TunnelSetupError) as ei:
+        pinggy.token_from_env(environ)
+    assert ei.value.code == "token_invalid"
+
+
+def test_env_example_has_the_token_placeholder_only():
+    text = (Path(__file__).resolve().parents[1] / ".env.example").read_text(encoding="utf-8")
+    assert "# SIMPLE_ARS_PINGGY_TOKEN=<your-token>" in text
+
+
+# ---- ssh, its config file and command ----
+
+def test_ssh_missing(monkeypatch):
+    with pytest.raises(TunnelSetupError) as ei:
+        pinggy.find_ssh(which=lambda name: None)
+    assert ei.value.code == "ssh_missing"
+    assert pinggy.find_ssh(which=lambda name: "/usr/bin/ssh") == "/usr/bin/ssh"
+
+
+class FakeRun:
+    """Stands in for subprocess.run: records calls; `ssh-keygen -f K` writes K and K.pub; `-y` checks K exists."""
+
+    def __init__(self, bad_key=False):
+        self.calls = []
+        self.bad_key = bad_key
+
+    def __call__(self, cmd, **kw):
+        import subprocess
+        self.calls.append(list(cmd))
+        key = Path(cmd[cmd.index("-f") + 1]) if "-f" in cmd else None
+        if "-y" in cmd:
+            ok = key.exists() and not self.bad_key
+            return subprocess.CompletedProcess(cmd, 0 if ok else 1, "", "")
+        if key is not None:
+            key.write_text("PRIVATE")
+            key.with_suffix(".pub").write_text("ssh-ed25519 AAAA simple-ars-pinggy")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+
+def _which(found=("ssh", "ssh-keygen")):
+    return lambda name: f"/usr/bin/{name}" if name in found else None
+
+
+def test_prepare_checks_ssh_and_token(tmp_path):
+    run = FakeRun()
+    with pytest.raises(TunnelSetupError) as ei:
+        pinggy.prepare("pro", tmp_path, environ={}, which=_which(), run=run)
+    assert ei.value.code == "token_missing"
+    for found in ((), ("ssh",), ("ssh-keygen",)):
+        with pytest.raises(TunnelSetupError) as ei:
+            pinggy.prepare("free", tmp_path, environ={}, which=_which(found), run=run)
+        assert ei.value.code == "ssh_missing"
+    env = {"SIMPLE_ARS_PINGGY_TOKEN": FAKE_TOKEN}
+    s = pinggy.prepare("free", tmp_path, environ=env, which=_which(), run=run, platform="linux")
+    assert s.token is None and s.folder == tmp_path / ".pinggy"  # Free never uses the token
+    assert s.key == tmp_path / ".pinggy" / "pinggy_key" and s.key.exists()
+    s = pinggy.prepare("pro", tmp_path, environ=env, which=_which(), run=run, platform="linux")
+    assert s.token == FAKE_TOKEN and FAKE_TOKEN not in repr(s)
+
+
+def test_key_made_once_and_kept(tmp_path):
+    run = FakeRun()
+    key = tmp_path / ".pinggy" / "pinggy_key"
+    pinggy.ensure_key(key, "/usr/bin/ssh-keygen", run=run, platform="linux")
+    gen = [c for c in run.calls if "-y" not in c]
+    assert gen == [["/usr/bin/ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key), "-C",
+                    "simple-ars-pinggy"]]
+    if sys.platform != "win32":
+        assert stat.S_IMODE(key.stat().st_mode) == 0o600
+        assert stat.S_IMODE(key.parent.stat().st_mode) == 0o700
+    run.calls.clear()
+    pinggy.ensure_key(key, "/usr/bin/ssh-keygen", run=run, platform="linux")
+    assert [c for c in run.calls if "-y" not in c] == []  # kept between runs
+
+
+def test_unusable_key_is_made_again(tmp_path):
+    key = tmp_path / ".pinggy" / "pinggy_key"
+    key.parent.mkdir()
+    key.write_text("garbage")
+    run = FakeRun(bad_key=True)
+    pinggy.ensure_key(key, "/usr/bin/ssh-keygen", run=run, platform="linux")
+    assert any("ed25519" in c for c in run.calls) and key.read_text() == "PRIVATE"
+
+
+def test_windows_restricts_key_and_config_with_icacls(tmp_path, monkeypatch):
+    monkeypatch.setenv("USERNAME", "teacher")
+    run = FakeRun()
+    key = tmp_path / ".pinggy" / "pinggy_key"
+    pinggy.ensure_key(key, "ssh-keygen.exe", run=run, platform="win32")
+    assert ["icacls", str(key), "/inheritance:r", "/grant:r", "teacher:F"] in run.calls
+    run.calls.clear()
+    cfg = tmp_path / ".pinggy" / "ssh_config"
+    pinggy.write_config(cfg, "Host x\n", run=run, platform="win32")
+    assert run.calls == [["icacls", str(cfg), "/inheritance:r", "/grant:r", "teacher:F"]]
+    run.calls.clear()
+    pinggy.write_config(cfg, "Host x\n", run=run, platform="linux")
+    assert run.calls == []
+
+
+def test_free_config_is_tcp_mode_with_own_known_hosts(tmp_path):
+    kh = tmp_path / "my runs" / ".pinggy" / "pinggy_known_hosts"
+    key = tmp_path / "my runs" / ".pinggy" / "pinggy_key"
+    text = pinggy.config_text("free", kh, key, token=None, proxy_command=None)
+    lines = [ln.strip() for ln in text.splitlines()]
+    assert "Host a.pinggy.io" in lines and "User tcp" in lines and "Port 443" in lines
+    assert f'UserKnownHostsFile "{kh.as_posix()}"' in lines
+    assert "StrictHostKeyChecking accept-new" in lines
+    for opt in ("BatchMode yes", "IdentitiesOnly yes", "IdentityAgent none", "ExitOnForwardFailure yes",
+                "ServerAliveInterval 30", "ServerAliveCountMax 3", "RequestTTY no"):
+        assert opt in lines, opt
+    assert f'IdentityFile "{key.as_posix()}"' in lines  # our throwaway key; the user's keys are never offered
+    assert "PubkeyAuthentication no" not in lines  # without a key ssh falls back to a password and fails
+    assert "known_hosts\"" not in text.replace("pinggy_known_hosts", "")  # never the user's own file
+    assert "ProxyCommand" not in text
+
+
+def test_pro_config_holds_the_token_and_http_mode(tmp_path):
+    text = pinggy.config_text("pro", tmp_path / "kh", tmp_path / "k", token=FAKE_TOKEN, proxy_command=None)
+    lines = [ln.strip() for ln in text.splitlines()]
+    assert "Host pro.pinggy.io" in lines and f'User "{FAKE_TOKEN}"' in lines
+    assert "User tcp" not in lines
+
+
+def test_percent_in_paths_is_escaped(tmp_path):
+    text = pinggy.config_text("free", Path("/tmp/100%/kh"), Path("/tmp/k"), token=None, proxy_command=None)
+    assert '"/tmp/100%%/kh"' in text
+
+
+def test_config_with_proxy_runs_the_helper(tmp_path):
+    cmd = pinggy.proxy_command(python="/opt/py 3/bin/python", platform="linux")
+    assert cmd == "'/opt/py 3/bin/python' -I " + pinggy.shlex.quote(str(Path(pinggy.sshproxy.__file__))) + " %h %p"
+    win = pinggy.proxy_command(python=r"C:\Program Files\Python\python.exe", platform="win32")
+    assert win.startswith('"C:\\Program Files\\Python\\python.exe" -I "') and win.endswith('" %h %p')
+    pct = pinggy.proxy_command(python="/x/50%/python", platform="linux")
+    assert "/x/50%%/python" in pct
+    text = pinggy.config_text("free", tmp_path / "kh", tmp_path / "k", token=None, proxy_command=cmd)
+    assert f"ProxyCommand {cmd}" in [ln.strip() for ln in text.splitlines()]
+
+
+def test_proxy_only_when_set_and_not_excluded():
+    assert pinggy.wanted_proxy("free", {}) is None
+    assert pinggy.wanted_proxy("free", {"https_proxy": "http://p:3128"}) == "http://p:3128"
+    assert pinggy.wanted_proxy("pro", {"HTTPS_PROXY": "http://p:3128"}) == "http://p:3128"
+    assert pinggy.wanted_proxy("pro", {"HTTPS_PROXY": "http://p:3128", "NO_PROXY": ".pinggy.io"}) is None
+
+
+def test_ssh_command_has_no_token_and_no_user_config(tmp_path):
+    cfg = tmp_path / "ssh_config"
+    for mode, host in (("free", "a.pinggy.io"), ("pro", "pro.pinggy.io")):
+        cmd = pinggy.ssh_command("/usr/bin/ssh", cfg, 8765, mode)
+        assert cmd == ["/usr/bin/ssh", "-F", str(cfg), "-T", "-R0:127.0.0.1:8765", host]
+        assert "localhost" not in " ".join(cmd)  # Windows tried ::1 first and the tunnel got no answer
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX permission bits")
+def test_config_file_is_private(tmp_path):
+    path = tmp_path / ".pinggy" / "ssh_config"
+    pinggy.write_config(path, "Host x\n")
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
+    path.chmod(0o644)
+    pinggy.write_config(path, "Host y\n")  # rewritten: private again
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600 and path.read_text() == "Host y\n"
+
+
+# ---- reading Pinggy's output ----
+
+def test_parse_url():
+    p = pinggy.parse_url
+    assert p("tcp://cszvm-114-34-197-225.run.pinggy-free.link:34651", "free") == \
+        "http://cszvm-114-34-197-225.run.pinggy-free.link:34651"
+    assert p("tcp://pqkvw-2001-b011-7c04-9539-269c-310-c35-4b9.run.pinggy-free.link:38843\r", "free") == \
+        "http://pqkvw-2001-b011-7c04-9539-269c-310-c35-4b9.run.pinggy-free.link:38843"
+    assert p("\x1b[32mtcp://ab.run.pinggy-free.link:1234\x1b[0m", "free") == "http://ab.run.pinggy-free.link:1234"
+    assert p("Your tunnel will expire in 60 minutes. https://dashboard.pinggy.io", "free") is None
+    assert p("https://ab.run.pinggy-free.link", "free") is None  # Free is TCP: an http(s) line is not ours
+    assert p("https://dmksmrwbfg.a.pinggy.link", "pro") == "https://dmksmrwbfg.a.pinggy.link"
+    assert p("http://dmksmrwbfg.a.pinggy.link", "pro") is None
+    assert p("Upgrade to Pinggy Pro https://dashboard.pinggy.io", "pro") is None
+    assert p("You are authenticated as someone@example.com", "pro") is None
+    assert p("RB: 0, SB: 0, TC: 0, AC: 0               RB: 356, SB: 1024, TC: 1, AC: 1", "free") is None
+    assert p("RB: 0, SB: 0, TC: 0, AC: 0               RB: 356, SB: 1024, TC: 1, AC: 1", "pro") is None
+    assert pinggy.is_free_host("https://pnpms-1-2.free.pinggy.net")
+    assert pinggy.is_free_host("https://shmfs-1-2.run.pinggy-free.link")
+    assert not pinggy.is_free_host("https://dmksmrwbfg.a.pinggy.link")
+    assert not pinggy.is_free_host("https://freedom.example.org")
+
+
+# ---- the tunnel ----
+
+def test_free_tunnel_gives_http_url_and_removes_its_config(tmp_path, monkeypatch):
+    tested = patch_gate(monkeypatch, "ok")
+    statuses = []
+    exe = fake_ssh(tmp_path, {"out": FREE_OUT, "err": ["Pseudo-terminal will not be allocated because stdin is "
+                                                       "not a terminal."]})
+    setup = setup_for(tmp_path, "free", exe)
+    url, t = run_pinggy(setup, monkeypatch, statuses)
+    assert url == free_url(1) and tested == [free_url(1)]
+    assert statuses[-1] == ("ready", free_url(1))
+    argv = json.loads((tmp_path / "fake" / "argv1.json").read_text())
+    cfg = setup.folder / "ssh_config"
+    assert argv == ["-F", str(cfg), "-T", "-R0:127.0.0.1:8765", "a.pinggy.io"]
+    assert "User tcp" in (tmp_path / "fake" / "config1.txt").read_text()
+    if sys.platform != "win32":
+        assert (tmp_path / "fake" / "mode1").read_text() == "0o600"
+    assert not cfg.exists()  # deleted when the tunnel stopped
+
+
+def test_pro_token_only_in_the_config_file_never_in_argv_or_output(tmp_path, monkeypatch, capsys):
+    patch_gate(monkeypatch, "ok")
+    exe = fake_ssh(tmp_path, {"out": PRO_OUT})
+    setup = setup_for(tmp_path, "pro", exe, token=FAKE_TOKEN)
+    url, t = run_pinggy(setup, monkeypatch)
+    assert url == "https://dmksmrwbfg.a.pinggy.link"
+    argv = (tmp_path / "fake" / "argv1.json").read_text()
+    assert FAKE_TOKEN not in argv and "pro.pinggy.io" in argv
+    assert f'User "{FAKE_TOKEN}"' in (tmp_path / "fake" / "config1.txt").read_text()
+    assert not (setup.folder / "ssh_config").exists()
+    out = capsys.readouterr()
+    for text in (out.out, out.err):
+        assert FAKE_TOKEN not in text and "someone@example.com" not in text
+
+
+def test_pro_wrong_token_is_token_invalid_and_not_retried(tmp_path, monkeypatch, capsys):
+    tested = patch_gate(monkeypatch, "ok")
+    exe = fake_ssh(tmp_path, {"out": PRO_BAD_TOKEN_OUT})
+    with pytest.raises(TunnelSetupError) as ei:
+        run_pinggy(setup_for(tmp_path, "pro", exe, token=FAKE_TOKEN), monkeypatch)
+    assert ei.value.code == "token_invalid"
+    assert starts(tmp_path) == 1 and tested == []  # a free tunnel opened instead: never used
+    lines = tunnel_lines(capsys.readouterr().out)
+    assert [ln["code"] for ln in lines] == ["token_invalid"] and lines[0]["tunnel"] == "pinggy-pro"
+    assert not (tmp_path / "runs" / ".pinggy" / "ssh_config").exists()
+
+
+def test_ssh_errors_never_show_the_token(tmp_path, monkeypatch, capsys):
+    patch_gate(monkeypatch, "ok")
+    exe = fake_ssh(tmp_path, {"err": [f"{FAKE_TOKEN}@pro.pinggy.io: Permission denied (publickey)."], "sleep": 0})
+    with pytest.raises(TunnelSetupError) as ei:
+        run_pinggy(setup_for(tmp_path, "pro", exe, token=FAKE_TOKEN), monkeypatch)
+    assert ei.value.code == "connection_blocked"
+    out = capsys.readouterr()
+    assert "Permission denied" in str(ei.value)
+    for text in (str(ei.value), out.out, out.err):
+        assert FAKE_TOKEN not in text
+
+
+def test_no_url_after_three_tries_is_connection_blocked(tmp_path, monkeypatch, capsys):
+    patch_gate(monkeypatch, "ok")
+    exe = fake_ssh(tmp_path, {"err": ["ssh: connect to host a.pinggy.io port 443: Connection timed out"],
+                              "sleep": 0})
+    with pytest.raises(TunnelSetupError) as ei:
+        run_pinggy(setup_for(tmp_path, "free", exe), monkeypatch)
+    assert ei.value.code == "connection_blocked"
+    assert starts(tmp_path) == pinggy.STARTUP_ATTEMPTS == 3
+    msg = str(ei.value)
+    assert "Connection timed out" in msg and "network permission" in msg
+    lines = tunnel_lines(capsys.readouterr().out)
+    assert [ln["code"] for ln in lines] == ["connection_blocked"] and lines[0]["tunnel"] == "pinggy"
+
+
+@pytest.mark.parametrize("result", ["no_post", "none"])
+def test_failed_gate_after_three_tries(tmp_path, monkeypatch, capsys, result):
+    tested = patch_gate(monkeypatch, result)
+    exe = fake_ssh(tmp_path, {"out": FREE_OUT})
+    with pytest.raises(TunnelSetupError) as ei:
+        run_pinggy(setup_for(tmp_path, "free", exe), monkeypatch)
+    assert ei.value.code == f"gate_failed_{result}"
+    assert tested == [free_url(1), free_url(2), free_url(3)]
+    assert [ln["code"] for ln in tunnel_lines(capsys.readouterr().out)] == [f"gate_failed_{result}"]
+
+
+def test_gate_retry_then_pass(tmp_path, monkeypatch):
+    patch_gate(monkeypatch, "none", "ok")
+    exe = fake_ssh(tmp_path, {"out": FREE_OUT})
+    url, _ = run_pinggy(setup_for(tmp_path, "free", exe), monkeypatch)
+    assert url == free_url(2) and starts(tmp_path) == 2
+
+
+def _wait_for(cond):
+    async def waiter(t):
+        for _ in range(1000):
+            if cond(t):
+                return
+            await _real_sleep(0.01)
+    return waiter
+
+
+def test_free_session_expired_reconnects_with_new_url(tmp_path, monkeypatch, capsys):
+    patch_gate(monkeypatch, "ok")
+    monkeypatch.setattr(pinggy, "EXPIRED_AFTER_S", 0.0)  # every Free session that had an address "lasted" long enough
+    statuses = []
+    exe = fake_ssh(tmp_path, {"out": FREE_OUT, "sleep": 0.3}, {"out": FREE_OUT})
+    url, t = run_pinggy(setup_for(tmp_path, "free", exe), monkeypatch, statuses,
+                        after=_wait_for(lambda t: t.url == free_url(2)))
+    assert url == free_url(1)
+    assert t.url == free_url(2)
+    assert ("starting", free_url(2)) in statuses
+    lines = tunnel_lines(capsys.readouterr().out)
+    assert [ln["code"] for ln in lines] == ["session_expired"] and lines[0]["tunnel"] == "pinggy"
+
+
+def test_short_free_session_is_not_session_expired(tmp_path, monkeypatch, capsys):
+    patch_gate(monkeypatch, "ok")
+    exe = fake_ssh(tmp_path, {"out": FREE_OUT, "sleep": 0.3}, {"out": FREE_OUT})
+    run_pinggy(setup_for(tmp_path, "free", exe), monkeypatch, after=_wait_for(lambda t: t.url == free_url(2)))
+    assert tunnel_lines(capsys.readouterr().out) == []
+
+
+def test_pro_reconnect_keeps_the_same_url(tmp_path, monkeypatch, capsys):
+    patch_gate(monkeypatch, "ok")
+    statuses = []
+    exe = fake_ssh(tmp_path, {"out": PRO_OUT, "sleep": 0.3}, {"out": PRO_OUT})
+    run_pinggy(setup_for(tmp_path, "pro", exe, token=FAKE_TOKEN), monkeypatch, statuses,
+               after=_wait_for(lambda t: statuses.count(("starting", "https://dmksmrwbfg.a.pinggy.link")) >= 2))
+    assert starts(tmp_path) >= 2
+    assert {u for _, u in statuses if u} == {"https://dmksmrwbfg.a.pinggy.link"}
+    assert tunnel_lines(capsys.readouterr().out) == []
+
+
+def test_lost_connection_after_start_is_reported_once(tmp_path, monkeypatch, capsys):
+    patch_gate(monkeypatch, "ok")
+    exe = fake_ssh(tmp_path, {"out": FREE_OUT, "sleep": 0.3},
+                   {"err": ["client_loop: send disconnect: Broken pipe"], "sleep": 0})
+    run_pinggy(setup_for(tmp_path, "free", exe), monkeypatch, after=_wait_for(lambda t: starts(tmp_path) >= 5))
+    lines = tunnel_lines(capsys.readouterr().out)
+    assert [ln["code"] for ln in lines] == ["connection_blocked"]
+
+
+def test_tunnel_json_line(capsys):
+    tunnel.tunnel_json("ssh_missing", "pinggy", "No ssh.")
+    out = capsys.readouterr().out
+    assert out == 'TUNNEL_JSON {"code": "ssh_missing", "tunnel": "pinggy", "message": "No ssh."}\n'
+
+
+def test_every_code_has_a_message():
+    for code in ("token_missing", "token_invalid", "connection_blocked", "gate_failed_no_post", "gate_failed_none",
+                 "session_expired", "ssh_missing"):
+        assert pinggy.MESSAGES[code]

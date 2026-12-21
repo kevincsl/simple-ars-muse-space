@@ -48,14 +48,26 @@ CONFIG_HINT = (
 
 
 class TunnelSetupError(Exception):
-    pass
+    """A tunnel that can't start, with a fix the user can apply. `code` is the machine-readable tunnel status
+    code for launchers (TUNNEL_JSON, docs/for-ai-agents.md), or None."""
+
+    def __init__(self, message: str = "", code: str | None = None):
+        super().__init__(message)
+        self.code = code
+
+
+def tunnel_json(code: str, tunnel: str, message: str) -> None:
+    """One machine-readable tunnel status line on stdout for launchers: TUNNEL_JSON {"code", "tunnel", "message"}.
+    The message is English; launchers translate by code. Never put a token or an account name in it."""
+    line = {"code": code, "tunnel": tunnel, "message": message}
+    print(f"TUNNEL_JSON {json.dumps(line)}", flush=True)
 
 
 def preflight(quick: bool = True) -> str:
     """Return the cloudflared path, or raise TunnelSetupError with a fix the user can apply."""
     exe = shutil.which("cloudflared")
     if exe is None:
-        raise TunnelSetupError(install_hint())
+        raise TunnelSetupError(install_hint(), code="cloudflared_missing")
     for f in CONFIG_FILES if quick else []:  # only Quick Tunnels refuse to start with a config.yaml
         if f.exists():
             raise TunnelSetupError(f"Found {f}.\n{CONFIG_HINT}")

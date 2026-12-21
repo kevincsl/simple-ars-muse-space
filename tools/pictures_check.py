@@ -9,6 +9,10 @@ looks as before. A 1280x720 presenter page
 checks the projector: nothing outside the stage, QR code visible, question picture right of the title,
 letters on tiles and bars, a small picture in each picture option's bar, every picture loaded at start, and
 a long title with a subtitle, a picture and 8 options showing all 8 (the picture gets smaller).
+GIF pictures (decisions.md Q68): an animated GIF as a question picture, a picture-only option and an info
+page, and a still GIF as an option, sent unchanged as image/gif, still animated in the browser, loaded ahead
+(also during the vote), shown in the zoom view, counted by the preload counter, and never sent to phones as
+an info page.
 Screenshots of the projector go to $TMPDIR/pictures_check_*.png.
 
     uv run --with playwright python tools/pictures_check.py
@@ -81,6 +85,38 @@ questions:
     options: [{image: figs/a.png}, {image: figs/b.png}, {image: figs/c.png}, {image: figs/d.png},
               {text: Five, image: figs/e.png}, {image: figs/tall.png}, {image: figs/wide.png}, Eight]
 """
+GIF_QUESTIONS = """title: GIF check
+code: "4321"
+language: en
+questions:
+  - id: g1
+    type: choice
+    title: Which one moves?
+    image: figs/spin.gif
+    options: [{image: figs/still.gif}, {image: figs/spin.gif}, Neither]
+    answer: 2
+  - id: g2
+    type: choice
+    title: And this one?
+    image: figs/blink.gif
+    options: [Yes, No]
+  - id: p1
+    type: page
+    title: An animated info page
+    image: figs/page.gif
+"""
+
+# Frames and loop count of an <img>'s picture as the browser decodes it (Chromium's ImageDecoder).
+DECODE_JS = """async (url) => {
+  const r = await fetch(url, {cache: "force-cache"});
+  const data = await r.arrayBuffer();
+  const dec = new ImageDecoder({data, type: r.headers.get("content-type")});
+  await dec.tracks.ready;
+  await dec.completed;
+  return {type: r.headers.get("content-type"), bytes: data.byteLength, frames: dec.tracks.selectedTrack.frameCount,
+          animated: dec.tracks.selectedTrack.animated};
+}"""
+
 results = []
 temp_dirs: list[Path] = []
 phone_downloads: list[str] = []  # /pic/ paths the server sent to the phone (browser cache hits never get here)
@@ -214,6 +250,104 @@ async def status_ok(page, name, counter):
               info["icon"] and info["tip"].startswith("Next pictures:"), info)
     check(f"status {name}: credit centered within 4 px, all inside the stage, no overlap",
           abs(info["creditMid"] - STAGE["width"] / 2) <= 4 and not info["outside"] and not info["overlap"], info)
+
+
+def gif(path: Path, size, frames, noise=False):
+    shades = [(30, 60, 160), (220, 120, 30), (40, 160, 90), (200, 40, 60)]
+    imgs = [Image.frombytes("L", size, os.urandom(size[0] * size[1])).convert("P") if noise
+            else Image.new("RGB", size, shades[i % len(shades)]).convert("P") for i in range(frames)]
+    if frames == 1:
+        imgs[0].save(path, "GIF")
+    else:
+        imgs[0].save(path, "GIF", save_all=True, append_images=imgs[1:], duration=150, loop=0)
+
+
+def make_gif_files(folder: Path) -> Path:
+    figs = folder / "figs"
+    figs.mkdir(exist_ok=True)
+    gif(figs / "spin.gif", (320, 240), 6, noise=True)  # about 450 KB: above 150 KB, still sent as it is
+    gif(figs / "still.gif", (200, 150), 1)
+    gif(figs / "blink.gif", (240, 180), 3)
+    gif(figs / "page.gif", (640, 360), 4)
+    qpath = folder / "gifs.yaml"
+    qpath.write_text(GIF_QUESTIONS, encoding="utf-8")
+    return qpath
+
+
+async def gif_checks(browser, tmp: Path):
+    """An animated GIF as a question picture, a picture option and an info page; a still GIF option."""
+    qpath = make_gif_files(tmp)
+    engine, server, task = await serve(qpath, PORT)
+    store = PictureStore.load(engine.qfile.questions)[0]
+    qs = engine.qfile.questions
+    urls = [set(store.urls(q)) for q in qs]
+    figs = tmp / "figs"
+    ctx = await browser.new_context(viewport=VIEW, is_mobile=True, has_touch=True)
+    phone = await ctx.new_page()
+    seen: list[str] = []
+    phone.on("request", lambda r: seen.append(r.url.removeprefix(BASE)) if "/pic/" in r.url or "page-pic" in r.url
+             else None)
+    pctx = await browser.new_context(viewport=STAGE)
+    pres = await pctx.new_page()
+    await pres.goto(f"{BASE}/present?key={engine.presenter_key}")
+    await phone.goto(f"{BASE}/join?code=4321")
+    await phone.wait_for_timeout(3500)
+    check("GIF title page: Q1's GIFs loaded ahead, nothing further", set(seen) == urls[0], sorted(set(seen)))
+    await pres.wait_for_timeout(3000)
+    await status_ok(pres, "GIF title page", "1")
+
+    await act_on(engine, "next")
+    await phone.wait_for_timeout(3000)
+    ok, info = await picture_shape(phone, ".qpic img", 320 / 240)
+    check("GIF Q1: animated question picture shown, in proportion", ok, info)
+    src = await phone.locator(".qpic img").get_attribute("src")
+    dec = await phone.evaluate(DECODE_JS, src)
+    check("GIF Q1: question picture sent unchanged as image/gif, still animated",
+          dec["type"] == "image/gif" and dec["bytes"] == (figs / "spin.gif").stat().st_size
+          and dec["frames"] == 6 and dec["animated"], dec)
+    tiles = phone.locator(".tile .pic")
+    check("GIF Q1: both picture options shown", await tiles.count() == 2)
+    still = await phone.evaluate(DECODE_JS, await phone.locator(".tile .pic img").first.get_attribute("src"))
+    check("GIF Q1: still GIF option sent as image/gif, one frame",
+          still["type"] == "image/gif" and still["frames"] == 1 and still["bytes"] == (figs / "still.gif").stat().st_size,
+          still)
+    await phone.locator(".qpic").tap()
+    await phone.wait_for_timeout(300)
+    zoom = phone.locator(".zoom img")
+    check("GIF zoom: the animated picture opens full screen",
+          await zoom.is_visible() and await zoom.get_attribute("src") == src
+          and await zoom.evaluate("i => i.complete && i.naturalWidth === 320"))
+    await phone.locator(".zoom .close").tap()
+    await phone.wait_for_timeout(200)
+    check("GIF zoom: Close closes it, no vote", await phone.locator(".zoom").count() == 0
+          and len(engine.session.votes) == 0)
+    await stage_ok(pres, "gif-idle")
+    loaded = await pres.evaluate("""() => [...document.querySelectorAll('#stage img')]
+        .filter((i) => i.src.includes('/pic/')).map((i) => i.complete && i.naturalWidth > 0)""")
+    check("GIF projector: question and option GIFs loaded", len(loaded) >= 3 and all(loaded), loaded)
+
+    await act_on(engine, "start")
+    await phone.wait_for_timeout(3500)
+    check("GIF voting: Q2's GIF loaded during the vote", urls[1] <= set(seen), sorted(set(seen)))
+    await act_on(engine, "stop")
+    await phone.wait_for_timeout(1500)
+    await act_on(engine, "next")
+    await act_on(engine, "start")
+    await act_on(engine, "stop")
+    await act_on(engine, "next")  # the info page
+    await pres.wait_for_timeout(2500)
+    page_pic = pres.locator("#stage img.page-pic")
+    info = await page_pic.evaluate("i => ({ok: i.complete && i.naturalWidth === 640, src: i.src})")
+    check("GIF info page: the animated GIF fills the projector", info["ok"], info)
+    pdec = await pres.evaluate(DECODE_JS, info["src"])
+    check("GIF info page: sent unchanged, still animated",
+          pdec["type"] == "image/gif" and pdec["bytes"] == (figs / "page.gif").stat().st_size and pdec["frames"] == 4, pdec)
+    await phone.wait_for_timeout(2500)
+    check("GIF info page: the phone never downloads it", not any("page-pic" in u for u in seen), seen)
+    await ctx.close()
+    await pctx.close()
+    server.should_exit = True
+    await task
 
 
 async def letters_of(page, sel):
@@ -494,6 +628,8 @@ async def main():
         await nctx.close()
         server_n.should_exit = True
         await task_n
+
+        await gif_checks(browser, tmp)
 
         # ---- a file without pictures looks as before ----
         plain = ROOT / "tools/site/demo.en.yaml"

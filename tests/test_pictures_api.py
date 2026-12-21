@@ -234,3 +234,28 @@ def test_next_pictures_skip_pages(tmp_path, sink):
     act(app, "next")
     page = phone.get(f"/api/q/{token}/state").json()
     assert not any(k in page["question"] for k in ("page_image", "image", "text_lines", "subtitle"))
+
+
+def test_gif_pictures_served_unchanged_to_phones_and_presenter(tmp_path, sink):
+    from conftest import gif_bytes
+    figs = tmp_path / "figs"
+    figs.mkdir()
+    spin = gif_bytes(300, 300, frames=5, noise=True)  # over 150 KB: still sent as it is
+    (figs / "spin.gif").write_bytes(spin)
+    (figs / "big.png").write_bytes(spin)  # PAGE_FILE's page picture: a GIF under a .png name
+    text = PAGE_FILE.replace("    options: [A, B]\n",
+                             "    image: figs/spin.gif\n    options: [{image: figs/spin.gif}, B]\n    answer: 1\n")
+    e, app = _page_app(tmp_path, sink, text)
+    p = presenter(app)
+    phone = TestClient(app)
+    assert current(app)["next_pictures"] == ["/pic/" + current(app)["next_pictures"][0].split("/")[-1]]
+    act(app, "next")
+    q = p.get("/api/presenter/state").json()["question"]
+    assert q["image"]["url"].endswith(".gif") and q["option_images"][0] == q["image"]
+    r = phone.get(q["image"]["url"])
+    assert r.status_code == 200 and r.content == spin and r.headers["content-type"] == "image/gif"
+    act(app, "next")
+    ref = p.get("/api/presenter/state").json()["question"]["page_image"]
+    assert ref["url"].endswith(".gif")
+    r = p.get(ref["url"])
+    assert r.status_code == 200 and r.content == spin and r.headers["content-type"] == "image/gif"

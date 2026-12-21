@@ -458,3 +458,42 @@ def test_signal_cap_also_limited_for_public_url_on_a_quick_tunnel():
     assert signal_cap_for(_args(public_url="https://abc-def.trycloudflare.com")) == 100
     assert signal_cap_for(_args(public_url="https://abc-def.trycloudflare.com/")) == 100
     assert signal_cap_for(_args(public_url="https://nottrycloudflare.com")) == 2000
+
+
+def _gif_file(tmp_path, spin: bytes):
+    from conftest import gif_bytes
+    (tmp_path / "spin.gif").write_bytes(spin)
+    (tmp_path / "dot.gif").write_bytes(gif_bytes(40, 30))
+    (tmp_path / "page.gif").write_bytes(spin)
+    f = tmp_path / "q.yaml"
+    f.write_text("title: T\nquestions:\n"
+                 "  - id: a\n    type: choice\n    title: Q\n    image: spin.gif\n    options: [x, y]\n    answer: 1\n"
+                 "  - id: b\n    type: choice\n    title: Q2\n    options: [{image: dot.gif}, {image: spin.gif}]\n"
+                 "  - id: p\n    type: page\n    title: Pump\n    image: page.gif\n", encoding="utf-8")
+    return f
+
+
+def test_check_counts_animated_gifs_at_full_size_and_names_them(tmp_path, capsys):
+    from conftest import gif_bytes
+    from simple_ars.pictures import _size_text
+    spin = gif_bytes(300, 300, frames=5, noise=True)
+    f = _gif_file(tmp_path, spin)
+    assert _run_check(["--check", str(f)]) == 0
+    out = capsys.readouterr().out
+    total = _size_text(len(spin) + (tmp_path / "dot.gif").stat().st_size)
+    assert (f"pictures: 2 files, {total} as sent; animated GIFs, sent as is: spin.gif; "
+            "every phone downloads these during the quiz\n") in out
+    assert f"Info-page pictures: 1, {_size_text(len(spin))} in all" in out
+    assert "warning" not in out  # under 1 MB
+
+
+def test_check_warns_about_an_animated_gif_over_1_mb_but_accepts_it(tmp_path, capsys, monkeypatch):
+    import simple_ars.pictures as pictures
+    from conftest import gif_bytes
+    monkeypatch.setattr(pictures, "ANIMATED_GIF_WARN_BYTES", 100 * 1024)
+    f = _gif_file(tmp_path, gif_bytes(300, 300, frames=5, noise=True))
+    assert _run_check(["--check", str(f)]) == 0
+    out = capsys.readouterr().out
+    assert "  warning: question 1: picture spin.gif is an animated GIF of " in out
+    assert "every phone downloads it (100 phones: about " in out
+    assert "  warning: question 3: info-page picture page.gif is an animated GIF of " in out

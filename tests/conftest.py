@@ -270,3 +270,22 @@ def line_drawing_png(w, h):
     out = io.BytesIO()
     img.save(out, "PNG")
     return out.getvalue()
+
+
+def gif_bytes(w: int, h: int, frames: int = 1, noise: bool = False) -> bytes:
+    """A real GIF that Pillow can open: one frame (a still GIF) or several (an animated GIF).
+    With noise=True every frame is random pixels, so the file is big (about w*h bytes a frame)."""
+    import io
+    import os
+
+    from PIL import Image
+    shades = ["navy", "teal", "orange", "crimson", "gold", "purple"]
+    images = [Image.frombytes("L", (w, h), os.urandom(w * h)).convert("P") if noise
+              else Image.new("RGB", (w, h), shades[i % len(shades)]).convert("P")
+              for i in range(frames)]
+    out = io.BytesIO()
+    if frames == 1:
+        images[0].save(out, "GIF")
+    else:
+        images[0].save(out, "GIF", save_all=True, append_images=images[1:], duration=200, loop=0)
+    return out.getvalue()

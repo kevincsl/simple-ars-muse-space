@@ -1,13 +1,14 @@
 import io
 import os
 import re
+import struct
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from PIL import Image
 
-from conftest import jpeg_bytes, line_drawing_png, png_bytes
+from conftest import gif_bytes, jpeg_bytes, line_drawing_png, png_bytes
 from simple_ars.pictures import PagePictures, Picture, PictureStore, check_picture, letter, shrink, sniff
 
 
@@ -15,6 +16,27 @@ def test_sniff_png_and_jpeg():
     assert sniff(png_bytes(640, 480)) == ("png", 640, 480)
     assert sniff(jpeg_bytes(800, 600)) == ("jpg", 800, 600)
     assert sniff(b"GIF89a....") is None and sniff(b"") is None
+
+
+def test_sniff_gif87a_and_gif89a():
+    header = struct.pack("<HH", 320, 200) + b"\x00\x00\x00"
+    assert sniff(b"GIF87a" + header) == ("gif", 320, 200)
+    assert sniff(b"GIF89a" + header) == ("gif", 320, 200)
+    assert sniff(gif_bytes(64, 48, frames=3)) == ("gif", 64, 48)
+    assert sniff(b"GIF89a\x40\x01") is None  # too short for the size
+    assert sniff(b"GIF90a" + header) is None
+
+
+def test_check_picture_accepts_gif_and_a_fake_gif_is_an_error(tmp_path):
+    (tmp_path / "spin.gif").write_bytes(gif_bytes(64, 48, frames=3))
+    pic, errors, _ = check_picture("spin.gif", tmp_path, "w")
+    assert errors == [] and pic.kind == "gif" and (pic.width, pic.height) == (64, 48)
+    (tmp_path / "fake.gif").write_bytes(b"this is not a picture at all")
+    pic, errors, _ = check_picture("fake.gif", tmp_path, "question 'q1': image")
+    assert pic is None and errors == [f"question 'q1': image: not a PNG, JPEG or GIF file: {tmp_path / 'fake.gif'}"]
+    (tmp_path / "png.gif").write_bytes(png_bytes(10, 10))  # renamed: the file itself decides
+    assert check_picture("png.gif", tmp_path, "w")[0].kind == "png"
+    assert check_picture("x/y.GIF", None, "w")[1] == []
 
 
 def test_check_picture_ok_relative_and_unicode(tmp_path):
@@ -33,10 +55,10 @@ def test_extension_that_lies_uses_signature(tmp_path):
 
 def test_check_picture_errors(tmp_path):
     (tmp_path / "fake.png").write_bytes(b"GIF89a" + b"\0" * 20)
-    (tmp_path / "pic.gif").write_bytes(b"GIF89a")
+    (tmp_path / "pic.webp").write_bytes(b"RIFF")
     (tmp_path / "big.png").write_bytes(png_bytes(10, 10) + b"\0" * (20 * 1024 * 1024))
-    for value, needle in [("missing.png", "not found"), ("pic.gif", ".png, .jpg or .jpeg"),
-                          ("fake.png", "not a PNG or JPEG"), ("big.png", "at most 20 MB"),
+    for value, needle in [("missing.png", "not found"), ("pic.webp", ".png, .jpg, .jpeg or .gif"),
+                          ("fake.png", "not a PNG, JPEG or GIF"), ("big.png", "at most 20 MB"),
                           (["a.png", "b.png"], "one file path"), ("", "one file path"), (5, "one file path")]:
         pic, errors, _ = check_picture(value, tmp_path, "question 'q1': image")
         assert pic is None and len(errors) == 1 and needle in errors[0]
@@ -46,7 +68,7 @@ def test_check_picture_errors(tmp_path):
 def test_without_base_dir_checks_extension_only():
     pic, errors, _ = check_picture("x/y.jpg", None, "w")
     assert errors == [] and pic.kind == ""
-    assert check_picture("x/y.gif", None, "w")[1]
+    assert check_picture("x/y.webp", None, "w")[1]
 
 
 def test_letter():
@@ -317,5 +339,104 @@ def test_page_pictures_ignore_questions_and_report_errors(tmp_path):
     pages, _ = PagePictures.load([_q(), _q(gone, type="page"), _q(Picture(broken, "png", 1, 1, 13), type="page")],
                                  tmp_path)
     assert pages.errors[0].startswith(f"question 2: picture {Path('figs', 'gone.png')}: cannot read it")
-    assert pages.errors[1] == "question 3: picture b.png: not a PNG or JPEG file"
+    assert pages.errors[1] == "question 3: picture b.png: not a PNG, JPEG or GIF file"
     assert pages.summary() is None
+
+
+# ---- GIF pictures: animated ones are sent as they are, still ones like any other picture
+
+def test_animated_gif_sent_byte_for_byte_even_when_big():
+    data = gif_bytes(300, 300, frames=5, noise=True)
+    assert len(data) > 150 * 1024
+    sent = shrink(data)
+    assert sent.data == data and sent.kind == "gif" and sent.animated and not sent.shrunk
+    assert (sent.width, sent.height) == (300, 300) and sent.original_kind == "gif"
+
+
+def test_small_still_gif_sent_as_is():
+    data = gif_bytes(64, 48)
+    sent = shrink(data)
+    assert sent.data == data and sent.kind == "gif" and not sent.animated and not sent.shrunk
+
+
+def test_big_still_gif_is_shrunk_like_other_pictures():
+    data = gif_bytes(2400, 1800, noise=True)
+    assert len(data) > 150 * 1024
+    sent = shrink(data)
+    assert sent.shrunk and sent.kind in ("png", "jpg") and not sent.animated
+    assert sent.original_kind == "gif" and (sent.original_width, sent.original_height) == (2400, 1800)
+    assert max(sent.width, sent.height) <= 1600 and len(sent.data) < len(data)
+
+
+def test_store_serves_animated_gif_unchanged_and_names_it(tmp_path):
+    spin = tmp_path / "figs" / "spin.gif"
+    spin.parent.mkdir()
+    spin.write_bytes(gif_bytes(300, 300, frames=5, noise=True))
+    still = tmp_path / "dot.gif"
+    still.write_bytes(gif_bytes(64, 48))
+    qs = [_q(_pic(spin), [_pic(still)])]
+    store, warnings = PictureStore.load(qs, tmp_path)
+    assert warnings == []  # over 300 KB, but animated GIFs only warn above 1 MB
+    ref = store.ref(_pic(spin))
+    assert ref["url"].endswith(".gif") and (ref["w"], ref["h"]) == (300, 300)
+    assert store.get(ref["url"].removeprefix("/pic/")) == (spin.read_bytes(), "image/gif")
+    assert store.get(store.ref(_pic(still))["url"].removeprefix("/pic/")) == (still.read_bytes(), "image/gif")
+    text, _ = store.summary(tmp_path)
+    from simple_ars.pictures import _size_text
+    total = spin.stat().st_size + still.stat().st_size
+    assert text.splitlines()[0] == (f"pictures: 2 files, {_size_text(total)} as sent; "
+                                    f"animated GIFs, sent as is: {Path('figs', 'spin.gif')}; "
+                                    "every phone downloads these during the quiz")
+
+
+def test_animated_gif_over_1_mb_warns_with_the_cost(tmp_path, monkeypatch):
+    import simple_ars.pictures as pictures
+    assert pictures.ANIMATED_GIF_WARN_BYTES == 1024 * 1024
+    path = tmp_path / "spin.gif"
+    path.write_bytes(gif_bytes(300, 300, frames=5, noise=True))
+    monkeypatch.setattr(pictures, "ANIMATED_GIF_WARN_BYTES", 100 * 1024)
+    store, warnings = PictureStore.load([_q(), _q(None, [_pic(path)])], tmp_path)
+    size = pictures._size_text(path.stat().st_size)
+    hundred = pictures._size_text(path.stat().st_size * 100)
+    assert store.errors == [] and warnings == [
+        f"question 2, option 1: picture spin.gif is an animated GIF of {size}; animated GIFs are sent as they "
+        f"are, never shrunk, and every phone downloads it (100 phones: about {hundred}); keep it well under 1 MB"]
+
+
+def test_animated_gif_is_never_an_error_however_big(tmp_path):
+    from simple_ars.pictures import PICTURE_MAX_BYTES
+    path = tmp_path / "spin.gif"
+    path.write_bytes(gif_bytes(300, 300, frames=5, noise=True))
+    store, warnings = PictureStore.load([_q(_pic(path))], tmp_path)
+    assert store.errors == [] and PICTURE_MAX_BYTES == 20 * 1024 * 1024  # only the 20 MB file limit remains
+
+
+def test_data_url_embeds_gif_as_it_is(tmp_path):
+    import base64
+
+    from simple_ars.pictures import data_url
+    path = tmp_path / "spin.gif"
+    path.write_bytes(gif_bytes(300, 300, frames=5, noise=True))
+    url = data_url(_pic(path))
+    assert url.startswith("data:image/gif;base64,")
+    assert base64.b64decode(url.split(",", 1)[1]) == path.read_bytes()
+
+
+def test_page_pictures_keep_gifs_and_warn_over_1_mb(tmp_path, monkeypatch):
+    import simple_ars.pictures as pictures
+    spin = tmp_path / "spin.gif"
+    spin.write_bytes(gif_bytes(300, 300, frames=5, noise=True))
+    still = tmp_path / "still.gif"
+    still.write_bytes(gif_bytes(2400, 1800, noise=True))
+    qs = [_q(_pic(spin), type="page"), _q(_pic(still), type="page")]
+    pages, warnings = PagePictures.load(qs, tmp_path)
+    assert pages.errors == [] and warnings == []
+    ref = pages.ref(_pic(spin))
+    assert ref["url"].endswith(".gif") and pages.get(ref["url"].rsplit("/", 1)[1]) == (spin.read_bytes(), "image/gif")
+    monkeypatch.setattr(pictures, "ANIMATED_GIF_WARN_BYTES", 100 * 1024)
+    pages, warnings = PagePictures.load(qs, tmp_path)
+    size = pictures._size_text(spin.stat().st_size)
+    assert warnings == [  # the still GIF is big too, but only animated GIFs get this warning
+        f"question 1: info-page picture spin.gif is an animated GIF of {size}; it goes to the presenter screen "
+        "only, as it is (phones never get it), but it is slow to load there and on Presenter Remote over the "
+        "tunnel; keep it well under 1 MB"]

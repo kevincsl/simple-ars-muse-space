@@ -38,8 +38,8 @@ Not an implementer task. The controller makes a small deck in Claude Slides with
 
 Then:
 - Read its files with list_files/read_file into `tests/fixtures/add-ars-to-slides/deck/` (`project/deck.json`, `project/deck.css`, `project/slides/*.html`; no assets needed).
-- Ask Samson to open it, choose Share › Export › Web page, and save it as `tests/fixtures/add-ars-to-slides/export.html`. Tell him that file holds Slides' own player code and goes into the public repo; if he says no, keep it outside the repo at a path given by `ADD_ARS_EXPORT` and skip those tests when it is missing.
-- Commit the fixtures: "Test fixtures: a small Claude Slides deck and its web-page export".
+- Ask Samson to open it, choose Share › Export › Web page, and save it outside the repo (Samson, 2026-12-21: the export holds Slides' own player code and stays out of the public repo). Tests and the browser check read it from the path in the environment variable `ADD_ARS_EXPORT` and skip the A2 parts, with a message naming the variable, when it is unset or the file is missing.
+- Commit the deck fixtures only: "Test fixtures: a small Claude Slides deck".
 
 Tasks 1, 2 and 4 don't need the export; Task 3's tests and Task 5's A2 half wait for it.
 
@@ -85,6 +85,8 @@ Tasks 1, 2 and 4 don't need the export; Task 3's tests and Task 5's A2 half wait
 
 ### Task 3: A2, add simple-ars to a Slides web-page export (`add_to_export.py`)
 
+The export fixture is the file at `$ADD_ARS_EXPORT` (outside the repo); never copy it, or any part of its player, into the repo.
+
 **Files:**
 - Create: `.claude/skills/add-ars-to-slides/add_to_export.py`, `.claude/skills/add-ars-to-slides/export-adapter.js`
 - Test: `tests/test_add_ars_to_slides.py`
@@ -97,7 +99,7 @@ Tasks 1, 2 and 4 don't need the export; Task 3's tests and Task 5's A2 half wait
 - Changes to the export: only the CSP meta's `frame-src` and `connect-src` (`'none'` replaced; `about:` kept; add `http: https:`; a missing directive is added; no CSP meta → none added) and, before `</body>`, `<style>` (layer CSS), `<script type="application/json" id="ars-map">`, `<script>` (layer JS), `<script>` (export adapter). Nothing else in the file changes (test compares the rest byte for byte).
 - `export-adapter.js`: `getSlide()` from `/^#(\d+)$/` on `location.hash`; `onSlideChange` wraps `history.replaceState`, listens to `hashchange` and checks every 250 ms; `stageRect()` is the visible `section.deck-slide`'s `.slide` box; `refocus()` focuses `document.body` (tabindex -1 if needed).
 
-- [ ] **Step 1: Write failing tests** on `tests/fixtures/add-ars-to-slides/export.html` (skip with a reason if missing; see Task 0): `test_list_reads_labels_and_note_ids`, `test_build_changes_only_csp_and_end`, `test_csp_frame_and_connect_allow_http_https`, `test_csp_variants` (string fixtures in the test: no `frame-src`, no `connect-src`, no CSP), `test_refuses_non_export` (a plain HTML file → exit 2, message names Slides' export), `test_refuses_same_output`, `test_output_never_contains_key_word_values` (output has no `key=` outside the layer's code template), `test_unknown_id_refused`.
+- [ ] **Step 1: Write failing tests** on the export at `$ADD_ARS_EXPORT` (read from `$ADD_ARS_EXPORT`; skip with a reason naming the variable if missing; see Task 0): `test_list_reads_labels_and_note_ids`, `test_build_changes_only_csp_and_end`, `test_csp_frame_and_connect_allow_http_https`, `test_csp_variants` (string fixtures in the test: no `frame-src`, no `connect-src`, no CSP), `test_refuses_non_export` (a plain HTML file → exit 2, message names Slides' export), `test_refuses_same_output`, `test_output_never_contains_key_word_values` (output has no `key=` outside the layer's code template), `test_unknown_id_refused`.
 - [ ] **Step 2: Run** `uv run pytest tests/test_add_ars_to_slides.py -v` → new tests FAIL.
 - [ ] **Step 3: Implement** `add_to_export.py` and `export-adapter.js`.
 - [ ] **Step 4: Run** → PASS. Also run `list` on the reference export (Desktop, read only) and check 62 slides and the `simple_ars 題目` ids come out; do not commit anything from it.

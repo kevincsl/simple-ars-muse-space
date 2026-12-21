@@ -727,6 +727,8 @@ def test_tunnel_json_code_is_kept_in_the_status(env, monkeypatch):
     cr._tunnel_line(proc, '{"code": "not_a_code"}')
     cr._tunnel_line(proc, "not json")
     assert cr.status()["tunnel_status"]["code"] == "connection_blocked"
+    cr._tunnel_line(proc, '{"code": "ok", "tunnel": "pinggy", "message": "works again"}')  # the tunnel recovered
+    assert cr.status()["tunnel_status"] is None
     cr.stop()
 
 

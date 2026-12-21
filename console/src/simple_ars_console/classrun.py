@@ -497,10 +497,14 @@ class ClassRun:
             info = json.loads(text)
         except ValueError:
             return
-        if not isinstance(info, dict) or info.get("code") not in TUNNEL_CODES:
+        if not isinstance(info, dict) or info.get("code") not in (*TUNNEL_CODES, "ok"):
             return
         with self._lock:
             if proc is not self._proc:
+                return
+            if info["code"] == "ok":  # the tunnel works again: the problem shown before is over
+                self._st["tunnel_status"] = None
+                log(self.data, "class: tunnel works again")
                 return
             message = info.get("message") if isinstance(info.get("message"), str) else ""
             self._st["tunnel_status"] = {"code": info["code"], "message": message}

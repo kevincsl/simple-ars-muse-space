@@ -450,7 +450,7 @@ def test_free_tunnel_gives_http_url_and_removes_its_config(tmp_path, monkeypatch
     assert url == free_url(1) and tested == [free_url(1)]
     assert statuses[-1] == ("ready", free_url(1))
     argv = json.loads((tmp_path / "fake" / "argv1.json").read_text())
-    cfg = setup.folder / "ssh_config"
+    cfg = setup.folder / f"ssh_config.{os.getpid()}"  # one per process: two engines may share a runs folder
     assert argv == ["-F", str(cfg), "-T", "-R0:127.0.0.1:8765", "a.pinggy.io"]
     assert "User tcp" in (tmp_path / "fake" / "config1.txt").read_text()
     if sys.platform != "win32":
@@ -470,6 +470,34 @@ def test_ssh_runs_the_proxy_command_with_bin_sh_whatever_the_login_shell(tmp_pat
     assert os.environ["SHELL"] == "/usr/local/bin/fish"  # only ssh's own environment changes
 
 
+def test_stopping_leaves_another_engines_config_alone(tmp_path, monkeypatch):
+    """Two engines with the same runs folder: each has its own config file and removes only its own."""
+    patch_gate(monkeypatch, "ok")
+    exe = fake_ssh(tmp_path, {"out": FREE_OUT})
+    setup = setup_for(tmp_path, "free", exe)
+    setup.folder.mkdir(parents=True)
+    other = setup.folder / f"ssh_config.{os.getpid() + 1}"
+    other.write_text("Host other\n")
+    url, t = run_pinggy(setup, monkeypatch)
+    assert t.config_path.name == f"ssh_config.{os.getpid()}"
+    assert not t.config_path.exists()
+    assert other.read_text() == "Host other\n"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="process check is POSIX only")
+def test_prepare_removes_configs_left_by_processes_that_are_gone(tmp_path):
+    folder = tmp_path / ".pinggy"
+    folder.mkdir()
+    gone, alive, mine = (folder / f"ssh_config.{n}" for n in (4000001, 4000002, os.getpid()))
+    for f in (gone, alive, mine):
+        f.write_text("x")
+    (folder / "ssh_config.notes").write_text("x")
+    pinggy.remove_stale_configs(folder, alive=lambda pid: pid == 4000002, platform="linux")
+    assert not gone.exists() and alive.exists() and mine.exists() and (folder / "ssh_config.notes").exists()
+    pinggy.remove_stale_configs(folder, alive=lambda pid: False, platform="win32")
+    assert alive.exists()  # Windows: never checked, left alone
+
+
 def test_pro_token_only_in_the_config_file_never_in_argv_or_output(tmp_path, monkeypatch, capsys):
     patch_gate(monkeypatch, "ok")
     exe = fake_ssh(tmp_path, {"out": PRO_OUT})
@@ -479,7 +507,7 @@ def test_pro_token_only_in_the_config_file_never_in_argv_or_output(tmp_path, mon
     argv = (tmp_path / "fake" / "argv1.json").read_text()
     assert FAKE_TOKEN not in argv and "pro.pinggy.io" in argv
     assert f'User "{FAKE_TOKEN}"' in (tmp_path / "fake" / "config1.txt").read_text()
-    assert not (setup.folder / "ssh_config").exists()
+    assert not (setup.folder / f"ssh_config.{os.getpid()}").exists()
     out = capsys.readouterr()
     for text in (out.out, out.err):
         assert FAKE_TOKEN not in text and "someone@example.com" not in text
@@ -494,7 +522,7 @@ def test_pro_wrong_token_is_token_invalid_and_not_retried(tmp_path, monkeypatch,
     assert starts(tmp_path) == 1 and tested == []  # a free tunnel opened instead: never used
     lines = tunnel_lines(capsys.readouterr().out)
     assert [ln["code"] for ln in lines] == ["token_invalid"] and lines[0]["tunnel"] == "pinggy-pro"
-    assert not (tmp_path / "runs" / ".pinggy" / "ssh_config").exists()
+    assert not (tmp_path / "runs" / ".pinggy" / f"ssh_config.{os.getpid()}").exists()
 
 
 def test_ssh_errors_never_show_the_token(tmp_path, monkeypatch, capsys):

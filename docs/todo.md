@@ -20,7 +20,7 @@ Pinggy (issue #5, decisions.md Q69, console C20/C21; branch `pinggy-agent`). Tes
 - [ ] ProxyCommand through a proxy, with a Python path that has spaces (for example a user name with a space, or Python under `C:\Program Files`): set `https_proxy` to a local HTTP proxy and start `--pinggy free`; the tunnel comes up through the proxy.
 - [ ] Pinggy Free end to end: `uv run simple-ars questions/sample.yaml --pinggy free`; the plain http address opens on a phone, votes arrive.
 - [ ] Pinggy Pro end to end with a real token in `SIMPLE_ARS_PINGGY_TOKEN` (never in a file in the repo): the fixed https address works; a wrong token stops with `token_invalid`.
-- [ ] Ctrl-C during a Pinggy class stops ssh and the proxy helper (no `ssh.exe` or `python.exe` left in Task Manager), and `runs/.pinggy/ssh_config` is gone.
+- [ ] Ctrl-C during a Pinggy class stops ssh and the proxy helper (no `ssh.exe` or `python.exe` left in Task Manager), and `runs/.pinggy/ssh_config.<process id>` is gone.
 - [ ] Console: Settings shows Pinggy Free and Pinggy Pro after the named tunnel; the Pinggy Pro access token field is masked, "How to get the token" opens the user manual's Pinggy Pro section, a pasted dashboard command saves only the token (in `.env`, not `settings.json`), and Remove the saved token works.
 - [ ] Console messages in both languages: a refused token (`tok en`), Pinggy Pro with no token (the Class tab asks for one), no ssh (rename `ssh.exe` out of the way or use a user without OpenSSH Client: `ssh_missing`), and no network (`connection_blocked`).
 - [ ] Console: a class started with Pinggy Free and with Pinggy Pro from the Class tab runs, shows the links, and stops cleanly.

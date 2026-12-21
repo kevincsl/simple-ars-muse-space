@@ -184,10 +184,10 @@ Both Pinggy plans work with 100 phones, but votes and screen changes reach phone
 3. Keeps its own files in `.pinggy/` in the runs folder (`runs/.pinggy/` by default, or under `--runs-dir`), readable only by you:
    - `pinggy_key`: its own ssh key, made once with `ssh-keygen` and kept.
    - `pinggy_known_hosts`: Pinggy's server key, stored on the first connection; a changed key is refused later.
-   - `ssh_config`: the ssh settings for this tunnel, with the Pro token as the user name. Written before each ssh start and deleted when simple-ars stops.
+   - `ssh_config.<process id>`: the ssh settings for this tunnel, with the Pro token as the user name. One per simple-ars process, so two of them can use the same runs folder. Written before each ssh start and deleted when simple-ars stops.
 
    Your own `~/.ssh` (config, `known_hosts`, keys, ssh-agent) is never read or changed.
-4. Runs `ssh -F runs/.pinggy/ssh_config -T -R0:127.0.0.1:<port> a.pinggy.io` (Free) or `… pro.pinggy.io` (Pro), on port 443.
+4. Runs `ssh -F runs/.pinggy/ssh_config.<process id> -T -R0:127.0.0.1:<port> a.pinggy.io` (Free) or `… pro.pinggy.io` (Pro), on port 443.
 5. Reads the address Pinggy prints. Free's `tcp://<host>:<port>` becomes `http://<host>:<port>`. Before showing it, it checks that `GET /healthz` and a `POST /api/echo` (like a vote) come back through Pinggy, for up to 30 s. A failed start is tried again, up to 3 ssh starts; then simple-ars stops with exit code 2.
 6. If ssh exits later, simple-ars starts it again. A Free tunnel ends after 60 minutes: simple-ars reconnects at once, the terminal says `Tunnel address changed…`, and the QR codes update by themselves. Phones on the old address must scan the new QR code, so with Free, plan a talk of under an hour or a break to rescan. A Pro reconnect keeps the same address; phones carry on.
 

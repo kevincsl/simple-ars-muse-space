@@ -1,9 +1,9 @@
 """Pinggy tunnels over the system ssh client (decisions.md Q69): `--pinggy free` (TCP mode, a plain-http
 address) and `--pinggy pro` (HTTP mode, https, needs SIMPLE_ARS_PINGGY_TOKEN).
 
-ssh runs as `ssh -F <our config> -T -R0:127.0.0.1:<port> <host>`. All its options are in that config file,
-which is private (0600, or owner-only by icacls on Windows), rewritten before each start and deleted when the
-tunnel stops; with -F the user's own ~/.ssh/config is never read. The Pro token is the ssh user name, so it is
+ssh runs as `ssh -F <our config> -T -R0:127.0.0.1:<port> <host>`. All its options are in that config file
+(`ssh_config.<process id>`, one per engine), which is private (0600, or owner-only by icacls on Windows),
+rewritten before each start and deleted when the tunnel stops; with -F the user's own ~/.ssh/config is never read. The Pro token is the ssh user name, so it is
 only in that file, never on the command line (where other programs could see it in the process list) and
 never printed. Pinggy needs no key, but without one ssh falls back to asking for a password, so we offer a
 throwaway key of our own (made once with ssh-keygen and kept in the same folder) and never the user's keys.
@@ -31,7 +31,7 @@ TOKEN_ENV = "SIMPLE_ARS_PINGGY_TOKEN"
 HOSTS = {"free": "a.pinggy.io", "pro": "pro.pinggy.io"}
 TUNNEL_NAMES = {"free": "pinggy", "pro": "pinggy-pro"}  # the `tunnel` value in TUNNEL_JSON lines
 FOLDER_NAME = ".pinggy"  # under the runs folder
-CONFIG_NAME = "ssh_config"
+CONFIG_NAME = "ssh_config"  # + ".<process id>": engines sharing a runs folder each write and delete their own
 KNOWN_HOSTS_NAME = "pinggy_known_hosts"
 KEY_NAME = "pinggy_key"
 KEY_COMMENT = "simple-ars-pinggy"
@@ -223,6 +223,34 @@ def config_text(mode: str, known_hosts: Path, key: Path, token: str | None, prox
     return "\n".join(lines) + "\n"
 
 
+def config_path(folder: Path, pid: int | None = None) -> Path:
+    """This process's ssh config file. The key and known_hosts are shared by every engine on the runs folder."""
+    return folder / f"{CONFIG_NAME}.{os.getpid() if pid is None else pid}"
+
+
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True  # e.g. another user's process
+    return True
+
+
+def remove_stale_configs(folder: Path, alive: Callable[[int], bool] = _pid_alive,
+                         platform: str = sys.platform) -> None:
+    """Delete config files (which may hold the token) left by engines that ended without cleaning up. Not on
+    Windows, where os.kill would end the process instead of checking it."""
+    if platform == "win32":
+        return
+    for f in folder.glob(f"{CONFIG_NAME}.*"):
+        pid = f.name[len(CONFIG_NAME) + 1:]
+        if pid.isdigit() and int(pid) != os.getpid() and not alive(int(pid)):
+            with contextlib.suppress(OSError):
+                f.unlink()
+
+
 def write_config(path: Path, text: str, run=subprocess.run, platform: str = sys.platform) -> None:
     """Write the config readable by its owner only (0600 in a 0700 folder; icacls on Windows)."""
     private_folder(path.parent)
@@ -312,6 +340,7 @@ def prepare(mode: str, runs_dir: Path, environ=None, which=None, run=subprocess.
     folder = Path(runs_dir) / FOLDER_NAME
     key = folder / KEY_NAME
     ensure_key(key, keygen, run=run, platform=platform)
+    remove_stale_configs(folder, platform=platform)
     return PinggySetup(mode=mode, ssh=ssh, folder=folder, key=key, token=token, proxy=wanted_proxy(mode, environ))
 
 
@@ -334,7 +363,7 @@ class PinggyTunnel(QuickTunnel):
         self.setup = setup
         self.mode = setup.mode
         self.name = TUNNEL_NAMES[setup.mode]
-        self.config_path = setup.folder / CONFIG_NAME
+        self.config_path = config_path(setup.folder)
         self.known_hosts = setup.folder / KNOWN_HOSTS_NAME
         self._gate: str | None = None  # "no_post" / "none" when this start's address failed the startup check
         self._blocked = False  # connection_blocked already reported since the last working address

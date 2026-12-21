@@ -630,7 +630,7 @@ def test_pinggy_free_end_to_end_with_a_fake_ssh(tmp_path):
         assert info["public_url"] == f"http://127.0.0.1:{port}"
         assert info["audience_url"].startswith(f"http://127.0.0.1:{port}/join")
         call = json.loads(record.read_text())
-        cfg = tmp_path / "runs" / ".pinggy" / "ssh_config"
+        cfg = tmp_path / "runs" / ".pinggy" / f"ssh_config.{proc.pid}"  # one per engine process
         assert call["argv"] == ["-F", str(cfg), "-T", f"-R0:127.0.0.1:{port}", "a.pinggy.io"]
         assert "User tcp" in call["config"] and token not in call["config"]  # Free never uses the token
         assert cfg.exists()

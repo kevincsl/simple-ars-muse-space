@@ -209,8 +209,8 @@ SIMPLE_ARS_NO_UPDATE_CHECK=1 uv run simple-ars questions/talk.yaml --pinggy pro 
 
 ### What the core does with ssh
 
-- Its files are in `<runs-dir>/.pinggy/` (default `runs/.pinggy/`; `--runs-dir` moves it): its own ed25519 key (`pinggy_key`, made once with `ssh-keygen` and kept), its own known-hosts file (`pinggy_known_hosts`, `StrictHostKeyChecking accept-new`) and the ssh config (`ssh_config`, rewritten before each ssh start, deleted on stop). Folder `0700` and files `0600` on macOS and Linux; owner-only with `icacls` on Windows. The user's `~/.ssh` (config, known_hosts, keys, agent) is never used.
-- ssh runs as `ssh -F <runs-dir>/.pinggy/ssh_config -T -R0:127.0.0.1:<port> <host>` on port 443, with `BatchMode yes` (it never waits for input).
+- Its files are in `<runs-dir>/.pinggy/` (default `runs/.pinggy/`; `--runs-dir` moves it): its own ed25519 key (`pinggy_key`, made once with `ssh-keygen` and kept), its own known-hosts file (`pinggy_known_hosts`, `StrictHostKeyChecking accept-new`) and the ssh config (`ssh_config.<process id>`, one per simple-ars process so that two of them can share a runs folder, rewritten before each ssh start, deleted on stop; at start simple-ars also deletes ones left by processes that are gone, except on Windows). Folder `0700` and files `0600` on macOS and Linux; owner-only with `icacls` on Windows. The user's `~/.ssh` (config, known_hosts, keys, agent) is never used.
+- ssh runs as `ssh -F <runs-dir>/.pinggy/ssh_config.<process id> -T -R0:127.0.0.1:<port> <host>` on port 443, with `BatchMode yes` (it never waits for input).
 - Before printing `READY_JSON`, the address must pass `GET /healthz` and `POST /api/echo` through Pinggy (up to 30 s). Up to 3 ssh starts; then exit code 2 with a `TUNNEL_JSON` line. All of this takes at most 300 s.
 - If ssh exits later, the core starts it again with back-off.
 - Tested on macOS, Windows 11 (built-in OpenSSH 9.5) and Linux (Ubuntu, OpenSSH 9.6).

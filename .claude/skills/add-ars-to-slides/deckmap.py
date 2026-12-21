@@ -6,9 +6,10 @@ import json
 import re
 
 _ID = r"[A-Za-z0-9_-]+"
+# The id ends at the first character that can't be part of an id; any text may follow it.
 _NOTE_RES = (
-    re.compile(rf"^\s*simple-ars:\s*({_ID})\s*$"),
-    re.compile(rf"^\s*simple_ars 題目\s*[:：]?\s*({_ID})\s*$"),
+    re.compile(rf"^\s*simple-ars:\s*({_ID})(?![A-Za-z0-9_-])"),
+    re.compile(rf"^\s*simple_ars 題目\s*[:：]?\s*({_ID})(?![A-Za-z0-9_-])"),
 )
 _QUESTION_ID_RE = re.compile(rf"^\s*-?\s*id:\s*[\"']?({_ID})")
 

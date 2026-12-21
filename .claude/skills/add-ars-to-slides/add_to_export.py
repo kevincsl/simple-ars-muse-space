@@ -182,7 +182,7 @@ def build(export: Path, map_path: Path, questions: Path, out: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="add_to_export.py", description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(prog="add_to_export.py", description=(__doc__ or "").split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     p_list = sub.add_parser("list", help="the export's slides as JSON")
     p_list.add_argument("export", type=Path)

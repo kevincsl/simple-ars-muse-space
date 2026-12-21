@@ -528,3 +528,9 @@ def test_unknown_id_refused(tmp_path):
     r, out = _export_build(tmp_path, slides={"9": "title"})
     assert r.returncode == 2 and "9" in r.stderr and len(r.stderr.strip().splitlines()) == 1, r.stderr
     assert not out.exists()
+
+
+def test_note_ids_text_after_the_id():
+    assert deckmap.note_ids("simple_ars 題目 weaver-1820，選擇題，開票前隱藏。") == ["weaver-1820"]
+    assert deckmap.note_ids("simple-ars: q1 (two options)") == ["q1"]
+    assert deckmap.note_ids("simple-ars: q1x") == ["q1x"]

@@ -871,14 +871,16 @@ def write_report(run: Run, summary: dict | None, ai_label: str, out: Path | None
     doc = render_html(run, summary, ai_label)
     browser = browser or find_browser()
     if browser:
-        with tempfile.TemporaryDirectory(prefix="simple-ars-report-", ignore_cleanup_errors=True) as tmp:
-            page = Path(tmp) / "report.html"
+        # Beside the PDF, not in the system temp folder: a snap browser (Ubuntu) can't read that folder.
+        page = pdf.with_name(f".{pdf.stem}.print.html")
+        try:
             page.write_text(doc, encoding="utf-8")
-            try:
-                print_pdf(browser, page, pdf)
-                return pdf
-            except (OSError, subprocess.TimeoutExpired, RuntimeError) as e:
-                log(f"Couldn't print the PDF: {e}")
+            print_pdf(browser, page, pdf)
+            return pdf
+        except (OSError, subprocess.TimeoutExpired, RuntimeError) as e:
+            log(f"Couldn't print the PDF: {e}")
+        finally:
+            page.unlink(missing_ok=True)
     page = pdf.with_suffix(".html")
     page.write_text(doc, encoding="utf-8")
     if not browser:

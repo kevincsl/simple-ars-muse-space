@@ -152,6 +152,21 @@ def test_no_browser_saves_html(run_dir, monkeypatch):
     assert path == run_dir / "ars_report_20261204-140544.html" and "Pick one?" in path.read_text(encoding="utf-8")
 
 
+def test_page_to_print_sits_beside_the_pdf(run_dir, monkeypatch):
+    # Ubuntu's snap Chromium can't read the system temp folder (net::ERR_FILE_NOT_FOUND, exit 0, no PDF), so the
+    # page it prints is written next to the PDF and removed afterwards.
+    seen = {}
+
+    def fake_print(browser, page, pdf, timeout=120):
+        seen["page"], seen["exists"] = page, page.exists()
+        pdf.write_bytes(b"%PDF")
+
+    monkeypatch.setattr(report, "print_pdf", fake_print)
+    path = report.write_report(report.load_run(run_dir), None, "", browser="chrome", log=lambda m: None)
+    assert path == run_dir / "ars_report_20261204-140544.pdf"
+    assert seen["exists"] and seen["page"].parent == run_dir and not seen["page"].exists()
+
+
 def test_offer_report_default_is_no(run_dir, monkeypatch, capsys):
     monkeypatch.setenv("SIMPLE_ARS_BROWSER", str(run_dir / "no-such-browser"))
     assert report.offer_report(run_dir, None, ask=lambda prompt: "") is None

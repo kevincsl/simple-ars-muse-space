@@ -192,7 +192,7 @@ Create a fullstack space (name it in the UI language, e.g.
 - Question-set management with the full schema (§1) incl. **math
   toggle** (LaTeX `$...$` hint) and **picture uploads with
   thumbnails** (question image, per-option pictures incl.
-  picture-only options, theme logo; PNG/JPEG, logo also WebP/SVG;
+  picture-only options, theme logo; PNG/JPEG/GIF (animated GIF sent as-is, keep well under 1 MB), logo also WebP/SVG;
   via relay `POST /assets`), validation, and **YAML/zip-bundle
   import/export** (import `.yaml` or `.zip` via relay
   `POST /bundle/import`, wrapping folder tolerated; export/send via
@@ -339,7 +339,7 @@ older skill copy may predate them): formulas → top-level
 double quotes (`\$` = literal dollar), `--check` until clean and
 report rather than drop formulas if `--check` rejects `math`;
 pictures are question `image:` / option `{image}` / `{text, image}`
-(PNG/JPEG, never on scoreboard, picture-only answer by number),
+(PNG/JPEG/GIF, never on scoreboard, picture-only answer by number),
 files under `questions/figures/<stem>/` referenced as
 `figures/<stem>/<file>` (no resizing — the engine shrinks/preloads),
 and for AI-panel proposals each embedded picture is uploaded via
@@ -640,7 +640,7 @@ answer, its sets and skill unchanged).
 | Blank audience page on audience phones | Tunnel/page delivery failure (cause unknown) | Link gate should have caught it before publishing links: check `link_gate` in status + `tunnel/session.log` (mode ok/no_post/none, version, echo result); `no_post` = GET reaches the engine but vote POSTs may not — check the tunnel/proxy; if the link gate passed (`ok`) but phones still blank, record phone/browser details — do not disable the link gate |
 | Session start ends in error, no links | Link gate failed all ≤3 attempts within ~90 s | Expected failure mode, not dead links: read the `link_gate` mode (`none` = tunnel unreachable, `no_post` = POST blocked/rewritten), fix tunnel/engine cause, start again |
 | Import error naming missing picture files | Plain `.yaml` imported without its pictures | Import the `.zip` bundle (`<stem>.yaml` + `figures/<stem>/...` + `logos/...`) instead; never silently drop pictures |
-| Zip bundle rejected / pictures missing after import | Wrong layout (extra manifest, YAML not at root or in one wrapping folder, pictures outside `figures/<stem>/`/`logos/`), non-PNG/JPEG picture, oversize file | Re-export in exactly the upstream layout; check the 400 error — it names the problem file |
+| Zip bundle rejected / pictures missing after import | Wrong layout (extra manifest, YAML not at root or in one wrapping folder, pictures outside `figures/<stem>/`/`logos/`), non-PNG/JPEG/GIF picture, oversize file | Re-export in exactly the upstream layout; check the 400 error — it names the problem file |
 | Formulas show as raw `$...$` or `--check` rejects the set | `math: true` missing, or LaTeX in double-quoted YAML mangling backslashes, or broken LaTeX | Set the math toggle / `math: true`; single-quoted/unquoted `$...$` values, `\$` for a literal dollar; fix LaTeX until `--check` is clean — never drop formulas silently |
 | AI proposal preview errors / dangling `figures/...` | Worker returned `proposal_yaml` without a matching `assets` entry (or didn't upload via `POST /assets`) | Worker contract violation (HOOKS.md hook 3): every `figures/...` path needs an `assets` entry; revision rounds preserve untouched assets |
 | Grouping hangs ~280 s, stale `ai-bridge/pending/` file | Worker refused and wrote no answer | Always-answer contract + safe fallback; bridge stale sweep log-and-drop + 504 (specification.md §5) |

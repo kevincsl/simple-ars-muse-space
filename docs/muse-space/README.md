@@ -4,6 +4,8 @@ Run [simple-ars](https://github.com/samsonchen/simple-ars) — the audience
 response system — entirely inside a [Muse](https://muse.ai) space, with no
 laptop server, no Cloudflare account, and no external AI API key.
 
+Since simple-ars 2.2.0 / console 1.8.0 the Space can run on [console agent mode](console-agent-mode.md) instead of the custom relay: actions call the console's local API, and the console owns sets, class lifecycle, tunnel, AI proposals and results. That note is the field report from the first real migration, including the Muse VM tunnel and proxy problems and their fixes.
+
 A teacher opens one Muse space to:
 
 - **Create question sets** with full simple-ars 2.0.0 coverage: choice (incl. select-all with
@@ -16,7 +18,7 @@ A teacher opens one Muse space to:
   (`time_limit: [0, 0]` opens at once with no limit; `[R, 0]` reads first),
   set-level AI moderation (`ai_moderation`, covering names and text answers), **`math: true` LaTeX formula sets**,
   and **pictures** (a question `image:` and picture options —
-  `{image: ...}` or `{text: ..., image: ...}` — PNG/JPEG). Sets
+  `{image: ...}` or `{text: ..., image: ...}` — PNG/JPEG/GIF; animated GIFs are sent as-is, keep them well under 1 MB). Sets
   **import/export in the native simple-ars format** (the same files a
   presenter's laptop uses): plain **YAML** when a set has no pictures
   or logo, otherwise a **zip bundle in exactly the upstream layout** —

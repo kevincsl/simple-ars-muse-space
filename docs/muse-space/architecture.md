@@ -516,7 +516,7 @@ those headers, so phones and the presenter never run stale scripts.
   instance on the VM and are forbidden (specification.md §7).
 - **Asset store and zip import stay loopback and validated.** Pictures
   are content-addressed (`asset:<sha256>.<ext>`), magic-byte checked,
-  size-capped (pictures PNG/JPEG ≤20 MB; logo ≤1 MB, WebP/SVG also
+  size-capped (pictures PNG/JPEG/GIF ≤20 MB, animated GIF sent as-is; logo ≤1 MB, WebP/SVG also
   allowed); zip-bundle import rejects zip-slip paths, caps entry
   count/total size, and leaves no orphan assets on failure. The
   tunnel link gate logs host/status/timing only — never the join code

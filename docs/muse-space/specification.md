@@ -107,7 +107,7 @@ no JSON import/export and no Muse manifest inside the bundle.
 | `title` | all | 1–200 chars |
 | `subtitle` | all | Optional hint/translation, ≤200 chars |
 | `options` | choice | 2–8 options, each 0–80 chars; empty text is allowed only when that option has a picture (picture-only option) |
-| `image` | choice, text, page | `""` or an asset ref `asset:<sha256>.<ext>` (PNG/JPEG, ≤20 MB) — the question picture. YAML `image: "figures/<stem>/<hash>.<ext>"`. Never on scoreboard. Space: image upload + thumbnail |
+| `image` | choice, text, page | `""` or an asset ref `asset:<sha256>.<ext>` (PNG/JPEG/GIF, ≤20 MB; animated GIF sent as-is) — the question picture. YAML `image: "figures/<stem>/<hash>.<ext>"`. Never on scoreboard. Space: image upload + thumbnail |
 | `optionImages` | choice | Parallel array to `options` (same length; `""` or an asset ref per option). YAML option becomes `{image: ...}` (picture-only) or `{text: ..., image: ...}`; plain string when no picture. Picture-only options need a numeric (1-based) YAML `answer` — answer-by-option-text cannot match them. Space: per-option image upload + thumbnail |
 | `answer` | choice | **0-based** index, list of 0-based indexes (select-all, Q53), or `null` (poll). YAML answer is 1-based (number, exact option text, or list of 2+ numbers/texts); relay converts |
 | `multiple` | choice, text | boolean, default `false`. YAML `multiple: true`. On choice questions it is select-all: without `answer` it is a poll; with one answer, that option alone is the right set; a list `answer` (2+) implies select-all; scoring is all or nothing and at least one option must be ticked. On text questions each person may send several answers. Editor: select-all toggle + multi-answer picker for choice, several-answers toggle for text. Legacy payload aliases `selectMany`/`select_many` are accepted only for migration |
@@ -141,7 +141,7 @@ scoreboard only when `audience: "named"`; choice has 2–8 options,
 each with text and/or a picture; `optionImages` parallel to
 `options`; no `image`/`optionImages` on scoreboard; select-all: list answer has no empty list, no option twice (number+text naming the same option counts), picture-only options by number, answer texts trimmed, a one-entry list is stored as an integer answer (with `multiple: true` when YAML says so); legacy YAML migration: `name_check` → `ai_moderation` and `select: many` → `multiple: true`, each with a warning, and export never writes the old keys; info page: text XOR image, text 1–1000 chars after trimming (empty/whitespace refused), no subtitle on a picture page, and any of options/answer/multiple/word_cloud/hide_results/sort_answers/time_limit present in YAML is refused, even `hide_results: false`; answer within
 options; speed-round answer time ≥10 s (warning); picture uploads
-PNG/JPEG only (logo also WebP/SVG). Field types are part of the
+PNG/JPEG/GIF only (animated GIF sent as-is, keep well under 1 MB; logo also WebP/SVG). Field types are part of the
 schema: `sortAnswers` is always a string (`""` when unset — never
 `false`/`null`), `answer` is a 0-based integer, a list of 0-based integers (select-all: no empty list, no option twice, picture-only options by number), or `null`; `multiple` and `wordCloud` are booleans; `text` is a string (info pages only),
 `readTimeSec` is an integer or `null`, `hideResults` and `math` are

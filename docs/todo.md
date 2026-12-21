@@ -27,7 +27,7 @@ Pinggy (issue #5, decisions.md Q69, console C20/C21; branch `pinggy-agent`). Tes
 
 ### Console follow-up (needs the core release with Pinggy first)
 
-- [ ] Raise `MIN_CORE_VERSION` in `console/src/simple_ars_console/__init__.py` and the console README's "Needs simple-ars" line to the core release that has `--pinggy` and `TUNNEL_JSON`. Until then a Pinggy choice with an older core fails at class start (the engine does not know `--pinggy`), and the token field says the core has no Pinggy support.
+- [ ] Raise the console's `MIN_CORE_VERSION` (its `__init__.py`) and the console README's "Needs simple-ars" line to the core release that has `--pinggy` and `TUNNEL_JSON`. Until then a Pinggy choice with an older core fails at class start (the engine does not know `--pinggy`), and the token field says the core has no Pinggy support.
 - [ ] The core prints no line when a Pinggy Pro tunnel comes back on the same address after `connection_blocked`, so the console's `tunnel_status` keeps `connection_blocked` until the next address change or class. A `TUNNEL_JSON` line with a recovery code (for example `{"code": "ok"}`) would let launchers clear it.
 
 ## Since core 2.0.0 and console 1.6.1 (main at e521647, 2026-12-19)

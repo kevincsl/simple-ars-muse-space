@@ -206,7 +206,8 @@ export function errorText(data) {
   const code = (data && data.error) || "internal";
   // A class start the console refused for its tunnel: the same message the state gives agents.
   if (data && data.reason === "tunnel" && `tunnel.${code}` in S.en) return t(`tunnel.${code}`);
-  const main = code === "offline" ? t("msg.offline") : t("error." + code);
+  // hosted mode: the app may be restarting the console (its VM was replaced); the page reconnects by itself
+  const main = code === "offline" ? t(HOST ? "msg.offline_hosted" : "msg.offline") : t("error." + code);
   // An answer with a reason the page knows is said in the page's language instead of the English detail.
   const reasonKey = data && data.reason ? `error.${code}.${data.reason}` : "";
   if (reasonKey && reasonKey in S.en) return main + (S.lang === "zh-TW" ? "" : " ") + t(reasonKey, data.vars || {});

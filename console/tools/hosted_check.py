@@ -7,8 +7,7 @@ can't reach the console by itself. The app's host.js passes every request to Pyt
 way an app's VM-side shim would. The check then walks the page: no request of the page's own reaches /api/; the
 version notice; the class start steps with a faked connection_blocked and gate_failed_no_post; "Checking AI…";
 a started class opens the public presenter page and the phone QR page through openUrl; the results come as
-downloads through saveFile; pictures come as JSON once; Export; Settings without the console computer's own
-items; a too-large download names the limit; the Pinggy token is in no answer; Chinese; and the page on a phone
+downloads through saveFile; pictures come as JSON once; Export; Settings with only what means something in the app; a too-large download names the limit; the Pinggy token is in no answer; Chinese; and the page on a phone
 (360 and 430 px wide), where nothing may be wider than the screen.
 
     uv run --directory console --with playwright python tools/hosted_check.py
@@ -47,6 +46,7 @@ from simple_ars_console.sets import SetStore  # noqa: E402
 STATIC = Path(app_module.__file__).parent / "static"
 CSP = "default-src 'self'; img-src 'self' data:"
 TOKEN = "hostedFakeToken9"  # a placeholder, never a real Pinggy token
+ENGINE_PORT = free_port()  # the class this check starts runs here, never on 8000, which another program may hold
 
 HOST_JS = """
 window.SIMPLE_ARS_CONSOLE_HOST = {
@@ -106,9 +106,12 @@ class Shim:
         self.answers: list[str] = []
         self.opened: list[str] = []
         self.saved: list[tuple[str, str, int]] = []
+        self.down = False  # the console can't be reached (an app restarting it after its VM was replaced)
 
     def request(self, method, path, body):
         self.calls.append((method, path))
+        if self.down:
+            return {"status": 0, "data": None}
         if not str(path).startswith("/api/"):
             return {"status": 400, "data": {"error": "bad_request", "detail": "not an API path"}}
         if method == "GET":
@@ -189,25 +192,31 @@ def run(page, app: str, console: str, data: Path, steps: Steps, shim: Shim, stor
 
     # -- settings: nothing that acts on the console's own computer ---------------------------------------
     area("settings")
-    for gone in ("#settings-powerpoint", "#open-data", "#support-logs", "#sets-dir-choose", "#sets-dir-open"):
+    # the app owns the VM's folders, ports, AI and updates: none of that is offered
+    for gone in ("#settings-powerpoint", "#settings-sets-dir", "#settings-other", "#open-data", "#support-logs",
+                 "#update-check", "#presenter-port", "#settings-ai-check", "#settings-ai-help", "input[data-ai]",
+                 'input[data-tunnel="public_url"]', 'input[data-tunnel="none"]'):
         expect(page.locator(gone)).to_have_count(0)
-    expect(page.locator("#sets-dir-typed")).to_be_visible()
+    for kept in ("quick", "named", "pinggy", "pinggy-pro"):
+        expect(page.locator(f'input[data-tunnel="{kept}"]')).to_have_count(1)
+    expect(page.locator("#presenter-key")).to_be_visible()
+    expect(page.locator("#settings-ai-hosted")).to_contain_text("provided by your app")
     page.check('input[data-tunnel="named"]')
     expect(page.locator("#tunnel-config-choose")).to_have_count(0)
     expect(page.locator("#tunnel-config-import")).to_have_count(0)
-    expect(page.locator("#settings-tunnel")).to_contain_text("Your app sets the tunnel's config file.")
-    other = data / "elsewhere-sets"
-    other.mkdir()
-    page.fill("#sets-dir-typed", str(other))
-    page.click("#sets-dir-typed-use")
-    expect(page.locator("#sets-dir-question")).to_contain_text(str(other))
-    page.click("#sets-dir-cancel")
-    steps.ok("Settings: no PowerPoint, Open folder, logs or file dialogs; the sets folder is typed; the app sets the tunnel config")
+    expect(page.locator("#settings-tunnel")).to_contain_text("ask your app's AI agent in the chat to set it up")
+    page.fill("#presenter-key", "slides-2026")
+    page.click("#presenter-save")
+    expect(page.locator("#presenter-message")).to_contain_text("Saved.")
+    assert json.loads((data / "settings.json").read_text(encoding="utf-8"))["engine_port"] == ENGINE_PORT
+    steps.ok("Settings: only what means something in the app (no folders, port, AI choices, updates, Same Wi-Fi or "
+             "own address); the presenter key saves without touching the port; a named tunnel's zip goes to the agent")
     steps.shot(page, "hosted-settings-en")
-    page.check('input[data-tunnel="none"]')
-    page.click("#tunnel-save")
-    expect(page.locator("#tunnel-message")).to_contain_text("Saved.")
     httpx.post(console + "/api/settings", json={"pinggy_token": TOKEN, "ai": "none"}, headers={"X-Console": "1"})
+    page.reload()
+    area("settings")
+    expect(page.locator("#settings-ai-hosted")).to_contain_text("None · provided by your app")
+    expect(page.locator("#settings-ai-hosted-bad")).to_have_count(0)  # no AI chosen by the app is not a problem
 
     # -- the class start steps, faked: connection_blocked, gate_failed_no_post, Checking AI -----------------
     en = json.loads((STATIC / "i18n" / "en.json").read_text(encoding="utf-8"))
@@ -260,6 +269,14 @@ def run(page, app: str, console: str, data: Path, steps: Steps, shim: Shim, stor
     expect(page.locator("#class-start")).to_be_enabled(timeout=20000)
     expect(page.locator("#notices")).to_be_empty()
 
+    # -- the console goes away for a while (the app restarts it) and comes back: the page recovers by itself --------
+    shim.down = True
+    expect(page.locator("#page-message .toast.error")).to_contain_text("Your app may be restarting it", timeout=15000)
+    shim.down = False
+    expect(page.locator("#page-message .toast")).to_have_count(0, timeout=15000)
+    expect(page.locator("#class-start")).to_be_enabled()
+    steps.ok("console unreachable: the page says the app may be restarting it, then reconnects by itself")
+
     # -- a real class: presenter page and phone QR through openUrl, results through saveFile ---------------
     page.click("#class-start")
     expect(page.locator("#class-running")).to_be_visible(timeout=90000)
@@ -269,7 +286,9 @@ def run(page, app: str, console: str, data: Path, steps: Steps, shim: Shim, stor
     end = time.monotonic() + 5
     while len(shim.opened) < 2 and time.monotonic() < end:
         page.wait_for_timeout(100)
-    assert shim.opened[-2:] == [klass["presenter_remote_url"], klass["presenter_remote_qr_url"]], (shim.opened, klass)
+    public_qr = klass["presenter_remote_url"].replace("/present?", "/present/qr?")
+    assert shim.opened[-2:] == [klass["presenter_remote_url"], public_qr], (shim.opened, klass)
+    assert httpx.get(public_qr).status_code == 200  # the engine serves the QR page at the public address too
     assert all(f":{con_port}" not in u for u in shim.opened)
     assert len(page.context.pages) == 1  # no tab of the page's own
     steps.ok("running class: Open presenter page and Run the class from my phone go to openUrl with the public addresses")
@@ -336,7 +355,7 @@ def run(page, app: str, console: str, data: Path, steps: Steps, shim: Shim, stor
     expect(page.locator('[data-run="20261201-090000"] [data-act="report"]')).to_have_text("下載報告")
     steps.shot(page, "hosted-results-zh-TW")
     area("settings")
-    expect(page.locator("#sets-dir-typed-use")).to_have_text("使用這個資料夾…")
+    expect(page.locator("#settings-ai-hosted")).to_contain_text("由你的 app 提供")
     steps.shot(page, "hosted-settings-zh-TW")
     lang("en")
     steps.ok("Chinese: the hosted-mode words")
@@ -441,8 +460,8 @@ def main() -> int:
     os.environ["HOME"] = os.environ["USERPROFILE"] = str(scratch / "home")
     data = scratch / "data"
     data.mkdir()
-    # the class this check starts runs on a free port, never on 8000, which another program may hold
-    (data / "settings.json").write_text(json.dumps({"engine_port": free_port()}), encoding="utf-8")
+    # an app seeds the VM's settings; Same Wi-Fi only so the check needs no network (hosted mode doesn't offer it)
+    (data / "settings.json").write_text(json.dumps({"engine_port": ENGINE_PORT, "tunnel": "none"}), encoding="utf-8")
     shots = scratch / "shots"
     shots.mkdir()
     port = free_port()

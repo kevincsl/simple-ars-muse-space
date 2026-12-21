@@ -20,15 +20,17 @@ export function build(main, st) {
   const slot = (id) => el("div", {class: "settings-slot", "data-slot": id});
   const help = el("div", {class: "settings-help", id: "settings-help", hidden: !G.help});
   put(main,
-    pageHeader(t("tab.settings"), t("page.settings")),
+    pageHeader(t("tab.settings"), t(hosted ? "page.settings_hosted" : "page.settings")),
     el("div", {class: "sections settings"},
-      section({id: "settings-sets-dir"}, t("setsdir.title"), t("setsdir.hint"), slot("sets-dir")),
+      // hosted mode: the app owns the VM's folders, ports, AI and updates; only what means something there is shown
+      hosted ? null : section({id: "settings-sets-dir"}, t("setsdir.title"), t("setsdir.hint"), slot("sets-dir")),
       section({id: "settings-tunnel"}, t("settings.tunnel_title"), t("settings.tunnel_intro"), slot("tunnel")),
-      section({id: "settings-presenter"}, t("settings.presenter_title"), t("settings.presenter_intro"), slot("presenter")),
+      section({id: "settings-presenter"}, t("settings.presenter_title"),
+              t(hosted ? "settings.presenter_intro_hosted" : "settings.presenter_intro"), slot("presenter")),
       hosted ? null : section({id: "settings-powerpoint", hidden: !shownPowerPoint()}, t("settings.powerpoint_title"),
                               t("settings.powerpoint_intro"), slot("powerpoint")),
       section({id: "settings-ai"}, t("settings.ai_title"), t("settings.ai_intro"), slot("ai"), help),
-      section({id: "settings-other"}, t("settings.other_title"), t("settings.other_desc"), slot("other"))));
+      hosted ? null : section({id: "settings-other"}, t("settings.other_title"), t("settings.other_desc"), slot("other"))));
   drawHelp(help);
   update(main, st, true);
   if (!hosted) {  // PowerPoint is on the console's own computer
@@ -183,23 +185,10 @@ export function setsDirPart(st, redraw, full) {
     el("p", {class: `message ${msg.kind}`, role: msg.kind === "error" ? "alert" : "status"}, noteText(msg.text)),
     msg.left.length ? el("div", {class: "in-file"}, el("p", {class: "hint"}, t("setsdir.left")),
                          el("ul", {}, msg.left.map((line) => el("li", {class: "mono"}, line)))) : null);
-  // hosted mode: no folder dialog or Open folder on the console's computer; the folder's path is typed
-  const typed = hosted ? el("input", {type: "text", class: "mono", id: "sets-dir-typed", spellcheck: "false",
-                                      autocomplete: "off", "aria-label": t("setsdir.typed"),
-                                      placeholder: t("setsdir.typed")}) : null;
-  const useTyped = () => {
-    const path = typed.value.trim();
-    if (blocked() || !path) return;
-    DIR.msg = null;
-    DIR.ask = {path};
-    redraw();
-  };
   return el("div", {class: "sets-dir-part"},
     el("div", {class: "actions"},
-      hosted ? typed : null,
-      hosted ? btn(t("setsdir.typed_use"), {icon: "folder", id: "sets-dir-typed-use", disabled: DIR.busy, onclick: useTyped})
-        : btn(t("setsdir.choose"), {icon: "folder", id: "sets-dir-choose", disabled: DIR.busy, onclick: choose}),
-      full && !hosted ? btn(t("setsdir.open"), {icon: "external", id: "sets-dir-open", class: "ghost", disabled: !sd.available, onclick: async () => {
+      btn(t("setsdir.choose"), {icon: "folder", id: "sets-dir-choose", disabled: DIR.busy, onclick: choose}),
+      full ? btn(t("setsdir.open"), {icon: "external", id: "sets-dir-open", class: "ghost", disabled: !sd.available, onclick: async () => {
         const r = await post("/api/sets_dir/open", {});
         if (!r.ok) say(failed(r.data), "error");
       }}) : null,
@@ -346,6 +335,8 @@ function drawTunnelNow(box, st) {
     // An agent may allow only some tunnels: the others are not offered (the console refuses them anyway).
     const allowed = st.allowed_tunnels;
     if (allowed && !allowed.includes(value)) return null;
+    // hosted mode: the audience's phones are outside the app's VM, which has no address of its own for them
+    if (hosted && (value === "public_url" || value === "none")) return null;
     return choiceCard(input, label, hint, iconName, null, body);
   };
   const chosen = st.settings.tunnel_config || "";
@@ -482,7 +473,8 @@ function drawPresenter(box, st) {
     el("form", {class: "settings-form", novalidate: true, onsubmit: async (e) => {
       e.preventDefault();
       const value = parseInt(draft.port, 10);
-      const r = await post("/api/settings", {presenter_key: draft.key, engine_port: value});
+      // hosted mode: the port is the app's (inside its VM); only the key is the teacher's
+      const r = await post("/api/settings", hosted ? {presenter_key: draft.key} : {presenter_key: draft.key, engine_port: value});
       if (!r.ok) return slotSay("presenter-message", errorText(r.data), "error");
       G.presenter = null;
       await S.refresh();
@@ -491,8 +483,8 @@ function drawPresenter(box, st) {
     }},
       field(t("settings.presenter_key"), el("span", {class: "key-row"}, key, eye), t("settings.presenter_key_hint")),
       randomRow,
-      field(t("settings.presenter_port"), port, t("settings.presenter_port_hint")),
-      own ? el("p", {class: "hint", id: "presenter-port-own"}, own) : null,
+      hosted ? null : field(t("settings.presenter_port"), port, t("settings.presenter_port_hint")),
+      own && !hosted ? el("p", {class: "hint", id: "presenter-port-own"}, own) : null,
       el("div", {class: "section-foot"}, el("div", {id: "presenter-message", class: "foot-message"}), cancel, save)));
 }
 
@@ -595,6 +587,7 @@ export function notReady(st) {
 function drawAi(box, st) {
   if (!box) return;
   clear(box);
+  if (hosted) return drawHostedAi(box, st);
   const draft = G.ai || fromState(st);
   const auto = !G.ai && (st.settings.ai ?? null) === null;
   const change = (patch) => {
@@ -648,6 +641,23 @@ function drawAi(box, st) {
         }}),
         btn(t("btn.save"), {class: "primary", type: "submit", id: "ai-save", disabled: !draft.choice || !G.ai}))));
   aiSay(G.aiMsg?.text, G.aiMsg?.kind);
+}
+
+// Hosted mode: the app provides the AI (its own service, seeded into the console), so the section only says which
+// one is used and whether it works; there is nothing for the teacher to choose, check or set up.
+function drawHostedAi(box, st) {
+  const checking = st.ai.state !== "done";
+  const picked = st.ai.picked || "none";
+  const status = checking || picked === "none" ? null : statusText(st, picked);
+  // "No AI" chosen by the app is not a problem; an AI that was asked for and doesn't work is
+  const bad = !checking && st.settings.ai !== "none"
+    && (picked === "none" || Boolean(notReady(st)) || Boolean(status && status.kind === "bad"));
+  put(box,
+    el("div", {class: "setting-line", id: "settings-ai-hosted"},
+      el("p", {class: "grow"}, el("span", {class: "strong"}, checking ? t("class.ai_checking") : aiName(picked)),
+         el("span", {class: "hint"}, " · " + t("settings.ai_hosted"))),
+      status && !bad ? badge(status.text, status.kind === "ok" ? "success" : "", {class: "ai-status"}) : null),
+    bad ? withId(notice("error", t("settings.ai_hosted_bad")), "settings-ai-hosted-bad") : null);
 }
 
 // Something in the AI section was typed: Save is on, an earlier "Saved." goes.
@@ -762,9 +772,8 @@ function drawOther(box, st) {
     el("label", {class: "check-line setting-line"}, update,
        el("span", {class: "grow"}, el("span", {class: "strong"}, t("settings.update_check")),
           el("span", {class: "hint"}, t("settings.update_check_hint")))),
-    hosted ? null : line(t("settings.data_hint"), btn(t("settings.open_data"), {icon: "folder", id: "open-data",
-                                                                               onclick: () => openFolder("data")})),
-    hosted ? null : line(t("settings.support_logs_hint"), btn(t("settings.support_logs"), {icon: "download", id: "support-logs", onclick: async (e) => {
+    line(t("settings.data_hint"), btn(t("settings.open_data"), {icon: "folder", id: "open-data", onclick: () => openFolder("data")})),
+    line(t("settings.support_logs_hint"), btn(t("settings.support_logs"), {icon: "download", id: "support-logs", onclick: async (e) => {
       const button = e.currentTarget;
       button.classList.add("busy");
       const r = await post("/api/support/logs");

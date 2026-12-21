@@ -5,6 +5,7 @@
 - Settings › How the audience joins has **Pinggy Free** and **Pinggy Pro** (through this computer's ssh; needs a simple-ars core with Pinggy support). Pinggy Pro has a field for the access token, with a link to how to get it; pasting the whole command from the Pinggy dashboard also works.
 - Secrets are kept only in the data folder's `.env` file: the Pinggy Pro token, and now also the presenter key, which moves there from `settings.json` by itself at the first start.
 - For AI agents that run the console in their own VM: agent mode (no downloads at start unless allowed, no update check), a list of allowed tunnels, and more in the console state (`api_version`, the public address and a counter that moves when it changes, the tunnel's status). See `docs/for-ai-agents.md`.
+- AI settings and the presenter key are saved in `.env` exactly as typed: a value in quotes, one with ` #` in it, or one with spaces at either end now reads back unchanged. A value with a line break or another control character is refused.
 - Write with AI takes PDFs and pictures with an OpenAI-compatible service too, if its model can read pictures.
 - Installed with `pip install ./simple-ars ./simple-ars/console` from a copy of the repository, the console now finds the sample question sets and Write with AI works: the console carries its own copies of the samples and the question-writing rules.
 

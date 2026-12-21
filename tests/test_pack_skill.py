@@ -74,3 +74,22 @@ def test_zip_keeps_picture_sample_paths(tmp_path):
         text = (examples / n).read_text(encoding="utf-8")
         for path in re.findall(r"figures/sample-pictures/[\w.-]+\.(?:png|jpg)", text):
             assert (examples / path).is_file(), path
+
+
+def test_pack_slides_skill(tmp_path):
+    out = tmp_path / "s" / "slides.zip"
+    r = subprocess.run([sys.executable, str(SCRIPT), "--out", str(tmp_path / "q.zip"), "--slides-out", str(out)],
+                       capture_output=True, text=True, cwd=tmp_path)
+    assert r.returncode == 0, r.stderr
+    tracked = subprocess.run(["git", "ls-files", ".claude/skills/add-ars-to-slides"], capture_output=True,
+                             text=True, cwd=ROOT, check=True).stdout.split()
+    expected = {"add-ars-to-slides/" + t.split("add-ars-to-slides/", 1)[1] for t in tracked}
+    with zipfile.ZipFile(out) as z:
+        names = set(z.namelist())
+        assert names == expected
+        for n in ("SKILL.md", "reference.md", "deckmap.py", "build_deck.py", "ars-layer.js", "ars-layer.css",
+                  "player.js", "player.css", "examples/simple-ars-sample-deck.html"):
+            assert f"add-ars-to-slides/{n}" in names
+        assert not any("__pycache__" in n or n.endswith(".pyc") for n in names)
+        for n in names:
+            assert z.read(n) == (ROOT / ".claude" / "skills" / n).read_bytes()

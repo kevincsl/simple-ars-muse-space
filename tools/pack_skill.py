@@ -3,9 +3,12 @@
 pictures of the picture sample) into a zip
 for the website. Standard library only (runs on the Pages runner's python3).
 
-    python3 tools/pack_skill.py [--out PATH]
+    python3 tools/pack_skill.py [--out PATH] [--slides-out PATH]
+
+Also packs the /add-ars-to-slides skill (every git-tracked file of its folder) into its own zip.
 """
 import argparse
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -33,12 +36,34 @@ SAMPLES = (
 LOGOS = ("sample-party.svg", "sample-party.zh-TW.svg")
 FIGURES = "figures/sample-pictures"  # the picture sample's pictures, same path inside examples/
 DEFAULT_OUT = ROOT / "site" / "downloads" / f"{NAME}.zip"
+SLIDES_NAME = "add-ars-to-slides"
+SLIDES_DIR = ROOT / ".claude" / "skills" / SLIDES_NAME
+DEFAULT_SLIDES_OUT = ROOT / "site" / "downloads" / f"{SLIDES_NAME}.zip"
+
+
+def slides_files() -> list[Path]:
+    """Every git-tracked file of the slides skill; without git, walk the folder (no caches, no dot files)."""
+    try:
+        r = subprocess.run(["git", "ls-files", "-z", "--", str(SLIDES_DIR)], cwd=ROOT, capture_output=True,
+                           text=True, check=True)
+        files = [ROOT / n for n in r.stdout.split("\0") if n]
+        if files:
+            return sorted(files)
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    return sorted(
+        f for f in SLIDES_DIR.rglob("*")
+        if f.is_file() and not f.suffix == ".pyc"
+        and not any(p == "__pycache__" or p.startswith(".") for p in f.relative_to(SLIDES_DIR).parts)
+    )
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
-    out = ap.parse_args().out
+    ap.add_argument("--slides-out", type=Path, default=DEFAULT_SLIDES_OUT)
+    args = ap.parse_args()
+    out = args.out
 
     entries = [(SKILL_DIR / n, f"{NAME}/{n}") for n in SKILL_FILES]
     entries += [(ROOT / "questions" / n, f"{NAME}/examples/{n}") for n in SAMPLES]
@@ -54,6 +79,16 @@ def main() -> int:
         for src, arc in entries:
             z.write(src, arc)
     print(f"wrote {out} ({len(entries)} files)")
+
+    slides = slides_files()
+    if not slides:
+        print(f"pack_skill: no files in {SLIDES_DIR}", file=sys.stderr)
+        return 1
+    args.slides_out.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(args.slides_out, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in slides:
+            z.write(f, f"{SLIDES_NAME}/{f.relative_to(SLIDES_DIR).as_posix()}")
+    print(f"wrote {args.slides_out} ({len(slides)} files)")
     return 0
 
 

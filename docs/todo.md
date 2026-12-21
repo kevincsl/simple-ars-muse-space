@@ -14,9 +14,12 @@ The items in the older sections below are still open.
 
 ### Muse: GIF pictures
 
-- [ ] Pictures may now be GIF files, animated GIFs included (decisions.md Q68, on main since 2026-12-21). `docs/muse-space/README.md` and `architecture.md`
-      still say pictures are PNG/JPEG. Animated GIFs are sent as they are (never shrunk) with a warning above 1 MB;
-      a Muse build that makes pictures should keep animated GIFs well under 1 MB.
+- [ ] Pictures may now be GIF files, animated GIFs included (decisions.md Q68, on main since 2026-12-21), but the
+      Muse docs still say pictures are PNG or JPEG only: `docs/muse-space/README.md` (line 19, options with
+      pictures), `architecture.md` (line 519, the size caps), `specification.md` (line 110, the `image` field) and
+      `build-procedure.md` (lines 195 and 342). Line numbers are as of Muse update #4 (02f8e1b). Each should say
+      PNG, JPEG or GIF. Animated GIFs are sent as they are (never shrunk), with a warning above 1 MB but never an
+      error, so a Muse build that makes pictures should keep animated GIFs well under 1 MB.
 
 ### Console follow-up: GIF pictures
 

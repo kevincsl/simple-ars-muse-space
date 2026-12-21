@@ -825,7 +825,7 @@ def test_print_pdf_makes_no_background_network_calls(monkeypatch, tmp_path):
     html.write_text("x", encoding="utf-8")
     report.print_pdf("chrome", html, tmp_path / "r.pdf")
     for flag in ("--disable-background-networking", "--disable-component-update", "--disable-sync",
-                 "--disable-domain-reliability", "--no-pings"):
+                 "--disable-domain-reliability", "--no-pings", "--proxy-server=127.0.0.1:9"):
         assert flag in seen["args"]
     assert seen["args"][-2].startswith("--print-to-pdf=") and seen["args"][-1].startswith("file:")
 

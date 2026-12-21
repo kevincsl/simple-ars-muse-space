@@ -47,7 +47,9 @@ export function attachPart(list, onchange) {
       el("span", {class: "grow file-name"}, f.name),
       btn(t("btn.remove"), {icon: "x", iconOnly: true, class: "ghost small",
                             onclick: () => { list.splice(i, 1); onchange(); }})))) : null,
-    list.length && S.state.ai.picked !== "claude" ? notice("info", t("ai.attachments_need_claude")) : null);
+    // Claude Code and an OpenAI-compatible service take the pages as pictures; that service's model must read them.
+    !list.length ? null : S.state.ai.picked === "openai" ? notice("info", t("ai.attachments_openai"))
+      : S.state.ai.picked !== "claude" ? notice("info", t("ai.attachments_need_claude")) : null);
 }
 
 export async function attachments(list) {

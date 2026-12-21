@@ -183,7 +183,7 @@
   "ai.prompt_empty": "請先寫下你的需求。",
   "ai.attachments": "圖片或 PDF（可不附）",
   "ai.attachments_hint": "最多 {n} 個檔案：PDF 或圖片（PNG、JPEG、HEIC 等）。",
-  "ai.attachments_need_claude": "只有 Claude Code 可以附上圖片和 PDF。",
+  "ai.attachments_need_claude": "只有 Claude Code 或相容 OpenAI 的服務可以附上圖片和 PDF。",
   "ai.send": "產生提案",
   "ai.sending": "傳送中……",
   "ai.working": "AI 正在撰寫（第 {n} 輪），可能需要幾分鐘。",
@@ -367,7 +367,7 @@
   "error.ai_checking": "主控台還在尋找 AI，請稍後再試。",
   "error.no_ai": "AI 出題需要這台電腦上有 AI。",
   "error.busy": "AI 還在撰寫，請等它完成。",
-  "error.attachments_need_claude": "只有 Claude Code 可以附上圖片和 PDF。",
+  "error.attachments_need_claude": "只有 Claude Code 或相容 OpenAI 的服務可以附上圖片和 PDF。",
   "error.bad_attachment": "有附件無法使用。",
   "error.too_many_pages": "頁數太多：一個 PDF 最多 20 頁，全部最多 30 頁。",
   "error.needs_pdf": "請先另存成 PDF，再附加。",
@@ -686,5 +686,6 @@
   "class.needs_pinggy_token": "請先在「設定」輸入你的 Pinggy Pro 存取權杖。",
   "error.tunnel_not_allowed.list": "允許的方式：{tunnels}。",
   "error.token_invalid.core": "這個版本的 simple-ars 還不支援 Pinggy，請更新 simple-ars。",
-  "settings.pinggy_token_placeholder": "已儲存權杖"
+  "settings.pinggy_token_placeholder": "已儲存權杖",
+  "ai.attachments_openai": "使用相容 OpenAI 的服務時，模型必須能讀取圖片（視覺模型）。"
 }

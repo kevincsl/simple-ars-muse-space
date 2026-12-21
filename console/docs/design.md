@@ -186,15 +186,16 @@ with a target set, fixed for the whole proposal. Where each mode starts (C7, add
 Rules come from
 `.claude/skills/make-ars-questions/rules.md` in the repo; every proposal is checked with the core loader and
 sent back to the AI with the errors (up to 2 retries) before it is shown. Nothing changes until Accept.
-With Claude Code: Sonnet, attachments supported. With other AIs: text only unless the runner supports
-images; the console says so instead of failing. The proposal language follows the set's language.
+With Claude Code: Sonnet, attachments supported. With an OpenAI-compatible service: attachments supported (the
+page pictures go as `image_url` parts with data URLs; the model must read pictures, and an HTTP 4xx answer says so,
+issue #5). With other AIs: text only; the console says so instead of failing. The proposal language follows the set's language.
 
 Attachments and quiz sheets (C8, added 2026-12-14 (Samson)):
 
 - Formats: PDF, PNG, JPEG, WebP, GIF, BMP, TIFF and HEIC/HEIF, sniffed from the content (the name does not
   count). Word, PowerPoint and any other file are refused with "Save it as PDF first, then attach it."
   (`needs_pdf`). Limits: 4 files, 20 MB each (120 MB per request), at most 20 pages in one PDF and 30 pages in
-  all (`too_many_pages`). Attachments still need Claude Code.
+  all (`too_many_pages`). Attachments need Claude Code or an OpenAI-compatible service.
 - Source pages (`sources.py`): before the AI call every attachment becomes numbered pages (1, 2, ...). A PDF
   page is rendered with pypdfium2 at about 200 dpi (long side at most 2400 px) and keeps its text; a picture is
   turned upright by its EXIF turn, made RGB, and kept as PNG (JPEG for photos: JPEG and HEIC sources), long

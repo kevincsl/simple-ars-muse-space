@@ -37,7 +37,7 @@ from starlette.routing import Route
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
-from ui_check import Steps, fake_detect, fake_call_ai, free_port  # noqa: E402
+from ui_check import Steps, fake_detect, fake_call_ai, free_port, keep_browsers  # noqa: E402
 from test_runs import make_run  # noqa: E402
 
 from simple_ars_console import app as app_module  # noqa: E402
@@ -437,11 +437,12 @@ def check_phone(browser, app: str, shim: Shim, store: SetStore, steps: Steps) ->
 
 def main() -> int:
     scratch = Path(tempfile.mkdtemp(prefix="console-hosted-check-"))
-    if sys.platform == "darwin":
-        os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(Path.home() / "Library/Caches/ms-playwright"))
+    keep_browsers()
     os.environ["HOME"] = os.environ["USERPROFILE"] = str(scratch / "home")
     data = scratch / "data"
     data.mkdir()
+    # the class this check starts runs on a free port, never on 8000, which another program may hold
+    (data / "settings.json").write_text(json.dumps({"engine_port": free_port()}), encoding="utf-8")
     shots = scratch / "shots"
     shots.mkdir()
     port = free_port()

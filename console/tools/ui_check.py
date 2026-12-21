@@ -241,6 +241,17 @@ class Steps:
         locator.screenshot(path=str(self.shots / f"{name}.png"))
 
 
+def keep_browsers() -> None:
+    """Playwright looks for its browsers under HOME, which the checks change to a scratch folder: name the real
+    place first (macOS, Linux; Windows uses LOCALAPPDATA, which the checks leave alone)."""
+    if sys.platform == "darwin":
+        os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(Path.home() / "Library/Caches/ms-playwright"))
+    elif sys.platform.startswith("linux"):
+        os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(Path.home() / ".cache/ms-playwright"))
+    elif os.environ.get("LOCALAPPDATA"):
+        os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(Path(os.environ["LOCALAPPDATA"]) / "ms-playwright"))
+
+
 def start_console(data: Path):
     """Another console on its own empty data folder (real sample folder). Returns (base, stop function)."""
     data.mkdir(parents=True, exist_ok=True)
@@ -2077,8 +2088,7 @@ def main() -> int:
     scratch = Path(tempfile.mkdtemp(prefix="console-ui-check-"))
     # never the real Trash or Recycle Bin: a deleted folder goes to the scratch folder instead
     trash_mod.send2trash = lambda p: (trashed.append(Path(p)), shutil.move(p, scratch / f"trash-{len(trashed)}-{Path(p).name}"))
-    if sys.platform == "darwin":  # Playwright looks for its browsers under HOME
-        os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(Path.home() / "Library/Caches/ms-playwright"))
+    keep_browsers()
     os.environ["HOME"] = os.environ["USERPROFILE"] = str(scratch / "home")  # the tunnel import writes ~/.cloudflared
     data = scratch / "data"
     data.mkdir()

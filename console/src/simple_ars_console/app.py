@@ -12,6 +12,7 @@ import base64
 import binascii
 import hashlib
 import hmac
+import io
 import os
 import platform
 import re
@@ -22,6 +23,7 @@ import sys
 import threading
 import time
 import traceback
+import zipfile
 from urllib.parse import urlparse
 from collections.abc import Callable
 from dataclasses import asdict, is_dataclass
@@ -35,7 +37,7 @@ from simple_ars.questions import LANGUAGES as QUESTION_LANGUAGES
 from simple_ars.apirunners import (
     ENV_API_KEY, ENV_BASE_URL, ENV_MODEL, ENV_REASONING, ENV_SORT_MODEL, ENV_TIMEOUT,
 )
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -189,6 +191,42 @@ def picture_media_type(raw: bytes) -> str:
     return PICTURE_MEDIA_TYPES[found[0]] if found else "application/octet-stream"
 
 
+HOSTED_MAX_BYTES = 20 * 1024 * 1024  # the largest file one JSON answer carries when the caller names no limit
+
+
+def picture_json(raw: bytes, max_px: int | None = None) -> dict:
+    """A picture as JSON, for a page whose app reaches the console only through JSON calls: {mime, data} with the
+    data in base64. With max_px, a picture wider or taller than that is sent as a smaller still copy (a
+    thumbnail; an animated GIF shows its first frame); the file itself is never changed."""
+    if max_px:
+        try:
+            from PIL import Image
+            with Image.open(io.BytesIO(raw)) as img:
+                if max(img.size) > max_px:
+                    img.seek(0)
+                    small = img.convert("RGBA" if img.mode in ("RGBA", "LA", "P") else "RGB")
+                    small.thumbnail((max_px, max_px))
+                    out = io.BytesIO()
+                    if small.mode == "RGBA":
+                        small.save(out, "PNG", optimize=True)
+                        return {"mime": "image/png", "data": base64.b64encode(out.getvalue()).decode("ascii")}
+                    small.save(out, "JPEG", quality=85)
+                    return {"mime": "image/jpeg", "data": base64.b64encode(out.getvalue()).decode("ascii")}
+        except Exception:  # a picture Pillow can't read is sent as it is
+            pass
+    return {"mime": picture_media_type(raw), "data": base64.b64encode(raw).decode("ascii")}
+
+
+def file_json(name: str, mime: str, raw: bytes, max_bytes: int | None) -> dict:
+    """A file to hand to the user as JSON: {filename, mime, data}; too_large when it is over the limit."""
+    limit = max_bytes or HOSTED_MAX_BYTES
+    if len(raw) > limit:
+        size = f"{limit / (1024 * 1024):.3g} MB" if limit >= 1024 * 1024 else f"{max(1, round(limit / 1024))} KB"
+        raise ApiError(413, "too_large", f"The file is {len(raw) / (1024 * 1024):.1f} MB; the limit here is {size}.",
+                       reason="limit", vars={"size": size})
+    return {"filename": name, "mime": mime, "data": base64.b64encode(raw).decode("ascii")}
+
+
 def _inside(path: Path, folder: Path) -> bool:
     return path.resolve().is_relative_to(folder.resolve())
 
@@ -271,6 +309,12 @@ class ImportBody(_Body):
 
 class RunReportBody(_Body):
     name: str
+
+
+class RunFileBody(_Body):
+    name: str
+    what: Literal["report", "zip"]
+    max_bytes: int | None = Field(default=None, ge=1)
 
 
 class OpenBody(_Body):
@@ -1266,7 +1310,8 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
                 "locked": con.store.locked(sid), "stamp": stamp, "modified": modified}
 
     @api.get("/api/sets/picture")
-    def get_picture(stem: str, path: str):
+    def get_picture(stem: str, path: str, as_: str | None = Query(None, alias="as"),
+                    max_px: int | None = Query(None, ge=16, le=4096)):
         _need(con, stem)
         folder = con.store.yaml_path(stem).parent
         target = folder / path
@@ -1274,6 +1319,8 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
                 or target.suffix.lower() not in (".png", ".jpg", ".jpeg", ".gif")):
             raise ApiError(404, "not_found", "no such picture")
         raw = target.read_bytes()
+        if as_ == "json":
+            return picture_json(raw, max_px)
         return Response(raw, media_type=picture_media_type(raw))
 
     @api.post("/api/sets/create")
@@ -1375,10 +1422,13 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         return {"stem": result.stem, "check": asdict(result.check), "had_comments": result.had_comments}
 
     @api.get("/api/export")
-    def export(stem: str):
+    def export(stem: str, as_: str | None = Query(None, alias="as"),
+               max_bytes: int | None = Query(None, ge=1)):
         _need(con, stem)
         name, raw = export_set(con.store, stem)
         mime = "application/zip" if name.endswith(".zip") else "application/x-yaml"
+        if as_ == "json":
+            return file_json(name, mime, raw, max_bytes)
         return Response(raw, media_type=mime, headers={"Content-Disposition": _attachment(name)})
 
     # -- class -------------------------------------------------------------------------------------------------
@@ -1423,6 +1473,29 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
     def runs_report(body: RunReportBody):
         con.make_run_report(body.name)
         return {"ok": True}
+
+    @api.post("/api/runs/file")
+    def runs_file(body: RunFileBody):
+        """A class's report or its results zip (the CSV files) as JSON, to hand to the user: for a page whose
+        app can't open files on this computer."""
+        run = runs.find_run(data / "runs", body.name)
+        if run is None:
+            raise ApiError(404, "no_run", "There is no such class in the results folder.")
+        folder = Path(run["run_dir"])
+        if body.what == "report":
+            report = Path(run["report"]) if run.get("report") else None
+            if report is None or not report.is_file() or not _inside(report, folder):
+                raise ApiError(404, "not_found", "This class has no report yet.")
+            mime = "application/pdf" if report.suffix.lower() == ".pdf" else "text/html"
+            return file_json(report.name, mime, report.read_bytes(), body.max_bytes)
+        csvs = sorted(folder.glob("*.csv"))
+        if not csvs:
+            raise ApiError(404, "not_found", "This class has no results files yet.")
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for csv in csvs:
+                z.write(csv, csv.name)
+        return file_json(f"results_{body.name}.zip", "application/zip", buf.getvalue(), body.max_bytes)
 
     @api.post("/api/runs/delete")
     def runs_delete(body: RunReportBody):
@@ -1500,11 +1573,14 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         return {"ok": True}
 
     @api.get("/api/ai/proposal/picture")
-    def ai_proposal_picture(path: str = ""):
+    def ai_proposal_picture(path: str = "", as_: str | None = Query(None, alias="as"),
+                            max_px: int | None = Query(None, ge=16, le=4096)):
         """A picture the current proposal would save on Accept, for its preview; nothing else."""
         raw = con.proposals.picture(path) if path else None
         if not raw:
             raise ApiError(404, "not_found", "no such picture")
+        if as_ == "json":
+            return picture_json(raw, max_px)
         return Response(raw, media_type=picture_media_type(raw))
 
     @api.post("/api/ai/accept")

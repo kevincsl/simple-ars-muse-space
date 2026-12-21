@@ -92,11 +92,15 @@ def test_server_sets_no_cookies(tmp_path):
 def test_page_loads_its_parts(tmp_path):
     c = TestClient(app_module.create_app(tmp_path, detect=_no_ai), base_url="http://127.0.0.1:8300")
     html = c.get("/").text
-    for sheet in ("/css/tokens.css", "/css/components.css", "/console.css", "/css/class.css", "/css/editor.css",
-                  "/css/settings.css"):
+    # relative paths: an app may serve this folder from anywhere (hosted mode)
+    for sheet in ("css/tokens.css", "css/components.css", "console.css", "css/class.css", "css/editor.css",
+                  "css/settings.css"):
         assert f'<link rel="stylesheet" href="{sheet}">' in html
-        assert c.get(sheet).status_code == 200, sheet
-    assert "console.css" in html and 'type="module"' in html and "console.js" in html
+        assert c.get("/" + sheet).status_code == 200, sheet
+    assert '<script type="module" src="console.js"></script>' in html
+    assert 'href="/' not in html and 'src="/' not in html
+    assert "<script>" not in html and not re.search(r"\son\w+=", html)  # no inline code (strict content policies)
+    assert c.get("/version.json").json()["api_version"] == app_module.API_VERSION
     assert "http://" not in html and "https://" not in html  # no CDNs
     for path in page_scripts():
         rel = path.relative_to(STATIC).as_posix()

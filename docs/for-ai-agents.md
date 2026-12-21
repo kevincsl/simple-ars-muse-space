@@ -619,6 +619,51 @@ When `class.state` is `finished`, `class.results` has:
 
 A class that got no answers has `run_dir` and no report or zip. `GET /api/runs` lists every class in `<data-dir>/runs/`: `{"runs": [...], "busy", "last"}`; each run has the core's `run_summary` fields (`run_dir`, `started_at`, `title`, `answered`, `stopped`, `running`, `report`, …) plus `name` (the folder name) and `status` (`running`, `no_answers`, `did_not_stop`, `report_ready` or `no_report`).
 
+### Hosted mode: the console's own page in your app
+
+An app whose page can reach the console only through its own JSON calls (no HTTP proxy, no frame on the VM's `localhost`) can show **the console's own page** instead of rebuilding its screens (issue #6). Normal use, with the page opened from the console in a browser, is unchanged.
+
+**The bundle.** Copy the console's `static/` folder (`src/simple_ars_console/static/` in the console's install) into your app at each console release, and serve it from any place: the page uses relative paths. `static/version.json` says what you copied: `{"console": "X.Y.Z", "api_version": 1}`. The page has no inline scripts or handlers, no `eval` and no remote addresses; it works under `default-src 'self'; img-src 'self' data:`.
+
+**The host object.** Define it in a plain script that runs before `console.js`, for example `<script src="host.js"></script>` above the `console.js` line in your copy of `index.html`:
+
+```js
+window.SIMPLE_ARS_CONSOLE_HOST = {
+  // Required. One console API request. method "GET" or "POST"; path "/api/..." with its query string;
+  // body a JSON-able object (POST only). Your side calls http://127.0.0.1:<console port><path> in the VM,
+  // with "X-Console: 1" and a JSON body on POST, and resolves {status: <HTTP status>, data: <parsed JSON>}.
+  // Reject, or resolve {status: 0}, when the console can't be reached.
+  request: async (method, path, body) => ({status: 200, data: {}}),
+  // Opens an address in a new tab: the public presenter page, the presenter QR page, help pages.
+  openUrl: (url) => {},
+  // Hands a file to the user: {filename, mime, data} with data in base64. Without it the page offers no downloads.
+  saveFile: ({filename, mime, data}) => {},
+  pollMs: 3000,                    // optional: the fastest the page asks again (default 3000, at least 1000)
+  maxFileBytes: 20 * 1024 * 1024,  // optional: the largest file your saveFile takes (default 20 MB)
+};
+```
+
+The page also works on a phone (360 px wide and up); keep the app's own frame around it, and leave the page's width to the screen.
+
+With it, every request goes through `request`, links that open a new tab go through `openUrl`, and the page asks for the state every `pollMs` while something is going on (every 5 s otherwise, nothing while the page is hidden).
+
+**What hosted mode changes on the page:**
+
+- Pictures (set editor, AI proposals) come as JSON, once per picture for the visit, as thumbnails at most 480 px; never in the state poll.
+- Export, and on Class and Results **Download report** and **Download results (CSV zip)**, go to `saveFile`. A file over `maxFileBytes` answers `413 too_large`, and the page names the limit.
+- Hidden, because they act on the console's own computer: the system file and folder dialogs (the question sets folder is typed instead; a named tunnel's config is seeded, see "Seeding" above), Open folder, Open logs and the data folder, and the PowerPoint section.
+- **Open presenter page** opens the public presenter address (`class.presenter_remote_url`); **Run the class from my phone** opens `class.presenter_remote_qr_url`. Both go to `openUrl`.
+- If `api_version` in the state is not the page's, the page shows a notice and doesn't start classes; everything else keeps working. A different console version (`versions.version`) only shows the notice. Copy the bundle again in both cases.
+- The Pinggy token is never in an answer (only `pinggy_token_set`). The presenter key is: Settings shows it, and the presenter links carry it.
+
+**The JSON forms** (also usable without the page):
+
+- `GET /api/sets/picture?stem=<set id>&path=<path>&as=json[&max_px=N]` and `GET /api/ai/proposal/picture?path=<path>&as=json[&max_px=N]` → `{"mime", "data"}` (base64). With `max_px` (16 to 4096) a larger picture comes as a smaller still copy (PNG, or JPEG when it has no transparency; an animated GIF shows its first frame).
+- `GET /api/export?stem=<set id>&as=json[&max_bytes=N]` → `{"filename", "mime", "data"}`.
+- `POST /api/runs/file` `{"name": "<run folder name>", "what": "report" | "zip", "max_bytes": N}` (`max_bytes` optional, default 20 MB) → `{"filename", "mime", "data"}`. `zip` holds the run's CSV files. Errors: `404 no_run`, `404 not_found` (no report yet, or no CSV files yet), `413 too_large` (`"reason": "limit"`, `"vars": {"size": "20 MB"}`).
+
+The browser check `console/tools/hosted_check.py` runs the page this way, with a stand-in app and a strict content policy, and fails on any request the page makes by itself.
+
 ## Where this is defined
 
 - Server: `src/simple_ars/app.py` (`api_healthz`, `api_echo`).

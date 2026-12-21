@@ -1,7 +1,8 @@
 // A set proposal written by the AI, shared by Write with AI (new sets) and Question sets (Change with AI): the
 // attachment picker, the working line, Accept / Reject, the preview of every question and the revise form.
 // Each view keeps its own small state P = {revise, reviseFiles, sending} and passes ui = {redraw, say, accepted}.
-import {S, t, el, put, post, note, failed, checkBox, field, fileToBase64, setTitle, rememberTitle, itemCounts, countText} from "./core.js";
+import {S, t, el, put, post, note, failed, checkBox, field, fileToBase64, setTitle, rememberTitle, itemCounts, countText,
+        picture} from "./core.js";
 import {btn, icon, notice, filePicker} from "./ui.js";
 
 export const MAX_ATTACHMENTS = 4;
@@ -202,7 +203,7 @@ function picturePart(p, path, cls) {
   const url = pictureUrl(p, path);
   const label = t("preview.picture", {path: String(path)});
   if (!url) return el("p", {class: "hint"}, t("preview.picture_missing", {path: String(path)}));
-  const img = el("img", {class: cls, src: url, alt: label, title: label, loading: "lazy"});
+  const img = picture(url, {class: cls, alt: label, title: label, loading: "lazy"});
   img.addEventListener("error", () => img.replaceWith(el("p", {class: "hint"},
     t("preview.picture_missing", {path: String(path)}))));
   return img;

@@ -1,10 +1,11 @@
 // The Results area: every class in the results folder, newest first, with its folder, its report, and a button
 // that makes the report (also for a class that did not stop). The list comes from GET /api/runs; while a
 // report is being made it is read again every second, and only while this area is on screen.
-import {S, t, el, clear, put, api, post, errorText, failed, message, confirmInline, formatDate} from "./core.js";
+import {S, t, el, clear, put, api, post, errorText, failed, message, confirmInline, formatDate,
+        hosted, canSave, pace, saveFrom} from "./core.js";
 import {btn, icon, menu, pageHeader, badge, emptyState, skeleton, keepFocus} from "./ui.js";
 
-const POLL_MS = 1000;
+const POLL_MS = pace(1000);
 const R = {runs: [], busy: null, last: null, loaded: false, sig: "", errors: {}, timer: null, seq: 0,
            classState: null, note: null, info: null, trash: "other", query: "", searchTimer: null};
 const SEARCH_MS = 150;
@@ -80,6 +81,15 @@ async function openPath(what, path, name) {
   }
 }
 
+// Hosted mode: the report or the results zip, handed to the user through the app.
+async function download(run, what) {
+  delete R.errors[run.name];
+  const problem = await saveFrom("POST", "/api/runs/file", {name: run.name, what});
+  if (problem) R.errors[run.name] = errorText(problem);
+  R.sig = "";
+  draw();
+}
+
 async function makeReport(run) {
   delete R.errors[run.name];
   R.info = null;
@@ -130,11 +140,17 @@ function statusBadge(run) {
 // Open folder.
 function actions(run, slot) {
   const working = R.busy === run.name;
-  const out = [btn(t("settings.support_open"), {class: "ghost small", icon: "folder", "data-act": "folder",
-    onclick: () => openPath("results", run.run_dir, run.name)})];
+  // hosted mode: no folder on this computer to open; files are downloaded instead (when the app can take them)
+  const out = hosted ? [] : [btn(t("settings.support_open"), {class: "ghost small", icon: "folder",
+    "data-act": "folder", onclick: () => openPath("results", run.run_dir, run.name)})];
   if (working || run.status === "running") return out;
   const make = () => makeReport(run);
-  if (run.status === "report_ready") {
+  const zip = hosted && canSave && run.status !== "no_answers" && run.status !== "did_not_stop"
+    ? {label: t("class.download_zip"), icon: "download", act: "zip", onclick: () => download(run, "zip")} : null;
+  if (run.status === "report_ready" && hosted) {
+    if (canSave) out.push(btn(t("class.download_report"), {class: "small", icon: "download", "data-act": "report",
+      onclick: () => download(run, "report")}));
+  } else if (run.status === "report_ready") {
     out.push(btn(t("class.open_report"), {class: "small", icon: "report", "data-act": "report",
       onclick: () => openPath("report", run.report, run.name)}));
   } else if (run.status !== "no_answers") {
@@ -142,6 +158,7 @@ function actions(run, slot) {
       disabled: Boolean(R.busy), onclick: make}));
   }
   out.push(menu(t("btn.more"), [
+    zip, zip ? "-" : null,
     run.status === "report_ready" ? {label: t("results.make_again"), icon: "refresh", act: "make",
                                      disabled: Boolean(R.busy), onclick: make} : null,
     run.status === "report_ready" ? "-" : null,

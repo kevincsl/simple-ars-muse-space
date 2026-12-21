@@ -1,0 +1,48 @@
+/* Phones (and other narrow windows): one column, the areas as one row of tabs that scrolls sideways, page headers
+   and list rows stacked, nothing wider than the screen. Loaded last; only below 640 px. */
+
+@media (max-width: 640px) {
+  .frame { grid-template-rows: auto 1fr; }  /* a short page never stretches the top bar */
+  /* the sidebar becomes a top bar: name and language on one line, the areas under it */
+  .sidebar {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-1) var(--sp-2);
+    padding: var(--sp-2) var(--sp-3) 0;
+  }
+  .brand { grid-column: 1; grid-row: 1; padding: 0; min-width: 0; }
+  .brand h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sidebar-foot { grid-column: 2; grid-row: 1; margin: 0; padding: 0; }
+  .lang select { width: auto; }
+  .tabs {
+    grid-column: 1 / -1; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+    margin: 0 calc(-1 * var(--sp-3)); padding: 0 var(--sp-3) var(--sp-2);
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: none; height: var(--control-sm); }
+  .content { padding: var(--sp-4) var(--sp-3) var(--sp-6); }
+
+  /* page header: title, then its buttons */
+  .page-head { flex-direction: column; align-items: stretch; gap: var(--sp-3); margin-bottom: var(--sp-4); }
+  .page-actions { justify-content: flex-start; flex: initial; }
+
+  /* list rows: the row's buttons go on a line of their own under the title */
+  .list-row { flex-wrap: wrap; row-gap: var(--sp-1); padding-right: var(--sp-2); }
+  .list-row .row-main { flex: 1 1 0; }
+  .list-row .row-actions { flex: 1 0 100%; justify-content: flex-end; flex-wrap: wrap; }
+  .list-row:hover { background: none; }
+  /* set and folder rows (a grid): tick, icon and text on the first line, the buttons under the text */
+  .item-list > .list-row { grid-template-columns: 16px 20px minmax(0, 1fr); }
+  .item-list > .list-row > .row-actions { grid-column: 3; justify-content: flex-start; margin-left: calc(-1 * var(--sp-2)); }
+
+  /* settings: the section's name above its body */
+  .section { grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); padding: var(--sp-6) 0; }
+
+  /* the AI proposal's bar: its title on a line of its own, the buttons under it */
+  .proposal-bar { flex-wrap: wrap; }
+  .proposal-bar .bar-text { flex: 1 0 100%; }
+
+  /* long words (folder paths, addresses) and rows of buttons never push the page wider */
+  .path, .path-part, .mono { overflow-wrap: anywhere; }
+  .actions, .section-foot { flex-wrap: wrap; }
+  .badge { white-space: normal; }
+  .menu { max-width: calc(100vw - 2 * var(--sp-3)); }
+}

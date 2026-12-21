@@ -363,6 +363,17 @@ def build_zip(commit: str, version: str, out_dir: Path, root: Path = ROOT) -> Pa
     return out
 
 
+VERSION_FILE = "src/simple_ars_console/static/version.json"
+API_VERSION_LINE = re.compile(r"^API_VERSION = (\d+)$", re.M)
+
+
+def version_json(version: str, root: Path = ROOT) -> str:
+    """The page's own version file (hosted mode: an app that copies static/ reads it to know what it has)."""
+    app = (root / "console" / "src" / "simple_ars_console" / "app.py").read_text(encoding="utf-8")
+    api = int(API_VERSION_LINE.search(app).group(1))
+    return json.dumps({"console": version, "api_version": api}) + "\n"
+
+
 def commit_release(root: Path, new: str, pyproject_text: str, changelog_text: str,
                    run: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> None:
     """Write the new version and changelog, lock, and commit "Console release <new>". If any step
@@ -370,10 +381,16 @@ def commit_release(root: Path, new: str, pyproject_text: str, changelog_text: st
     pyproject_path = root / "console" / "pyproject.toml"
     changelog_path = root / "console" / "CHANGELOG.md"
     lock_path = root / "console" / "uv.lock"
+    version_path = root / "console" / VERSION_FILE
+    old_version = version_path.read_text(encoding="utf-8") if version_path.exists() else None
     old_pyproject = pyproject_path.read_text(encoding="utf-8")
     old_changelog = changelog_path.read_text(encoding="utf-8")
     files = ["console/pyproject.toml", "console/CHANGELOG.md"] + (["console/uv.lock"] if lock_path.exists() else [])
+    if old_version is not None:
+        files.append(f"console/{VERSION_FILE}")
     try:
+        if old_version is not None:
+            version_path.write_text(version_json(new, root), encoding="utf-8")
         pyproject_path.write_text(pyproject_text, encoding="utf-8")
         changelog_path.write_text(changelog_text, encoding="utf-8")
         if lock_path.exists():
@@ -383,6 +400,8 @@ def commit_release(root: Path, new: str, pyproject_text: str, changelog_text: st
     except (subprocess.CalledProcessError, OSError) as e:
         pyproject_path.write_text(old_pyproject, encoding="utf-8")
         changelog_path.write_text(old_changelog, encoding="utf-8")
+        if old_version is not None:
+            version_path.write_text(old_version, encoding="utf-8")
         subprocess.run(["git", "reset", "-q", "--", *files], cwd=root, capture_output=True)
         if lock_path.exists():
             subprocess.run(["git", "checkout", "--", "console/uv.lock"], cwd=root, capture_output=True)

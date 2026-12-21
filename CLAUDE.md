@@ -83,6 +83,7 @@ A separate, independent project for teachers who don't use a terminal. Its desig
 uv run --project console simple-ars-console
 uv run --directory console pytest
 uv run --directory console --with playwright python tools/ui_check.py   # console browser check
+uv run --directory console --with playwright python tools/hosted_check.py   # console page inside a stand-in app (hosted mode)
 uv run --directory console python tools/release.py [patch|minor|major]   # console release (Samson runs it)
 ```
 

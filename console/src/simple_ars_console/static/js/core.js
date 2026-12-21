@@ -15,6 +15,8 @@ export const S = {
   folder: null,    // the folder open in the Question sets tab ("" is the top; null until the first state)
   titles: {},      // set id -> title, for sets read in this visit (state lists sets without reading them)
   setsNotice: null, // lines about the earlier layout's sets that could not be moved (shown once in Question sets)
+  page: null,      // this page's own version.json: {console, api_version}
+  contractOk: true, // false in hosted mode when the console's API version is not this page's: no class starts
 };
 
 export function t(key, vars) {
@@ -84,9 +86,98 @@ export function field(label, control, hint) {
             hint ? el("span", {class: "hint"}, hint) : null);
 }
 
+// ---- hosted mode -----------------------------------------------------------------------------------------------
+// An app that can reach the console only through its own JSON calls copies this folder into its own page and
+// defines window.SIMPLE_ARS_CONSOLE_HOST before console.js runs (docs/for-ai-agents.md, "Hosted mode"):
+// {request(method, path, body) -> {status, data}, openUrl(url), saveFile({filename, mime, data}), pollMs,
+// maxFileBytes}. Without it nothing here changes the page.
+
+const HOST = typeof window !== "undefined" && window.SIMPLE_ARS_CONSOLE_HOST
+  && typeof window.SIMPLE_ARS_CONSOLE_HOST.request === "function" ? window.SIMPLE_ARS_CONSOLE_HOST : null;
+export const hosted = Boolean(HOST);
+// Hosted mode can hand files to the user only through the app's saveFile; without it there are no downloads.
+export const canSave = Boolean(HOST && typeof HOST.saveFile === "function");
+const HOST_POLL_MS = HOST ? Math.max(1000, Number(HOST.pollMs) || 3000) : 0;
+const MAX_FILE_BYTES = HOST && Number(HOST.maxFileBytes) > 0 ? Math.floor(Number(HOST.maxFileBytes)) : 20 * 1024 * 1024;
+const THUMB_PX = 480;
+
+// How often to ask again: the area's own pace, never faster than the app allows.
+export function pace(ms) {
+  return Math.max(ms, HOST_POLL_MS);
+}
+
+// Opens an address in a new tab: through the app in hosted mode.
+export function openUrl(url) {
+  if (!url) return;
+  if (HOST && typeof HOST.openUrl === "function") HOST.openUrl(String(url));
+  else window.open(url, "_blank", "noopener");
+}
+
+// Links that open a new tab go through the app too (help pages, the release page).
+if (HOST && typeof HOST.openUrl === "function") {
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest("a[target=_blank]");
+    if (!a || !/^https?:/i.test(a.href)) return;
+    e.preventDefault();
+    HOST.openUrl(a.href);
+  }, true);
+}
+
+// Hosted mode only (with saveFile): hands a file from a JSON answer {filename, mime, data} to the user through
+// the app. method/path/body are the API call that
+// answers it; `as=json` or `max_bytes` are added here. Returns null when done, else the error answer.
+export async function saveFrom(method, path, body) {
+  let r;
+  if (method === "GET") {
+    r = await api("GET", `${path}${path.includes("?") ? "&" : "?"}as=json&max_bytes=${MAX_FILE_BYTES}`);
+  } else {
+    r = await api("POST", path, {...(body || {}), max_bytes: MAX_FILE_BYTES});
+  }
+  if (!r.ok) return r.data;
+  HOST.saveFile({filename: r.data.filename, mime: r.data.mime, data: r.data.data});
+  return null;
+}
+
+// Pictures in hosted mode come as JSON once per address and are kept for this visit (never part of the state
+// poll); forgetPictures() after a picture was replaced.
+const pictures = new Map();
+export function forgetPictures() {
+  pictures.clear();
+}
+
+// An <img> for a console picture address (/api/sets/picture?… or /api/ai/proposal/picture?…).
+export function picture(url, attrs) {
+  if (!HOST) return el("img", {...attrs, src: url});
+  const img = el("img", attrs);
+  if (!pictures.has(url)) {
+    pictures.set(url, api("GET", `${url}&as=json&max_px=${THUMB_PX}`).then((r) => {
+      if (r.ok) return `data:${r.data.mime};base64,${r.data.data}`;
+      pictures.delete(url);  // tried again next time
+      return null;
+    }));
+  }
+  pictures.get(url).then((src) => {
+    if (src) img.src = src;
+    else img.dispatchEvent(new Event("error"));  // as a picture that could not be loaded from an address
+  });
+  return img;
+}
+
 // ---- the API ---------------------------------------------------------------------------------------------------
 
 export async function api(method, path, body) {
+  if (HOST) {
+    let answer;
+    try {
+      answer = await HOST.request(method, path, method === "GET" ? undefined : (body ?? {}));
+    } catch (e) {
+      answer = null;
+    }
+    const status = answer && Number(answer.status) || 0;
+    if (!status) return {ok: false, status: 0, data: {error: "offline", detail: ""}};
+    const data = answer.data && typeof answer.data === "object" ? answer.data : {};
+    return {ok: status >= 200 && status < 300, status, data};
+  }
   const init = {method, headers: {}};
   if (method !== "GET") {
     init.headers["X-Console"] = "1";

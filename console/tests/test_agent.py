@@ -113,6 +113,14 @@ def test_migration_keeps_a_key_already_in_env(data):
     assert "from-settings" not in (data / "settings.json").read_text(encoding="utf-8")
 
 
+def test_ai_env_refuses_a_value_that_would_add_a_line(data):
+    c = make(data)
+    for ch in ("\u2028", "\x0b", "\x85", "\x1c"):
+        r = post(c, "/api/settings/ai-env", {"model": f"m{ch}SIMPLE_ARS_PINGGY_TOKEN=injected"})
+        assert r.status_code == 400 and "injected" not in r.text
+        assert "SIMPLE_ARS_PINGGY_TOKEN" not in read_env(data)
+
+
 def test_empty_presenter_key_field_just_goes(data):
     seed(data, presenter_key="")
     c = make(data)

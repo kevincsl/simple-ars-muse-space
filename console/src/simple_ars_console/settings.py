@@ -13,6 +13,7 @@ import subprocess
 import stat
 import tempfile
 import threading
+import unicodedata
 from dataclasses import asdict, dataclass, fields
 from datetime import datetime
 from pathlib import Path
@@ -200,13 +201,30 @@ def read_env(dir: Path) -> dict[str, str]:
     return out
 
 
+def value_problem(value: str) -> bool:
+    """True for a value that can't be one .env line: any character str.splitlines() breaks at (both readers use
+    it: \\n \\r \\x0b \\x0c \\x1c-\\x1e \\x85 \\u2028 \\u2029) or any other control character."""
+    return len(value.splitlines()) > 1 or any(unicodedata.category(c) in ("Cc", "Zl", "Zp") for c in value)
+
+
+def env_line_value(value: str) -> str:
+    """A value as written after `KEY=`, so that both readers give it back exactly: they strip spaces, one pair
+    of matching outer quotes, and an unquoted value's ` #` comment. Such a value is wrapped in quotes, the other
+    kind when it already starts and ends with double quotes; any other value is written as it is."""
+    if (value[0] == value[-1] and value[0] in "\"'") or " #" in value or value != value.strip():
+        q = "'" if value[0] == value[-1] == '"' else '"'
+        return q + value + q
+    return value
+
+
 def write_env(dir: Path, changes: Mapping[str, str | None]) -> None:
     """Set (or, with None or "", remove) these console keys in <dir>/.env, owner-only. Every other line, and any
-    key the console does not know (an agent may seed more SIMPLE_ARS_* settings), stays as it was."""
+    key the console does not know (an agent may seed more SIMPLE_ARS_* settings), stays as it was. A value with a
+    line break or a control character raises ValueError (naming the key, never the value); nothing is written."""
     changes = {k: v for k, v in changes.items() if k in ENV_KEYS}
     for k, v in changes.items():
-        if v and ("\n" in v or "\r" in v):
-            raise ValueError(f"{k}: a value cannot contain a line break")
+        if v and value_problem(v):
+            raise ValueError(f"{k}: a value cannot contain a line break or a control character")
     path = Path(dir) / ".env"
     try:
         lines = path.read_text(encoding="utf-8-sig").splitlines()
@@ -222,8 +240,8 @@ def write_env(dir: Path, changes: Mapping[str, str | None]) -> None:
         if key not in done:  # the first line of a key is replaced in place; later copies go
             done.add(key)
             if changes[key]:
-                out.append(f"{key}={changes[key]}")
-    out += [f"{k}={v}" for k, v in changes.items() if k not in done and v]
+                out.append(f"{key}={env_line_value(changes[key])}")
+    out += [f"{k}={env_line_value(v)}" for k, v in changes.items() if k not in done and v]
     _atomic_write(path, "".join(line + "\n" for line in out), mode=0o600)
     _owner_only_on_windows(path)
 

@@ -397,7 +397,7 @@ Write both files in `--data-dir` before the first start. The console never repla
 - An unknown field is kept in the file and not used, with one log line at start.
 - An old `presenter_key` field is moved into `.env` at the first start and removed from `settings.json` (an existing key in `.env` wins). Don't write it: put the key in `.env`.
 
-**`<data-dir>/.env`** holds the secrets and the AI settings, one `KEY=value` per line (blank lines, `#` comments, `export ` and quotes are fine). Write it with owner-only permissions (`chmod 600`). All keys are optional; an empty value counts as not set.
+**`<data-dir>/.env`** holds the secrets and the AI settings, one `KEY=value` per line (blank lines, `#` comments, `export ` and quotes are fine). Values have no line breaks or other control characters. A value that starts and ends with the same quote character, contains ` #` or has spaces at either end must be in quotes (the other kind for a value that is in quotes itself), as the console writes it; one pair of outer quotes is always taken off. Write it with owner-only permissions (`chmod 600`). All keys are optional; an empty value counts as not set.
 
 | Key | Meaning |
 |---|---|
@@ -412,7 +412,7 @@ Write both files in `--data-dir` before the first start. The console never repla
 
 - The AI keys are the core's own (see `.env.example` in the repository). The engine runs with the data folder as its working folder, so the core reads this same file as its `./.env`.
 - For `SIMPLE_ARS_PINGGY_TOKEN` and `SIMPLE_ARS_PRESENTER_KEY`, a real environment variable set when the console starts wins over `.env`.
-- When the console changes a key (through the API or its Settings page), it rewrites only that key's line. Every other line, comments and keys it doesn't know included, stays as it was. The file is written owner-only (`0600`).
+- When the console changes a key (through the API or its Settings page), it rewrites only that key's line. A value with a line break or another control character is refused (`400 bad_request`) and nothing is written. Every other line, comments and keys it doesn't know included, stays as it was. The file is written owner-only (`0600`).
 - On macOS and Linux, a `.env` that its group or others can read gives a log line and the warning `env_readable` in the state, until the permissions are fixed.
 - Secrets are never written to `settings.json`, the console's logs or the support zip, and never returned by the API, with one exception: the state's `settings.presenter_key` and the answer of `POST /api/settings` carry the presenter key (the console's page shows it), and `class.presenter_url` carries it in the address. Treat the state as a secret.
 

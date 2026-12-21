@@ -49,6 +49,41 @@ def test_write_env_refuses_line_breaks(tmp_path):
         settings.write_env(tmp_path, {settings.ENV_PRESENTER_KEY: "a\nb"})
 
 
+# Every character str.splitlines() breaks at (both .env readers use it), and other control characters.
+BREAKS = ["\n", "\r", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029", "\x00", "\t", "\x1b",
+          "\x7f"]
+
+
+@pytest.mark.parametrize("ch", BREAKS)
+def test_write_env_refuses_any_line_break_or_control_character(tmp_path, ch):
+    (tmp_path / ".env").write_text("SIMPLE_ARS_AI_MODEL=m1\n", encoding="utf-8")
+    with pytest.raises(ValueError) as ei:
+        settings.write_env(tmp_path, {"SIMPLE_ARS_AI_MODEL": f"m{ch}SIMPLE_ARS_PINGGY_TOKEN=injected"})
+    assert "injected" not in str(ei.value)
+    assert (tmp_path / ".env").read_text(encoding="utf-8") == "SIMPLE_ARS_AI_MODEL=m1\n"  # nothing written
+
+
+ROUND_TRIP = ["'abcd'", '"abcd"', "a'b", "ab#c", "x #y", "'", '"', "''", "'a\"", " lead and trail ", TOKEN,
+              "sk-ant-api03-ABC_def-123", "#first", "x\u00e9\u4e2d"]
+
+
+@pytest.mark.parametrize("value", ROUND_TRIP)
+def test_values_read_back_exactly_by_the_console_and_the_core(tmp_path, value):
+    from simple_ars.apirunners import load_env_file
+    settings.write_env(tmp_path, {"SIMPLE_ARS_AI_MODEL": value, settings.ENV_PRESENTER_KEY: "'abcd'"})
+    core: dict = {}
+    load_env_file(tmp_path / ".env", core)
+    for got in (settings.read_env(tmp_path), core):
+        assert got["SIMPLE_ARS_AI_MODEL"] == value
+        assert got[settings.ENV_PRESENTER_KEY] == "'abcd'"
+
+
+def test_plain_values_stay_unquoted(tmp_path):
+    settings.write_env(tmp_path, {settings.ENV_PINGGY_TOKEN: TOKEN, "SIMPLE_ARS_AI_MODEL": "ab#c"})
+    lines = (tmp_path / ".env").read_text(encoding="utf-8").splitlines()
+    assert lines == [f"SIMPLE_ARS_PINGGY_TOKEN={TOKEN}", "SIMPLE_ARS_AI_MODEL=ab#c"]
+
+
 def test_a_real_environment_variable_wins_over_env_file(tmp_path):
     settings.write_env(tmp_path, {settings.ENV_PINGGY_TOKEN: "from-file"})
     assert settings.env_value(tmp_path, settings.ENV_PINGGY_TOKEN, environ={}) == "from-file"
@@ -110,9 +145,12 @@ def test_bad_settings_file_is_noted(tmp_path):
 
 def test_env_is_owner_only_on_windows(tmp_path, monkeypatch):
     """Windows: POSIX modes mean nothing, so .env gets the core's icacls rule (inherited rights replaced)."""
+    import subprocess
     calls = []
     monkeypatch.setattr(settings.sys, "platform", "win32")
-    monkeypatch.setattr(settings.subprocess, "run", lambda cmd, **kw: calls.append(cmd))
+    monkeypatch.setattr(settings.subprocess, "run",
+                        lambda cmd, **kw: calls.append(cmd) or subprocess.CompletedProcess(cmd, 0, "", ""))
     monkeypatch.setenv("USERNAME", "teacher")
+    monkeypatch.setenv("USERDOMAIN", "SCHOOL")
     settings.write_env(tmp_path, {settings.ENV_PRESENTER_KEY: "slides-1"})
-    assert calls == [["icacls", str(tmp_path / ".env"), "/inheritance:r", "/grant:r", "teacher:F"]]
+    assert calls == [["icacls", str(tmp_path / ".env"), "/inheritance:r", "/grant:r", "SCHOOL\\teacher:F"]]

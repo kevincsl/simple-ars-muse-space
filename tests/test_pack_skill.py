@@ -23,7 +23,7 @@ SAMPLES = (
     "sample-classroom.zh-TW.yaml",
 )
 LOGOS = ("sample-party.svg", "sample-party.zh-TW.svg")
-FIGURES = sorted(f for f in (ROOT / "questions" / "figures" / "sample-pictures").iterdir() if f.suffix in (".png", ".jpg"))
+FIGURES = sorted(f for f in (ROOT / "questions" / "figures" / "sample-pictures").iterdir() if f.suffix in (".png", ".jpg", ".gif"))
 
 
 def test_pack_contents(tmp_path):
@@ -72,5 +72,5 @@ def test_zip_keeps_picture_sample_paths(tmp_path):
     examples = tmp_path / "x" / "make-ars-questions" / "examples"
     for n in ("sample-pictures.yaml", "sample-pictures.zh-TW.yaml"):
         text = (examples / n).read_text(encoding="utf-8")
-        for path in re.findall(r"figures/sample-pictures/[\w.-]+\.(?:png|jpg)", text):
+        for path in re.findall(r"figures/sample-pictures/[\w.-]+\.(?:png|jpg|gif)", text):
             assert (examples / path).is_file(), path

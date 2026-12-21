@@ -1,5 +1,6 @@
 # simple_ars 圖片小測驗範例繁體中文版。`image:` 讓題目附一張圖；選項可以只有圖，也可以是文字加圖。
-# 圖片是放在題目檔旁邊的 PNG 或 JPEG 檔，和英文版共用同一組圖。
+# 圖片是放在題目檔旁邊的 PNG、JPEG 或 GIF 檔，和英文版共用同一組圖；
+# 動態 GIF 在手機和投影幕上都會動（它會原封不動送出，所以檔案要小）。
 # `type: page` 是只在投影幕上顯示的資訊頁：下面有一個圖片頁和一個文字頁。
 # 每支手機都要下載每一張圖，所以圖少一點，或用快一點的網路；太大的圖 simple_ars 會自己縮小
 # （資訊頁的圖只給簡報畫面，不縮小、不送到手機）。
@@ -9,7 +10,7 @@
 # 每個設定的說明：https://samsonchen.github.io/simple-ars/zh-tw/question-file.html
 
 title: "看圖回答"
-subtitle: "三題，每題都有圖"
+subtitle: "四題，每題都有圖"
 code: "0808"            # 場次代碼，和 QR code 一起顯示（圖片頁除外）
 language: zh-TW         # en | zh-TW | bilingual（中英並列）
 
@@ -53,6 +54,14 @@ questions:
     answer: "六邊形"    # 也可以直接寫正確選項的文字
     time_limit: 30
 
+  - id: bounce
+    type: choice
+    title: "球碰到地面幾次？"
+    image: figures/sample-pictures/bouncing-ball.gif   # 動態 GIF（56 KB）；動態 GIF 請遠小於 1 MB
+    options: ["兩次", "三次", "四次", "五次"]
+    answer: 3
+    time_limit: 30
+
   - id: answers
     type: page
     title: "答案"
@@ -60,3 +69,4 @@ questions:
       - 時鐘指著三點。
       - B 是一個接通的迴路。
       - 六邊形有六個邊。
+      - 球碰到地面四次。

@@ -167,4 +167,4 @@ def test_env_is_owner_only_on_windows(tmp_path, monkeypatch):
     monkeypatch.setenv("USERNAME", "teacher")
     monkeypatch.setenv("USERDOMAIN", "SCHOOL")
     settings.write_env(tmp_path, {settings.ENV_PRESENTER_KEY: "slides-1"})
-    assert calls == [["icacls", str(tmp_path / ".env"), "/inheritance:r", "/grant:r", "SCHOOL\\teacher:F"]]
+    assert calls == [["icacls", str(tmp_path / ".env"), "/inheritance:r", "/grant:r", "SCHOOL\\teacher:F", "/remove:g", "*S-1-5-32-544", "*S-1-5-18"]]

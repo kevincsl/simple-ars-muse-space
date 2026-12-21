@@ -23,11 +23,12 @@ STARTUP_ATTEMPTS = 5  # tunnels in all at startup: no address (e.g. Cloudflare's
 ECHO_RETRY_WAIT_S = 3.0  # after a Quick Tunnel failed its echo test: kill it, wait, start a new one
 
 
-def progress(stage: str, attempt: int) -> None:
-    """One machine-readable line on stdout for launchers while a Quick Tunnel starts (docs/for-ai-agents.md):
-    tunnel_starting (cloudflared started), tunnel_address (Cloudflare gave an address), tunnel_testing (waiting
-    for the echo test). Each new tunnel starts again at tunnel_starting with the next attempt number."""
-    line = {"stage": stage, "tunnel": "quick", "attempt": attempt, "attempts": STARTUP_ATTEMPTS}
+def progress(stage: str, attempt: int, tunnel: str = "quick", attempts: int = STARTUP_ATTEMPTS) -> None:
+    """One machine-readable line on stdout for launchers while a Quick Tunnel or Pinggy tunnel starts
+    (docs/for-ai-agents.md): tunnel_starting (cloudflared or ssh started), tunnel_address (the tunnel got an
+    address), tunnel_testing (waiting for the echo test). Each new tunnel starts again at tunnel_starting with the
+    next attempt number."""
+    line = {"stage": stage, "tunnel": tunnel, "attempt": attempt, "attempts": attempts}
     print(f"PROGRESS_JSON {json.dumps(line)}", flush=True)
 ECHO_TIMEOUT_S = 90.0  # a new name answered 530 at Cloudflare for ~31 s after it registered (2026-12-13)
 REGISTER_TIMEOUT_S = 20.0  # wait this long for "Registered tunnel connection", then test anyway

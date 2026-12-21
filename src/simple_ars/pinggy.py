@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import sshproxy
-from .tunnel import NO_POST_WARNING, QuickTunnel, TunnelSetupError, self_test, tunnel_json
+from .tunnel import NO_POST_WARNING, QuickTunnel, TunnelSetupError, progress, self_test, tunnel_json
 
 TOKEN_ENV = "SIMPLE_ARS_PINGGY_TOKEN"
 HOSTS = {"free": "a.pinggy.io", "pro": "pro.pinggy.io"}
@@ -421,6 +421,9 @@ class PinggyTunnel(QuickTunnel):
         if not self.first_url.done():
             self.first_url.set_exception(TunnelSetupError(self._scrub(msg), code=code))
 
+    def _progress(self, stage: str) -> None:
+        progress(stage, self._tries, self.name, STARTUP_ATTEMPTS)
+
     def write_config(self) -> None:
         proxy = proxy_command() if self.setup.proxy else None
         write_config(self.config_path,
@@ -439,6 +442,7 @@ class PinggyTunnel(QuickTunnel):
                 self._expired_line = False
                 if not self.first_url.done():
                     self._tries += 1
+                    self._progress("tunnel_starting")
                 self.write_config()
                 found = await self._run_once()
                 if self._stopping or self.fatal:
@@ -527,6 +531,7 @@ class PinggyTunnel(QuickTunnel):
                     self.on_status("starting", url)
                     asyncio.create_task(self._verify(url))
                 else:
+                    self._progress("tunnel_address")
                     test = asyncio.create_task(self._test_first(url, proc))
 
         await asyncio.gather(read_out(), read_err())
@@ -550,6 +555,7 @@ class PinggyTunnel(QuickTunnel):
 
     async def _test_first(self, url: str, proc: asyncio.subprocess.Process) -> None:
         """Startup: prove `url` with GET /healthz and POST /api/echo through Pinggy; else end this ssh."""
+        self._progress("tunnel_testing")
         print(f"Checking the Pinggy tunnel at {url} (try {self._tries} of {STARTUP_ATTEMPTS})…",
               file=sys.stderr, flush=True)
         result = await self_test(url, timeout=GATE_TIMEOUT_S)

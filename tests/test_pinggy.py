@@ -628,6 +628,32 @@ def test_gate_retry_then_pass(tmp_path, monkeypatch):
     assert url == free_url(2) and starts(tmp_path) == 2
 
 
+def progress_lines(out):
+    return [json.loads(ln[len("PROGRESS_JSON "):]) for ln in out.splitlines() if ln.startswith("PROGRESS_JSON ")]
+
+
+def test_start_progress_lines_name_the_pinggy_tunnel(tmp_path, monkeypatch, capsys):
+    patch_gate(monkeypatch, "none", "ok")
+    exe = fake_ssh(tmp_path, {"out": FREE_OUT})
+    run_pinggy(setup_for(tmp_path, "free", exe), monkeypatch)
+    lines = progress_lines(capsys.readouterr().out)
+    assert [(ln["stage"], ln["attempt"]) for ln in lines] == [
+        ("tunnel_starting", 1), ("tunnel_address", 1), ("tunnel_testing", 1),
+        ("tunnel_starting", 2), ("tunnel_address", 2), ("tunnel_testing", 2)]
+    assert {(ln["tunnel"], ln["attempts"]) for ln in lines} == {("pinggy", pinggy.STARTUP_ATTEMPTS)}
+
+
+def test_no_progress_lines_after_the_start(tmp_path, monkeypatch, capsys):
+    patch_gate(monkeypatch, "ok")
+    statuses = []
+    exe = fake_ssh(tmp_path, {"out": FREE_OUT, "sleep": 0.3}, {"out": FREE_OUT, "sleep": 5})
+    run_pinggy(setup_for(tmp_path, "free", exe), monkeypatch, statuses,
+               after=_wait_for(lambda t: ("ready", free_url(2)) in statuses))
+    lines = progress_lines(capsys.readouterr().out)
+    assert [(ln["stage"], ln["attempt"]) for ln in lines] == [
+        ("tunnel_starting", 1), ("tunnel_address", 1), ("tunnel_testing", 1)]
+
+
 def _wait_for(cond):
     async def waiter(t):
         for _ in range(1000):

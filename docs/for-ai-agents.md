@@ -155,7 +155,7 @@ Terminal warnings that come from these checks:
 
 ## Start information
 
-While a Quick Tunnel starts (often 30–60 s, sometimes longer), simple-ars prints one machine-readable line on stdout at each stage, so a launcher can show where it is:
+While a Quick Tunnel or a Pinggy tunnel starts (a Quick Tunnel often takes 30–60 s, sometimes longer), simple-ars prints one machine-readable line on stdout at each stage, so a launcher can show where it is:
 
 ```
 PROGRESS_JSON {"stage": "tunnel_starting", "tunnel": "quick", "attempt": 1, "attempts": 5}
@@ -163,11 +163,12 @@ PROGRESS_JSON {"stage": "tunnel_address", "tunnel": "quick", "attempt": 1, "atte
 PROGRESS_JSON {"stage": "tunnel_testing", "tunnel": "quick", "attempt": 1, "attempts": 5}
 ```
 
-- `tunnel_starting`: cloudflared was started. `tunnel_address`: Cloudflare gave the tunnel an address (usually a few seconds). `tunnel_testing`: simple-ars is waiting for a test message to come back through the tunnel; most of the wait is here.
+- `tunnel`: `quick`, `pinggy` (Pinggy Free) or `pinggy-pro`, the same names as in `TUNNEL_JSON`. A Pinggy tunnel has 3 `attempts`.
+- `tunnel_starting`: cloudflared (or ssh, for Pinggy) was started. `tunnel_address`: the tunnel got an address (usually a few seconds). `tunnel_testing`: simple-ars is waiting for a test message to come back through the tunnel; most of the wait is here.
 - A tunnel that gets no address or fails its test is replaced: the lines start again at `tunnel_starting` with the next `attempt`, up to `attempts`. After the last one fails, simple-ars ends with an error, as before.
 - The stages end with the `READY_JSON` line below. There is no percentage: nobody knows how long Cloudflare takes.
-- Only the Quick Tunnel prints these lines (the other modes are ready in a few seconds), and only at startup, not when a running tunnel restarts. A launcher should ignore stages and fields it does not know.
-- Versions 1.9.0 and earlier don't print them.
+- Only the Quick Tunnel and Pinggy tunnels print these lines (the other modes are ready in a few seconds), and only at startup, not when a running tunnel restarts or a Pinggy Free address changes. A launcher should ignore stages and fields it does not know.
+- Versions 1.9.0 and earlier don't print them; versions before Pinggy support print them for the Quick Tunnel only.
 
 Once the server is up (with the Quick Tunnel: after the tunnel passed its test), simple-ars prints one machine-readable line on stdout, right after the human `Results:` line:
 

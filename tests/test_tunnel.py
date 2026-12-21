@@ -404,6 +404,38 @@ def test_self_test_reports_a_tunnel_that_breaks_posts(monkeypatch):
         assert result == "no_post"
 
 
+def test_self_test_gives_slow_proxies_time(monkeypatch):
+    """A request through an agent VM's egress proxy and Pinggy took about 12 s; 5 s per request failed every time."""
+    monkeypatch.setattr(tunnel.asyncio, "sleep", _fast_sleep)
+    waits = []
+
+    def handler(request):
+        waits.append(request.extensions["timeout"]["read"])
+        return _site().handler(request)
+    assert asyncio.run(tunnel.self_test("https://vote.example.site", timeout=30,
+                                        transport=httpx.MockTransport(handler))) == "ok"
+    assert len(waits) == 2 and all(15 < w <= tunnel.CHECK_REQUEST_S for w in waits), waits
+    waits.clear()
+    asyncio.run(tunnel.self_test("https://vote.example.site", timeout=3, transport=httpx.MockTransport(handler)))
+    assert waits and all(w <= 3 for w in waits), waits  # never past the check's own deadline
+
+
+def test_link_checks_survive_a_no_proxy_value_httpx_refuses(monkeypatch):
+    """An AI agent's VM had bracketed IPv6 entries in NO_PROXY: httpx raised InvalidURL while making the client,
+    and the class stayed at "testing" for good."""
+    monkeypatch.setattr(tunnel.asyncio, "sleep", _fast_sleep)
+    for name in ("NO_PROXY", "no_proxy"):
+        monkeypatch.setenv(name, "127.0.0.1,localhost,[::1],[fd00::1]:8080")
+    monkeypatch.setenv("https_proxy", "http://proxy.example:3128")
+    monkeypatch.setenv("http_proxy", "http://proxy.example:3128")
+    with pytest.raises(httpx.InvalidURL):
+        httpx.AsyncClient()  # what the checks used to do
+    assert asyncio.run(tunnel.self_test("https://vote.example.site", timeout=5, transport=_site())) == "ok"
+    for url in ("https://vote.example.site", "http://a.run.pinggy-free.link:41234"):
+        client = tunnel.check_client(url)
+        asyncio.run(client.aclose())
+
+
 def test_self_test_reports_no_answer(monkeypatch):
     monkeypatch.setattr(tunnel.asyncio, "sleep", _fast_sleep)
     result = asyncio.run(tunnel.self_test("https://vote.example.site", timeout=0.2, transport=_site(get_ok=False)))

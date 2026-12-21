@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import os
 import re
 import secrets
 import shutil
@@ -17,7 +18,7 @@ from typing import Callable
 import httpx
 import yaml
 
-from . import connecthttp
+from . import connecthttp, sshproxy
 
 STARTUP_ATTEMPTS = 5  # tunnels in all at startup: no address (e.g. Cloudflare's 429) and failed echoes share it
 ECHO_RETRY_WAIT_S = 3.0  # after a Quick Tunnel failed its echo test: kill it, wait, start a new one
@@ -110,6 +111,34 @@ def read_named_config(path: str | Path, port: int) -> str:
     return f"https://{host}"
 
 
+# The longest one request of a link check may wait. A request through an egress proxy and a tunnel can take over
+# 10 s (an AI agent's VM with Pinggy: about 12 s), so this is not short; it never goes past the check's deadline.
+CHECK_REQUEST_S = 20.0
+
+
+def check_client(url: str, transport: httpx.AsyncBaseTransport | None = None) -> httpx.AsyncClient:
+    """An httpx client for a link check of `url`, with the system's proxy settings. httpx refuses some NO_PROXY
+    values when it makes the client (a bracketed IPv6 entry such as `[::1]` raises InvalidURL); then the proxy
+    is picked by our own reading of them (sshproxy.py), which skips what it doesn't understand."""
+    try:
+        return httpx.AsyncClient(transport=transport)
+    except httpx.InvalidURL:
+        parts = httpx.URL(url)
+        env = os.environ
+        if parts.scheme == "http":
+            proxy = (env.get("http_proxy") or env.get("HTTP_PROXY") or "").strip() or None
+            if proxy and sshproxy.no_proxy_matches(parts.host, env.get("no_proxy") or env.get("NO_PROXY") or ""):
+                proxy = None
+        else:
+            proxy = sshproxy.proxy_for(parts.host)
+        return httpx.AsyncClient(transport=transport, trust_env=False, proxy=proxy)
+
+
+def _left(deadline: float) -> float:
+    """The time one request may take: up to CHECK_REQUEST_S, never past the deadline."""
+    return max(0.5, min(CHECK_REQUEST_S, deadline - time.monotonic()))
+
+
 async def self_test(url: str, timeout: float = 30.0, transport: httpx.AsyncBaseTransport | None = None) -> str:
     """Check a public address from this laptop, retrying until `timeout` (decisions.md Q45).
 
@@ -124,21 +153,21 @@ async def self_test(url: str, timeout: float = 30.0, transport: httpx.AsyncBaseT
     deadline = time.monotonic() + timeout
     get_ok = False
     proxy = connecthttp.proxy_for_url(url) if transport is None else None
-    async with httpx.AsyncClient(timeout=5.0, transport=transport) as client:
+    async with check_client(url, transport) as client:
         while time.monotonic() < deadline:
             try:
-                r = await client.get(f"{url}/healthz")
+                r = await client.get(f"{url}/healthz", timeout=_left(deadline))
                 if r.status_code == 200 and r.text.strip() == "ok":
                     get_ok = True
                     nonce = secrets.token_hex(8)
-                    r = await client.post(f"{url}/api/echo", json={"nonce": nonce})
+                    r = await client.post(f"{url}/api/echo", json={"nonce": nonce}, timeout=_left(deadline))
                     if r.status_code == 200 and r.json().get("nonce") == nonce:
                         return "ok"
             except (httpx.HTTPError, ValueError, AttributeError):
                 pass
             if proxy is not None:
                 result = await asyncio.to_thread(_self_test_via_connect, url, proxy,
-                                                 max(0.1, min(5.0, deadline - time.monotonic())))
+                                                 max(0.1, min(CHECK_REQUEST_S, deadline - time.monotonic())))
                 if result == "ok":
                     return "ok"
                 get_ok = get_ok or result == "no_post"
@@ -191,14 +220,14 @@ async def echo_test(url: str, timeout: float = ECHO_TIMEOUT_S,
     word = secrets.token_hex(8)
     deadline = time.monotonic() + timeout
     ip: str | None = None
-    async with httpx.AsyncClient(timeout=5.0, transport=transport) as client:
+    async with check_client(url, transport) as client:
         while time.monotonic() < deadline:
             if ip is None:
                 ip = await edge_ip(host)
             if ip is not None:
                 try:
                     r = await client.post(f"https://{ip}/api/echo", json={"nonce": word}, headers={"Host": host},
-                                          extensions={"sni_hostname": host})
+                                          extensions={"sni_hostname": host}, timeout=_left(deadline))
                     if r.status_code == 200 and r.json().get("nonce") == word:
                         return True
                 except (httpx.HTTPError, ValueError, AttributeError):

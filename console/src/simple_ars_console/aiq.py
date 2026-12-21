@@ -22,9 +22,8 @@ from pathlib import Path, PurePosixPath
 
 import yaml
 
-import simple_ars
 
-from . import setmoves, sources
+from . import paths, setmoves, sources
 from .aidetect import AiStatus
 from .sets import CheckResult, SetStore, check_text, picture_values
 from .sources import SourceError, SourcePage
@@ -108,7 +107,10 @@ class Attachment:
 # ---- prompt ---------------------------------------------------------------
 
 def rules_path() -> Path:
-    return Path(simple_ars.__file__).parents[2] / ".claude" / "skills" / "make-ars-questions" / "rules.md"
+    """The make-ars-questions skill's rules: from the source checkout when there is one, otherwise the copy
+    the console's wheel carries."""
+    source = paths.core_checkout() / ".claude" / "skills" / "make-ars-questions" / "rules.md"
+    return source if source.is_file() else paths.BUNDLED / "rules.md"
 
 
 def read_rules() -> str:
@@ -245,6 +247,61 @@ def make_runner_call(runner, timeout: float = API_TIMEOUT_S, model: str | None =
     return call
 
 
+PICTURE_TYPES = ("image/png", "image/jpeg")  # what sources.prepare makes of every attachment (PDF pages too)
+VISION_HINT = ("the model may not read pictures: choose a model that can (a vision model), or send the request "
+               "without attachments")
+
+
+def openai_content(prompt: str, attachments: list[Attachment]) -> list[dict]:
+    """A chat completions message's content: the prompt, then each page picture after a line with its name, as
+    `image_url` parts with data URLs (the OpenAI-compatible way to send pictures)."""
+    content: list[dict] = [{"type": "text", "text": prompt}]
+    for a in attachments:
+        if a.mime not in PICTURE_TYPES:
+            raise BadAttachment(f"{a.name}: not a picture ({a.mime})")
+        content.append({"type": "text", "text": a.name + ":"})
+        content.append({"type": "image_url", "image_url": {
+            "url": f"data:{a.mime};base64,{base64.b64encode(a.raw).decode('ascii')}"}})
+    return content
+
+
+def make_openai_call(env: Mapping[str, str] | None = None, transport=None,
+                     timeout: float = API_TIMEOUT_S) -> Callable[[str, list[Attachment]], dict]:
+    """The OpenAI-compatible API, with attachments: the core's runner (the same settings, structured output and
+    fall-backs), whose message carries the page pictures as image parts."""
+    from simple_ars.apirunners import ApiSettings, OpenAIRunner
+
+    class PictureRunner(OpenAIRunner):
+        def __init__(self, settings, pictures: list[Attachment], **kw):
+            super().__init__(settings, **kw)
+            self.pictures = pictures
+
+        def body(self, prompt, schema, model, fmt):
+            body = super().body(prompt, schema, model, fmt)
+            if self.pictures:
+                message = body["messages"][0]
+                message["content"] = openai_content(message["content"], self.pictures)
+            return body
+
+    def call(prompt: str, attachments: list[Attachment]) -> dict:
+        runner = PictureRunner(ApiSettings(env), attachments, transport=transport)
+
+        async def go():
+            return runner.parse(await runner(prompt, schema=SCHEMA, timeout=timeout))
+        try:
+            out = asyncio.run(go())
+        except ProposalError:
+            raise
+        except Exception as e:
+            hint = f" ({VISION_HINT})" if attachments and "HTTP 4" in str(e) else ""
+            raise ProposalError(f"the AI call failed: {e}{hint}") from e
+        if not isinstance(out, dict):
+            raise ProposalError("the AI answer is not the expected JSON")
+        return out
+    call.supports_attachments = True  # type: ignore[attr-defined]
+    return call
+
+
 def make_call_ai(status: AiStatus, env: Mapping[str, str] | None = None, find_claude=None, find_codex=None):
     """The `call_ai` for the AI the console chose; None when there is none."""
     env = os.environ if env is None else env
@@ -263,7 +320,9 @@ def make_call_ai(status: AiStatus, env: Mapping[str, str] | None = None, find_cl
             return None
         runner = CodexRunner(exe=exe)
         return make_runner_call(runner, model=runner.sort_model)  # writing questions: medium effort
-    if status.chosen in ("openai", "anthropic"):
+    if status.chosen == "openai":  # chat completions take pictures: attachments work (issue #5)
+        return make_openai_call(env)
+    if status.chosen == "anthropic":
         from simple_ars.apirunners import make_api_runner
         return make_runner_call(make_api_runner(status.chosen, env=env))
     return None
@@ -277,11 +336,11 @@ def _cut(text: str, n: int = 2000) -> str:
 
 
 def _safe_embed_path(path: str) -> str | None:
-    """The relative path if it is a plain png/jpg path inside the set's folder, else None."""
+    """The relative path if it is a plain png/jpg/gif path inside the set's folder, else None."""
     if not isinstance(path, str) or "\\" in path or ":" in path:
         return None
     p = PurePosixPath(path)
-    if p.is_absolute() or ".." in p.parts or p.suffix.lower() not in (".png", ".jpg", ".jpeg") or len(p.parts) < 2:
+    if p.is_absolute() or ".." in p.parts or p.suffix.lower() not in (".png", ".jpg", ".jpeg", ".gif") or len(p.parts) < 2:
         return None
     return str(p)
 
@@ -517,7 +576,7 @@ class Proposals:
             path = _safe_embed_path(item.get("path")) if isinstance(item, dict) else None
             n = item.get("page") if isinstance(item, dict) else None
             if path is None:
-                problems.append(f"embed path {item.get('path') if isinstance(item, dict) else item!r} must be a relative png or jpg path like figures/name/q1.png")
+                problems.append(f"embed path {item.get('path') if isinstance(item, dict) else item!r} must be a relative png, jpg or gif path like figures/name/q1.png")
             elif not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= len(pages):
                 problems.append(f"embed {path}: page {n!r} does not exist" + (
                     f" (pages 1 to {len(pages)})" if pages else " (there are no attached pages)"))

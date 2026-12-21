@@ -412,6 +412,9 @@ def test_pictures_sample_loads(path):
     assert any(p and j not in q.picture_only for q in asked for j, p in enumerate(q.option_images))
     pics = [p for q in asked for p in (q.image, *q.option_images) if p]
     assert all(p.size <= 150 * 1024 for p in pics)  # sent as they are
+    from simple_ars.pictures import shrink
+    gifs = [p for p in pics if p.kind == "gif"]
+    assert len(gifs) == 1 and shrink(gifs[0].path.read_bytes()).animated  # one small animated GIF
     # one picture page (a photo, sent as is) and one text page with bullets
     assert any(q.image and q.image.path.name == "coffee-break.jpg" for q in pages)
     assert any(q.text_lines and all(bullet for bullet, _ in q.text_lines) for q in pages)

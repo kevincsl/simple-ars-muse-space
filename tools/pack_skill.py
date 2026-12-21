@@ -73,7 +73,7 @@ def main() -> int:
     entries = [(SKILL_DIR / n, f"{NAME}/{n}") for n in SKILL_FILES]
     entries += [(ROOT / "questions" / n, f"{NAME}/examples/{n}") for n in SAMPLES]
     entries += [(ROOT / "questions" / "logos" / n, f"{NAME}/examples/logos/{n}") for n in LOGOS]
-    entries += [(f, f"{NAME}/examples/{FIGURES}/{f.name}") for f in sorted((ROOT / "questions" / FIGURES).iterdir()) if f.suffix in (".png", ".jpg")]
+    entries += [(f, f"{NAME}/examples/{FIGURES}/{f.name}") for f in sorted((ROOT / "questions" / FIGURES).iterdir()) if f.suffix in (".png", ".jpg", ".gif")]
     missing = [str(src) for src, _ in entries if not src.is_file()]
     if not SAMPLE_DECK.is_file():
         missing.append(str(SAMPLE_DECK))

@@ -151,3 +151,25 @@ def test_page_declares_its_language_from_the_start(tmp_path):
     assert '<html lang="zh-TW">' in c.get("/index.html").text
     c.post("/api/settings", json={"ui_language": "en"}, headers=H)
     assert '<html lang="en">' in c.get("/", headers={"Accept-Language": "zh-TW"}).text
+
+
+def test_animated_gif_warnings_have_chinese_lines(tmp_path, monkeypatch):
+    import io as _io
+
+    import simple_ars.pictures as pictures
+    from PIL import Image
+    from simple_ars_console.sets import check_text
+    monkeypatch.setattr(pictures, "ANIMATED_GIF_WARN_BYTES", 10)
+    (tmp_path / "figures").mkdir()
+    imgs = [Image.new("RGB", (8, 6), c).convert("P") for c in ("red", "blue")]
+    out = _io.BytesIO()
+    imgs[0].save(out, "GIF", save_all=True, append_images=imgs[1:], duration=100, loop=0)
+    (tmp_path / "figures" / "spin.gif").write_bytes(out.getvalue())
+    text = ('title: T\nlanguage: en\nquestions:\n  - id: q1\n    type: choice\n    title: Q\n'
+            '    image: figures/spin.gif\n    options: ["A", "B"]\n'
+            '  - id: p\n    type: page\n    title: P\n    image: figures/spin.gif\n')
+    result = check_text(text, tmp_path)
+    assert result.ok and len(result.warnings) == 2, result
+    table = load("engine.zh-TW.json")
+    lines = [next((zh for part, zh in table if part in w), None) for w in result.warnings]
+    assert all(lines) and "動態 GIF" in lines[0] and "資訊頁" in lines[1], lines

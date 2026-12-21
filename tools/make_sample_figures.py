@@ -2,7 +2,8 @@
 
 Simple black line drawings on white, with no words or numbers in them, so both samples can share them.
 Each one is a small palette PNG (well under 150 KB), so simple_ars sends it as it is. The info-page
-picture is drawn at projector size (1920x1080), because info-page pictures are never shrunk.
+picture is drawn at projector size (1920x1080), because info-page pictures are never shrunk. The bouncing
+ball is a small animated GIF (animated GIFs are always sent as they are, so keep them small).
 
     uv run --with pillow python tools/make_sample_figures.py
 """
@@ -41,12 +42,18 @@ class Pen:
         s = SCALE
         self.d.ellipse(((cx - r) * s, (cy - r) * s, (cx + r) * s, (cy + r) * s), fill=INK)
 
-    def save(self, name: str) -> None:
+    def frame(self) -> Image.Image:
         img = self.img.resize((self.w, self.h), Image.LANCZOS)
-        img = img.convert("L").quantize(colors=16)
+        return img.convert("L").quantize(colors=16)
+
+    def save(self, name: str) -> None:
         path = OUT / name
-        img.save(path, optimize=True)
-        print(f"{path.relative_to(OUT.parent.parent.parent)}: {path.stat().st_size / 1024:.1f} KB")
+        self.frame().save(path, optimize=True)
+        _report(path)
+
+
+def _report(path: Path) -> None:
+    print(f"{path.relative_to(OUT.parent.parent.parent)}: {path.stat().st_size / 1024:.1f} KB")
 
 
 def clock() -> None:
@@ -122,6 +129,28 @@ def polygon(name: str, sides: int) -> None:
     p.save(name)
 
 
+def bouncing_ball(name: str, bounces: int = 3) -> None:
+    """An animated GIF: a ball dropped onto the floor bounces `bounces` times, lower each time, then rests."""
+    w, h, r, floor = 480, 320, 26, 280
+    heights = [220 * 0.55 ** i for i in range(bounces + 1)]  # the drop, then each bounce
+    ys: list[float] = []
+    for i, top in enumerate(heights):
+        steps = 8 if i == 0 else max(4, round(8 * math.sqrt(top / heights[0])))
+        fall = [floor - r - top * (1 - (k / steps) ** 2) for k in range(steps + 1)]
+        ys += fall[1:] if i == 0 else [*reversed(fall[1:-1]), *fall]
+    ys = [floor - r - heights[0], *ys]
+    frames, durations = [], []
+    for k, y in enumerate(ys):
+        p = Pen(w, h)
+        p.line((40, floor), (w - 40, floor), width=6)
+        p.circle(w / 2, y, r, width=7, fill="white")
+        frames.append(p.frame())
+        durations.append(900 if k == 0 else 1600 if k == len(ys) - 1 else 50)
+    path = OUT / name
+    frames[0].save(path, save_all=True, append_images=frames[1:], duration=durations, loop=0, optimize=True)
+    _report(path)
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     clock()
@@ -132,6 +161,7 @@ def main() -> None:
     polygon("triangle.png", 3)
     polygon("square.png", 4)
     polygon("hexagon.png", 6)
+    bouncing_ball("bouncing-ball.gif")
 
 
 if __name__ == "__main__":

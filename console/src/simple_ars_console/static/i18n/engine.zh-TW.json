@@ -152,8 +152,8 @@
   "這張資訊頁圖片很大，會原樣傳送，簡報畫面載入會比較慢；大約 1920×1080 就夠了。"
  ],
  [
-  "not a PNG or JPEG file",
-  "圖片不是 PNG 或 JPEG 檔。"
+  "not a PNG, JPEG or GIF file",
+  "圖片不是 PNG、JPEG 或 GIF 檔。"
  ],
  [
   "Info-page pictures:",
@@ -221,7 +221,7 @@
  ],
  [
   "cannot open the picture",
-  "圖片無法開啟，可能不是 PNG 或 JPEG 檔。"
+  "圖片無法開啟，可能不是 PNG、JPEG 或 GIF 檔。"
  ],
  [
   "every phone downloads these during the quiz",
@@ -234,6 +234,14 @@
  [
   "after shrinking; phones will be slow to load it",
   "這張圖片縮小後還是很大，手機載入會比較慢。"
+ ],
+ [
+  "animated GIFs are sent as they are, never shrunk",
+  "這張動態 GIF 超過 1 MB。動態 GIF 會原封不動送出、不會縮小，每支手機都要下載整個檔案（100 支手機就是它的 100 倍）；請讓它遠小於 1 MB。"
+ ],
+ [
+  "it goes to the presenter screen only, as it is (phones never get it)",
+  "這張資訊頁的動態 GIF 超過 1 MB。它只會原樣送到簡報畫面（手機不會下載），但簡報畫面和 Presenter Remote 載入會比較慢；請讓它遠小於 1 MB。"
  ],
  [
   "ai_moderation: must be true or false",

@@ -303,6 +303,7 @@ Press Ctrl-C to stop. Results are saved when it stops.
 | `--no-tunnel` | 只限同一個 Wi-Fi（`http://<筆電 IP>:8000`）。在家測試用。 |
 | `--cloudflare-tunnel-config FILE` | 你的 Cloudflare named tunnel，從它的設定檔讀取（例如 `~/.cloudflared/my-ars-tunnel.yml`）。固定網址，實測比 Quick Tunnel 快很多；simple-ars 會啟動、重新啟動和停止 `cloudflared`。見 [tunnel-setup.md](tunnel-setup.md)（英文）§2。 |
 | `--public-url URL` | 你自己執行連到 `http://127.0.0.1:<port>` 的 tunnel；見 [tunnel-setup.md](tunnel-setup.md)（英文）。 |
+| `--pinggy free\|pro` | 透過電腦本身的 `ssh` 使用 Pinggy tunnel，給不能用 Cloudflare 的地方用。`free`：不需要帳號，網址是未加密的 `http`，每次啟動和每 60 分鐘都會改變。`pro`：固定的 `https` 網址，需要 `SIMPLE_ARS_PINGGY_TOKEN`。整班同時使用時比 Cloudflare 慢。見下面的 [Pinggy Pro](#pinggy-pro) 和 [tunnel-setup.md](tunnel-setup.md)（英文）§3。 |
 | `--no-browser` | 不打開講者畫面。 |
 | `--no-update-check` | 啟動時不檢查有沒有新版 simple-ars（也可以設 `SIMPLE_ARS_NO_UPDATE_CHECK=1`）。平常 simple-ars 會到 GitHub 看一次，有新版時會印出 `simple-ars 1.6.0 is available (you have 1.5.1)` 和更新方法（在 simple-ars 資料夾執行 `git pull`）。它不會自己更新；連不到 GitHub 時什麼都不顯示。 |
 | `--runs-dir DIR` | 結果存放的位置（預設 `runs/`，在你執行指令的資料夾裡）。 |
@@ -315,6 +316,49 @@ Press Ctrl-C to stop. Results are saved when it stops.
 **如果不小心停掉了**，再執行一次同樣的指令。每次啟動都是新的一次執行，放在新的資料夾，場次也是新的；手機會自己重新連上，但停掉的那次執行的票數不會帶過來。用 Quick Tunnel 的話，網址是新的，聽眾要掃新的 QR code。要取得停掉的那次執行的結果，執行 `uv run simple-ars-report runs/<資料夾>`，它會寫出 CSV 檔和報告。
 
 講者網址裡有一把 key。拿到這個網址的人都能控制畫面，所以不要分享。每次新的執行都會產生新的 key，除非你用 `--presenter-key` 或 `SIMPLE_ARS_PRESENTER_KEY` 自己設定；開始新的執行後，請打開終端機裡新的 Presenter 網址。講者頁面沒有 key，或 key 是舊的，就會顯示輸入 key 的欄位。
+
+<a id="pinggy-pro"></a>
+### Pinggy Pro
+
+**請使用 Cloudflare。** 讓手機連到 simple-ars，建議用 Cloudflare Quick Tunnel（預設）或你自己的 Cloudflare 具名 tunnel。simple-ars 支援 Pinggy 只有一個原因：它只需要電腦本身的 `ssh`，所以在不能用 Cloudflare 的地方也能用，例如擋掉 Quick Tunnel 的網路或 AI 代理程式的虛擬機。只有在那種地方才用 Pinggy。simple-ars 透過電腦本身的 `ssh` 執行它，不需要另外安裝任何東西。整班同時使用時，它比 Cloudflare 慢，加入也比較久，所以比較適合小團體。細節和實測數字：[tunnel-setup.md §3](tunnel-setup.md#3-pinggy---pinggy-free-or---pinggy-pro)（英文）。
+
+**1. Pro 比 Free 多了什麼。** Pinggy Free（`--pinggy free`，或主控台的 Pinggy Free）不需要帳號。它的網址是未加密的 `http`，裡面含有你電腦的公開 IP 位址，每次啟動都會改變，而且一個 tunnel 只能用 60 分鐘：時間到了 simple-ars 會用新網址重新連線，手機要重新掃描新的 QR code。Pinggy Pro 讓每個存取權杖有一個固定的 `https` 網址（像 `https://<name>.a.pinggy.link`），每堂課都一樣。Pinggy 的文件沒有寫 Pro 的時間限制。Pro 沒有比 Free 快，所以不要為了速度買它：只有在非用 Pinggy 不可、又想要固定的 https 網址時才買。
+
+**2. 訂閱。** 在 pinggy.io 訂閱 Pinggy Pro，然後到 dashboard.pinggy.io 登入控制台。
+
+**3. 找到存取權杖。** 在 **Configure Tunnel** 頁面，權杖在 **Access token** 欄位裡，旁邊有顯示和複製的按鈕。同一頁的指令裡也有它，就是 `@pro.pinggy.io` 前面的那段代碼：
+
+```
+ssh -p 443 -R0:localhost:8000 … <your-token>@pro.pinggy.io
+```
+
+你所有的權杖都列在 **Manage Tokens** 底下。
+
+**4. 記下網址。** 控制台會顯示這個權杖的固定網址。聽眾用的就是這個網址；simple-ars 會把它放進 QR code。
+
+**5. 把權杖交給 simple-ars。**
+
+- 在主控台：「設定」→「聽眾如何加入」→ 選 **Pinggy Pro**，把權杖貼到「Pinggy Pro 存取權杖」欄位。貼上控制台裡的整行指令也可以：simple-ars 只會留下權杖。
+- 在終端機：把下面這行寫進你執行 simple-ars 的資料夾裡的 `.env`（從 `.env.example` 複製），或設成環境變數，再用 `--pinggy pro` 啟動：
+
+  ```
+  SIMPLE_ARS_PINGGY_TOKEN=<your-token>
+  ```
+
+- 在沒有螢幕的電腦上，或由 AI 代理執行 simple-ars 時：同一行寫進主控台資料夾裡的 `.env`，或設成環境變數。見 [for-ai-agents.md](for-ai-agents.md)（英文）。
+
+**6. 不要讓別人拿到權杖。** 拿到權杖的人就能用你的 Pinggy Pro 方案。不要讓它出現在截圖或聊天裡，也不要放進程式碼庫。`.env` 只讓自己能讀（macOS 和 Linux：`chmod 600 .env`）。如果權杖外流了，到 Pinggy 控制台重新產生權杖，再把新的輸入 simple-ars。舊的權杖在所有用到它的地方都會失效。
+
+**7. 如果不能用。**
+
+| 訊息 | 怎麼做 |
+|---|---|
+| Pinggy Pro 需要存取權杖（`token_missing`） | 還沒設定權杖。在主控台輸入，或設定 `SIMPLE_ARS_PINGGY_TOKEN`（第 5 步）。 |
+| Pinggy 不接受這個存取權杖，或這不是 Pinggy Pro 存取權杖（`token_invalid`） | 權杖不對、已經重新產生過，或沒有複製完整。到 **Configure Tunnel** 或 **Manage Tokens** 重新複製。 |
+| 無法連上 Pinggy（`connection_blocked`） | 網路擋掉了連接埠 443 的 ssh。換一個網路試試，例如手機的熱點。如果要經過 proxy，檢查 `https_proxy`。在 AI 代理的虛擬機器裡，確認代理允許這個連線（可能有網路權限正在等待核准）。 |
+| 找不到 ssh 用戶端（`ssh_missing`） | Windows 10 和 11：開啟選用功能「OpenSSH 用戶端」。Linux：安裝 `openssh-client`。macOS 本來就有 ssh。 |
+
+在終端機裡，這些訊息是英文的：`Pinggy Pro needs an access token`、`Pinggy did not accept the access token`、`Could not connect to Pinggy with ssh on port 443`、`No ssh client found`。
 
 ---
 
@@ -721,6 +765,7 @@ uv run simple-ars-report runs/20261204-140544 --ai openai      # 或 anthropic�
 | 「Tunnel failed its test; starting a new one in 3 s (try 2 of 5)」 | 不用做什麼；等一下。 |
 | 「Tunnel failed: cloudflared could not create a working tunnel after 5 tries」 | 晚一點再試：Cloudflare 可能暫時拒絕從你的網路建立新的 tunnel。或讓筆電連手機的熱點，或用 `--public-url` 搭配你自己的 tunnel，或用 `--no-tunnel`（只限同一個 Wi-Fi）。 |
 | Tunnel 一直沒有準備好 | 會場網路可能擋掉了它。讓筆電連手機的熱點，或用你自己的 tunnel（`--cloudflare-tunnel-config` 或 `--public-url`）。 |
+| Pinggy 的訊息（`token_missing`、`token_invalid`、`connection_blocked`、`ssh_missing`） | 見 [Pinggy Pro](#pinggy-pro) 第 7 步，以及 [tunnel-setup.md](tunnel-setup.md)（英文）§3。 |
 | 講者畫面說 key 不見了或過期了 | 程式以新的執行重新啟動了。打開終端機裡新的 Presenter 網址，或在欄位裡輸入 key。想讓每次執行都用同一個 key，請在 `.env` 設 `SIMPLE_ARS_PRESENTER_KEY`。 |
 | 「AI grouping unavailable. claude said: Not logged in」（或關於 `claude setup-token` 的訊息） | 這台筆電上的 Claude Code 沒有登入，或登入已經過期。在終端機執行 `claude` 並登入，確認 `claude -p "hi"` 會回答，然後重新啟動程式。每次失敗呼叫的詳細內容都在 `ai_calls.jsonl`。 |
 | 「AI grouping unavailable. agy -p said: … authentication required」 | 在終端機執行 `agy`，用 Google 登入，確認 `agy -p "hi"` 會回答，然後重新啟動。 |

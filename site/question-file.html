@@ -151,13 +151,13 @@ questions:
       - {text: "Both", image: figures/my-quiz/circuit-c.png}   # text with a picture
     answer: 1</code></pre>
     <ul class="notes">
-      <li>PNG and JPEG only. One picture per question and one per option; no pictures on scoreboard items.</li>
+      <li>PNG, JPEG and GIF, including animated GIF (see below). SVG and WebP are not supported. One picture per question and one per option; no pictures on scoreboard items.</li>
       <li>Paths are relative to the question file's folder, like the logo: put the pictures in a folder such as <code>questions/figures/my-quiz/</code>. File names may have spaces or Chinese characters.</li>
       <li><b>Letters.</b> When any option of a question has a picture, every option of that question is shown with its letter A, B, C… on the projector and on phones. An option that is only a picture is recorded as its letter in the results and the report.</li>
       <li>On phones the question picture sits under the title, and picture options are tiles in two columns. Tapping a picture opens it full screen inside the page, with pinch zoom; it never counts as a vote. Tap the letter or the tile around the picture to choose.</li>
       <li>Phones load the next question's pictures right after the current question's own pictures, also while the vote is open (on the title page: question 1's), and never further ahead. So during a vote the next question's pictures are already on the phones.</li>
       <li>When the next question has pictures, the presenter screen's status line shows how many phones have them, as a small download icon and numbers, for example <code>37 / 42</code>; press Next when the two numbers match.</li>
-      <li>Errors: a missing file, a file that is not really PNG or JPEG, or an original over 20 MB. A warning: a picture still over 300 KB after shrinking.</li>
+      <li>Errors: a missing file, a file that is not really PNG, JPEG or GIF, or an original over 20 MB. Warnings: a picture still over 300 KB after shrinking, and an animated GIF over 1 MB.</li>
     </ul>
     <div class="callout">
       <h3>simple_ars shrinks large pictures by itself</h3>
@@ -166,10 +166,23 @@ questions:
         <li>A picture of 150 KB or less is sent exactly as it is.</li>
         <li>A bigger PNG is scaled down to at most 1600 pixels on its long side. If it is then 150 KB or less it stays a PNG, so line drawings stay sharp.</li>
         <li>Otherwise it is sent as a JPEG (on white where the PNG was transparent), at lower quality and then smaller sizes until it fits. Phone photos are turned the right way up.</li>
+        <li>A still GIF (one frame) is treated like a PNG.</li>
+        <li><b>An animated GIF is never shrunk.</b> It is sent exactly as it is, whatever its size, because shrinking would keep only its first frame.</li>
       </ul>
       <p>Your own picture files are never changed. <code>uv run simple-ars --check questions/my-quiz.yaml</code> shows the total and every picture it shrank:</p>
 <pre><code>pictures: 9 files, 819 KB as sent (3 shrunk from 6.4 MB); every phone downloads these during the quiz
   figures/my-quiz/q2.png: 2.1 MB PNG 3000×2000 -> 96 KB PNG 1600×1067</code></pre>
+      <p>Animated GIFs count at their full size and are named on that line, for example <code>pictures: 10 files, 1.2 MB as sent (3 shrunk from 6.4 MB); animated GIFs, sent as is: figures/my-quiz/bounce.gif; every phone downloads these during the quiz</code>.</p>
+    </div>
+    <div class="callout" id="animated-gifs">
+      <h3>Animated GIFs: keep them small</h3>
+      <p>An animated GIF moves on the phones and on the projector, and the full-screen view on a phone shows it moving too. Because it is sent as it is, its whole size goes to every phone: a 3 MB animated GIF shown to 100 phones means about 300 MB through your network and tunnel.</p>
+      <ul>
+        <li>Above 1 MB, <code>--check</code> and the terminal at start show a warning such as <code>question 3: picture figures/my-quiz/bounce.gif is an animated GIF of 3.0 MB; animated GIFs are sent as they are, never shrunk, and every phone downloads it (100 phones: about 300 MB); keep it well under 1 MB</code>. It is only a warning: the file is still used.</li>
+        <li>Keep animated GIFs short and small, well under 1 MB: fewer frames, fewer colors, a smaller size.</li>
+        <li>On an info page an animated GIF goes only to the presenter screen, and phones never download it; that is the cheapest place for a big one.</li>
+        <li>Use a fast network when your questions have animated GIFs.</li>
+      </ul>
     </div>
     <p><b>Pictures cost bandwidth.</b> Every phone downloads every picture (info-page pictures go only to the presenter screen, as they are). simple_ars keeps each one small, but with many pictures and many phones the total still adds up: use fewer pictures, or a fast network. <code>--check</code> warns when the pictures add up to more than 10 MB.</p>
   </section>
@@ -192,7 +205,7 @@ questions:
       <li>An info page is a slide for the projector: a break, a section title, a diagram. Phones keep showing the waiting card, with nothing of the page on them. In named files an audience member without a name can still type one there.</li>
       <li><b>Text page:</b> the title, the optional subtitle and the text, with the QR code and [Previous] and [Next]. A page with only a title is a section title. In <code>math: true</code> files, <code>$...$</code> in the title and the text is a formula.</li>
       <li><b>Picture page:</b> the picture fills the screen, keeping its shape. It shows no QR code, session code, logo or credit line, only the Previous and Next buttons, a small tunnel-status box under Previous and, when the next question has pictures, the download counter under Next. They show briefly when the page opens and whenever the mouse moves, and stay while the mouse is on them; they fade 0.3 seconds after the mouse stops elsewhere. On a touch screen a tap shows them for 3 seconds. A tap while they are hidden only shows them. The title is not drawn on the screen, but the terminal and the report show it. Latecomers cannot see the QR code during a picture page, so show it on a text page or a question while people are still joining.</li>
-      <li><b>Picture page pictures are never shrunk</b> and go only to the presenter screen, never to phones. Use a picture at the projector's size, about 1920×1080. PNG or JPEG, at most 20 MB. <code>--check</code> shows their total on its own line, for example <code>Info-page pictures: 1, 2.1 MB in all (presenter only, not shrunk)</code>.</li>
+      <li><b>Picture page pictures are never shrunk</b> and go only to the presenter screen, never to phones. Use a picture at the projector's size, about 1920×1080. PNG, JPEG or GIF, at most 20 MB; an animated GIF moves on the projector, and above 1 MB it gets a warning because it is slow to load (also on Presenter Remote). <code>--check</code> shows their total on its own line, for example <code>Info-page pictures: 1, 2.1 MB in all (presenter only, not shrunk)</code>.</li>
       <li>"Question n of m" counts only choice and text questions. Scoreboards read "Scoreboard" instead, and info pages have no top line.</li>
       <li>Not allowed on a page: <code>options</code>, <code>answer</code>, <code>multiple</code>, <code>word_cloud</code>, <code>hide_results</code>, <code>sort_answers</code>, <code>time_limit</code>.</li>
     </ul>

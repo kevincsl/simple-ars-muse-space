@@ -17,15 +17,18 @@ from typing import Callable
 import httpx
 import yaml
 
+from . import connecthttp
+
 STARTUP_ATTEMPTS = 5  # tunnels in all at startup: no address (e.g. Cloudflare's 429) and failed echoes share it
 ECHO_RETRY_WAIT_S = 3.0  # after a Quick Tunnel failed its echo test: kill it, wait, start a new one
 
 
-def progress(stage: str, attempt: int) -> None:
-    """One machine-readable line on stdout for launchers while a Quick Tunnel starts (docs/for-ai-agents.md):
-    tunnel_starting (cloudflared started), tunnel_address (Cloudflare gave an address), tunnel_testing (waiting
-    for the echo test). Each new tunnel starts again at tunnel_starting with the next attempt number."""
-    line = {"stage": stage, "tunnel": "quick", "attempt": attempt, "attempts": STARTUP_ATTEMPTS}
+def progress(stage: str, attempt: int, tunnel: str = "quick", attempts: int = STARTUP_ATTEMPTS) -> None:
+    """One machine-readable line on stdout for launchers while a Quick Tunnel or Pinggy tunnel starts
+    (docs/for-ai-agents.md): tunnel_starting (cloudflared or ssh started), tunnel_address (the tunnel got an
+    address), tunnel_testing (waiting for the echo test). Each new tunnel starts again at tunnel_starting with the
+    next attempt number."""
+    line = {"stage": stage, "tunnel": tunnel, "attempt": attempt, "attempts": attempts}
     print(f"PROGRESS_JSON {json.dumps(line)}", flush=True)
 ECHO_TIMEOUT_S = 90.0  # a new name answered 530 at Cloudflare for ~31 s after it registered (2026-12-13)
 REGISTER_TIMEOUT_S = 20.0  # wait this long for "Registered tunnel connection", then test anyway
@@ -48,14 +51,26 @@ CONFIG_HINT = (
 
 
 class TunnelSetupError(Exception):
-    pass
+    """A tunnel that can't start, with a fix the user can apply. `code` is the machine-readable tunnel status
+    code for launchers (TUNNEL_JSON, docs/for-ai-agents.md), or None."""
+
+    def __init__(self, message: str = "", code: str | None = None):
+        super().__init__(message)
+        self.code = code
+
+
+def tunnel_json(code: str, tunnel: str, message: str) -> None:
+    """One machine-readable tunnel status line on stdout for launchers: TUNNEL_JSON {"code", "tunnel", "message"}.
+    The message is English; launchers translate by code. Never put a token or an account name in it."""
+    line = {"code": code, "tunnel": tunnel, "message": message}
+    print(f"TUNNEL_JSON {json.dumps(line)}", flush=True)
 
 
 def preflight(quick: bool = True) -> str:
     """Return the cloudflared path, or raise TunnelSetupError with a fix the user can apply."""
     exe = shutil.which("cloudflared")
     if exe is None:
-        raise TunnelSetupError(install_hint())
+        raise TunnelSetupError(install_hint(), code="cloudflared_missing")
     for f in CONFIG_FILES if quick else []:  # only Quick Tunnels refuse to start with a config.yaml
         if f.exists():
             raise TunnelSetupError(f"Found {f}.\n{CONFIG_HINT}")
@@ -101,9 +116,14 @@ async def self_test(url: str, timeout: float = 30.0, transport: httpx.AsyncBaseT
     "ok": GET <url>/healthz says ok and POST <url>/api/echo sends our nonce back.
     "no_post": the GET works but the POST echo never came back, so votes may not get through.
     "none": no answer at all. New trycloudflare hostnames can take a while to resolve on the laptop.
+
+    An http:// address that fails the normal way is tried again through a CONNECT tunnel via the https
+    proxy (connecthttp.py), for CONNECT-only egress proxies that refuse to forward plain HTTP. Not with a
+    `transport` given (the caller then controls the network).
     """
     deadline = time.monotonic() + timeout
     get_ok = False
+    proxy = connecthttp.proxy_for_url(url) if transport is None else None
     async with httpx.AsyncClient(timeout=5.0, transport=transport) as client:
         while time.monotonic() < deadline:
             try:
@@ -116,8 +136,29 @@ async def self_test(url: str, timeout: float = 30.0, transport: httpx.AsyncBaseT
                         return "ok"
             except (httpx.HTTPError, ValueError, AttributeError):
                 pass
+            if proxy is not None:
+                result = await asyncio.to_thread(_self_test_via_connect, url, proxy,
+                                                 max(0.1, min(5.0, deadline - time.monotonic())))
+                if result == "ok":
+                    return "ok"
+                get_ok = get_ok or result == "no_post"
             await asyncio.sleep(1.0)
     return "no_post" if get_ok else "none"
+
+
+def _self_test_via_connect(url: str, proxy: str, timeout: float) -> str:
+    """One try of self_test's GET + POST echo through a CONNECT tunnel via `proxy`: "ok", "no_post" or "none"."""
+    got = connecthttp.check_get(f"{url}/healthz", proxy, timeout)
+    if got is None or got[0] != 200 or got[1].strip() != b"ok":
+        return "none"
+    nonce = secrets.token_hex(8)
+    got = connecthttp.check_post_json(f"{url}/api/echo", {"nonce": nonce}, proxy, timeout)
+    try:
+        if got is not None and got[0] == 200 and json.loads(got[1]).get("nonce") == nonce:
+            return "ok"
+    except (ValueError, AttributeError):
+        pass
+    return "no_post"
 
 
 NO_POST_WARNING = ("warning: {url} answers, but a POST through it did not come back unchanged — votes may not "

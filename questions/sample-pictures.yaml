@@ -1,5 +1,6 @@
 # simple_ars sample for a quiz with pictures. `image:` puts a picture with a question; an option can be a
-# picture only, or text with a picture. Pictures are PNG or JPEG files next to the question file.
+# picture only, or text with a picture. Pictures are PNG, JPEG or GIF files next to the question file;
+# an animated GIF moves on the phones and the projector (it is sent as it is, so keep it small).
 # `type: page` is an info page for the projector only: a picture page and a text page are shown below.
 # Every phone downloads every picture, so use fewer pictures or a fast network; simple_ars shrinks large ones
 # (info-page pictures go only to the presenter screen, as they are).
@@ -9,7 +10,7 @@
 # Every key explained: https://samsonchen.github.io/simple-ars/question-file.html
 
 title: "Look and Answer"
-subtitle: "Three questions with pictures"
+subtitle: "Four questions with pictures"
 code: "0808"            # session code, shown with the QR code (not on picture pages)
 language: en            # en | zh-TW (Traditional Chinese) | bilingual (both on every screen)
 
@@ -53,6 +54,14 @@ questions:
     answer: "Hexagon"   # or write the correct option's text exactly
     time_limit: 30
 
+  - id: bounce
+    type: choice
+    title: "How many times does the ball touch the floor?"
+    image: figures/sample-pictures/bouncing-ball.gif   # an animated GIF (56 KB); keep animated GIFs well under 1 MB
+    options: ["Two", "Three", "Four", "Five"]
+    answer: 3
+    time_limit: 30
+
   - id: answers
     type: page
     title: "The answers"
@@ -60,3 +69,4 @@ questions:
       - The clock shows three o'clock.
       - Circuit B is a closed loop.
       - A hexagon has six sides.
+      - The ball touches the floor four times.

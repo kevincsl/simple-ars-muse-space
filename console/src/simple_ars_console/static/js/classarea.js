@@ -20,7 +20,8 @@ export function build(main, st) {
 }
 
 export function update(main, st) {
-  const sig = JSON.stringify([st.class, st.recovery, st.report, st.cloudflared, st.settings.tunnel,
+  const sig = JSON.stringify([st.class, st.recovery, st.report, st.cloudflared, st.settings.tunnel, st.tunnel_status,
+                              st.pinggy_token_set,
                               st.settings.public_url, st.settings.tunnel_config, st.tunnel_check, st.sets.map((s) => [s.stem, s.title]), st.ai.state,
                               st.ai.picked, st.welcome, S.lang]);
   if (sig !== C.sig) {
@@ -164,11 +165,19 @@ function tunnelText(st) {
   if (st.settings.tunnel === "none") return t("class.via_none");
   if (st.settings.tunnel === "named") return t("class.via_named", {url: st.tunnel_check?.url || "-"});
   if (st.settings.tunnel === "public_url") return t("class.via_public", {url: st.settings.public_url || "-"});
+  if (st.settings.tunnel === "pinggy") return t("class.via_pinggy");
+  if (st.settings.tunnel === "pinggy-pro") return t("class.via_pinggy_pro");
   return t("class.via_quick");
 }
 
 function tunnelIcon(st) {
-  return {none: "wifi", public_url: "link"}[st.settings.tunnel] || "cloud";
+  return {none: "wifi", public_url: "link", "pinggy-pro": "key"}[st.settings.tunnel] || "cloud";
+}
+
+// The tunnel's last status (the engine's code, a failed link check, or a start the console refused), in words.
+function tunnelNotice(st, kind) {
+  const ts = st.tunnel_status;
+  return ts ? notice(kind, el("p", {id: "class-tunnel-status", "data-code": ts.code}, ts.message)) : null;
 }
 
 function drawMain(box, st) {
@@ -182,7 +191,7 @@ function drawMain(box, st) {
     return;
   }
   if (c.state === "running") {
-    put(box, runningPart(c));
+    put(box, tunnelNotice(st, "warn"), runningPart(c));
     return;
   }
   if (c.state === "stopping") {
@@ -196,7 +205,10 @@ function drawMain(box, st) {
     put(box, notice("error",
       el("p", {class: "strong"}, t("class.failed")),
       c.error ? el("p", {class: "mono detail"}, c.error) : null,
-      c.gate && c.gate !== "ok" ? el("p", {}, gateText(c.gate)) : null));
+      st.tunnel_status ? el("p", {id: "class-tunnel-status", "data-code": st.tunnel_status.code}, st.tunnel_status.message)
+        : c.gate && c.gate !== "ok" ? el("p", {}, gateText(c.gate)) : null));
+  } else if (st.tunnel_status && c.state !== "finished") {
+    put(box, tunnelNotice(st, "error"));  // a start the console refused before any engine ran
   }
   if (c.state === "finished") put(box, resultsPart(c));
   put(box, startPart(st));
@@ -232,6 +244,7 @@ function startPart(st) {
   const menu = setPicker(sets);
   const checking = st.ai.state === "checking";
   const blocked = ["quick", "named"].includes(st.settings.tunnel) && !st.cloudflared.found;
+  const noToken = st.settings.tunnel === "pinggy-pro" && !st.pinggy_token_set;
   return panel({id: "class-start-form", class: "class-start"},
     panelHead(t("class.start_title")),
     el("div", {class: "class-stack"},
@@ -242,25 +255,28 @@ function startPart(st) {
                   t("class.change_ai")))),
     el("div", {class: "class-foot"},
       blocked ? el("p", {class: "class-blocked"}, icon("alert", 16), t("class.needs_cloudflared")) : null,
-      btn(t("class.start"), {class: "primary big", icon: "play", id: "class-start", disabled: checking || blocked,
+      noToken ? el("p", {class: "class-blocked", id: "class-needs-token"}, icon("alert", 16), t("class.needs_pinggy_token")) : null,
+      btn(t("class.start"), {class: "primary big", icon: "play", id: "class-start", disabled: checking || blocked || noToken,
         onclick: busyClick(() => act("/api/class/start", {stem: S.classSet}))})));
 }
 
-// The steps of starting a class, each done, now or still to come. A Quick Tunnel has two steps of its own, known
-// from the engine's progress lines (core 1.10.0 and later); with an older core they are passed over together.
+// The steps of starting a class, each done, now or still to come. A Quick Tunnel or Pinggy tunnel has two steps of its
+// own, known from the engine's progress lines (core 1.10.0 and later; Pinggy since its first core); with an older core
+// they are passed over together.
+const OWN_STEPS = {quick: "class.step_address", pinggy: "class.step_address_pinggy", "pinggy-pro": "class.step_address_pinggy"};
 function startSteps(c) {
   const checking = c.state === "checking";
   const p = c.progress;
   const start = {label: c.attempt > 1 ? t("class.step_start_try", {n: c.attempt, total: ATTEMPTS}) : t("class.step_start")};
   const check = {label: t("class.step_check"), state: checking ? "now" : "todo"};
-  if (c.tunnel !== "quick") {
+  if (!OWN_STEPS[c.tunnel]) {
     start.state = checking ? "done" : "now";
     return [start, check];
   }
   const at = checking ? 3 : !p ? 0 : p.stage === "tunnel_starting" ? 1 : 2;  // the step now going on (0-based)
   const tries = p && p.attempt > 1 ? {n: p.attempt, total: p.attempts} : null;
   const steps = [start,
-    {label: t("class.step_address")},
+    {label: t(OWN_STEPS[c.tunnel])},
     {label: tries ? t("class.step_test_try", tries) : t("class.step_test")},
     check];
   steps.forEach((s, i) => { s.state = i < at ? "done" : i === at ? "now" : "todo"; });

@@ -30,7 +30,7 @@ def _side_outs(tmp_path):
     return ["--slides-out", str(tmp_path / "side-slides.zip"), "--sample-out", str(tmp_path / "side-deck.html")]
 
 
-FIGURES = sorted(f for f in (ROOT / "questions" / "figures" / "sample-pictures").iterdir() if f.suffix in (".png", ".jpg"))
+FIGURES = sorted(f for f in (ROOT / "questions" / "figures" / "sample-pictures").iterdir() if f.suffix in (".png", ".jpg", ".gif"))
 
 
 def test_pack_contents(tmp_path):
@@ -79,7 +79,7 @@ def test_zip_keeps_picture_sample_paths(tmp_path):
     examples = tmp_path / "x" / "make-ars-questions" / "examples"
     for n in ("sample-pictures.yaml", "sample-pictures.zh-TW.yaml"):
         text = (examples / n).read_text(encoding="utf-8")
-        for path in re.findall(r"figures/sample-pictures/[\w.-]+\.(?:png|jpg)", text):
+        for path in re.findall(r"figures/sample-pictures/[\w.-]+\.(?:png|jpg|gif)", text):
             assert (examples / path).is_file(), path
 
 
@@ -89,9 +89,14 @@ def test_pack_slides_skill(tmp_path):
                         "--sample-out", str(tmp_path / "deck.html")],
                        capture_output=True, text=True, cwd=tmp_path)
     assert r.returncode == 0, r.stderr
-    tracked = subprocess.run(["git", "ls-files", ".claude/skills/add-ars-to-slides"], capture_output=True,
-                             text=True, cwd=ROOT, check=True).stdout.split()
-    expected = {"add-ars-to-slides/" + t.split("add-ars-to-slides/", 1)[1] for t in tracked}
+    slides_dir = ROOT / ".claude" / "skills" / "add-ars-to-slides"
+    git = subprocess.run(["git", "ls-files", "--", str(slides_dir)], capture_output=True, text=True, cwd=ROOT)
+    if git.returncode == 0 and git.stdout.strip():
+        tracked = [ROOT / n for n in git.stdout.split()]
+    else:  # a copy without git (the console's separation test): the packer walks the folder
+        tracked = [f for f in slides_dir.rglob("*") if f.is_file() and f.suffix != ".pyc"
+                   and not any(p == "__pycache__" or p.startswith(".") for p in f.relative_to(slides_dir).parts)]
+    expected = {"add-ars-to-slides/" + f.relative_to(slides_dir).as_posix() for f in tracked}
     with zipfile.ZipFile(out) as z:
         names = set(z.namelist())
         assert names == expected

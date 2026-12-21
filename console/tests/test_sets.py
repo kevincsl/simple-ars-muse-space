@@ -505,3 +505,24 @@ def test_backup_of_a_set_deep_in_folders(store):
     store.save(sid, store.get(sid))
     backups = setpaths.long_form(store.root.joinpath("backups", *sid.split("/")))
     assert len(str(backups)) > 230 and len(list(backups.glob("*.yaml"))) == 1
+
+
+def _gif(frames=3) -> bytes:
+    """A small real GIF: animated when frames > 1."""
+    import io as _io
+
+    from PIL import Image as _Image
+    imgs = [_Image.new("RGB", (8, 6), c).convert("P") for c in ("red", "blue", "green", "gold")[:frames]]
+    out = _io.BytesIO()
+    imgs[0].save(out, "GIF", save_all=frames > 1, append_images=imgs[1:], duration=100, loop=0)
+    return out.getvalue()
+
+
+def test_add_picture_keeps_a_gif_as_it_is(store):
+    stem = store.create("T", "en")
+    gif = _gif()
+    rel = store.add_picture(stem, "Spin.gif", gif)
+    assert rel == f"figures/{stem}/Spin.gif" and (store.sets_dir / rel).read_bytes() == gif
+    assert store.add_picture(stem, "still.png", _gif(1)).endswith("/still.gif")  # the file itself decides
+    with pytest.raises(ValueError, match="PNG, JPEG and GIF"):
+        store.add_picture(stem, "x.gif", b"not a picture")

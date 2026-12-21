@@ -538,8 +538,8 @@ class SetStore:
         self._refuse_if_locked(canon)
         seen = sniff(raw)
         if seen is None:
-            raise ValueError("only PNG and JPEG pictures are accepted")
-        ext = "png" if seen[0] == "png" else "jpg"
+            raise ValueError("only PNG, JPEG and GIF pictures are accepted")
+        ext = seen[0]  # png, jpg or gif, from the file itself; an animated GIF is kept as it is
         set_name = path.name[: -len(path.suffix)]
         folder = path.parent / "figures" / set_name
         folder.mkdir(parents=True, exist_ok=True)

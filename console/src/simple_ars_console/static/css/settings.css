@@ -273,3 +273,4 @@ button.sending::before {
 .key-row > input::-ms-reveal { display: none; } /* Edge on Windows adds its own eye to a password field */
 .key-row > button { position: absolute; right: var(--sp-1); top: 50%; transform: translateY(-50%); }
 .key-random { margin-top: calc(-1 * var(--sp-2)); }
+#pinggy-guide { display: inline-flex; align-items: center; gap: var(--sp-1); }

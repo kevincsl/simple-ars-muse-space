@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from simple_ars_console.settings import Settings
+from simple_ars_console.settings import Settings, read_env
 from simple_ars_console import MIN_CORE_VERSION
 from simple_ars_console import app as app_module
 from simple_ars_console.aidetect import AiStatus
@@ -56,6 +56,12 @@ def client(data):
     c = TestClient(app, base_url=BASE)
     wait(lambda: c.get("/api/state").json()["ai"]["state"] == "done")
     return c
+
+
+@pytest.fixture
+def has_cloudflared(monkeypatch):
+    """cloudflared counts as installed, whatever this machine has (a class start without it is refused)."""
+    monkeypatch.setattr(app_module.cloudflared, "find", lambda data, which=None: Path("/usr/bin/cloudflared"))
 
 
 def post(c, path, body=None):
@@ -185,7 +191,8 @@ def test_state_shape(client):
     assert j["settings"] == {"ui_language": None, "ai": None, "tunnel": "quick", "public_url": "",
                              "tunnel_config": "", "public_port": 8000, "presenter_key": "",
                              "engine_port": j["settings"]["engine_port"], "update_check": True,
-                             "sets_dir": "", "open_folder": ""}
+                             "sets_dir": "", "open_folder": "", "agent_mode": False,
+                             "allow_cloudflared_download": None, "allowed_tunnels": None}
     assert j["ai_env"]["key_set"] is False
     assert j["update"] is None and j["recovery"] is None
     assert set(j["cloudflared"]) >= {"found", "state", "done", "total", "error"}
@@ -1054,7 +1061,8 @@ def test_settings_presenter_key_and_engine_port(client, data):
     assert r.status_code == 200
     s = client.get("/api/state").json()["settings"]
     assert s["presenter_key"] == "slides-2026" and s["engine_port"] == 8456
-    assert Settings.load(data).presenter_key == "slides-2026"
+    assert read_env(data)["SIMPLE_ARS_PRESENTER_KEY"] == "slides-2026"  # in .env, never in settings.json
+    assert "slides-2026" not in (data / "settings.json").read_text(encoding="utf-8")
     assert post(client, "/api/settings", {"presenter_key": ""}).status_code == 200  # empty: a random key each class
     assert client.get("/api/state").json()["settings"]["presenter_key"] == ""
     for bad in (80, 70000, "8000", True, None):
@@ -1063,7 +1071,7 @@ def test_settings_presenter_key_and_engine_port(client, data):
     assert "slides-2026" not in (data / "console.log").read_text(encoding="utf-8")
 
 
-def test_class_start_engine_port_busy_says_which_port(tmp_path, data):
+def test_class_start_engine_port_busy_says_which_port(tmp_path, data, has_cloudflared):
     import socket
     c = dialog_client(data, lambda t, s: None)
     stem = c.app.state.console.store.create("Week 1", "en")
@@ -1186,7 +1194,7 @@ def test_binary_config_never_breaks_the_console(tmp_path, data):
     assert c2.get("/api/state").json()["tunnel_check"]["ok"] is False
 
 
-def test_class_start_binary_config_is_409(tmp_path, data):
+def test_class_start_binary_config_is_409(tmp_path, data, has_cloudflared):
     b = tmp_path / "x.pem"
     b.write_bytes(b"\xff\xfe\x00\x81")
     c = dialog_client(data, lambda t, s: None)
@@ -1611,3 +1619,29 @@ def test_search_has_a_limit(client, monkeypatch):
 
 def test_search_without_a_sets_folder(client):
     assert search(client, "anything")["sets"] == []
+
+
+def test_gif_picture_uploaded_and_previewed_as_gif(client):
+    import io as _io
+
+    from PIL import Image as _Image
+    imgs = [_Image.new("RGB", (8, 6), c).convert("P") for c in ("red", "blue", "green")]
+    out = _io.BytesIO()
+    imgs[0].save(out, "GIF", save_all=True, append_images=imgs[1:], duration=100, loop=0)
+    gif = out.getvalue()
+    stem = post(client, "/api/sets/create", {"title": "Gifs", "language": "en"}).json()["stem"]
+    path = post(client, "/api/sets/picture", {"stem": stem, "name": "spin.gif", "data": b64(gif)}).json()["path"]
+    assert path == f"figures/{stem}/spin.gif"
+    r = client.get("/api/sets/picture", params={"stem": stem, "path": path})
+    assert r.status_code == 200 and r.content == gif and r.headers["content-type"] == "image/gif"
+
+
+def test_picture_media_type_comes_from_the_bytes():
+    gif = b"GIF89a" + bytes([8, 0, 6, 0]) + b"\x00" * 3
+    assert app_module.picture_media_type(gif) == "image/gif"
+    assert app_module.picture_media_type(PNG) == "image/png"
+    from PIL import Image as _Image
+    jpg = io.BytesIO()
+    _Image.new("RGB", (4, 4), "red").save(jpg, "JPEG")
+    assert app_module.picture_media_type(jpg.getvalue()) == "image/jpeg"
+    assert app_module.picture_media_type(b"not a picture") == "application/octet-stream"

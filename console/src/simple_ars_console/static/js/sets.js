@@ -247,7 +247,7 @@ function drawList(box) {
     put(box, el("div", {class: "no-ai", id: "sets-missing"},
       el("p", {}, t("sets.missing")),
       el("p", {class: "mono path"}, sd.path),
-      setsDirPart(S.state, draw, false)));
+      hosted ? null : setsDirPart(S.state, draw, false)));  // hosted mode: the app owns the VM's folders
     return;
   }
   const ai = usable(S.state);

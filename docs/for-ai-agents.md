@@ -651,8 +651,10 @@ With it, every request goes through `request`, links that open a new tab go thro
 
 - Pictures (set editor, AI proposals) come as JSON, once per picture for the visit, as thumbnails at most 480 px; never in the state poll.
 - Export, and on Class and Results **Download report** and **Download results (CSV zip)**, go to `saveFile`. A file over `maxFileBytes` answers `413 too_large`, and the page names the limit.
-- Hidden, because they act on the console's own computer: the system file and folder dialogs (the question sets folder is typed instead; a named tunnel's config is seeded, see "Seeding" above), Open folder, Open logs and the data folder, and the PowerPoint section.
-- **Open presenter page** opens the public presenter address (`class.presenter_remote_url`); **Run the class from my phone** opens `class.presenter_remote_qr_url`. Both go to `openUrl`.
+- Hidden, because your app owns the VM's folders, ports, AI and updates: the question sets folder (seed it, see "Seeding" above), the system file dialogs, Open folder, Open logs and the data folder, the PowerPoint section, the presenter port (`engine_port`; the presenter key stays), the update-check switch (the whole "Other" section), and the tunnels "My own address" and "Same Wi-Fi only" (the audience's phones can't reach the VM). The tunnel menu also follows `allowed_tunnels`.
+- **AI** is shown read-only: the AI in use, "provided by your app" and whether it works. There are no choices, no Check again and no setup help; when it doesn't work, the page tells the teacher to ask the app.
+- **My Cloudflare named tunnel** tells the teacher to send the tunnel file (.zip) to your app's AI agent in the chat. Your agent installs it and sets `tunnel_config` (see "Seeding" above).
+- **Open presenter page** opens the public presenter address (`class.presenter_remote_url`); **Run the class from my phone** opens the QR page at the public address (`presenter_remote_url` with `/present` changed to `/present/qr`; the state's `presenter_remote_qr_url` is the console computer's `localhost` page). Both go to `openUrl`.
 - If `api_version` in the state is not the page's, the page shows a notice and doesn't start classes; everything else keeps working. A different console version (`versions.version`) only shows the notice. Copy the bundle again in both cases.
 - The Pinggy token is never in an answer (only `pinggy_token_set`). The presenter key is: Settings shows it, and the presenter links carry it.
 

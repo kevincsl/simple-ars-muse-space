@@ -5,6 +5,7 @@
 ### New
 - Hosted mode: an app that runs the console in its own VM and reaches it only through JSON calls can show the console's own page. It copies the page's folder, which now uses relative paths and comes with `version.json`, and plugs in its own transport. In that mode pictures come as JSON, files are downloaded through the app, and items that act on the console's own computer are hidden. See `docs/for-ai-agents.md`, "Hosted mode".
 - Pictures, Export, and a class's report and results zip can be asked for as JSON (`as=json`, `POST /api/runs/file`).
+- In hosted mode, Settings shows only what means something inside the app: no question sets folder, presenter port, update check, "My own address" or "Same Wi-Fi only", and the AI is shown as provided by the app. A named tunnel tells the teacher to send its tunnel file to the app's AI agent, and Run the class from my phone opens the QR page at the public address.
 - The console page works on a phone: below 640 px wide the areas are one row of tabs, page headers and list rows stack, Settings is one column, and nothing is wider than the screen.
 
 ## 1.8.0 (2026-12-21)

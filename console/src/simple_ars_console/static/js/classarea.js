@@ -347,7 +347,8 @@ function runningPart(c) {
   const open = (url) => () => openUrl(url);
   // hosted mode: the app's page is not on the console's computer, so its localhost address means nothing there
   const presenter = hosted ? c.presenter_remote_url : c.presenter_url;
-  const go = presenter || c.presenter_remote_qr_url;
+  const qr = hosted ? publicQr(c.presenter_remote_url) : c.presenter_remote_qr_url;
+  const go = presenter || qr;
   return el("div", {class: "class-running", id: "class-running"},
     // the running class is one panel: the status strip is its head, the two ways to present sit under it
     panel({class: "class-live"},
@@ -365,9 +366,8 @@ function runningPart(c) {
         el("div", {class: "actions"},
           presenter ? btn(t("class.open_presenter"), {class: "primary big", icon: "external",
             id: "class-open-presenter", onclick: open(presenter)}) : null,
-          c.presenter_remote_qr_url ? btn(t("class.phone_qr"), {class: "big", icon: "phone", id: "class-phone-qr",
-            onclick: open(c.presenter_remote_qr_url)}) : null),
-        c.presenter_remote_qr_url ? el("p", {class: "hint"}, t("class.phone_qr_hint")) : null) : null),
+          qr ? btn(t("class.phone_qr"), {class: "big", icon: "phone", id: "class-phone-qr", onclick: open(qr)}) : null),
+        qr ? el("p", {class: "hint"}, t(hosted ? "class.phone_qr_hint_hosted" : "class.phone_qr_hint")) : null) : null),
     panel({class: "class-links"},
       panelHead(t("class.links_title"), t("class.join_hint")),
       el("div", {class: "link-rows"},
@@ -389,6 +389,19 @@ async function download(runDir, what) {
   const name = String(runDir || "").split(/[\\/]/).pop();
   const problem = await saveFrom("POST", "/api/runs/file", {name, what});
   if (problem) say(failed(problem), "error");
+}
+
+// The presenter QR page at the public address (the state's presenter_remote_qr_url is the console computer's
+// localhost page; the engine serves the same page publicly): /present?key=… becomes /present/qr?key=….
+function publicQr(remote) {
+  if (!remote) return null;
+  try {
+    const url = new URL(remote);
+    url.pathname = url.pathname.replace(/\/present\/?$/, "/present/qr");
+    return url.pathname.endsWith("/present/qr") ? url.href : null;
+  } catch {
+    return null;
+  }
 }
 
 function meterBar(pct) {

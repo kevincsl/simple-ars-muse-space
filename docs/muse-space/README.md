@@ -6,11 +6,15 @@ laptop server, no Cloudflare account, and no external AI API key.
 
 A teacher opens one Muse space to:
 
-- **Create question sets** with full simple-ars 1.8.1 coverage: choice (incl. select-all, Q53) /
-  text / scoreboard / info-page (`type: page`, Q54) items, subtitles, fixed join code, language
+- **Create question sets** with full simple-ars 2.0.0 coverage: choice (incl. select-all with
+  `multiple: true`) / text (several answers per person with `multiple: true`,
+  word cloud or answer list with `word_cloud: false`) / scoreboard /
+  info-page (`type: page`) items, subtitles, fixed join code, language
   (`en` / `zh-TW` / `bilingual`), named or anonymous audience, theme
-  colors, font and logo, `hide_results`, AI `sort_answers`, timed /
-  quick-fire / speed-round timing, **`math: true` LaTeX formula sets**,
+  colors, font and logo, `hide_results`, AI `sort_answers`, manual / timed /
+  quick-fire / speed-round timing and open-ended timing
+  (`time_limit: [0, 0]` opens at once with no limit; `[R, 0]` reads first),
+  set-level AI moderation (`ai_moderation`, covering names and text answers), **`math: true` LaTeX formula sets**,
   and **pictures** (a question `image:` and picture options —
   `{image: ...}` or `{text: ..., image: ...}` — PNG/JPEG). Sets
   **import/export in the native simple-ars format** (the same files a
@@ -60,7 +64,7 @@ A teacher opens one Muse space to:
 
   The link gate is Muse's code (reference/launch_tunnel.py), not part of simple-ars. It only calls two endpoints that simple-ars provides, GET /api/healthz and POST /api/echo, as described in simple-ars docs/for-ai-agents.md. simple-ars runs its own startup check too: with --public-url it only shows a warning on the presenter screen and never blocks. The link gate is what decides whether the space publishes links.
 
-- **AI word-cloud grouping, name checks, answer sorting, and report
+- **AI word-cloud grouping, AI moderation of names and text answers, answer sorting, and report
   summaries are done by Muse itself** — simple-ars 1.2+ `--ai openai` is
   pointed at a local bridge that routes each prompt to a Muse worker.
   No API key, no extra billing.
@@ -124,9 +128,11 @@ behind each choice.
   hooks, and fullstack spaces with localhost HTTP access from space
   actions. The build procedure verifies each assumption before relying on
   it.
-- simple-ars **1.8.1** (presenter page on a phone held sideways, Presenter Remote QR, math formulas, picture questions/options, zip
-  bundles, healthz+echo self-test contract; on top of the 1.2+ `--ai openai` provider and the 1.2.1
-  localhost proxy fix). Install from the git clone
+- simple-ars **2.0.0** (presenter key box and wrong-key pause,
+  `/present?q=<question id>` and iframe embedding, `multiple`,
+  `word_cloud: false`, open-ended `[0, 0]`/`[R, 0]` timing,
+  `ai_moderation`, run-folder question copies, math formulas, picture
+  questions/options, zip bundles, healthz+echo self-test contract). Install from the git clone
   (`pip install -e ./simple-ars`). simple-ars is not on PyPI;
   always install from the git clone — never `pip install simple-ars`,
   which could fetch an unrelated package of the same name. Its
@@ -160,9 +166,9 @@ behind each choice.
   in Muse, not the path from the teacher's computer.
 - The free tunnel is a raw TCP tunnel, so audience traffic is plain
   **HTTP, unencrypted** (see architecture.md for why, and the trade-off).
-- AI grouping and name checks through Muse update in steps of
+- AI grouping and AI moderation through Muse update in steps of
   **~15–35 s** (vs. a few seconds for a hosted API); names show at
-  once when name check is off (the space default for school
+  once when AI moderation is off (the space default for school
   classes). Live word clouds update in bigger steps; the final pass
   on Stop still covers everything.
 - Building takes a while. Approval cards (running the cloned code,
@@ -170,6 +176,32 @@ behind each choice.
   stay present for that window and choose "always allow" / the
   widest scope offered; after that Muse builds and self-tests the
   whole system and asks for at most one phone test at the end.
+
+Presenter access in 2.0.0: `GET /present` without a key serves only the
+key box; `/present/qr`, `/present/page-pic/...`, and `/api/presenter/*`
+still return 403 without the key. After 8 wrong keys from one visitor, or
+40 wrong keys in total, within 10 minutes, key checks pause for one minute
+and return `429` with `Retry-After: 60`. The relay does not proxy presenter
+traffic: Cloudflare connects directly to the engine, so the engine receives
+the real visitor address through Cloudflare headers. If a future relay ever
+proxies presenter traffic, it must pass the real visitor address in
+`CF-Connecting-IP` and pass `429`/`Retry-After: 60` through unchanged.
+A launcher-set key (`SIMPLE_ARS_PRESENTER_KEY` or `--presenter-key`) must be
+4–200 printable ASCII keyboard characters with no spaces; otherwise the
+engine stops at startup. `/present?q=<question id>` opens that question, and
+the presenter page may be embedded in an `<iframe>`; a key typed in the key
+box is kept only for that browser tab. The space must not display or store
+the presenter key.
+
+Run folders in 2.0.0 contain a `questions/` copy of the question file and
+pictures plus `run.lock`. Two runs started in the same second get separate
+folders, the later one with a `-2` suffix (then `-3`, and so on); discovery
+must accept those suffixes (the reference `glob("20*")` does). Result zips
+are packaged recursively so `questions/` is included, excluding the local
+`.ars-reported` marker. `simple-ars-report` finishes a run that did not stop
+cleanly before reporting it. Engine `/static/*` responses carry
+`Cache-Control: no-cache` with an ETag; the relay must not cache or rewrite
+those headers, so phones and the presenter never run stale scripts.
 
 ## Provenance
 

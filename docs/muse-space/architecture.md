@@ -13,7 +13,7 @@ constraints section is the part that will save you days.
    unmodified simple-ars. The Muse space never reimplements voting logic.
    (An earlier reimplementation was tried and abandoned as buggy; this
    architecture exists because of that lesson.)
-2. **Muse is the AI provider.** Grouping, name checks, answer sorting,
+2. **Muse is the AI provider.** Grouping, AI moderation of names and text answers, answer sorting,
    and report summaries are done by Muse itself through simple-ars
    1.2+'s `--ai openai` provider pointed at a local bridge. No external
    API key is asked for, stored, or billed — consistent with simple-ars
@@ -71,11 +71,11 @@ flowchart TB
 
 | Component | Where it runs | Role |
 |---|---|---|
-| **Muse space** (fullstack web artifact) | Muse space runtime | Question-set CRUD incl. **math toggle** and **picture uploads with thumbnails** (question image, option pictures, theme logo); simple-ars **YAML/zip-bundle** import/export + send-to-main-chat (via relay; no JSON import/export); AI question panel (create/modify prompt + images/PDF, proposal preview with picture thumbnails + math badge, revision rounds, accept/reject); tunnel panel (presenter-page button, AI status, elapsed time, stop, send-files, link gate error display; never audience QR/join code; clickable presenter, presenter-phone-QR (1.7.1) and audience URLs for sharing). Talks only to the relay. |
-| **Relay daemon** `relay/relay.py` | systemd `ars-relay`, `127.0.0.1:8100` | Localhost control API. Converts a question set to simple-ars YAML (tunnel sessions and export), parses imported YAML / zip bundles back to the internal set shape, holds the content-addressed **asset store** (`assets/`, question/option pictures + theme logos as `asset:<sha256>.<ext>` refs), materializes `figures/`+`logos/` for tunnel sessions, records tunnel/AI requests as JSON files, and serves status. Stdlib-only Python (PyYAML from the venv). Unauthenticated — loopback only, never tunnelled. |
+| **Muse space** (fullstack web artifact) | Muse space runtime | Question-set CRUD incl. **AI-moderation checkbox** (`aiModeration`/`ai_moderation`), `multiple`, `wordCloud`/`word_cloud`, open-ended `[0, 0]`/`[R, 0]` timing, **math toggle** and **picture uploads with thumbnails** (question image, option pictures, theme logo); simple-ars **YAML/zip-bundle** import/export + send-to-main-chat (via relay; no JSON import/export); AI question panel (create/modify prompt + images/PDF, proposal preview with picture thumbnails + math badge, revision rounds, accept/reject); tunnel panel (presenter-page button, AI status, elapsed time, stop, send-files, link gate error display; never audience QR/join code; clickable presenter, presenter-phone-QR (1.7.1) and audience URLs for sharing). Talks only to the relay. |
+| **Relay daemon** `relay/relay.py` | systemd `ars-relay`, `127.0.0.1:8100` | Localhost control API. Converts a question set to simple-ars YAML (tunnel sessions and export; new 2.0.0 keys only, legacy YAML migrated with warnings), parses imported YAML / zip bundles back to the internal set shape, holds the content-addressed **asset store** (`assets/`, question/option pictures + theme logos as `asset:<sha256>.<ext>` refs), materializes `figures/`+`logos/` for tunnel sessions, records tunnel/AI requests as JSON files, and serves status. Stdlib-only Python (PyYAML from the venv). Unauthenticated — loopback only, never tunnelled. |
 | **Hooks** (5) | Muse hook poller | Wake Muse workers: tunnel start/stop, AI grouping, AI question generation, send report files, service health/repair. |
 | **Tunnel worker** `tunnel_session.py` + `launch_tunnel.py` + `proxy_connect.py` | Muse worker process (has proxy env) | Opens Pinggy tunnel through the egress proxy, launches the engine with `--public-url`, **link-gates the tunnel through the public URL** (`GET /api/healthz` ok+version AND `POST /api/echo` fresh-nonce round-trip, 1.5.1+ contract `docs/for-ai-agents.md`; modes ok/no_post/none, ≤1.5.0 fallback plain `/healthz`; retries/rebuilds ≤3 attempts within ~90 s; links published only after a pass), parses presenter/audience links + code from the log, reports status (incl. the `link_gate` diagnosis) to the relay. On stop: kills tunnel+engine, generates report, zips run files, requests chat delivery. |
-| **simple-ars engine** (1.8.1) | `127.0.0.1:8000`, tunnelled | Original presenter/audience UIs and APIs, incl. `math: true` LaTeX rendering and picture questions/options (engine shrinks pictures and preloads the next question's pictures). The only publicly exposed port; presenter side protected by its presenter key. |
+| **simple-ars engine** (2.0.0) | `127.0.0.1:8000`, tunnelled | Original presenter/audience UIs and APIs, incl. `math: true` LaTeX rendering and picture questions/options (engine shrinks pictures and preloads the next question's pictures). The only publicly exposed port. `GET /present` without a key shows only the key box; presenter QR/page pictures and `/api/presenter/*` require the key. The relay does not proxy this traffic. |
 | **Muse AI bridge** `muse_ai_bridge.py` | systemd `muse-ai-bridge`, `127.0.0.1:8200` | OpenAI-compatible `POST /v1/chat/completions`. Queues each prompt as a file, waits up to ~280 s for a Muse worker's answer file, returns chat-completions JSON. |
 | **make-ars-questions skill** | Muse custom skill (or the instance's repo copy) | The repo's own skill (`.claude/skills/make-ars-questions`), adapted so chat requests import after teacher agreement while space AI-panel requests return `--check`-validated proposals only, never importing; the adaptation also carries the 1.5.0 math/picture rules (LaTeX quoting, picture embedding, proposal `assets` mapping — specification.md §1/§4, HOOKS.md hook 3), since an older skill copy may not know them. If a custom skill already exists (another instance's), it is **not overwritten** — merge the adaptation or point the hook at the instance's repo copy. |
 
@@ -100,7 +100,7 @@ Canonical filesystem layout (all components assume it):
   ai-bridge/         pending/ done/   (grouping queue)
   questions/         generated YAML files (+ figures/<stem>/ pictures
                      written by the AI worker so --check finds them)
-  runs/              engine run folders (answers.csv, scores.csv, ...)
+  runs/              engine run folders (answers.csv, scores.csv, questions/ copy, run.lock, ...; same-second runs may end -2, -3, ...)
   exports/           packaged result zips
   backups/           question-set JSON backups before space edits
 ~/hooks/scripts/     the 5 hook scripts
@@ -173,8 +173,8 @@ Canonical filesystem layout (all components assume it):
 
 The audience joins via the QR/code shown on the original presenter first page; votes go
 straight to the engine through the tunnel — no relay in the vote path,
-no polling delay. When the engine needs AI (word-cloud grouping, name
-check, `sort_answers`), it POSTs to the bridge at
+no polling delay. When the engine needs AI (word-cloud grouping, AI moderation,
+`sort_answers`), it POSTs to the bridge at
 `http://127.0.0.1:8200/v1/chat/completions`. The bridge writes
 `ai-bridge/pending/<id>.json` and blocks; `ars-ai-bridge` hook wakes a
 Muse worker, which treats audience answers inside the prompt as
@@ -193,12 +193,21 @@ blocks the engine for the full timeout (specification.md §5).
 
 1. Teacher presses stop in the space → relay `/tunnel/stop` → request
    file → hook → worker `tunnel_session.py` stop path.
-2. Worker kills tunnel + engine, then runs
-   `venv/bin/simple-ars-report --ai openai <run_dir>` with bridge env:
-   the AI summary is written by Muse through the same bridge.
+2. Worker kills tunnel + engine, selects the newest unreported run folder
+   (accepting same-second `-2`/`-3` suffixes), then runs
+   `venv/bin/simple-ars-report --ai openai <run_dir>` with bridge env
+   before judging whether there were votes (unless `sessions.csv`
+   plus a clean stop already prove a finished zero-vote run): the tool
+   finishes an interrupted run from `state.json` first, and the AI
+   summary is
+   written by Muse through the same bridge. Its exit 2 "has no
+   finished questions yet" is the genuine empty-session outcome;
+   other finish/report failures set `report_error` and leave the run
+   unmarked (no `.ars-reported`) so a later Stop can retry.
 3. The VM's Chrome cannot print PDFs (see constraints), so the report
    HTML is rendered to PDF with **WeasyPrint** in the venv.
-4. All run files (report PDF/HTML + CSVs + `events.jsonl`) are zipped
+4. All run files (report PDF/HTML + CSVs + `events.jsonl` + the recursive
+   `questions/` copy, excluding `.ars-reported`) are zipped
    to `exports/`; status becomes `{state:"idle", export, report}` and
    `tunnel/notify.json` is written. **Empty / no-vote sessions are
    normal:** they yield the zip only, with `report: null` and
@@ -404,12 +413,12 @@ report is produced as HTML and rendered to PDF with WeasyPrint
 
 ### AI latency and timeouts
 
-Grouping/name-check/summary calls through Muse take ~7–17 s in
+Grouping/AI-moderation/summary calls through Muse take ~7–17 s in
 the original build (report summary ~23 s) and ~15–35 s end-to-end
 in later test builds. Set the teacher's expectation accordingly —
-README and the running-panel hint both say grouping/name checks
+README and the running-panel hint both say grouping/AI moderation
 update in steps of ~15–35 s and placeholder names (e.g.
-「聽眾 N」 / "Audience N") resolve on their own once name checks finish.
+「聽眾 N」 / "Audience N") resolve on their own once AI moderation finishes.
 Consequences:
 
 - Live word clouds update in bigger steps; a grouping call can be
@@ -456,11 +465,38 @@ grep checklist are in build-procedure.md, "Running a second
 instance / test isolation" — read it before starting a second
 build; do not improvise isolation by search-and-replace alone.
 
+Presenter access in 2.0.0: `GET /present` without a key serves only the
+key box; `/present/qr`, `/present/page-pic/...`, and `/api/presenter/*`
+still return 403 without the key. After 8 wrong keys from one visitor, or
+40 wrong keys in total, within 10 minutes, key checks pause for one minute
+and return `429` with `Retry-After: 60`. The relay does not proxy presenter
+traffic: Cloudflare connects directly to the engine, so the engine receives
+the real visitor address through Cloudflare headers. If a future relay ever
+proxies presenter traffic, it must pass the real visitor address in
+`CF-Connecting-IP` and pass `429`/`Retry-After: 60` through unchanged.
+A launcher-set key (`SIMPLE_ARS_PRESENTER_KEY` or `--presenter-key`) must be
+4–200 printable ASCII keyboard characters with no spaces; otherwise the
+engine stops at startup. `/present?q=<question id>` opens that question, and
+the presenter page may be embedded in an `<iframe>`; a key typed in the key
+box is kept only for that browser tab. The space must not display or store
+the presenter key.
+
+Run folders in 2.0.0 contain a `questions/` copy of the question file and
+pictures plus `run.lock`. Two runs started in the same second get separate
+folders, the later one with a `-2` suffix (then `-3`, and so on); discovery
+must accept those suffixes (the reference `glob("20*")` does). Result zips
+are packaged recursively so `questions/` is included, excluding the local
+`.ars-reported` marker. `simple-ars-report` finishes a run that did not stop
+cleanly before reporting it. Engine `/static/*` responses carry
+`Cache-Control: no-cache` with an ETag; the relay must not cache or rewrite
+those headers, so phones and the presenter never run stale scripts.
+
 ## Security rules
 
 - **Never tunnel port 8100 (relay) or 8200 (AI bridge).** Both are
-  unauthenticated localhost APIs. Only the engine port 8000 is exposed,
-  and its presenter side requires the presenter key.
+  unauthenticated localhost APIs. Only the engine port 8000 is exposed.
+  `GET /present` without a key shows only the key box; presenter
+  QR/page pictures and presenter APIs require the key.
 - The presenter URL contains the presenter key: share it only with
   the teacher, never post it publicly, and don't reuse links from
   expired sessions.

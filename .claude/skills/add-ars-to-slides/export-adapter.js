@@ -65,4 +65,14 @@ function refocus() {
 }
 
 window.ArsLayer.start({ adapter: { getSlide: getSlide, onSlideChange: onSlideChange, stageRect: stageRect, refocus: refocus } });
+
+// The player moves the deck on a click anywhere in the page (left half back, right half on), on a swipe and on
+// the wheel: a click on the paste box or the bar ("Use this link", "Link…") is the layer's, never the deck's.
+for (const id of ['ars-layer', 'ars-box']) {
+  const node = document.getElementById(id);
+  if (!node) continue;
+  for (const type of ['click', 'touchstart', 'touchend', 'wheel']) {
+    node.addEventListener(type, function (e) { e.stopPropagation(); }, { passive: true });
+  }
+}
 })();

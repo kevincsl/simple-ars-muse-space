@@ -616,6 +616,7 @@
   "class.step_start": "Start simple-ars",
   "class.step_start_try": "Start simple-ars (attempt {n} of {total})",
   "class.step_address": "Get an address from Cloudflare",
+  "class.step_address_pinggy": "Get an address from Pinggy",
   "class.step_test": "Wait until the address works",
   "class.step_test_try": "Wait until the address works (tunnel {n} of {total})",
   "class.step_check": "Check the audience link",

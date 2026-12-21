@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Settings › How the audience joins has **Pinggy Free** and **Pinggy Pro** (through this computer's ssh; needs a simple-ars core with Pinggy support). Pinggy Pro has a field for the access token, with a link to how to get it; pasting the whole command from the Pinggy dashboard also works.
+- Starting a class with Pinggy shows the same steps as the Quick Tunnel: getting an address from Pinggy, then waiting until it works (with the try number).
 - Secrets are kept only in the data folder's `.env` file: the Pinggy Pro token, and now also the presenter key, which moves there from `settings.json` by itself at the first start.
 - For AI agents that run the console in their own VM: agent mode (no downloads at start unless allowed, no update check), a list of allowed tunnels, and more in the console state (`api_version`, the public address and a counter that moves when it changes, the tunnel's status). See `docs/for-ai-agents.md`.
 - AI settings and the presenter key are saved in `.env` exactly as typed: a value in quotes, one with ` #` in it, or one with spaces at either end now reads back unchanged. A value with a line break or another control character is refused.

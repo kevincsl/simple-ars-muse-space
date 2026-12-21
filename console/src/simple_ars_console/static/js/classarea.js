@@ -260,21 +260,23 @@ function startPart(st) {
         onclick: busyClick(() => act("/api/class/start", {stem: S.classSet}))})));
 }
 
-// The steps of starting a class, each done, now or still to come. A Quick Tunnel has two steps of its own, known
-// from the engine's progress lines (core 1.10.0 and later); with an older core they are passed over together.
+// The steps of starting a class, each done, now or still to come. A Quick Tunnel or Pinggy tunnel has two steps of its
+// own, known from the engine's progress lines (core 1.10.0 and later; Pinggy since its first core); with an older core
+// they are passed over together.
+const OWN_STEPS = {quick: "class.step_address", pinggy: "class.step_address_pinggy", "pinggy-pro": "class.step_address_pinggy"};
 function startSteps(c) {
   const checking = c.state === "checking";
   const p = c.progress;
   const start = {label: c.attempt > 1 ? t("class.step_start_try", {n: c.attempt, total: ATTEMPTS}) : t("class.step_start")};
   const check = {label: t("class.step_check"), state: checking ? "now" : "todo"};
-  if (c.tunnel !== "quick") {
+  if (!OWN_STEPS[c.tunnel]) {
     start.state = checking ? "done" : "now";
     return [start, check];
   }
   const at = checking ? 3 : !p ? 0 : p.stage === "tunnel_starting" ? 1 : 2;  // the step now going on (0-based)
   const tries = p && p.attempt > 1 ? {n: p.attempt, total: p.attempts} : null;
   const steps = [start,
-    {label: t("class.step_address")},
+    {label: t(OWN_STEPS[c.tunnel])},
     {label: tries ? t("class.step_test_try", tries) : t("class.step_test")},
     check];
   steps.forEach((s, i) => { s.state = i < at ? "done" : i === at ? "now" : "todo"; });

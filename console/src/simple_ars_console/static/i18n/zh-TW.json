@@ -616,6 +616,7 @@
   "class.step_start": "啟動 simple-ars",
   "class.step_start_try": "啟動 simple-ars（第 {n} 次，共 {total} 次）",
   "class.step_address": "向 Cloudflare 取得網址",
+  "class.step_address_pinggy": "向 Pinggy 取得網址",
   "class.step_test": "等這個網址可以連上",
   "class.step_test_try": "等這個網址可以連上（第 {n} 個 tunnel，共 {total} 個）",
   "class.step_check": "檢查聽眾連結",

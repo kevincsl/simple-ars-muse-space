@@ -106,9 +106,12 @@ class Shim:
         self.answers: list[str] = []
         self.opened: list[str] = []
         self.saved: list[tuple[str, str, int]] = []
+        self.down = False  # the console can't be reached (an app restarting it after its VM was replaced)
 
     def request(self, method, path, body):
         self.calls.append((method, path))
+        if self.down:
+            return {"status": 0, "data": None}
         if not str(path).startswith("/api/"):
             return {"status": 400, "data": {"error": "bad_request", "detail": "not an API path"}}
         if method == "GET":
@@ -201,7 +204,7 @@ def run(page, app: str, console: str, data: Path, steps: Steps, shim: Shim, stor
     page.check('input[data-tunnel="named"]')
     expect(page.locator("#tunnel-config-choose")).to_have_count(0)
     expect(page.locator("#tunnel-config-import")).to_have_count(0)
-    expect(page.locator("#settings-tunnel")).to_contain_text("send its tunnel file (.zip) to your app's AI agent")
+    expect(page.locator("#settings-tunnel")).to_contain_text("ask your app's AI agent in the chat to set it up")
     page.fill("#presenter-key", "slides-2026")
     page.click("#presenter-save")
     expect(page.locator("#presenter-message")).to_contain_text("Saved.")
@@ -265,6 +268,14 @@ def run(page, app: str, console: str, data: Path, steps: Steps, shim: Shim, stor
     page.reload()
     expect(page.locator("#class-start")).to_be_enabled(timeout=20000)
     expect(page.locator("#notices")).to_be_empty()
+
+    # -- the console goes away for a while (the app restarts it) and comes back: the page recovers by itself --------
+    shim.down = True
+    expect(page.locator("#page-message .toast.error")).to_contain_text("Your app may be restarting it", timeout=15000)
+    shim.down = False
+    expect(page.locator("#page-message .toast")).to_have_count(0, timeout=15000)
+    expect(page.locator("#class-start")).to_be_enabled()
+    steps.ok("console unreachable: the page says the app may be restarting it, then reconnects by itself")
 
     # -- a real class: presenter page and phone QR through openUrl, results through saveFile ---------------
     page.click("#class-start")

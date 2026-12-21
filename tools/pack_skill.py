@@ -75,6 +75,8 @@ def main() -> int:
     entries += [(ROOT / "questions" / "logos" / n, f"{NAME}/examples/logos/{n}") for n in LOGOS]
     entries += [(f, f"{NAME}/examples/{FIGURES}/{f.name}") for f in sorted((ROOT / "questions" / FIGURES).iterdir()) if f.suffix in (".png", ".jpg")]
     missing = [str(src) for src, _ in entries if not src.is_file()]
+    if not SAMPLE_DECK.is_file():
+        missing.append(str(SAMPLE_DECK))
     if missing:
         print("pack_skill: missing files:\n  " + "\n  ".join(missing), file=sys.stderr)
         return 1
@@ -95,9 +97,6 @@ def main() -> int:
             z.write(f, f"{SLIDES_NAME}/{f.relative_to(SLIDES_DIR).as_posix()}")
     print(f"wrote {args.slides_out} ({len(slides)} files)")
 
-    if not SAMPLE_DECK.is_file():
-        print(f"pack_skill: missing file:\n  {SAMPLE_DECK}", file=sys.stderr)
-        return 1
     args.sample_out.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(SAMPLE_DECK, args.sample_out)
     print(f"wrote {args.sample_out}")

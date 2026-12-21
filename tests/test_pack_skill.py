@@ -23,12 +23,19 @@ SAMPLES = (
     "sample-classroom.zh-TW.yaml",
 )
 LOGOS = ("sample-party.svg", "sample-party.zh-TW.svg")
+
+
+def _side_outs(tmp_path):
+    """Keep test runs out of site/downloads/: the other outputs go to tmp_path too."""
+    return ["--slides-out", str(tmp_path / "side-slides.zip"), "--sample-out", str(tmp_path / "side-deck.html")]
+
+
 FIGURES = sorted(f for f in (ROOT / "questions" / "figures" / "sample-pictures").iterdir() if f.suffix in (".png", ".jpg"))
 
 
 def test_pack_contents(tmp_path):
     out = tmp_path / "nested" / "x.zip"
-    r = subprocess.run([sys.executable, str(SCRIPT), "--out", str(out)],
+    r = subprocess.run([sys.executable, str(SCRIPT), "--out", str(out), *_side_outs(tmp_path)],
                        capture_output=True, text=True, cwd=tmp_path)
     assert r.returncode == 0, r.stderr
     with zipfile.ZipFile(out) as z:
@@ -48,7 +55,7 @@ def test_pack_contents(tmp_path):
 
 def test_zip_contains_sample_logos(tmp_path):
     out = tmp_path / "x.zip"
-    r = subprocess.run([sys.executable, str(SCRIPT), "--out", str(out)],
+    r = subprocess.run([sys.executable, str(SCRIPT), "--out", str(out), *_side_outs(tmp_path)],
                        capture_output=True, text=True, cwd=tmp_path)
     assert r.returncode == 0, r.stderr
     with zipfile.ZipFile(out) as z:
@@ -63,7 +70,7 @@ def test_default_output_is_ignored_path():
 def test_zip_keeps_picture_sample_paths(tmp_path):
     """Unzipped, examples/sample-pictures.yaml finds its pictures at the same relative paths."""
     out = tmp_path / "x.zip"
-    r = subprocess.run([sys.executable, str(SCRIPT), "--out", str(out)],
+    r = subprocess.run([sys.executable, str(SCRIPT), "--out", str(out), *_side_outs(tmp_path)],
                        capture_output=True, text=True, cwd=tmp_path)
     assert r.returncode == 0, r.stderr
     assert FIGURES
@@ -78,7 +85,8 @@ def test_zip_keeps_picture_sample_paths(tmp_path):
 
 def test_pack_slides_skill(tmp_path):
     out = tmp_path / "s" / "slides.zip"
-    r = subprocess.run([sys.executable, str(SCRIPT), "--out", str(tmp_path / "q.zip"), "--slides-out", str(out)],
+    r = subprocess.run([sys.executable, str(SCRIPT), "--out", str(tmp_path / "q.zip"), "--slides-out", str(out),
+                        "--sample-out", str(tmp_path / "deck.html")],
                        capture_output=True, text=True, cwd=tmp_path)
     assert r.returncode == 0, r.stderr
     tracked = subprocess.run(["git", "ls-files", ".claude/skills/add-ars-to-slides"], capture_output=True,

@@ -378,7 +378,7 @@ Press Ctrl-C to stop. Results are saved when it stops.
 <a id="present-from-a-claude-slides-deck"></a>
 ### 用 Claude Slides 簡報
 
-`/add-ars-to-slides` 這個 skill 會把 Claude Slides 簡報和你的題目檔做成一個 HTML 檔：就是你的簡報，題目投影片上則是講者畫面。用 Chrome 打開它，整場演講都在這個分頁裡進行。這個檔案不是 artifact。需要 simple-ars 2.0.0 以上（放有 QR code 的標題頁需要 2.1.0）。Claude Code 從 repo 就能用；Claude Desktop 聊天、claude.ai、Cowork 請從網站下載 `add-ars-to-slides.zip`，安裝方式和 `/make-ars-questions` 相同。
+`/add-ars-to-slides` 這個 skill 會把 Claude Slides 簡報和你的題目檔做成一個 HTML 檔：就是你的簡報，題目投影片上則是講者畫面。用 Chrome 打開它，整場演講都在這個分頁裡進行。這個檔案不是 artifact。需要 simple-ars 2.1.0 以上。Claude Code 從 repo 就能用；Claude Desktop 聊天、claude.ai、Cowork 請從網站下載 `add-ars-to-slides.zip`，安裝方式和 `/make-ars-questions` 相同。
 
 1. 跟 Claude 說，例如「把我的 simple-ars 題目放進我的 Claude Slides 簡報」，並給它題目檔和簡報。Claude 會提供兩種做法：
    - **用 Slides 自己的匯出檔**：你用 Share › Export › Web page 把簡報匯出，把檔案交給 Claude；Claude 在一份複本（`<名稱> (simple-ars).html`）裡加上 simple-ars。每張投影片都和 Slides 裡一樣。讓複本可以載入框架和網址之前，Claude 會先問你。

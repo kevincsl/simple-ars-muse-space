@@ -253,8 +253,8 @@ def signal_cap_for(args) -> int:
     """Signal sockets allowed: 100 on the Quick Tunnel simple-ars starts itself, else the default."""
     mode = getattr(args, "pinggy", None)
     if mode:
-        # Provisional (2026-12-21): Pinggy documents no connection cap for Free TCP tunnels; until one is measured,
-        # Free gets the Quick Tunnel's limit and Pro the default.
+        # Pinggy documents no connection cap (decisions.md Q69). Free gets the Quick Tunnel's limit, since 100
+        # phones already wait for new connections there; Pro the default.
         return QUICK_TUNNEL_SIGNAL_CAP if mode == "free" else DEFAULT_SIGNAL_CAP
     if args.public_url:  # a Quick Tunnel started by hand has the same limit
         host = (urlsplit(args.public_url).hostname or "").lower()

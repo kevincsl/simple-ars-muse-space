@@ -365,6 +365,35 @@ If your slides can be saved as a web page (HTML), the presenter screen can be on
 
 A frame moves the run to its question when its slide is shown, not when the slide is merely loaded, so a deck that loads every slide at once is fine. Reloading the slide never stops a vote. Moving to the slide of another question stops an open vote and goes to that question, as Next does. If the id is not in the file, the frame says so. Slides should hide the other slides (most slide players do); a deck that only fades slides over each other, so that they stay in place, may move to the wrong question. After 8 wrong keys from one visitor (or 40 in all), the key box waits a minute.
 
+### Present from a Claude Slides deck
+
+The `/add-ars-to-slides` skill turns a Claude Slides deck and your question file into one HTML file: the deck, with the presenter screen filling each question slide. You open it in Chrome and run the whole talk from that tab. The file is not an artifact. It needs simple-ars 2.0.0 or newer (a slide with the title page and its QR code needs 2.1.0). Get the skill from the repo (Claude Code) or as `add-ars-to-slides.zip` from the website (Claude Desktop chat, claude.ai, Cowork), installed as for `/make-ars-questions`.
+
+1. Ask Claude, for example "add my simple-ars questions to my Claude Slides deck". Give it the question file and the deck. Claude offers two ways:
+   - **Slides' own export**: you export the deck with Share › Export › Web page and give Claude the file; Claude adds simple-ars to a copy (`<name> (simple-ars).html`). Every slide looks as in Slides. Claude asks before it lets the copy load frames and web addresses.
+   - **Claude's own player**: Claude reads the deck itself and builds the file; no export needed. Claude names any slide that may look different from Slides.
+2. Claude matches slides to questions (a line `simple-ars: <id>` in a slide's speaker notes, or the question text) and shows you one table. Say yes, or correct it. A slide with several questions can be split into one slide per question; the original deck is never changed.
+3. Start simple-ars with a presenter key of your own: `uv run simple-ars questions/<talk>.yaml --presenter-key <your key>` (or `SIMPLE_ARS_PRESENTER_KEY` in `.env`). With the same key every time, the link you save in step 5 stays valid.
+4. Open the HTML file in Chrome. If Chrome asks to allow access to devices on the local network, allow it.
+5. On the first question slide, a box asks for the presenter link. Paste the link simple-ars printed (`…/present?key=…`) and choose "Use this link". It is kept only in this browser, and serves every slide and every deck made by this skill. "Ask me at every presentation (don’t save the link)" keeps it for this sitting only; "Forget link" removes it.
+
+While presenting:
+
+- Arrows, Page Up/Down and the clicker move slides. In a file built with Claude's own player, F is full screen, B a black screen and S a notes window with a timer.
+- On a question slide, the bar at the bottom right shows the address and the masked key, with "Redraw" (reloads the presenter screen) and "Link…" (change or forget the link). L on any slide opens the link box too.
+- If simple-ars was restarted with another key, the presenter screen shows its own key box: paste the new link with "Link…" or L.
+- If a slide says "simple-ars doesn’t answer", simple-ars is not running at that address: start it, or paste the new link with "Link…".
+- Without a link the deck still works; question slides show as plain slides.
+
+Limits:
+
+- Enter goes to the deck, not to simple-ars: start and stop voting by clicking the button on the presenter screen.
+- Going back to a question slide moves the run to that question again.
+- A wrong saved key is not detected; the presenter screen's key box is the sign.
+- A file made from Slides' export is as big as the export (tens of MB with videos); in a plain chat it may be too big to upload. Use Claude's own player then.
+- In a file built with Claude's own player, slides with shapes, icons, connectors, animations or live embeds may look different (Claude names them), and embedded pages are display only: they can't be clicked.
+- A deck with videos may not work in a plain chat; Cowork with a folder works. Without the videos, each video slide shows its still picture.
+
 ### Timed questions
 
 Add `time_limit` (whole seconds, 5 to 600) to a choice or text question, for example `time_limit: 20`. It is an error on a scoreboard.

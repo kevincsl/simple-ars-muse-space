@@ -316,6 +316,25 @@ Claude: Saved and checked:
     </div>
   </section>
 
+  <section id="add-ars-to-slides">
+    <h2>Present from a Claude Slides deck</h2>
+    <p class="sub">Made your talk as a Claude Slides deck? The <code>/add-ars-to-slides</code> skill puts the simple-ars presenter screen on its question slides, so you run the whole talk from one Chrome tab.</p>
+    <ul class="points">
+      <li><b>One file to open in Chrome</b>The result is one HTML file on your computer, not an artifact: an artifact can't show the presenter screen.</li>
+      <li><b>Questions matched for you</b>It matches slides to the questions in your question file (a <code>simple-ars: &lt;id&gt;</code> line in the speaker notes, or the question text) and shows you the table before it builds.</li>
+      <li><b>Your link stays on your computer</b>Paste the presenter link once in the deck; it is kept only in your browser, never in the file. L or "Link…" changes it.</li>
+    </ul>
+    <p>Two ways: <b>Slides' own export</b>, where you export the deck as a web page and Claude adds simple-ars to a copy, so every slide looks as in Slides; or <b>Claude's own player</b>, where Claude builds the file from the deck itself with no export, and names any slide that may look different.</p>
+    <p>Needs simple-ars 2.0.0 or newer and a question file (make one with <a href="#make-ars-questions"><code>/make-ars-questions</code></a> first). <b>Try it first:</b> start <code>uv run simple-ars questions/sample.yaml --no-tunnel --presenter-key &lt;a key of your own&gt;</code>, open the <a href="downloads/simple-ars-sample-deck.html" data-goatcounter-click="download-simple-ars-sample-deck">sample deck</a> in Chrome, and paste the presenter link simple-ars prints. Steps and limits are in the <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.md#present-from-a-claude-slides-deck">user manual</a>.</p>
+    <div class="callout">
+      <h3>Get the skill</h3>
+      <ul>
+        <li><b>Claude Code, or the Code tab of Claude Desktop:</b> it comes with <code>git clone</code>. Open the <code>simple-ars</code> folder and type <code>/add-ars-to-slides</code>, or just ask, for example "add my simple-ars questions to my Claude Slides deck".</li>
+        <li><b>Claude Desktop chat, claude.ai or Cowork:</b> download <a href="downloads/add-ars-to-slides.zip" data-goatcounter-click="download-add-ars-to-slides">add-ars-to-slides.zip</a> and upload it as for <code>/make-ars-questions</code> above (<b>Customize &gt; Skills</b>, <b>+</b>, <b>Create skill</b>, <b>Upload a skill</b>; code execution on). Cowork with a folder is the sure way; in a plain chat, Claude gives you the file to download, and a deck with videos may be too big.</li>
+      </ul>
+    </div>
+  </section>
+
   <section id="question-file">
     <h2>The question file</h2>
     <p class="sub">Each talk, party game or quiz is one YAML text file in the <code>questions/</code> folder. Claude can write it for you, or you can copy a sample and edit it. Every key it can use, explained in plain words, is on one page.</p>

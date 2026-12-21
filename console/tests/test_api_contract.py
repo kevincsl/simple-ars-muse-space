@@ -4,6 +4,7 @@ The snapshot below is what agents may rely on at API_VERSION. Adding a field is 
 Removing or renaming a field, or a request field that becomes required, breaks agents: then raise
 `app.API_VERSION`, say what changed in docs/for-ai-agents.md, and write a new snapshot with the new version.
 """
+import base64
 import time
 
 from fastapi.testclient import TestClient
@@ -21,7 +22,8 @@ SNAPSHOT = {
         "GET /api/state": ["agent_mode", "ai", "ai_env", "allowed_tunnels", "api_version", "class", "cloudflared",
                            "pinggy_token_set", "presenter_key_set", "proposal", "public_url", "recovery", "report",
                            "sets", "settings", "tunnel_status", "update", "url_generation", "versions", "warnings"],
-        "GET /api/state class": ["ai", "audience_url", "error", "gate", "presenter_remote_qr_url",
+        "GET /api/state class": ["ai", "attempt", "audience_url", "error", "gate", "presenter_remote_qr_url",
+                                 "progress",
                                  "presenter_remote_url", "presenter_url", "public_url", "results", "set",
                                  "started_at", "state", "tunnel", "tunnel_status"],
         "GET /api/state class.results": ["report", "report_error", "run_dir", "zip"],
@@ -30,12 +32,21 @@ SNAPSHOT = {
                                     "tunnel_config", "ui_language", "update_check"],
         "GET /api/state versions": ["commit", "core_ok", "core_version", "version"],
         "GET /api/state cloudflared": ["download_allowed", "error", "found", "state"],
-        "GET /api/state proposal": ["error", "mode", "state", "summary"],
+        "GET /api/state proposal": ["check", "error", "mode", "round", "set", "state", "summary", "target"],
+        "GET /api/state sets[]": ["folder", "locked", "name", "stem", "title"],
         "GET /api/state ai": ["available", "chosen", "picked", "state", "wanted"],
-        "POST /api/settings": ["pinggy_token_set", "presenter_key_set", "tunnel"],
+        "POST /api/settings": ["agent_mode", "ai", "allow_cloudflared_download", "allowed_tunnels", "engine_port",
+                               "pinggy_token_set", "presenter_key", "presenter_key_set", "public_port", "public_url",
+                               "tunnel", "tunnel_config", "ui_language", "update_check"],
+        "POST /api/settings/ai-env": ["key_set", "ok"],
+        "POST /api/ai/check": ["ok"],
+        "POST /api/ai/discard": ["ok"],
+        "POST /api/import": ["check", "had_comments", "stem"],
+        "GET /api/export headers": ["content-disposition", "content-type"],
+        "error (POST /api/class/stop without a class)": ["detail", "error"],
         "GET /api/runs": ["busy", "last", "runs"],
         "POST /api/sets/create": ["stem"],
-        "POST /api/samples/add": ["added", "failed", "skipped"],
+        "POST /api/samples/add": ["added", "failed", "folder", "skipped"],
     },
     # documented request bodies: every field agents may send, and the ones they must send
     "requests": {
@@ -76,7 +87,9 @@ def _shapes(tmp_path) -> dict[str, set]:
     end = time.monotonic() + 20
     while c.get("/api/state").json()["ai"]["state"] != "done" and time.monotonic() < end:
         time.sleep(0.05)
+    created = set(c.post("/api/sets/create", json={"title": "A"}, headers=H).json())
     st = c.get("/api/state").json()
+    yaml_b64 = base64.b64encode(b"title: B\nquestions: []\n").decode()
     return {
         "GET /api/healthz": set(c.get("/api/healthz").json()),
         "GET /api/state": set(st),
@@ -86,10 +99,18 @@ def _shapes(tmp_path) -> dict[str, set]:
         "GET /api/state versions": set(st["versions"]),
         "GET /api/state cloudflared": set(st["cloudflared"]),
         "GET /api/state proposal": set(st["proposal"]),
+        "GET /api/state sets[]": set(st["sets"][0]),
         "GET /api/state ai": set(st["ai"]),
         "POST /api/settings": set(c.post("/api/settings", json={}, headers=H).json()),
         "GET /api/runs": set(c.get("/api/runs").json()),
-        "POST /api/sets/create": set(c.post("/api/sets/create", json={"title": "A"}, headers=H).json()),
+        "POST /api/sets/create": created,
+        "POST /api/settings/ai-env": set(c.post("/api/settings/ai-env", json={}, headers=H).json()),
+        "POST /api/ai/check": set(c.post("/api/ai/check", json={}, headers=H).json()),
+        "POST /api/ai/discard": set(c.post("/api/ai/discard", json={}, headers=H).json()),
+        "POST /api/import": set(c.post("/api/import", json={"filename": "B.yaml", "data": yaml_b64},
+                                       headers=H).json()),
+        "GET /api/export headers": set(c.get("/api/export", params={"stem": "A"}).headers),
+        "error (POST /api/class/stop without a class)": set(c.post("/api/class/stop", json={}, headers=H).json()),
         "POST /api/samples/add": set(c.post("/api/samples/add", json={"language": "en"}, headers=H).json()),
     }
 

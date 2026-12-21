@@ -1,5 +1,5 @@
 // The About area: what simple-ars and the console are, who made them, where the code lives, and the versions.
-import {S, t, el, put} from "./core.js";
+import {S, t, el, put, hosted} from "./core.js";
 import {btn, icon, pageHeader, notice} from "./ui.js";
 
 const REPO = "https://github.com/samsonchen/simple-ars";
@@ -11,7 +11,7 @@ const A = {sig: ""};
 export function build(main, st) {
   A.sig = "";
   put(main, el("div", {class: "about-area"},
-    pageHeader(t("about.title"), t("page.about")),
+    pageHeader(t("about.title"), t(hosted ? "page.about_hosted" : "page.about")),
     el("div", {id: "about", class: "about"})));
   update(main, st);
 }
@@ -32,7 +32,7 @@ export function update(main, st) {
   box.replaceChildren(...[
     st.update ? notice("info", el("p", {id: "about-update"}, t("header.update", {version: st.update}), " ",
       el("a", {href: REPO + "/releases", target: "_blank", rel: "noopener"}, t("header.update_link")))) : null,
-    el("div", {class: "about-text"}, el("p", {}, t("about.what")), el("p", {}, t("about.console"))),
+    el("div", {class: "about-text"}, el("p", {}, t(hosted ? "about.what_hosted" : "about.what")), el("p", {}, t("about.console"))),
     el("dl", {class: "about-facts", id: "about-facts"},
       fact(t("about.console_version"), v.version || "", {id: "about-console-version", class: "num"}),
       fact(t("about.core_version"), v.core_version || "", {id: "about-core-version", class: "num"}),
@@ -41,7 +41,9 @@ export function update(main, st) {
       fact(t("about.repo"), link(REPO, short(REPO), "about-repo")),
       fact(t("about.site"), link(site, short(site), "about-site")),
       fact(t("about.issues"), link(REPO + "/issues", short(REPO + "/issues"), "about-issues"))),
-    el("p", {class: "about-hint"}, t("about.issues_hint"), " ",
-      btn(t("about.to_settings"), {class: "link", id: "about-to-settings", onclick: () => S.show("settings")})),
+    // hosted mode: Settings has no Save logs there; the app's AI agent saves them (POST /api/support/logs)
+    hosted ? el("p", {class: "about-hint"}, t("about.issues_hint_hosted"))
+      : el("p", {class: "about-hint"}, t("about.issues_hint"), " ",
+          btn(t("about.to_settings"), {class: "link", id: "about-to-settings", onclick: () => S.show("settings")})),
   ].filter(Boolean));
 }

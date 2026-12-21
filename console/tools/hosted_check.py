@@ -213,6 +213,10 @@ def run(page, app: str, console: str, data: Path, steps: Steps, shim: Shim, stor
     steps.ok("Settings: only what means something in the app (no folders, port, AI choices, updates, Same Wi-Fi or "
              "own address); the presenter key saves without touching the port; a named tunnel's zip goes to the agent")
     steps.shot(page, "hosted-settings-en")
+    area("about")
+    expect(page.locator("#area")).to_contain_text("ask your app's AI agent in the chat to save the console's logs")
+    expect(page.locator("#area")).to_contain_text("It runs in your app")
+    expect(page.locator("#about-to-settings")).to_have_count(0)
     httpx.post(console + "/api/settings", json={"pinggy_token": TOKEN, "ai": "none"}, headers={"X-Console": "1"})
     page.reload()
     area("settings")

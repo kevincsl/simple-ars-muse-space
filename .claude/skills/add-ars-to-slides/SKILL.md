@@ -7,7 +7,7 @@ description: Put the simple-ars presenter screen into a Claude Slides deck, as o
 
 simple-ars is an audience response system: the presenter runs it on a laptop, the audience answers on their phones, and the presenter screen (`<address>/present?key=…&q=<question id>`) shows the question and the results. This skill turns the presenter's **Claude Slides** deck plus their simple-ars question file into **one local HTML file**: the deck, with the presenter screen filling each question slide. The presenter runs the whole talk from one Chrome tab.
 
-You never write the player or the simple-ars part yourself. The skill folder ships tested code (`add_to_export.py`, `build_deck.py`, `ars-layer.js`/`.css`, `player.js`/`.css`); you write only the slide map and run a script. Read `reference.md` (next to this file) for the details each step points to.
+You never write the player or the simple-ars part yourself. The skill folder ships tested code (`add_to_export.py` with `export-adapter.js`, `build_deck.py`, `deckmap.py`, `ars-layer.js`/`.css`, `player.js`/`.css`); you write only the slide map and run a script. Read `reference.md` (next to this file) for the details each step points to.
 
 It needs simple-ars 2.0.0 or newer (the join page on a slide, `title`, needs 2.1.0). Say this once, when it matters.
 
@@ -50,6 +50,8 @@ Explain both in two lines each (the wording is in reference.md, "The two ways") 
 - **A1, our own player built from the deck's files.** Recommended in a plain chat when the export is too big to upload, or when the presenter can't export.
 
 Cowork with a folder is the sure path for both ways.
+
+For A2, ask the presenter to export the deck with Share › Export › Web page and give you the file (in the working folder, or uploaded) before you run `add_to_export.py list`.
 
 ### 5. Match slides to questions
 

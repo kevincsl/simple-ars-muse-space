@@ -9,7 +9,7 @@ SKILL = Path(__file__).resolve().parent.parent / ".claude" / "skills" / "add-ars
 FILES = ("SKILL.md", "reference.md")
 
 # Characters that exist only in Simplified Chinese (their Traditional forms differ).
-SIMPLIFIED_ONLY = "们这说时会对个国来过问还为关题动发现开无实问选项请问应让识读语简体听众"
+SIMPLIFIED_ONLY = "们这说时会对个国来过问还为关题动发现开无实选项请应让识读语简体听众"
 
 
 def _read(name: str) -> str:
@@ -97,9 +97,19 @@ def test_no_banned_words():
 
 
 def test_never_asks_to_save_key():
+    allowed = re.compile(r"never|only in this browser|localstorage|for this sitting|"
+                         r"(don't|do not)\b.*\b(write|save|keep)")
     for name in FILES:
         for line in _read(name).splitlines():
             low = line.lower()
             if re.search(r"\b(write|save|store|put|keep|copy)\b.*\b(link|key)\b", low):
-                assert re.search(r"never|not |n't|only in|localstorage|this browser|for this sitting", low), \
-                    f"{name}: {line}"
+                assert allowed.search(low), f"{name}: {line}"
+
+
+def test_no_key_in_map_or_commands():
+    text = _all()
+    maps = re.findall(r'\{"slides": \{.*', text)
+    commands = [line for line in text.splitlines() if "python3 " in line]
+    assert maps and commands
+    for line in maps + commands:
+        assert "key=" not in line, line

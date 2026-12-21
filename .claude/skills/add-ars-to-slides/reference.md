@@ -77,7 +77,7 @@ Value per slide in the map: a question id; `title` for the join page (QR code an
 Ask first, with two choices: split it into one slide per question (recommended), or keep one slide that shows the first question, and the presenter moves on with the presenter screen's own buttons.
 
 - **A2.** Never touch the original deck. Make a copy as a new Slides artifact named "<deck title> (simple-ars)" with the artifact tools: create it from the same Slides type, copy the deck's files and assets into it, then in the copy duplicate the slide once per question (same look, its own question text and a notes line `simple-ars: <id>`) and fix the slide order. Give the presenter the copy's link and ask them to export the copy as a web page. Match again on that export.
-- **A1.** Split only in DECKDIR: copy `project/slides/<id>.html` to a new file per question, add the new ids to `order` in DECKDIR's `project/deck.json`, and change each copy's question text and notes line. No artifact is made or changed.
+- **A1.** Split only in DECKDIR: copy `project/slides/<id>.html` to a new file per question, add the new ids to `order` in DECKDIR's `project/deck.json`, and change each copy's question text and notes line. The notes are the slide's last `<aside>` (build_deck.py reads them there), so the new `simple-ars: <id>` line goes in that `<aside>`. No artifact is made or changed.
 
 ## The map file
 

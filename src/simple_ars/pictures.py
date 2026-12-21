@@ -1,4 +1,4 @@
-"""Pictures in questions: checking PNG and JPEG files (type from the file itself, size)."""
+"""Pictures in questions: checking PNG, JPEG and GIF files (type from the file itself, size)."""
 from __future__ import annotations
 
 import base64
@@ -15,14 +15,18 @@ from PIL import Image, ImageOps
 if TYPE_CHECKING:
     from .questions import Question
 
-PICTURE_EXTENSIONS = (".png", ".jpg", ".jpeg")
+PICTURE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif")
 PICTURE_MAX_BYTES = 20 * 1024 * 1024
 SEND_TARGET_BYTES = 150 * 1024
 PICTURE_WARN_BYTES = 300 * 1024
 MAX_SIDE = 1600
 MIN_SIDE = 800
 PICTURES_TOTAL_WARN_BYTES = 10 * 1024 * 1024
-MEDIA_TYPES = {"png": "image/png", "jpg": "image/jpeg"}
+# Animated GIFs are sent as they are (shrinking would keep only the first frame): a warning above this, never an
+# error (decisions.md Q68).
+ANIMATED_GIF_WARN_BYTES = 1024 * 1024
+WARN_PHONES = 100  # the room size the animated GIF warning works out the cost for
+MEDIA_TYPES = {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif"}
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 # Start-of-frame markers carry the size; C4, C8 and CC share the range but are not frames.
@@ -32,7 +36,7 @@ SOF_MARKERS = frozenset(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
 @dataclass(frozen=True)
 class Picture:
     path: Path
-    kind: str = ""  # "png" or "jpg" from the signature; "" when not checked (no base_dir)
+    kind: str = ""  # "png", "jpg" or "gif" from the signature; "" when not checked (no base_dir)
     width: int = 0
     height: int = 0
     size: int = 0
@@ -43,7 +47,7 @@ def letter(i: int) -> str:
 
 
 def sniff(data: bytes) -> tuple[str, int, int] | None:
-    """Kind, width and height from the file's header; None if it is neither PNG nor JPEG."""
+    """Kind, width and height from the file's header; None if it is not a PNG, JPEG or GIF."""
     if data.startswith(PNG_SIGNATURE):
         if len(data) < 24 or data[12:16] != b"IHDR":
             return None
@@ -52,6 +56,11 @@ def sniff(data: bytes) -> tuple[str, int, int] | None:
     if data.startswith(b"\xff\xd8"):
         size = _jpeg_size(data)
         return ("jpg", *size) if size else None
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        if len(data) < 13:  # signature and the logical screen descriptor
+            return None
+        width, height = struct.unpack("<HH", data[6:10])  # the logical screen size
+        return ("gif", width, height) if width and height else None
     return None
 
 
@@ -100,13 +109,14 @@ def check_picture(value: object, base_dir: Path | None,
         return None, [f"{where}: cannot read {path}: {e.strerror or e}"], []
     found = sniff(data)
     if found is None:
-        return None, [f"{where}: not a PNG or JPEG file: {path}"], []
+        return None, [f"{where}: not a PNG, JPEG or GIF file: {path}"], []
     kind, width, height = found
     return Picture(path, kind, width, height, size), [], []
 
 
 def data_url(pic: Picture | None) -> str | None:
-    """The picture as a data: URL (shrunk, read from disk now), or None if it is gone or no longer PNG/JPEG."""
+    """The picture as a data: URL (shrunk, read from disk now; an animated GIF as it is), or None if it is gone
+    or no longer a PNG, JPEG or GIF."""
     if pic is None or not pic.kind:
         return None
     try:
@@ -129,6 +139,7 @@ class Sent:
     original_kind: str
     original_width: int
     original_height: int
+    animated: bool = False  # an animated GIF: always sent as it is
 
     @property
     def shrunk(self) -> bool:
@@ -197,23 +208,25 @@ def _jpeg_steps(img: Image.Image) -> bytes:
 
 
 def shrink(data: bytes) -> Sent:
-    """What to send for one picture file. Never enlarges, never sends more bytes than the original."""
+    """What to send for one picture file. Never enlarges, never sends more bytes than the original.
+    An animated GIF is always sent as it is: re-encoding would keep only its first frame."""
     img = _open(data)
-    original_kind = "png" if img.format == "PNG" else "jpg"
+    original_kind = {"PNG": "png", "GIF": "gif"}.get(img.format or "", "jpg")
     original_width, original_height = img.size
     try:
         width, height = _upright_size(img)
-    except Exception as e:  # a strange EXIF block
+        animated = original_kind == "gif" and getattr(img, "n_frames", 1) > 1
+    except Exception as e:  # a strange EXIF block, or GIF frames Pillow cannot walk
         raise ValueError(f"cannot read the picture: {e}") from e
     as_is = Sent(data, original_kind, width, height, len(data), original_kind,
-                 original_width, original_height)
-    if len(data) <= SEND_TARGET_BYTES:
+                 original_width, original_height, animated)
+    if animated or len(data) <= SEND_TARGET_BYTES:
         return as_is
     try:
         img.load()
         img = ImageOps.exif_transpose(img)
         result = None
-        if original_kind == "png":
+        if original_kind in ("png", "gif"):  # a still GIF is a drawing more often than a photo
             scaled = _scaled(img, MAX_SIDE)
             png = _png(scaled)
             if len(png) <= SEND_TARGET_BYTES:
@@ -231,6 +244,10 @@ def shrink(data: bytes) -> Sent:
 
 def _size_text(n: int) -> str:
     return f"{n / 1024 / 1024:.1f} MB" if n >= 1024 * 1024 else f"{max(1, round(n / 1024))} KB"
+
+
+def _animated_gif_cost(size: int) -> str:
+    return f"every phone downloads it ({WARN_PHONES} phones: about {_size_text(size * WARN_PHONES)})"
 
 
 def _shown(p: Path, base_dir: Path | None) -> Path:
@@ -274,7 +291,12 @@ class PictureStore:
                 name = f"{hashlib.sha256(sent.data).hexdigest()[:10]}.{sent.kind}"
                 store._by_path[pic.path] = (name, sent)
                 store._by_name[name] = sent
-                if len(sent.data) > PICTURE_WARN_BYTES:
+                if sent.animated:
+                    if len(sent.data) > ANIMATED_GIF_WARN_BYTES:
+                        warnings.append(f"{where}: picture {shown} is an animated GIF of {_size_text(len(sent.data))}; "
+                                        f"animated GIFs are sent as they are, never shrunk, and "
+                                        f"{_animated_gif_cost(len(sent.data))}; keep it well under 1 MB")
+                elif len(sent.data) > PICTURE_WARN_BYTES:
                     warnings.append(f"{where}: picture {shown} is still {_size_text(len(sent.data))} after "
                                     f"shrinking; phones will be slow to load it")
         store._by_path = {p: v for p, v in store._by_path.items() if v[1] is not None}
@@ -317,6 +339,9 @@ class PictureStore:
         line = f"pictures: {len(files)} file{'s' if len(files) != 1 else ''}, {_size_text(total)} as sent"
         if shrunk:
             line += f" ({len(shrunk)} shrunk from {_size_text(sum(s.original_size for s in shrunk))})"
+        animated = [str(_shown(p, base_dir)) for p, (_, s) in self._by_path.items() if s.animated]
+        if animated:
+            line += f"; animated GIFs, sent as is: {', '.join(animated)}"
         line += "; every phone downloads these during the quiz"
         details = [f"  {_shown(p, base_dir)}: {_size_text(s.original_size)} {s.original_kind.upper()} "
                    f"{s.original_width}×{s.original_height} -> {_size_text(len(s.data))} "
@@ -332,6 +357,13 @@ class PictureStore:
 PAGE_PIC_PREFIX = "/present/page-pic/"
 PAGE_PIC_WARN_WIDTH, PAGE_PIC_WARN_HEIGHT = 3840, 2160  # bigger than 4K: slow to load, and no sharper on a projector
 PAGE_PIC_WARN_BYTES = 8 * 1024 * 1024
+
+
+def _is_animated(data: bytes) -> bool:
+    try:
+        return getattr(Image.open(io.BytesIO(data)), "n_frames", 1) > 1
+    except Exception:  # a broken GIF is not this warning's business; the page shows what the browser can
+        return False
 
 
 class PagePictures:
@@ -361,14 +393,18 @@ class PagePictures:
                 continue
             found = sniff(data)
             if found is None:
-                store.errors.append(f"{where}: picture {shown}: not a PNG or JPEG file")
+                store.errors.append(f"{where}: picture {shown}: not a PNG, JPEG or GIF file")
                 failed.add(pic.path)
                 continue
             kind, width, height = found
             name = f"{hashlib.sha256(data).hexdigest()[:10]}.{kind}"
             store._by_path[pic.path] = (name, Picture(pic.path, kind, width, height, len(data)), data)
             store._by_name[name] = (data, kind)
-            if width > PAGE_PIC_WARN_WIDTH or height > PAGE_PIC_WARN_HEIGHT or len(data) > PAGE_PIC_WARN_BYTES:
+            if kind == "gif" and len(data) > ANIMATED_GIF_WARN_BYTES and _is_animated(data):
+                warnings.append(f"{where}: info-page picture {shown} is an animated GIF of {_size_text(len(data))}; "
+                                "it goes to the presenter screen only, as it is (phones never get it), but it is "
+                                "slow to load there and on Presenter Remote over the tunnel; keep it well under 1 MB")
+            elif width > PAGE_PIC_WARN_WIDTH or height > PAGE_PIC_WARN_HEIGHT or len(data) > PAGE_PIC_WARN_BYTES:
                 warnings.append(f"{where}: info-page picture {shown} is {width}×{height}, {_size_text(len(data))}; "
                                 "it is sent as is, so the presenter screen (and Presenter Remote over the tunnel) "
                                 "will be slow to load it; about 1920×1080 is enough")

@@ -129,7 +129,7 @@ def _bad_on_some_system(part: str) -> bool:
 def _picture_elsewhere(name: str) -> bool:
     """A picture outside figures/ and logos/ (a set may use any path inside its folder): a picture ending and
     only parts the console follows."""
-    return (name.lower().endswith((".png", ".jpg", ".jpeg"))
+    return (name.lower().endswith((".png", ".jpg", ".jpeg", ".gif"))
             and not any(setpaths.unsafe_part(p) for p in name.split("/")))
 
 
@@ -177,7 +177,7 @@ def _read_zip(raw: bytes) -> tuple[str, str, dict[str, bytes]]:
             if len(data) > MAX_PICTURE_BYTES:
                 raise ImportRefused(f"{name} is larger than 20 MB")
             if (name.startswith("figures/") or elsewhere) and sniff(data) is None:
-                raise ImportRefused(f"{name} is not a PNG or JPEG picture")
+                raise ImportRefused(f"{name} is not a PNG, JPEG or GIF picture")
             files[name] = data
         with zf.open(entries[roots[0]]) as f:
             text = _decode(f.read(MAX_ZIP_BYTES + 1))

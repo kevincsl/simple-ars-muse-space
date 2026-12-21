@@ -304,3 +304,29 @@ def test_yaml_import_with_a_new_name_points_at_its_own_pictures(store):
     saved = store.yaml_path("a-2").read_text(encoding="utf-8")
     assert "image: figures/a-2/a.png" in saved and saved.startswith("# note: see the picture\n")
     assert not res.check.ok  # its own picture is missing; it does not borrow the other set's
+
+
+def _gif(frames=3) -> bytes:
+    """A small real GIF: animated when frames > 1."""
+    import io as _io
+
+    from PIL import Image as _Image
+    imgs = [_Image.new("RGB", (8, 6), c).convert("P") for c in ("red", "blue", "green", "gold")[:frames]]
+    out = _io.BytesIO()
+    imgs[0].save(out, "GIF", save_all=frames > 1, append_images=imgs[1:], duration=100, loop=0)
+    return out.getvalue()
+
+
+def test_import_zip_with_gif_pictures(store):
+    gif = _gif()
+    text = ("title: T\nquestions:\n"
+            "  - {id: q1, type: choice, title: Q, image: figures/a/spin.gif, options: [Y, N]}\n"
+            "  - {id: q2, type: choice, title: Q, image: pics/still.gif, options: [Y, N]}\n")
+    res = import_file(store, "a.zip", make_zip({"a.yaml": text, "figures/a/spin.gif": gif, "pics/still.gif": _gif(1)}))
+    assert res.check.ok, res.check.errors
+    assert (store.yaml_path(res.stem).parent / "figures/a/spin.gif").read_bytes() == gif
+
+
+def test_fake_gif_refused(store):
+    with pytest.raises(ImportRefused, match="not a PNG, JPEG or GIF picture"):
+        import_file(store, "a.zip", make_zip({"a.yaml": QUESTIONS.format(stem="a"), "pics/a.gif": b"not a picture"}))

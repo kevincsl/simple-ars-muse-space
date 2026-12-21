@@ -179,7 +179,7 @@ def test_embed_whole_page_as_picture(store):
 def test_embed_bad_path_or_page_is_sent_back(store):
     fake = Fake(ans(WITH_PIC, embed=[emb("../x.png")]), ans(WITH_PIC, embed=[emb()]))
     st = run(Proposals(store, fake), "create", "x", None, [Attachment("a.png", "image/png", png())])
-    assert st["state"] == "ready" and "relative png or jpg path" in fake.prompts[1]
+    assert st["state"] == "ready" and "relative png, jpg or gif path" in fake.prompts[1]
     fake2 = Fake(ans(WITH_PIC, embed=[emb(page=2)]))
     st = run(Proposals(store, fake2), "create", "x", None, [Attachment("a.png", "image/png", png())])
     assert st["state"] == "error" and "page 2 does not exist" in st["error"]
@@ -564,3 +564,8 @@ def test_modify_check_sees_only_the_files_the_set_uses(store):
     assert st["state"] == "ready" and st["check"].ok, st["error"]
     st = run(Proposals(store, Fake(other)), "modify", "x", "a/T", [])
     assert st["state"] == "error"  # another set's picture is not in the scratch folder
+
+
+def test_embed_path_may_be_a_gif():
+    assert aiq._safe_embed_path("figures/x/spin.gif") == "figures/x/spin.gif"
+    assert aiq._safe_embed_path("figures/x/spin.webp") is None

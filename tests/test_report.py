@@ -445,6 +445,22 @@ def test_report_shows_question_and_option_pictures(picture_run_dir):
     assert run.rounds[0].options == ["A", "Plain"]  # the letter is added only when drawn
 
 
+def test_report_embeds_animated_gifs_as_they_are(picture_run_dir):
+    import base64
+
+    from conftest import gif_bytes
+    figs = picture_run_dir.parent.parent / "figs"
+    spin = gif_bytes(120, 90, frames=4)
+    (figs / "circuit.gif").write_bytes(spin)
+    (figs / "a.gif").write_bytes(gif_bytes(40, 30))
+    qpath = picture_run_dir.parent.parent / "talk.yaml"
+    qpath.write_text(PICTURE_QUESTIONS.replace(".png", ".gif"), encoding="utf-8")
+    doc = report.render_html(report.load_run(picture_run_dir))
+    assert doc.count("data:image/gif;base64,") == 2 and "data:image/png" not in doc
+    embedded = doc.split("data:image/gif;base64,", 1)[1].split('"', 1)[0]
+    assert base64.b64decode(embedded) == spin
+
+
 def test_report_letter_keeps_a_formula_option(picture_run_dir):
     qpath = picture_run_dir.parent.parent / "talk.yaml"
     qpath.write_text(PICTURE_QUESTIONS.replace("      - Plain", "      - $x^2$")

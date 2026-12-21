@@ -106,9 +106,10 @@ This is setting 3 of "Five settings first", asked before the questions are draft
 
 Offer pictures only when the presenter mentions them, has image files (a picture question, options as pictures), or asks for questions from a sheet whose questions have figures. Never add them unasked. The rules are in the "Pictures" section of rules.md.
 
-- `image:` on a `choice` or `text` question gives it one picture; an option can be a string, `{image: path}` (picture only, shown as its letter) or `{text: "...", image: path}`. Only `.png`, `.jpg`, `.jpeg`.
+- `image:` on a `choice` or `text` question gives it one picture; an option can be a string, `{image: path}` (picture only, shown as its letter) or `{text: "...", image: path}`. Only `.png`, `.jpg`, `.jpeg` and `.gif` (animated GIFs too).
 - Where you can write files, copy their pictures as given into `questions/figures/<name>/` (`<name>` is the question file's name without `.yaml`) and write paths like `figures/<name>/q3.png`. Never overwrite an existing file; pick another name. Do not resize them: simple_ars shrinks large pictures itself at start.
 - A picture-only option can be the `answer` only by its number.
+- Animated GIFs are never shrunk; every phone downloads the whole file. Take the presenter's GIF as it is, but when `--check` warns that one is over 1 MB, pass the warning on and suggest a smaller one or an info page. When you make an animated GIF yourself, keep it well under 1 MB (few frames, few colors, a small size).
 - Tell them that every phone downloads all the pictures during the talk (info-page pictures excepted), so many pictures need a fast network. After `--check`, pass on its `pictures:` line.
 - In a chat app (Claude Desktop chat, claude.ai), give one zip with `<name>.yaml` and `figures/<name>/...`, and tell them to unzip it into the `questions/` folder of simple-ars.
 

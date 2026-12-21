@@ -421,11 +421,12 @@ function pictureUrl(path) {
 // A picture: preview, the path in the set's folder, Choose picture, Remove. The file input stays hidden and is
 // opened from our own button, so every word is in the page's language.
 // opts.compact (options): only a small picture button, or the thumbnail and a remove button; opts.status is where
-// upload messages go; opts.hint is a line under the field.
+// upload messages go; opts.hint is a line under the field; opts.noGif (the logo) leaves GIF out of the file picker.
 function pictureField(obj, key, label, onset, opts = {}) {
   const {compact, hint} = opts;
   const value = obj[key];
-  const file = el("input", {type: "file", accept: "image/png,image/jpeg", class: "hidden", "data-key": key + "-file",
+  const accept = opts.noGif ? "image/png,image/jpeg" : "image/png,image/jpeg,image/gif";
+  const file = el("input", {type: "file", accept, class: "hidden", "data-key": key + "-file",
                             tabindex: "-1", "aria-hidden": "true"});
   const slot = opts.status || el("div", {class: "picture-status"});
   const choose = () => file.click();
@@ -445,7 +446,7 @@ function pictureField(obj, key, label, onset, opts = {}) {
     changed(true);
   });
   const isString = typeof value === "string" && value;
-  const canShow = isString && /\.(png|jpe?g)$/i.test(value);
+  const canShow = isString && /\.(png|jpe?g|gif)$/i.test(value);
   if (compact) {
     let parts;
     if (value === undefined) {
@@ -561,7 +562,7 @@ function themeCard(m) {
       else theme.logo = path;
       if (Object.keys(theme).length) m.theme = theme;
       else delete m.theme;
-    }, {hint: t("theme.logo_hint")}),
+    }, {hint: t("theme.logo_hint"), noGif: true}),
     unknownList(theme, THEME_KEYS));
 }
 

@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
+from simple_ars.pictures import MEDIA_TYPES as PICTURE_MEDIA_TYPES, sniff as sniff_picture
 from simple_ars.questions import LANGUAGES as QUESTION_LANGUAGES
 from simple_ars.apirunners import (
     ENV_API_KEY, ENV_BASE_URL, ENV_MODEL, ENV_REASONING, ENV_SORT_MODEL, ENV_TIMEOUT,
@@ -142,6 +143,12 @@ def open_path(path: Path) -> None:
 
 def _show_folder(argv: list[str] | str) -> None:
     subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def picture_media_type(raw: bytes) -> str:
+    """The media type of a PNG, JPEG or GIF picture, from its first bytes (never from its name)."""
+    found = sniff_picture(raw)
+    return PICTURE_MEDIA_TYPES[found[0]] if found else "application/octet-stream"
 
 
 def _inside(path: Path, folder: Path) -> bool:
@@ -1116,10 +1123,10 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         folder = con.store.yaml_path(stem).parent
         target = folder / path
         if (not _inside(target, folder) or not target.is_file()
-                or target.suffix.lower() not in (".png", ".jpg", ".jpeg")):
+                or target.suffix.lower() not in (".png", ".jpg", ".jpeg", ".gif")):
             raise ApiError(404, "not_found", "no such picture")
-        mime = "image/png" if target.suffix.lower() == ".png" else "image/jpeg"
-        return Response(target.read_bytes(), media_type=mime)
+        raw = target.read_bytes()
+        return Response(raw, media_type=picture_media_type(raw))
 
     @api.post("/api/sets/create")
     def create_set(body: CreateBody):
@@ -1348,8 +1355,7 @@ def create_app(data: Path, *, detect=aidetect.detect, classrun: ClassRun | None 
         raw = con.proposals.picture(path) if path else None
         if not raw:
             raise ApiError(404, "not_found", "no such picture")
-        mime = "image/jpeg" if raw[:3] == b"\xff\xd8\xff" else "image/png"
-        return Response(raw, media_type=mime)
+        return Response(raw, media_type=picture_media_type(raw))
 
     @api.post("/api/ai/accept")
     def ai_accept(body: AcceptBody):

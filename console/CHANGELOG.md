@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Question, option and info-page pictures can be GIF files, animated GIFs included. The editor's file picker offers them and shows them, and an animated GIF is saved as it is.
+
 ## 1.7.0 (2026-12-19)
 
 Comes with simple-ars core 2.1.0 (the previous console release had 2.0.0).

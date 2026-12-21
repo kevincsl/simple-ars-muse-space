@@ -508,6 +508,16 @@ def test_free_session_expired_reconnects_with_new_url(tmp_path, monkeypatch, cap
     assert [ln["code"] for ln in lines][1:] in ([], ["ok"])  # "ok" once the new address passed its check
 
 
+def test_pinggy_time_exceeded_text_is_session_expired(tmp_path, monkeypatch, capsys):
+    """What Pinggy really prints at the 60-minute limit (Linux, 2026-12-21), even if the session seemed shorter."""
+    patch_gate(monkeypatch, "ok")
+    ended = FREE_OUT[:3] + ["\r", "===========================\r", "Time exceeded\r", "===========================\r"]
+    exe = fake_ssh(tmp_path, {"out": ended, "sleep": 0.3,
+                              "err": ["Connection to a.pinggy.io closed by remote host."]}, {"out": FREE_OUT})
+    run_pinggy(setup_for(tmp_path, "free", exe), monkeypatch, after=_wait_for(lambda t: t.url == free_url(2)))
+    assert [ln["code"] for ln in tunnel_lines(capsys.readouterr().out)][:1] == ["session_expired"]
+
+
 def test_short_free_session_is_not_session_expired(tmp_path, monkeypatch, capsys):
     patch_gate(monkeypatch, "ok")
     exe = fake_ssh(tmp_path, {"out": FREE_OUT, "sleep": 0.3}, {"out": FREE_OUT})

@@ -435,7 +435,7 @@ class PinggyTunnel(QuickTunnel):
                 if self.mode == "pro" and "not authenticated" in low:
                     self._token_rejected(proc)
                     continue  # keep reading until ssh ends, so its pipe never fills
-                if "expired" in low:
+                if "expired" in low or "time exceeded" in low:  # Pinggy prints "Time exceeded" at 60 minutes
                     self._expired_line = True
                 if found or self.fatal:
                     continue

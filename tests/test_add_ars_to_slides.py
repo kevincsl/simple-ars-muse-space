@@ -379,3 +379,152 @@ def test_sample_html_up_to_date(tmp_path):
     assert '<script type="application/json" id="ars-map">{"slides": {"2": "opening-most-complex", ' \
            '"3": "trucks-who-pays", "5": "title"}}</script>' in text
     assert 'generator" content="simple-ars /add-ars-to-slides (A1)"' in text
+
+
+# --- A2: add_to_export.py on Slides' web-page export (spec §4.2) ---
+# A small stand-in for the export with just the markers the script reads; the real export is checked by
+# tools/slides_skill_check.py --a2 (ADD_ARS_EXPORT).
+
+EXPORT = ROOT / "tests" / "fixtures" / "add-ars-to-slides" / "export.html"
+ADD = SKILL / "add_to_export.py"
+EXPORT_CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; "
+              "frame-src about:; child-src about:; worker-src 'none'; connect-src 'none'; object-src 'none'")
+
+
+def _add(*args):
+    return subprocess.run([sys.executable, str(ADD), *map(str, args)], capture_output=True, text=True)
+
+
+def _export_build(tmp_path, src=EXPORT, slides=None):
+    out = tmp_path / "out.html"
+    m = tmp_path / "map.json"
+    m.write_text(json.dumps({"slides": slides or {"2": "opening-most-complex", "3": "trucks-who-pays", "4": "title"}}),
+                 encoding="utf-8")
+    return _add("build", src, m, "--questions", SAMPLE_Q, "-o", out), out
+
+
+def _csp_of(text):
+    import re
+
+    return re.findall(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)">', text)
+
+
+def _added_block(text):
+    start = text.index('<style id="ars-layer-css">')
+    end = text.rindex("</body>")
+    return start, end
+
+
+def test_list_reads_labels_and_note_ids():
+    r = _add("list", EXPORT)
+    assert r.returncode == 0, r.stderr
+    rows = json.loads(r.stdout)
+    assert [s["n"] for s in rows] == [1, 2, 3, 4]
+    assert rows[0]["label"] == "Cover & welcome"
+    assert rows[0]["notes"] == "The cover.\nNo question here."
+    assert [s["note_ids"] for s in rows] == [[], ["opening-most-complex"], ["trucks-who-pays", "ai-dividend"], ["title"]]
+    assert set(rows[0]) == {"n", "label", "notes", "note_ids"}
+
+
+def test_build_changes_only_csp_and_end(tmp_path):
+    before = EXPORT.read_bytes()
+    r, out = _export_build(tmp_path)
+    assert r.returncode == 0, r.stderr
+    assert EXPORT.read_bytes() == before, "the export itself is never changed"
+    text = out.read_bytes().decode("utf-8")
+    start, end = _added_block(text)
+    added = text[start:end]
+    assert added.index('<style id="ars-layer-css">') < added.index('<script type="application/json" id="ars-map">') \
+        < added.index("window.ArsLayer = { start: start };") < added.rindex("window.ArsLayer.start({")
+    assert '<script type="application/json" id="ars-map">{"slides": {"2": "opening-most-complex", ' \
+           '"3": "trucks-who-pays", "4": "title"}}</script>' in added
+    adapter = (SKILL / "export-adapter.js").read_text(encoding="utf-8")
+    assert adapter.strip() in added
+    rest = text[:start] + text[end:]
+    [csp] = _csp_of(rest)
+    assert rest.replace(csp, EXPORT_CSP) == before.decode("utf-8")
+
+
+def test_build_keeps_crlf_bytes(tmp_path):
+    src = tmp_path / "crlf.html"
+    src.write_bytes(EXPORT.read_bytes().replace(b"\n", b"\r\n"))
+    r, out = _export_build(tmp_path, src)
+    assert r.returncode == 0, r.stderr
+    text = out.read_bytes().decode("utf-8")
+    start, end = _added_block(text)
+    rest = text[:start] + text[end:]
+    [csp] = _csp_of(rest)
+    assert rest.replace(csp, EXPORT_CSP).encode("utf-8") == src.read_bytes()
+
+
+def test_csp_frame_and_connect_allow_http_https(tmp_path):
+    r, out = _export_build(tmp_path)
+    assert r.returncode == 0, r.stderr
+    [csp] = _csp_of(out.read_text(encoding="utf-8"))
+    d = {p.split()[0]: p.split()[1:] for p in (x.strip() for x in csp.split(";")) if p}
+    assert d["frame-src"] == ["about:", "http:", "https:"]
+    assert d["connect-src"] == ["http:", "https:"]
+    assert d["child-src"] == ["about:"]
+    assert d["default-src"] == ["'none'"] and d["worker-src"] == ["'none'"] and d["object-src"] == ["'none'"]
+
+
+def test_csp_variants(tmp_path):
+    add = _load("add_to_export")
+    # no frame-src: from child-src (its fallback); no connect-src: from default-src
+    assert add.relax_csp("default-src 'none'; child-src about:") == \
+        "default-src 'none'; child-src about:; frame-src about: http: https:; connect-src http: https:"
+    assert add.relax_csp("default-src 'self' data:") == \
+        "default-src 'self' data:; frame-src 'self' data: http: https:; connect-src 'self' data: http: https:"
+    assert add.relax_csp("frame-src https:; connect-src 'none';") == "frame-src https: http:; connect-src http: https:;"
+    page = ('<!doctype html><html><head><meta charset="utf-8"><title>x</title><script>history.replaceState(null,"",'
+            '"#"+String(1))</script></head><body><section class="deck-slide" id="1" data-label="A" '
+            'data-speaker-notes=""><div class="slide"></div></section></body></html>')
+    src = tmp_path / "nocsp.html"
+    src.write_text(page, encoding="utf-8")
+    r, out = _export_build(tmp_path, src, {"1": "title"})
+    assert r.returncode == 0, r.stderr
+    text = out.read_text(encoding="utf-8")
+    assert "Content-Security-Policy" not in text
+    start, end = _added_block(text)
+    assert text[:start] + text[end:] == page
+
+
+def test_refuses_non_export(tmp_path):
+    for page in ("<!doctype html><html><body><p>Hello</p></body></html>",
+                 '<html><body><section class="deck-slide" id="1"></section></body></html>',  # no player
+                 '<html><head><script>history.replaceState(null,"","#"+1)</script></head><body></body></html>'):
+        src = tmp_path / "plain.html"
+        src.write_text(page, encoding="utf-8")
+        for cmd in (["list", src], None):
+            r = _add(*cmd) if cmd else _export_build(tmp_path, src)[0]
+            assert r.returncode == 2
+            assert "Slides web-page export" in r.stderr and len(r.stderr.strip().splitlines()) == 1, r.stderr
+    assert not (tmp_path / "out.html").exists()
+
+
+def test_refuses_same_output(tmp_path):
+    src = tmp_path / "export.html"
+    src.write_bytes(EXPORT.read_bytes())
+    m = tmp_path / "map.json"
+    m.write_text('{"slides": {"2": "title"}}', encoding="utf-8")
+    for out in (src, tmp_path / "." / "export.html"):
+        r = _add("build", src, m, "--questions", SAMPLE_Q, "-o", out)
+        assert r.returncode == 2 and "new name" in r.stderr, r.stderr
+    assert src.read_bytes() == EXPORT.read_bytes()
+
+
+def test_output_never_contains_key_word_values(tmp_path):
+    r, out = _export_build(tmp_path)
+    assert r.returncode == 0, r.stderr
+    text = out.read_text(encoding="utf-8")
+    code = (SKILL / "ars-layer.js").read_text(encoding="utf-8") + (SKILL / "export-adapter.js").read_text(encoding="utf-8")
+    for word in ("key=", "localhost", "trycloudflare"):
+        assert text.count(word) == EXPORT.read_text(encoding="utf-8").count(word) + code.count(word), word
+
+
+def test_unknown_id_refused(tmp_path):
+    r, out = _export_build(tmp_path, slides={"2": "no-such-question"})
+    assert r.returncode == 2 and "no-such-question" in r.stderr and len(r.stderr.strip().splitlines()) == 1
+    r, out = _export_build(tmp_path, slides={"9": "title"})
+    assert r.returncode == 2 and "9" in r.stderr and len(r.stderr.strip().splitlines()) == 1, r.stderr
+    assert not out.exists()

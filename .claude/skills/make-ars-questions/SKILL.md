@@ -63,6 +63,8 @@ You may draft questions from material they give you. Prefer questions the audien
 
 When you turn slides into a file, offer an info page (`type: page`) for each slide you want to keep that is not a question (a section title, a diagram, a summary), instead of leaving it out or forcing a question from it. Ask once which slides they want as pages; never add pages unasked.
 
+When the questions come from slides or a deck, end the summary with a list of notes lines, one per question slide, in the order of the slides: `simple-ars: <id>` with that question's id. Tell them to paste each line into that slide's speaker notes; the `/add-ars-to-slides` skill reads them.
+
 ## Info pages (optional)
 
 An info page is shown on the projector only; phones keep the waiting card. The rules are in the "Info pages" section of rules.md.
@@ -198,3 +200,5 @@ uv run simple-ars questions/<name>.yaml --no-tunnel
 ```
 
 Without `--no-tunnel` the app makes a public address for the audience (see the simple-ars README). You do not start the app yourself.
+
+If the questions are for a Claude Slides deck, tell them that `/add-ars-to-slides` puts simple-ars into the deck as one HTML file to open in Chrome.

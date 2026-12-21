@@ -133,3 +133,13 @@ def test_skill_covers_info_pages():
     blocks = [b for _, _, b in _yaml_blocks()]
     assert any("type: page" in b and "text: |" in b for b in blocks if not b.startswith("# wrong:"))
     assert any("type: page" in b for b in blocks if b.startswith("# wrong:"))
+
+
+def test_gives_notes_id_lines():
+    skill = _read("SKILL.md")
+    assert "`simple-ars: <id>`" in skill
+    assert "speaker notes" in skill
+
+
+def test_points_to_add_ars_to_slides():
+    assert "/add-ars-to-slides" in _read("SKILL.md")

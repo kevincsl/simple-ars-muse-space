@@ -221,13 +221,12 @@ function gateText(gate) {
   return t("class.gate_other", {code: gate});
 }
 
-// One quiet line under the set menu: an icon, the text, and a Change link to Settings.
-function quietLine(iconName, text, changeLabel) {
+// One quiet line under the set menu: an icon and the text. No Change link: these are changed in Settings, and a
+// link here only sent people there (Samson, 2026-12-21).
+function quietLine(iconName, text) {
   return el("div", {class: "class-line"},
     el("span", {class: "class-line-icon"}, icon(iconName, 16)),
-    el("span", {class: "class-line-text"}, text),
-    changeLabel ? btn(t("class.change_settings"), {class: "link", "aria-label": changeLabel,
-                                                   onclick: () => S.show("settings")}) : null);
+    el("span", {class: "class-line-text"}, text));
 }
 
 function startPart(st) {
@@ -250,9 +249,8 @@ function startPart(st) {
     el("div", {class: "class-stack"},
       el("div", {class: "field"}, el("span", {class: "field-label", id: "class-set-label"}, t("class.set")), menu),
       el("div", {class: "class-lines"},
-        quietLine(tunnelIcon(st), tunnelText(st), t("class.change_join")),
-        quietLine("ai", checking ? t("class.ai_checking") : t("class.ai_line", {name: aiName(st.ai.picked || "none")}),
-                  t("class.change_ai")))),
+        quietLine(tunnelIcon(st), tunnelText(st)),
+        quietLine("ai", checking ? t("class.ai_checking") : t("class.ai_line", {name: aiName(st.ai.picked || "none")})))),
     el("div", {class: "class-foot"},
       blocked ? el("p", {class: "class-blocked"}, icon("alert", 16), t("class.needs_cloudflared")) : null,
       noToken ? el("p", {class: "class-blocked", id: "class-needs-token"}, icon("alert", 16), t("class.needs_pinggy_token")) : null,

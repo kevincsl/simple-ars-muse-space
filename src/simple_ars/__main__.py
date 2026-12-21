@@ -322,6 +322,7 @@ def run_locked(args, qfile, pictures, page_pictures, question_file, run_dir) -> 
             sys.exit(2)
         engine.tunnel_status = "starting"
         host = "127.0.0.1"
+    pinggy.forget_token()  # read by prepare() if needed; child programs (AI, browser, ssh) must not inherit it
 
     engine.start()
     app = create_app(engine, pictures=pictures, page_pictures=page_pictures, signal_cap=signal_cap_for(args))

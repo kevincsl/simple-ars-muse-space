@@ -22,7 +22,7 @@ Approved by Samson with issue #5. Part 6 (GIF pictures) has its own commits and 
 
 ## 2. The Pro token
 
-- Read only from `SIMPLE_ARS_PINGGY_TOKEN` (the environment, or `./.env` through the existing `load_env_file`; added to `.env.example`). Never printed, logged, put in READY_JSON or on any command line.
+- Read only from `SIMPLE_ARS_PINGGY_TOKEN` (the environment, or `./.env` through the existing `load_env_file`; added to `.env.example`). Never printed, logged, put in READY_JSON or on any command line. Once read at start, it is taken out of the engine's environment (`pinggy.forget_token`, every tunnel mode), so child programs (`claude -p`, agy, codex, the PDF browser, ssh and its proxy helper) never inherit it; reconnects use the copy in `PinggySetup`.
 - **Clean-up** (`pinggy.parse_token`): trim; if `@<…>pinggy.io` occurs, keep what is before the `@` and after the last whitespace (a pasted dashboard command). Pinggy tokens may carry keywords joined by `+` (`<token>+force`); the tunnel-type keywords `tcp`, `tls`, `tlstcp` and `udp` are dropped, because Pro must stay in HTTP mode.
 - **Check** (Samson, 2026-12-21: allow every typable character, since Pinggy's format may change): 1 to 200 printable ASCII characters (`!` to `~`), except `@`, `"`, `'`, `\`, `%`, `$` and `` ` ``, and not starting with `-`. Spaces and control characters never pass. `"` and `\` would break the quoted `User` line; `%` and `$` would be expanded by newer ssh versions as tokens or variables; `@` splits user and host. Anything else → `token_invalid` with the rule in the message.
 

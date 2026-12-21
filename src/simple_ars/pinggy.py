@@ -99,6 +99,13 @@ def token_from_env(environ=None) -> str:
     return parse_token(raw)
 
 
+def forget_token(environ=None) -> None:
+    """Take the token out of the environment once prepare() has read it, so the programs simple-ars starts
+    (claude -p, agy, codex, the PDF browser, ssh and its proxy helper) never get it. From then on it lives only
+    in PinggySetup and the ssh config file."""
+    (os.environ if environ is None else environ).pop(TOKEN_ENV, None)
+
+
 # ---- ssh, its key and config ----
 
 def find_tool(name: str, which: Callable[[str], str | None], platform: str = sys.platform,

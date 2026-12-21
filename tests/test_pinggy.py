@@ -266,6 +266,27 @@ def test_prepare_checks_ssh_and_token(tmp_path):
     assert s.token == FAKE_TOKEN and FAKE_TOKEN not in repr(s)
 
 
+def test_forget_token_takes_it_out_of_the_environment():
+    env = {"SIMPLE_ARS_PINGGY_TOKEN": FAKE_TOKEN, "PATH": "/bin"}
+    pinggy.forget_token(env)
+    assert env == {"PATH": "/bin"}
+    pinggy.forget_token(env)  # no token: nothing happens
+    assert env == {"PATH": "/bin"}
+
+
+def test_pro_reconnect_needs_no_token_in_the_environment(tmp_path, monkeypatch):
+    """After prepare() the token lives only in PinggySetup and the config file; every ssh start rewrites it."""
+    monkeypatch.delenv("SIMPLE_ARS_PINGGY_TOKEN", raising=False)
+    patch_gate(monkeypatch, "ok")
+    exe = fake_ssh(tmp_path, {"out": PRO_OUT, "sleep": 0.3}, {"out": PRO_OUT})
+    setup = setup_for(tmp_path, "pro", exe, token=FAKE_TOKEN)
+    env2 = tmp_path / "fake" / "env2.json"  # the fake's last file of its second start
+    run_pinggy(setup, monkeypatch, after=_wait_for(lambda t: env2.exists() and env2.stat().st_size > 0))
+    for n in (1, 2):
+        assert f'User "{FAKE_TOKEN}"' in (tmp_path / "fake" / f"config{n}.txt").read_text()
+        assert json.loads((tmp_path / "fake" / f"env{n}.json").read_text())["SIMPLE_ARS_PINGGY_TOKEN"] is None
+
+
 def test_key_made_once_and_kept(tmp_path):
     run = FakeRun()
     key = tmp_path / ".pinggy" / "pinggy_key"

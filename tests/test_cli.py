@@ -558,11 +558,12 @@ def test_address_change_prints_ready_json_only_for_a_new_url(qfile, sink, tmp_pa
 
 
 FAKE_SSH_BIN = """#!{python}
-import json, sys, time
+import json, os, sys, time
 from pathlib import Path
 args = sys.argv[1:]
 cfg = Path(args[args.index("-F") + 1])
-Path({record!r}).write_text(json.dumps({{"argv": args, "config": cfg.read_text()}}))
+Path({record!r}).write_text(json.dumps({{"argv": args, "config": cfg.read_text(),
+                                         "token_env": "SIMPLE_ARS_PINGGY_TOKEN" in os.environ}}))
 port = [a for a in args if a.startswith("-R0:")][0].rsplit(":", 1)[1]
 print("You are not authenticated.", flush=True)
 print("tcp://127.0.0.1:" + port, flush=True)
@@ -633,6 +634,7 @@ def test_pinggy_free_end_to_end_with_a_fake_ssh(tmp_path):
         cfg = tmp_path / "runs" / ".pinggy" / f"ssh_config.{proc.pid}"  # one per engine process
         assert call["argv"] == ["-F", str(cfg), "-T", f"-R0:127.0.0.1:{port}", "a.pinggy.io"]
         assert "User tcp" in call["config"] and token not in call["config"]  # Free never uses the token
+        assert call["token_env"] is False  # read once, then taken out of the environment child programs get
         assert cfg.exists()
         proc.send_signal(signal.SIGINT)
         rest, _ = proc.communicate(timeout=20)

@@ -201,7 +201,7 @@ SIMPLE_ARS_NO_UPDATE_CHECK=1 uv run simple-ars questions/talk.yaml --pinggy pro 
 
 ### The token (Pro only)
 
-- The core reads the token only from `SIMPLE_ARS_PINGGY_TOKEN`: the environment, or a line in `./.env` (the folder simple-ars is started from), read at start like the `SIMPLE_ARS_AI_*` settings. A variable already in the environment wins over `.env`. There is no flag, token file or other setting for it.
+- The core reads the token only from `SIMPLE_ARS_PINGGY_TOKEN`: the environment, or a line in `./.env` (the folder simple-ars is started from), read at start like the `SIMPLE_ARS_AI_*` settings. A variable already in the environment wins over `.env`. There is no flag, token file or other setting for it. Once read at start, simple-ars takes `SIMPLE_ARS_PINGGY_TOKEN` out of its own environment (in every tunnel mode), so the programs it starts (the AI CLIs, the PDF browser, ssh and its proxy helper) never inherit it; the token then lives only in memory and in the ssh config file.
 - Write `.env` with `0600` permissions (owner only), and never commit it.
 - Pass only the token. If the value contains `@pro.pinggy.io` (someone pasted the whole dashboard command), simple-ars keeps the part before the `@` and after the last space. Keywords joined with `+` that would change the tunnel type (`+tcp`, `+tls`, `+tlstcp`, `+udp`) are dropped. Never build an ssh command from user input yourself: simple-ars never runs a command it was given.
 - After that, the token must be 1 to 200 printable ASCII characters (`!` to `~`), without `@ " ' \ % $` `` ` ``, and not starting with `-`. Anything else exits with code 2 and `token_invalid`.

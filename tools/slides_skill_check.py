@@ -8,7 +8,8 @@ One function per part; pick parts with flags (all parts when none is given):
               Redraw, L, Forget link, the no-answer message, a throwing localStorage, the key only in its one place
     --a1      our own player's output (build_deck.py on tests/fixtures/add-ars-to-slides/deck, map from the notes),
               file://: the layer on the real deck, Start Vote clicked in the frame, fragments as steps, the title
-              slide, fast arrows, a restart of simple-ars with a new key on the same port ("Link…", paste again)
+              slide, fast arrows, a restart of simple-ars with a new key on the same port ("Link…", paste again);
+              then the sample deck in the skill's examples/ once (paste, one question slide works)
     --a2      Slides' own web-page export with add_to_export.py; needs ADD_ARS_EXPORT=<the export's .html>,
               skipped with a message when it is not set or the file is missing
 
@@ -33,10 +34,11 @@ import httpx
 from playwright.async_api import async_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import make_slides_sample  # noqa: E402
 SAMPLE = ROOT / "questions" / "sample.yaml"
 HARNESS = ROOT / "tests" / "fixtures" / "add-ars-to-slides" / "layer-harness.html"
-SKILL = ROOT / ".claude" / "skills" / "add-ars-to-slides"
-DECK = ROOT / "tests" / "fixtures" / "add-ars-to-slides" / "deck"
+SAMPLE_DECK = ROOT / ".claude" / "skills" / "add-ars-to-slides" / "examples" / "simple-ars-sample-deck.html"
 LINK_STORE = "simple-ars-deck-link"
 
 results: list[bool] = []
@@ -348,21 +350,6 @@ async def shot(page, name: str) -> None:
 
 # ---------------------------------------------------------------- A1: our own player's output
 
-def build_a1(folder: Path) -> Path:
-    """build_deck.py on the fixture deck, each shown slide mapped to the first id in its notes."""
-    script = SKILL / "build_deck.py"
-    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
-    listed = subprocess.run([sys.executable, str(script), "list", str(DECK)],
-                            capture_output=True, text=True, env=env, check=True)
-    slides = {str(r["n"]): r["note_ids"][0] for r in json.loads(listed.stdout) if r["n"] and r["note_ids"]}
-    map_path = folder / "map.json"
-    map_path.write_text(json.dumps({"slides": slides}), encoding="utf-8")
-    out = folder / "a1-deck.html"
-    subprocess.run([sys.executable, str(script), "build", str(DECK), str(map_path), "--questions", str(SAMPLE),
-                    "-o", str(out)], capture_output=True, text=True, env=env, check=True)
-    return out
-
-
 SCREEN_UP_JS = "() => !document.querySelector('.keybox') && document.querySelectorAll('#stage .foot .btn').length > 0"
 FRAGMENT_JS = "() => { const f = document.querySelector('#pl-stage section .fragment'); return f ? f.classList.contains('visible') : null; }"
 # Where "Link…" is and how it looks with the mouse away: opacity counted through its parents, inside the window,
@@ -380,8 +367,8 @@ LINK_SEEN_JS = """() => {
 
 
 async def a1_part(browser, run: Run) -> None:
-    folder = Path(tempfile.mkdtemp(prefix="slides_skill_a1_"))
-    out = build_a1(folder)
+    # build_deck.py on the fixture deck, each shown slide mapped to the first id in its notes
+    out = make_slides_sample.build(Path(tempfile.mkdtemp(prefix="slides_skill_a1_")) / "a1-deck.html")
     url = out.as_uri()
     q_index = {q: i for i, q in enumerate(run.ids)}
     present = lambda q: f"{run.base}/present?key={run.key}&q={q}"  # noqa: E731
@@ -552,6 +539,30 @@ async def a1_part(browser, run: Run) -> None:
     finally:
         if not all(results):
             await shot(page, "a1")
+        await ctx.close()
+
+    # 10. the sample deck in the skill's examples/, once: paste, one question slide works
+    ctx = await browser.new_context(viewport={"width": 1280, "height": 720})
+    page = await ctx.new_page()
+    try:
+        await run.goto("ai-dividend")
+        await run.wait_index(q_index["ai-dividend"])
+        await page.goto(SAMPLE_DECK.as_uri() + "#2")
+        ok = await wait_until(page, BOX_OPEN_JS)
+        await page.fill("#ars-box input[type=password]", run.link)
+        await page.click("#ars-box button.save")
+        ok = ok and await wait_until(page, "(w) => { const f = [...document.querySelectorAll('#ars-frame')];"
+                                           " return f.length === 1 && f[0].src === w; }",
+                                     arg=present("opening-most-complex"))
+        h = await page.wait_for_selector("#ars-frame")
+        up = await wait_until(await h.content_frame(), SCREEN_UP_JS, 10000)
+        cur = await run.wait_index(q_index["opening-most-complex"])
+        check("sample deck: the pasted link loads slide 2's presenter screen and moves the run",
+              ok and up and cur == q_index["opening-most-complex"], [await page.evaluate(FRAMES_JS), up, cur])
+    except Exception as e:
+        check("sample deck step ran to the end", False, repr(e))
+        await shot(page, "sample")
+    finally:
         await ctx.close()
 
 

@@ -357,3 +357,25 @@ def test_no_videos_flag(tmp_path):
     assert base64.b64encode(MP4).decode() not in text
     assert "data:image/png;base64," in text and "data-video" not in text and "_blob/" not in text
     assert "4" in r.stderr and "shapes" in r.stderr  # the slides that show a still picture instead
+
+
+# --- the sample deck in the skill's examples/ (spec §8b) ---
+
+SAMPLE_HTML = SKILL / "examples" / "simple-ars-sample-deck.html"
+
+
+def _make_sample():
+    spec = importlib.util.spec_from_file_location("make_slides_sample", ROOT / "tools" / "make_slides_sample.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_sample_html_up_to_date(tmp_path):
+    out = tmp_path / "sample.html"
+    _make_sample().build(out)
+    assert out.read_bytes() == SAMPLE_HTML.read_bytes(), "run: uv run python tools/make_slides_sample.py"
+    text = out.read_text(encoding="utf-8")
+    assert '<script type="application/json" id="ars-map">{"slides": {"2": "opening-most-complex", ' \
+           '"3": "trucks-who-pays", "5": "title"}}</script>' in text
+    assert 'generator" content="simple-ars /add-ars-to-slides (A1)"' in text

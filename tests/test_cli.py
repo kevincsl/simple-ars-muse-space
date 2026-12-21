@@ -518,6 +518,7 @@ def test_pinggy_setup_errors_exit_2_with_tunnel_json_and_never_touch_cloudflared
     assert "ProxyCommand" not in out.out + out.err
 
     monkeypatch.setattr(pinggy.shutil, "which", lambda name: None)
+    monkeypatch.setattr(pinggy, "find_tool", lambda *a, **k: None)  # nor Windows' built-in OpenSSH
     code, out = _main_exit([sample, "--pinggy", "free", "--runs-dir", runs, "--no-browser", "--ai", "none"], capsys)
     assert code == 2
     assert [(ln["code"], ln["tunnel"]) for ln in _tunnel_lines(out.out)] == [("ssh_missing", "pinggy")]

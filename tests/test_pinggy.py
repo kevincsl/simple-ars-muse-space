@@ -204,7 +204,7 @@ def test_env_example_has_the_token_placeholder_only():
 
 def test_ssh_missing(monkeypatch):
     with pytest.raises(TunnelSetupError) as ei:
-        pinggy.find_ssh(which=lambda name: None)
+        pinggy.find_ssh(which=lambda name: None, platform="linux")  # Windows would find its built-in OpenSSH
     assert ei.value.code == "ssh_missing"
     assert pinggy.find_ssh(which=lambda name: "/usr/bin/ssh") == "/usr/bin/ssh"
 

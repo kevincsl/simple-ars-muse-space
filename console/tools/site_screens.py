@@ -480,6 +480,8 @@ def run_lang(lang: str, p) -> None:
     def shot_between(first, last, name: str, pad: int = 16, full_width: bool = False) -> None:
         """A full-page shot cut from the top of `first` to the bottom of `last` (page coordinates)."""
         page.mouse.move(0, 0)
+        page.evaluate("scrollTo(0, 0)")  # a sticky bar is drawn where the scroll left it: keep it at the top
+        page.wait_for_timeout(100)
         box = "e => { const r = e.getBoundingClientRect(); return [r.left, r.top + scrollY, r.right, r.bottom + scrollY]; }"
         a, b = first.evaluate(box), last.evaluate(box)
         x0 = 0 if full_width else max(0, min(a[0], b[0]) - pad)

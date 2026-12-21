@@ -675,7 +675,7 @@
   "settings.tunnel_pinggy": "Pinggy Free",
   "settings.tunnel_pinggy_hint": "Only when ssh is the only way out and Cloudflare can't be used: it needs nothing but this computer's ssh. A new plain http address every class, and a session ends after 60 minutes (then the address changes).",
   "settings.tunnel_pinggy_pro": "Pinggy Pro",
-  "settings.tunnel_pinggy_pro_hint": "Only where Cloudflare can't be used: a fixed https address from your Pinggy Pro plan, through this computer's ssh.",
+  "settings.tunnel_pinggy_pro_hint": "Only when ssh is the only way out and Cloudflare can't be used: a fixed https address from your Pinggy Pro plan, through this computer's ssh.",
   "settings.pinggy_token": "Pinggy Pro access token",
   "settings.pinggy_token_hint": "The code before @pro.pinggy.io in your Pinggy dashboard command.",
   "settings.pinggy_token_saved": "A token is saved. Type a new one to replace it.",

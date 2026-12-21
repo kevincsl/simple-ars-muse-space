@@ -172,6 +172,13 @@ def _pct(s: str) -> str:
     return s.replace("%", "%%")  # ssh expands %-tokens in these options
 
 
+def _quoted(path: Path) -> str:
+    """A path as one double-quoted ssh config value: backslashes and double quotes escaped with a backslash
+    (ssh reads them back as they were), % doubled. ssh would also expand ${...}; prepare() refuses such folders."""
+    s = path.as_posix().replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{_pct(s)}"'
+
+
 def proxy_command(python: str = sys.executable, platform: str = sys.platform) -> str:
     """The ProxyCommand value: our stdlib-only helper (sshproxy.py), run with `python -I` so nothing from its
     folder or the PYTHON* variables is loaded. On macOS and Linux ssh runs the value with $SHELL, so we start ssh
@@ -198,9 +205,9 @@ def config_text(mode: str, known_hosts: Path, key: Path, token: str | None, prox
         # The first connection stores Pinggy's key in our own file (it has been the same key every time, direct
         # and through a proxy); later a changed key is refused. The user's ~/.ssh/known_hosts is never touched.
         "  StrictHostKeyChecking accept-new",
-        f'  UserKnownHostsFile "{_pct(known_hosts.as_posix())}"',
+        f"  UserKnownHostsFile {_quoted(known_hosts)}",
         # Only our throwaway key is offered: without any key ssh falls back to a password prompt.
-        f'  IdentityFile "{_pct(key.as_posix())}"',
+        f"  IdentityFile {_quoted(key)}",
         "  IdentitiesOnly yes",  # never the user's own keys
         "  IdentityAgent none",  # nor keys from a running ssh-agent
         "  BatchMode yes",  # never wait for a password or a question in the terminal
@@ -293,6 +300,9 @@ def prepare(mode: str, runs_dir: Path, environ=None, which=None, run=subprocess.
             platform: str = sys.platform) -> PinggySetup:
     """Check ssh, ssh-keygen and (for Pro) the token, and make our key, before anything starts.
     Raises TunnelSetupError with a code."""
+    if "${" in str(runs_dir) or "${" in str(Path(runs_dir).absolute()):
+        raise TunnelSetupError(f"The runs folder {runs_dir} has \"${{\" in its path, which ssh would read as an "
+                               "environment variable. Use a runs folder without \"${\" for Pinggy.")
     which = which or shutil.which
     ssh = find_ssh(which, platform, environ)
     keygen = find_tool("ssh-keygen", which, platform, environ)

@@ -287,7 +287,8 @@ def run_locked(args, qfile, pictures, page_pictures, question_file, run_dir) -> 
         try:
             pinggy_setup = pinggy.prepare(args.pinggy, Path(args.runs_dir))
         except TunnelSetupError as e:
-            tunnel_json(e.code or "connection_blocked", pinggy.TUNNEL_NAMES[args.pinggy], str(e))
+            if e.code:
+                tunnel_json(e.code, pinggy.TUNNEL_NAMES[args.pinggy], str(e))
             print(str(e), file=sys.stderr)
             sys.exit(2)
         engine.tunnel_status = "starting"

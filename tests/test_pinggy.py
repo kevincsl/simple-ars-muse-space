@@ -334,6 +334,50 @@ def test_percent_in_paths_is_escaped(tmp_path):
     assert '"/tmp/100%%/kh"' in text
 
 
+def test_quotes_and_backslashes_in_paths_are_escaped():
+    text = pinggy.config_text("free", Path('/tmp/my "runs"\\x/kh'), Path('/tmp/my "runs"\\x/k'), token=None,
+                              proxy_command=None)
+    lines = [ln.strip() for ln in text.splitlines()]
+    assert 'UserKnownHostsFile "/tmp/my \\"runs\\"\\\\x/kh"' in lines
+    assert 'IdentityFile "/tmp/my \\"runs\\"\\\\x/k"' in lines
+
+
+def _ssh_g(config: Path, host: str) -> dict[str, str]:
+    import shutil
+    import subprocess
+    ssh = shutil.which("ssh")
+    if ssh is None:
+        pytest.skip("no ssh client")
+    r = subprocess.run([ssh, "-G", "-F", str(config), host], capture_output=True, text=True, timeout=30,
+                       stdin=subprocess.DEVNULL)
+    assert r.returncode == 0, r.stderr
+    return {k: v for k, _, v in (ln.partition(" ") for ln in r.stdout.splitlines())}
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="these characters can't be in a Windows path")
+@pytest.mark.parametrize("name", ['my "runs"', "back\\slash", "50% $HOME it's"])
+def test_ssh_reads_our_paths_exactly(tmp_path, name):
+    folder = tmp_path / name / ".pinggy"
+    kh, key = folder / "pinggy_known_hosts", folder / "pinggy_key"
+    cfg = tmp_path / "ssh_config"
+    proxy = pinggy.proxy_command(python=str(tmp_path / name / "python"), platform="linux")
+    pinggy.write_config(cfg, pinggy.config_text("pro", kh, key, token=FAKE_TOKEN, proxy_command=proxy))
+    seen = _ssh_g(cfg, "pro.pinggy.io")
+    assert seen["proxycommand"] == proxy  # the rest of the line, as written (then run by /bin/sh)
+    assert seen["userknownhostsfile"] == kh.as_posix()
+    # ssh -G shows IdentityFile before %-expansion (ssh expands it when it loads the key)
+    assert seen["identityfile"] == key.as_posix().replace("%", "%%")
+    assert seen["user"] == FAKE_TOKEN
+
+
+def test_runs_folder_with_dollar_brace_is_refused_before_anything_starts(tmp_path):
+    run = FakeRun()
+    runs = tmp_path / "talk ${HOME}"
+    with pytest.raises(TunnelSetupError) as ei:
+        pinggy.prepare("free", runs, environ={}, which=_which(), run=run, platform="linux")
+    assert "${" in str(ei.value) and run.calls == [] and not runs.exists()
+
+
 def test_config_with_proxy_runs_the_helper(tmp_path):
     cmd = pinggy.proxy_command(python="/opt/py 3/bin/python", platform="linux")
     assert cmd == "'/opt/py 3/bin/python' -I " + pinggy.shlex.quote(str(Path(pinggy.sshproxy.__file__))) + " %h %p"

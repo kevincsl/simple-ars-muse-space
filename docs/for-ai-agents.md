@@ -134,6 +134,7 @@ You don't need to repeat these, but they explain the terminal messages and the p
 |---|---|---|
 | Default (Cloudflare Quick Tunnel) | Before anything is printed or shown: the same `POST /api/echo` through Cloudflare, for up to 90 s per tunnel. The terminal says `Waiting for the tunnel to be ready (try 1 of 5)…`. | Kills that tunnel, starts a new one 3 s later, at most 5 tunnels; then exits with code 2. Nothing is shown until a tunnel passes. |
 | `--cloudflare-tunnel-config FILE` (named tunnel) | In the background after startup: `GET /healthz`, then `POST /api/echo`, for up to 30 s, repeated while it fails. | Warning only. Nothing is stopped or held back. |
+| `--pinggy free` / `--pinggy pro` | Before anything is printed or shown: `GET /healthz`, then `POST /api/echo`, through Pinggy, for up to 30 s per ssh start. After a reconnect with a new address: the same check in the background. | Ends that ssh and starts it again, at most 3 starts; then exits with code 2 and a `TUNNEL_JSON` line (`gate_failed_none`, `gate_failed_no_post` or `connection_blocked`). |
 | `--public-url URL` (a tunnel you run yourself) | In the background after startup: `GET /healthz`, then `POST /api/echo`, for up to 30 s. | Warning only. Nothing is stopped or held back. |
 | `--no-tunnel` | None. | — |
 
@@ -144,7 +145,7 @@ Status line on the presenter screen, and the matching `tunnel_status` value:
 | Public URL ready | `ready` | Both GET and POST echo passed through the public address. |
 | Public URL not reachable from this laptop yet | `unverified` | No answer from the public address, seen from the laptop. |
 | Public URL may not pass votes — check the tunnel | `no_post` | GET works, but the POST echo did not come back unchanged. Votes may not arrive. |
-| Tunnel starting… / Tunnel reconnecting… | `starting` / `down` | cloudflared is starting or restarting. |
+| Tunnel starting… / Tunnel reconnecting… | `starting` / `down` | cloudflared or ssh (Pinggy) is starting or restarting. |
 | Same Wi-Fi only (--no-tunnel) | `lan` | No public address. |
 
 Terminal warnings that come from these checks:
@@ -176,9 +177,82 @@ READY_JSON {"version": "1.8.0", "port": 8000, "presenter_url": "http://localhost
 
 - `presenter_url` is the local presenter page and always has the key. `presenter_remote_qr_url` is a local page (laptop only) with a QR code of `presenter_remote_url`, to scan with a phone; it is filled whenever `presenter_remote_url` is. `presenter_remote_url`, `audience_url` and `public_url` are filled in every mode: with `--no-tunnel` they use the laptop's address on the local network (`http://<LAN IP>:<port>`). A launcher should still accept `null` there (the line has room for a run with no address). `run_dir` is an absolute path.
 - The line has no field for the session code. `audience_url` is the link the audience opens, and it carries the code as before.
-- When a Quick Tunnel restarts and its address changes, the same line is printed again with `"changed": true`.
+- When a Quick Tunnel restarts or a Pinggy Free session ends and the address changes, the same line is printed again with `"changed": true` (see "Reconnects and new addresses" above).
 - Read this line instead of the human lines (`Presenter:`, `Audience:` ...), whose wording can change. The `presenter_url` key is a secret, as before.
 - Versions 1.6.0 and earlier don't print it.
+
+## Pinggy tunnels (`--pinggy free|pro`)
+
+For an environment where Cloudflare's Quick Tunnel is blocked but outbound ssh on port 443 works (some agent VMs), the core can open a Pinggy tunnel itself through the system `ssh` client. Nothing is downloaded and no Pinggy binary is used. simple-ars offers the options; the agent decides which tunnel fits its environment. Background, limits and measured speed: [tunnel-setup.md §3](tunnel-setup.md#3-pinggy---pinggy-free-or---pinggy-pro). With 100 phones both plans are much slower than Cloudflare (95% of polls within 1.4 to 2.6 s, against 0.05 s), so prefer a Cloudflare tunnel when one works.
+
+```bash
+SIMPLE_ARS_NO_UPDATE_CHECK=1 uv run simple-ars questions/talk.yaml --pinggy free --no-browser
+SIMPLE_ARS_NO_UPDATE_CHECK=1 uv run simple-ars questions/talk.yaml --pinggy pro --no-browser   # token in the environment or ./.env
+```
+
+`--pinggy` cannot be combined with `--public-url`, `--no-tunnel` or `--cloudflare-tunnel-config`.
+
+| | `--pinggy free` | `--pinggy pro` |
+|---|---|---|
+| Pinggy mode | TCP (`tcp@a.pinggy.io`); no screening page | HTTP (`<token>@pro.pinggy.io`); no screening page |
+| `public_url` | `http://<name>.run.pinggy-free.link:<port>`: plain http, and `<name>` contains the machine's public IP address | `https://<name>.a.pinggy.link` |
+| Address changes | on every start, and after each 60-minute session | normally never for the same token; checked after every reconnect |
+| Signal sockets | first 100 phones | up to 2000 |
+
+### The token (Pro only)
+
+- The core reads the token only from `SIMPLE_ARS_PINGGY_TOKEN`: the environment, or a line in `./.env` (the folder simple-ars is started from), read at start like the `SIMPLE_ARS_AI_*` settings. A variable already in the environment wins over `.env`. There is no flag, token file or other setting for it.
+- Write `.env` with `0600` permissions (owner only), and never commit it.
+- Pass only the token. If the value contains `@pro.pinggy.io` (someone pasted the whole dashboard command), simple-ars keeps the part before the `@` and after the last space. Keywords joined with `+` that would change the tunnel type (`+tcp`, `+tls`, `+tlstcp`, `+udp`) are dropped. Never build an ssh command from user input yourself: simple-ars never runs a command it was given.
+- After that, the token must be 1 to 200 printable ASCII characters (`!` to `~`), without `@ " ' \ % $` `` ` ``, and not starting with `-`. Anything else exits with code 2 and `token_invalid`.
+- The token is never printed, logged, put in `READY_JSON` or `TUNNEL_JSON`, or put on a command line: it is only in an owner-only ssh config file, passed to ssh with `-F` and deleted when simple-ars stops.
+
+### What the core does with ssh
+
+- Its files are in `<runs-dir>/.pinggy/` (default `runs/.pinggy/`; `--runs-dir` moves it): its own ed25519 key (`pinggy_key`, made once with `ssh-keygen` and kept), its own known-hosts file (`pinggy_known_hosts`, `StrictHostKeyChecking accept-new`) and the ssh config (`ssh_config`, rewritten before each ssh start, deleted on stop). Folder `0700` and files `0600` on macOS and Linux; owner-only with `icacls` on Windows. The user's `~/.ssh` (config, known_hosts, keys, agent) is never used.
+- ssh runs as `ssh -F <runs-dir>/.pinggy/ssh_config -T -R0:127.0.0.1:<port> <host>` on port 443, with `BatchMode yes` (it never waits for input).
+- Before printing `READY_JSON`, the address must pass `GET /healthz` and `POST /api/echo` through Pinggy (up to 30 s). Up to 3 ssh starts; then exit code 2 with a `TUNNEL_JSON` line. All of this takes at most 300 s.
+- If ssh exits later, the core starts it again with back-off.
+- Tested on macOS, Windows 11 (built-in OpenSSH 9.5) and Linux (Ubuntu, OpenSSH 9.6).
+
+### Proxy
+
+If `https_proxy` or `HTTPS_PROXY` is set in the environment, ssh connects through it with HTTP CONNECT, using a small helper that ships with simple-ars (`sshproxy.py`, standard-library Python, run with the same Python as simple-ars). It works the same on macOS, Windows and Linux. `http://` and `https://` proxy addresses work; a `user:password@` in the address is sent as Basic auth and never printed. A host matched by `NO_PROXY` / `no_proxy` is reached directly. With no proxy set, ssh connects directly. The proxy variables are read from the environment only, not from `.env`. The proxy must allow CONNECT to `a.pinggy.io:443` (Free) or `pro.pinggy.io:443` (Pro).
+
+### TUNNEL_JSON
+
+Tunnel problems are printed on stdout as one machine-readable line each, in addition to the human message on stderr:
+
+```
+TUNNEL_JSON {"code": "connection_blocked", "tunnel": "pinggy", "message": "Could not connect to Pinggy with ssh on port 443 through the proxy. …"}
+```
+
+- `tunnel` is `pinggy` (Free), `pinggy-pro`, `quick` or `named`.
+- `message` is English and may change; translate by `code`. It never contains the token or the Pinggy account name.
+- A code that comes before `READY_JSON` ends the start: simple-ars exits with code 2. A code after `READY_JSON` means the server keeps running and the tunnel is retrying.
+- Ignore codes you don't know.
+
+| Code | Tunnel | When | Ends the start? | What an agent should do |
+|---|---|---|---|---|
+| `ssh_missing` | `pinggy`, `pinggy-pro` | No `ssh` or `ssh-keygen` found (on Windows also not in `%SystemRoot%\System32\OpenSSH`), or `ssh-keygen` could not make the key | yes | Install the OpenSSH client (Linux: `openssh-client`; Windows: the optional feature "OpenSSH Client"), or choose another tunnel. |
+| `token_missing` | `pinggy-pro` | `SIMPLE_ARS_PINGGY_TOKEN` is not set or empty | yes | Ask the user for the token ([user manual, Pinggy Pro](user-manual.md#pinggy-pro)) and set it. |
+| `token_invalid` | `pinggy-pro` | The value fails the token check, or Pinggy did not accept the token (it says "You are not authenticated") | yes (also stops the tunnel if it happens on a reconnect) | Ask the user to copy the token again from the Pinggy dashboard. Don't retry with the same value. |
+| `connection_blocked` | `pinggy`, `pinggy-pro` | ssh could not get an address from Pinggy after 3 starts (the message ends with ssh's last line); later, once per outage while reconnecting | at start, yes; later, no | Check network access to port 443 (and the proxy). In a VM, a network permission waiting for approval looks like this: ask the host to allow it, then start again. |
+| `gate_failed_none` | `pinggy`, `pinggy-pro` | Pinggy gave an address, but nothing came back through it | yes | Retry later or choose another tunnel. |
+| `gate_failed_no_post` | `pinggy`, `pinggy-pro` | GET works through the address, but the POST echo did not come back unchanged: votes may not arrive | yes | Something between Pinggy and simple-ars blocks POST bodies. Choose another network or tunnel. |
+| `session_expired` | `pinggy` | A Free session ended after 60 minutes | no | Nothing to fix: the core reconnects. Wait for the next `READY_JSON` with `"changed": true` and republish the new links. |
+| `cloudflared_missing` | `quick`, `named` | cloudflared is not installed | yes | Install cloudflared, or choose a tunnel that doesn't need it (`--pinggy`, `--public-url`, `--no-tunnel`). |
+
+### Reconnects and new addresses
+
+When the public address changes while the server runs (a Free session ended, or a Quick Tunnel restarted), the core prints the full `READY_JSON` line again with `"changed": true`:
+
+```
+TUNNEL_JSON {"code": "session_expired", "tunnel": "pinggy", "message": "The free Pinggy session reached its 60-minute limit. …"}
+READY_JSON {"version": "…", "port": 8000, …, "public_url": "http://<new-name>.run.pinggy-free.link:<port>", "run_dir": "…", "changed": true}
+```
+
+Take the new `audience_url`, `presenter_remote_url` and `public_url` from it and republish them; phones on the old address must scan the new QR code. The presenter screen's QR codes update by themselves. A Pro reconnect that gets the same address prints nothing: phones carry on.
 
 ## New version notice
 
@@ -192,6 +266,7 @@ simple-ars 1.6.0 is available (you have 1.5.1). To update (not during a talk): r
 - Nothing is printed when the installed version is the latest, or when the check fails for any reason (offline, blocked, slow). It never updates anything and never delays the start.
 - A launcher can read the `UPDATE_AVAILABLE_JSON` line and tell its user. The line may come a few seconds after the ready lines, or not at all.
 - Turn it off with `--no-update-check` or the environment variable `SIMPLE_ARS_NO_UPDATE_CHECK=1`.
+- **Agents that start the core directly:** set `SIMPLE_ARS_NO_UPDATE_CHECK=1` (or pass `--no-update-check`). The check reaches `raw.githubusercontent.com`, which in some agent VMs shows a network permission card at every start.
 - Versions 1.5.1 and earlier don't have this check.
 
 ## Other things a launcher should know
@@ -218,6 +293,10 @@ simple-ars 1.6.0 is available (you have 1.5.1). To update (not during a talk): r
 - **Finishing.** A run did not stop when `events.jsonl` has a `run_started` after its last `run_stopped` (power cut, killed process). The report tool then writes what Ctrl-C would have written, from `state.json`, with no AI call, server or tunnel, and prints `This run did not stop (the computer may have shut down). Finished it from state.json: N questions with answers.` before the report. It never rewrites `state.json` and never loses a vote: a live round that no longer fits a question file edited since the talk is written as recorded (question id, option numbers or text; type and title blank if the question is gone), with a line `The answers to question '<id>' were written as recorded, because the question changed since the talk.` A run without a copy of its question file prints `This run has no copy of its question file; used <path> as it is now.`
 - **`simple_ars.report.run_summary(run_dir) -> dict`** is cheap (no AI, no PDF) and raises `ValueError` when the folder has no `state.json`. Keys: `run_dir`, `started_at` (ISO time of `run_started`, or `None`), `title`, `question_file` (the path the run started from), `answered` (questions with at least one answer), `stopped` (`False`: finishing is needed), `running` (the lock is held), `report` (path of the newest `ars_report_*.pdf`, else `.html`, else `None`) and `has_copy`.
 
+## The console for agents
+
+(written in the next step)
+
 ## Where this is defined
 
 - Server: `src/simple_ars/app.py` (`api_healthz`, `api_echo`).
@@ -227,6 +306,7 @@ simple-ars 1.6.0 is available (you have 1.5.1). To update (not during a talk): r
 - New version notice: `src/simple_ars/updatecheck.py`, tests in `tests/test_updatecheck.py`.
 - Start information: `ready_info` in `src/simple_ars/__main__.py` (printed as `READY_JSON`), tests in `tests/test_cli.py`.
 - Start progress: `progress` in `src/simple_ars/tunnel.py` (printed as `PROGRESS_JSON`), tests in `tests/test_tunnel.py`.
+- Pinggy: `src/simple_ars/pinggy.py` (ssh, token, codes), `src/simple_ars/sshproxy.py` (proxy helper), `tunnel_json` in `src/simple_ars/tunnel.py` (printed as `TUNNEL_JSON`), tests in `tests/test_pinggy.py` and `tests/test_sshproxy.py`.
 - Stopping: `stop_signals` in `src/simple_ars/__main__.py`, tests in `tests/test_cli.py`.
 - No AI: `--ai none` in `src/simple_ars/__main__.py` (`engine.ai_off` in `src/simple_ars/state.py`), tests in `tests/test_state.py` and `tests/test_cli.py`.
-- Decisions: `docs/decisions.md` Q43 (Quick Tunnel test), Q45 (this contract), Q47 (new version notice), Q49 (Presenter Remote QR), Q50 (start information), Q51 (stopping), Q52 (no AI) and Q65 (start progress).
+- Decisions: `docs/decisions.md` Q43 (Quick Tunnel test), Q45 (this contract), Q47 (new version notice), Q49 (Presenter Remote QR), Q50 (start information), Q51 (stopping), Q52 (no AI), Q65 (start progress) and Q69 (Pinggy).

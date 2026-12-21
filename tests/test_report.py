@@ -796,6 +796,25 @@ def test_print_pdf_never_uses_the_system_keychain(monkeypatch, tmp_path):
     assert "--use-mock-keychain" in seen["args"] and "--password-store=basic" in seen["args"]
 
 
+def test_print_pdf_makes_no_background_network_calls(monkeypatch, tmp_path):
+    # Seen on Linux behind a logging proxy: headless Chromium called Google (updates, sync, time) while printing.
+    seen = {}
+
+    def fake_run(args, **kw):
+        seen["args"] = args
+        Path(args[-2].split("=", 1)[1]).write_bytes(b"%PDF")
+        return subprocess.CompletedProcess(args, 0, b"", b"")
+
+    monkeypatch.setattr(report.subprocess, "run", fake_run)
+    html = tmp_path / "r.html"
+    html.write_text("x", encoding="utf-8")
+    report.print_pdf("chrome", html, tmp_path / "r.pdf")
+    for flag in ("--disable-background-networking", "--disable-component-update", "--disable-sync",
+                 "--disable-domain-reliability", "--no-pings"):
+        assert flag in seen["args"]
+    assert seen["args"][-2].startswith("--print-to-pdf=") and seen["args"][-1].startswith("file:")
+
+
 def test_print_pdf_gives_the_browser_a_full_path(monkeypatch, tmp_path):
     # The browser does not read a relative --print-to-pdf path against our folder (seen with Edge on Windows).
     seen = {}

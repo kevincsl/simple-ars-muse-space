@@ -811,6 +811,9 @@ def print_pdf(browser: str, html_path: Path, pdf_path: Path, timeout: float = 12
     with tempfile.TemporaryDirectory(prefix="simple-ars-pdf-", ignore_cleanup_errors=True) as profile:
         args = [browser, "--headless", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
                 "--use-mock-keychain", "--password-store=basic", f"--user-data-dir={profile}", "--no-pdf-header-footer", "--print-to-pdf-no-header",
+                # no calls home while printing (updates, sync, pings): an agent's VM may block or flag them
+                "--disable-background-networking", "--disable-component-update", "--disable-sync",
+                "--disable-domain-reliability", "--no-pings",
                 f"--print-to-pdf={pdf_path.resolve()}", html_path.resolve().as_uri()]
         if pdf_path.exists():
             pdf_path.unlink()

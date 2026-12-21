@@ -8,6 +8,8 @@ settings.json holds no secret: the AI settings, the Pinggy Pro token and the pre
 import json
 import os
 import re
+import sys
+import subprocess
 import stat
 import tempfile
 import threading
@@ -223,6 +225,19 @@ def write_env(dir: Path, changes: Mapping[str, str | None]) -> None:
                 out.append(f"{key}={changes[key]}")
     out += [f"{k}={v}" for k, v in changes.items() if k not in done and v]
     _atomic_write(path, "".join(line + "\n" for line in out), mode=0o600)
+    _owner_only_on_windows(path)
+
+
+def _owner_only_on_windows(path: Path) -> None:
+    """Windows ignores the 0600 mode: replace the inherited rights with the user's own, as the core does for its
+    Pinggy files (a core without that helper leaves the folder's rights)."""
+    if sys.platform != "win32":
+        return
+    try:
+        from simple_ars.pinggy import owner_only
+    except ImportError:
+        return
+    owner_only(path, run=subprocess.run, platform="win32")
 
 
 def env_value(dir: Path, key: str, environ: Mapping[str, str] | None = None) -> str:

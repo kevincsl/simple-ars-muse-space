@@ -106,3 +106,13 @@ def test_bad_settings_file_is_noted(tmp_path):
     (tmp_path / "settings.json").write_text("{nope", encoding="utf-8")
     s = Settings.load(tmp_path)
     assert s.tunnel == "quick" and s.notes
+
+
+def test_env_is_owner_only_on_windows(tmp_path, monkeypatch):
+    """Windows: POSIX modes mean nothing, so .env gets the core's icacls rule (inherited rights replaced)."""
+    calls = []
+    monkeypatch.setattr(settings.sys, "platform", "win32")
+    monkeypatch.setattr(settings.subprocess, "run", lambda cmd, **kw: calls.append(cmd))
+    monkeypatch.setenv("USERNAME", "teacher")
+    settings.write_env(tmp_path, {settings.ENV_PRESENTER_KEY: "slides-1"})
+    assert calls == [["icacls", str(tmp_path / ".env"), "/inheritance:r", "/grant:r", "teacher:F"]]

@@ -487,6 +487,16 @@ class Console:
                 write_env(self.data, {ENV_PRESENTER_KEY: self.settings.legacy_presenter_key})
             self.settings.save(self.data)
             log(self.data, "settings: the presenter key moved from settings.json to .env")
+        if self.settings.had_pinggy_token:  # a token seeded into settings.json: to .env, never kept there
+            token = self.settings.legacy_pinggy_token
+            if token and not read_env(self.data).get(ENV_PINGGY_TOKEN):
+                write_env(self.data, {ENV_PINGGY_TOKEN: token})
+                log(self.data, "settings: the Pinggy token moved from settings.json to .env")
+            elif token:
+                log(self.data, "settings: the Pinggy token in settings.json was dropped; .env already has one")
+            else:
+                log(self.data, "settings: the Pinggy token in settings.json was dropped; it is not a valid token")
+            self.settings.save(self.data)
         allowed = self.allowed()
         if allowed and self.settings.tunnel not in allowed:
             log(self.data, f"settings: tunnel {self.settings.tunnel} is not in the allowed tunnels "

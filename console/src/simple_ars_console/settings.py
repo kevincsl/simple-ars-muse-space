@@ -28,8 +28,25 @@ ENV_PRESENTER_KEY = "SIMPLE_ARS_PRESENTER_KEY"  # the core's name
 AI_KEYS = (ENV_BASE_URL, ENV_API_KEY, ENV_MODEL, ENV_SORT_MODEL, ENV_TIMEOUT, ENV_REASONING)
 SECRET_KEYS = (ENV_PINGGY_TOKEN, ENV_PRESENTER_KEY)
 ENV_KEYS = AI_KEYS + SECRET_KEYS  # the .env keys the console reads and writes; other lines are kept as they are
+SETTINGS_TOKEN_FIELDS = ("pinggy_token", ENV_PINGGY_TOKEN)  # a token seeded into settings.json: moved to .env
 LANGUAGES = ("en", "zh-TW")
 KEY_MIN, KEY_MAX = 4, 200  # the core's limits for SIMPLE_ARS_PRESENTER_KEY
+
+
+def clean_token(raw) -> str:
+    """A Pinggy token from settings.json, cleaned and checked with the core's own parse_token; "" when it is not
+    text, fails the check, or the core has no Pinggy support."""
+    if not isinstance(raw, str) or not raw.strip():
+        return ""
+    try:
+        from simple_ars.pinggy import parse_token
+        from simple_ars.tunnel import TunnelSetupError
+    except ImportError:
+        return ""
+    try:
+        return parse_token(raw)
+    except TunnelSetupError:
+        return ""
 
 
 def key_problem(key: str) -> str | None:
@@ -85,8 +102,9 @@ class Settings:
     @classmethod
     def load(cls, dir: Path) -> "Settings":
         """The saved settings. Missing or wrong fields take their defaults; unknown fields are kept (and written
-        back by save()) and named in `notes`; an old `presenter_key` is in `legacy_presenter_key` for the
-        console to move into .env (decision C20)."""
+        back by save()) and named in `notes`; an old `presenter_key` is in `legacy_presenter_key`, and a Pinggy
+        token seeded as `pinggy_token` or `SIMPLE_ARS_PINGGY_TOKEN` (cleaned and checked) in `legacy_pinggy_token`,
+        for the console to move into .env (decision C20). Neither is ever written back."""
         s = cls()
         path = Path(dir) / "settings.json"
         try:
@@ -135,7 +153,11 @@ class Settings:
             key = data["presenter_key"]
             if isinstance(key, str) and key_problem(key) is None:
                 s.legacy_presenter_key = key
-        known = {f.name for f in fields(cls)} | {"presenter_key"}
+        for name in SETTINGS_TOKEN_FIELDS:
+            if name in data:
+                s.had_pinggy_token = True
+                s.legacy_pinggy_token = s.legacy_pinggy_token or clean_token(data[name])
+        known = {f.name for f in fields(cls)} | {"presenter_key", *SETTINGS_TOKEN_FIELDS}
         s.extra = {k: v for k, v in data.items() if k not in known}
         if s.extra:
             s.notes.append("settings.json: unknown fields kept but not used: " + ", ".join(sorted(s.extra)))
@@ -147,11 +169,14 @@ class Settings:
         self.notes: list[str] = []
         self.had_presenter_key = False
         self.legacy_presenter_key = ""
+        self.had_pinggy_token = False
+        self.legacy_pinggy_token = ""
 
     def save(self, dir: Path) -> None:
         """Write settings.json; unknown fields read by load() stay, and no secret is ever written."""
         data = {**self.extra, **asdict(self)}
-        data.pop("presenter_key", None)
+        for name in ("presenter_key", *SETTINGS_TOKEN_FIELDS):
+            data.pop(name, None)
         text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
         _atomic_write(Path(dir) / "settings.json", text)
 

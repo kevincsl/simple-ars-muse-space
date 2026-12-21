@@ -113,6 +113,32 @@ def test_migration_keeps_a_key_already_in_env(data):
     assert "from-settings" not in (data / "settings.json").read_text(encoding="utf-8")
 
 
+@pytest.mark.parametrize("field", ["pinggy_token", "SIMPLE_ARS_PINGGY_TOKEN"])
+def test_seeded_pinggy_token_moves_into_env(data, field):
+    seed(data, tunnel="pinggy-pro", **{field: PASTED})
+    c = make(data)
+    assert field not in json.loads((data / "settings.json").read_text(encoding="utf-8"))
+    assert read_env(data)["SIMPLE_ARS_PINGGY_TOKEN"] == TOKEN
+    assert c.get("/api/state").json()["pinggy_token_set"] is True
+    log_text = (data / "console.log").read_text(encoding="utf-8")
+    assert "Pinggy token moved from settings.json to .env" in log_text
+    assert TOKEN not in everything_written(data)
+
+
+def test_seeded_pinggy_token_keeps_one_already_in_env_and_drops_a_bad_one(data):
+    (data / ".env").write_text("SIMPLE_ARS_PINGGY_TOKEN=fromEnv1\n", encoding="utf-8")
+    seed(data, pinggy_token=TOKEN)
+    make(data)
+    assert read_env(data)["SIMPLE_ARS_PINGGY_TOKEN"] == "fromEnv1"
+    assert TOKEN not in (data / "settings.json").read_text(encoding="utf-8")
+    (data / ".env").unlink()
+    seed(data, pinggy_token="not a token")
+    c = make(data)
+    assert "pinggy_token" not in json.loads((data / "settings.json").read_text(encoding="utf-8"))
+    assert c.get("/api/state").json()["pinggy_token_set"] is False
+    assert "not a token" not in (data / "console.log").read_text(encoding="utf-8")
+
+
 def test_ai_env_refuses_a_value_that_would_add_a_line(data):
     c = make(data)
     for ch in ("\u2028", "\x0b", "\x85", "\x1c"):

@@ -84,6 +84,20 @@ def test_plain_values_stay_unquoted(tmp_path):
     assert lines == [f"SIMPLE_ARS_PINGGY_TOKEN={TOKEN}", "SIMPLE_ARS_AI_MODEL=ab#c"]
 
 
+def test_seeded_pinggy_token_in_settings_json_is_taken_out(tmp_path):
+    for key in ("pinggy_token", "SIMPLE_ARS_PINGGY_TOKEN"):
+        (tmp_path / "settings.json").write_text(json.dumps({"tunnel": "pinggy-pro", key: f"  {TOKEN}@pro.pinggy.io"}),
+                                                encoding="utf-8")
+        s = Settings.load(tmp_path)
+        assert s.had_pinggy_token and s.legacy_pinggy_token == TOKEN  # cleaned like a pasted token
+        assert key not in s.extra and not any(key in n for n in s.notes)
+        s.save(tmp_path)
+        assert TOKEN not in (tmp_path / "settings.json").read_text(encoding="utf-8")
+    (tmp_path / "settings.json").write_text(json.dumps({"pinggy_token": "bad token"}), encoding="utf-8")
+    s = Settings.load(tmp_path)
+    assert s.had_pinggy_token and s.legacy_pinggy_token == ""
+
+
 def test_a_real_environment_variable_wins_over_env_file(tmp_path):
     settings.write_env(tmp_path, {settings.ENV_PINGGY_TOKEN: "from-file"})
     assert settings.env_value(tmp_path, settings.ENV_PINGGY_TOKEN, environ={}) == "from-file"

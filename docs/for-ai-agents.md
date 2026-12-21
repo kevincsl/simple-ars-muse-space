@@ -412,6 +412,7 @@ Write both files in `--data-dir` before the first start. The console never repla
 
 - The AI keys are the core's own (see `.env.example` in the repository). The engine runs with the data folder as its working folder, so the core reads this same file as its `./.env`.
 - For `SIMPLE_ARS_PINGGY_TOKEN` and `SIMPLE_ARS_PRESENTER_KEY`, a real environment variable set when the console starts wins over `.env`.
+- A Pinggy token in `settings.json` (as `pinggy_token` or `SIMPLE_ARS_PINGGY_TOKEN`) is not a setting: at start the console checks it, moves a good one into `.env` (unless `.env` has one already) and removes the field from `settings.json` in every case. Put it in `.env`.
 - When the console changes a key (through the API or its Settings page), it rewrites only that key's line. A value with a line break or another control character is refused (`400 bad_request`) and nothing is written. Every other line, comments and keys it doesn't know included, stays as it was. The file is written owner-only (`0600`).
 - On macOS and Linux, a `.env` that its group or others can read gives a log line and the warning `env_readable` in the state, until the permissions are fixed.
 - Secrets are never written to `settings.json`, the console's logs or the support zip, and never returned by the API, with one exception: the state's `settings.presenter_key` and the answer of `POST /api/settings` carry the presenter key (the console's page shows it), and `class.presenter_url` carries it in the address. Treat the state as a secret.

@@ -1,4 +1,4 @@
-"""Pinggy tunnels over the system ssh client (decisions.md Q68): `--pinggy free` (TCP mode, a plain-http
+"""Pinggy tunnels over the system ssh client (decisions.md Q69): `--pinggy free` (TCP mode, a plain-http
 address) and `--pinggy pro` (HTTP mode, https, needs SIMPLE_ARS_PINGGY_TOKEN).
 
 ssh runs as `ssh -F <our config> -T -R0:127.0.0.1:<port> <host>`. All its options are in that config file,

@@ -1,4 +1,4 @@
-"""Pinggy tunnels over the system ssh (pinggy.py, decisions.md Q68). A fake ssh (a Python script) plays Pinggy;
+"""Pinggy tunnels over the system ssh (pinggy.py, decisions.md Q69). A fake ssh (a Python script) plays Pinggy;
 no network, no real ssh. Tokens here are made up."""
 
 import asyncio

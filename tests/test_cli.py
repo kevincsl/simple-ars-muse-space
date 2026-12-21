@@ -460,7 +460,7 @@ def test_signal_cap_also_limited_for_public_url_on_a_quick_tunnel():
     assert signal_cap_for(_args(public_url="https://nottrycloudflare.com")) == 2000
 
 
-# ---- Pinggy (--pinggy free|pro, decisions.md Q68) ----
+# ---- Pinggy (--pinggy free|pro, decisions.md Q69) ----
 
 def test_pinggy_option_is_one_of_the_tunnels(capsys):
     from simple_ars.__main__ import parse_args

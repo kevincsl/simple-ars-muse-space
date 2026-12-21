@@ -42,6 +42,6 @@ Approved by Samson with issue #5. Part 6 (GIF pictures) has its own commits and 
 
 ## 4. Docs
 
-- `docs/for-ai-agents.md`: the agent contract (Part 4 of the issue). `docs/decisions.md` Q68 (Pinggy, refers to Q2). `console/docs/decisions.md` C20 (secrets only in `.env`, presenter key moved), C21 (agent mode, download opt-in, allow-list, `api_version`).
+- `docs/for-ai-agents.md`: the agent contract (Part 4 of the issue). `docs/decisions.md` Q69 (Pinggy, refers to Q2). `console/docs/decisions.md` C20 (secrets only in `.env`, presenter key moved), C21 (agent mode, download opt-in, allow-list, `api_version`).
 - **User guide (Part 5):** a Pinggy section in `docs/tunnel-setup.md` (Free vs Pro, limits, how the core runs ssh), and the teacher steps for the Pro token in `docs/user-manual.md` and `docs/user-manual.zh-TW.md` (section "Pinggy Pro"). The console field links to that section in the language of the console. The README links to the manual section.
 - `docs/todo.md` → Windows: ssh, ProxyCommand through a proxy, the token field, Free and Pro on Windows.

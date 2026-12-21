@@ -853,6 +853,8 @@ def test_port_free_sees_listeners(host):
 
 def test_port_free_after_a_connection_closed():
     srv = socket.socket()
+    if os.name != "nt":  # as uvicorn does; Linux lets a port in TIME_WAIT be bound again only then
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     srv.bind(("127.0.0.1", 0))
     srv.listen()
     port = srv.getsockname()[1]

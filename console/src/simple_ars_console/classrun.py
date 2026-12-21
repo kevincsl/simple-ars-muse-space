@@ -74,13 +74,18 @@ def _json_of(r: httpx.Response) -> dict:
 
 
 def link_gate(base: str, budget_s: float = 75, http=httpx.Client, interval_s: float = 2.0,
-              cancel: threading.Event | None = None) -> str:
+              cancel: threading.Event | None = None, via_connect: bool | None = None) -> str:
     """Check the public link the way a phone uses it: `GET /api/healthz` and `POST /api/echo` with a fresh
     nonce, again and again until both pass ("ok") or the budget ends ("no_post": GET answered but POST
-    never did; "none": nothing answered)."""
+    never did; "none": nothing answered).
+
+    A plain-http link (Pinggy Free) that fails the normal way is tried again through a CONNECT tunnel via
+    the https proxy (the core's connecthttp), for egress proxies that only allow CONNECT. `via_connect`
+    defaults to on with the real httpx client and off with a stand-in one."""
     deadline = time.monotonic() + budget_s
     base = base.rstrip("/")
     seen_get = False
+    proxy = _connect_proxy(base) if (http is httpx.Client if via_connect is None else via_connect) else None
     with http(timeout=min(10.0, max(budget_s, 0.1)), follow_redirects=False) as c:
         while True:
             get_ok = post_ok = False
@@ -95,11 +100,45 @@ def link_gate(base: str, budget_s: float = 75, http=httpx.Client, interval_s: fl
                     post_ok = _json_of(c.post(f"{base}/api/echo", json={"nonce": nonce})).get("nonce") == nonce
                 except httpx.HTTPError:
                     pass
+            if not (get_ok and post_ok) and proxy is not None:
+                step = max(0.1, min(10.0, deadline - time.monotonic()))
+                get_ok, post_ok = _gate_via_connect(base, proxy, step)
+                seen_get = seen_get or get_ok
             if get_ok and post_ok:
                 return "ok"
             if time.monotonic() + interval_s >= deadline or (cancel is not None and cancel.is_set()):
                 return "no_post" if seen_get else "none"
             time.sleep(interval_s)
+
+
+def _connect_proxy(base: str) -> str | None:
+    """The proxy for a CONNECT retry of a plain-http link, or None (https link, no proxy, NO_PROXY, or a
+    core too old to have connecthttp)."""
+    try:
+        from simple_ars import connecthttp
+    except ImportError:
+        return None
+    return connecthttp.proxy_for_url(base)
+
+
+def _gate_via_connect(base: str, proxy: str, timeout: float) -> tuple[bool, bool]:
+    """One GET /api/healthz + POST /api/echo through a CONNECT tunnel: (get passed, post passed)."""
+    from simple_ars import connecthttp
+
+    def body(got) -> dict:
+        if got is None or got[0] != 200:
+            return {}
+        try:
+            data = json.loads(got[1])
+        except ValueError:
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    if body(connecthttp.check_get(f"{base}/api/healthz", proxy, timeout)).get("ok") is not True:
+        return False, False
+    nonce = secrets.token_urlsafe(16)
+    got = connecthttp.check_post_json(f"{base}/api/echo", {"nonce": nonce}, proxy, timeout)
+    return True, body(got).get("nonce") == nonce
 
 
 def closed_by_window(returncode) -> bool:

@@ -313,6 +313,7 @@ def test_unusable_key_is_made_again(tmp_path):
 
 def test_windows_restricts_key_and_config_with_icacls(tmp_path, monkeypatch):
     monkeypatch.setenv("USERNAME", "teacher")
+    monkeypatch.delenv("USERDOMAIN", raising=False)
     run = FakeRun()
     key = tmp_path / ".pinggy" / "pinggy_key"
     pinggy.ensure_key(key, "ssh-keygen.exe", run=run, platform="win32")
@@ -324,6 +325,42 @@ def test_windows_restricts_key_and_config_with_icacls(tmp_path, monkeypatch):
     run.calls.clear()
     pinggy.write_config(cfg, "Host x\n", run=run, platform="linux")
     assert run.calls == []
+
+
+def test_windows_grants_the_domain_user(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("USERNAME", "teacher")
+    monkeypatch.setenv("USERDOMAIN", "SCHOOL")
+    run = FakeRun()
+    f = tmp_path / "pinggy_key"
+    pinggy.owner_only(f, run=run, platform="win32")
+    assert run.calls == [["icacls", str(f), "/inheritance:r", "/grant:r", "SCHOOL\\teacher:F"]]
+    assert capsys.readouterr().err == ""
+
+
+class _FailingIcacls:
+    def __init__(self, how):
+        self.how = how
+
+    def __call__(self, cmd, **kw):
+        import subprocess
+        if self.how == "missing":
+            raise FileNotFoundError("icacls")
+        if self.how == "timeout":
+            raise subprocess.TimeoutExpired(cmd, 30)
+        return subprocess.CompletedProcess(cmd, 1332, "", "No mapping between account names and security IDs")
+
+
+@pytest.mark.parametrize("how", ["exit", "missing", "timeout", "no_user"])
+def test_windows_icacls_failure_gives_one_warning_line(tmp_path, monkeypatch, capsys, how):
+    if how == "no_user":
+        monkeypatch.delenv("USERNAME", raising=False)
+    else:
+        monkeypatch.setenv("USERNAME", "teacher")
+    folder = tmp_path / "secret-folder-name"
+    folder.mkdir()
+    pinggy.owner_only(folder / "pinggy_key", run=_FailingIcacls(how), platform="win32")
+    err = capsys.readouterr().err
+    assert len(err.splitlines()) == 1 and "pinggy_key" in err and "secret-folder-name" not in err
 
 
 def test_free_config_is_tcp_mode_with_own_known_hosts(tmp_path):

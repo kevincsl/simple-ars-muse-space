@@ -16,7 +16,7 @@ The items below this section are still open too.
 
 Pinggy (issue #5, decisions.md Q69, console C20/C21; branch `pinggy-agent`). Test on Windows 11 and note what fails:
 
-- [ ] ssh with simple-ars's own key: the first `--pinggy free` start makes `runs/.pinggy/pinggy_key`, and the `icacls` rule leaves it readable only by you (`icacls runs\.pinggy\pinggy_key` shows only your user); ssh accepts it without "UNPROTECTED PRIVATE KEY FILE".
+- [ ] ssh with simple-ars's own key: the first `--pinggy free` start makes `runs/.pinggy/pinggy_key`, and the `icacls` rule leaves it readable only by you (`icacls runs\.pinggy\pinggy_key` shows only your user, as `DOMAIN\user`; no "could not make pinggy_key readable only by you" warning in the terminal); ssh accepts it without "UNPROTECTED PRIVATE KEY FILE".
 - [ ] ProxyCommand through a proxy, with a Python path that has spaces (for example a user name with a space, or Python under `C:\Program Files`): set `https_proxy` to a local HTTP proxy and start `--pinggy free`; the tunnel comes up through the proxy.
 - [ ] Pinggy Free end to end: `uv run simple-ars questions/sample.yaml --pinggy free`; the plain http address opens on a phone, votes arrive.
 - [ ] Pinggy Pro end to end with a real token in `SIMPLE_ARS_PINGGY_TOKEN` (never in a file in the repo): the fixed https address works; a wrong token stops with `token_invalid`.

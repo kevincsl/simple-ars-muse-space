@@ -131,13 +131,23 @@ def find_ssh(which: Callable[[str], str | None] | None = None, platform: str = s
 
 def owner_only(path: Path, run=subprocess.run, platform: str = sys.platform) -> None:
     """Make a file readable by its owner only. Windows ssh refuses a private key others can read, and POSIX
-    permission bits mean nothing there, so on Windows the inherited rights are replaced with icacls."""
+    permission bits mean nothing there, so on Windows the inherited rights are replaced with icacls, granted to
+    DOMAIN\\user (a bare user name can match another account of the same name). A failure leaves one warning
+    line on stderr, naming only the file."""
     if platform == "win32":
         user = os.environ.get("USERNAME", "")
+        domain = os.environ.get("USERDOMAIN", "")
+        ok = False
         if user:
-            with contextlib.suppress(OSError):
-                run(["icacls", str(path), "/inheritance:r", "/grant:r", f"{user}:F"],
-                    capture_output=True, check=False, timeout=30)
+            who = f"{domain}\\{user}" if domain else user
+            try:
+                ok = run(["icacls", str(path), "/inheritance:r", "/grant:r", f"{who}:F"],
+                         capture_output=True, check=False, timeout=30).returncode == 0
+            except (OSError, subprocess.SubprocessError):
+                ok = False
+        if not ok:
+            print(f"Warning: could not make {path.name} readable only by you (icacls failed).",
+                  file=sys.stderr, flush=True)
         return
     with contextlib.suppress(OSError):
         os.chmod(path, 0o600)

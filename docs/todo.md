@@ -16,7 +16,7 @@ the sections below were about the old relay and the space's own question writing
 
 ### Muse: review of the hosted-mode rewrite
 
-- [ ] **The seeds disagree between files.** `specification.md` (Seeded `settings.json`, Seeded `.env`),
+- [x] (2026-12-22: fixed in Muse's revision; my note on the key was wrong: the console's AI check refuses `openai` without `SIMPLE_ARS_AI_API_KEY`, so the placeholder `muse-bridge` is needed) **The seeds disagree between files.** `specification.md` (Seeded `settings.json`, Seeded `.env`),
       `build-procedure.md` §3, `reference/settings.example.json` and `reference/env.example` give different
       versions: `engine_port: 8000` is in the spec and the example but not in the build procedure; `ui_language`
       is `"zh-TW"` in the spec and the example but the teacher's language in the build procedure; the API key is
@@ -24,26 +24,26 @@ the sections below were about the old relay and the space's own question writing
       one and use it everywhere. For `ai: "openai"` the console needs only `SIMPLE_ARS_AI_BASE_URL` and
       `SIMPLE_ARS_AI_MODEL`; the key is optional, so the build procedure's reason for a dummy key ("the client
       expects a non-empty key") is not right (a dummy key does no harm).
-- [ ] **`reference/env.example` has no `SIMPLE_ARS_AI_TIMEOUT`.** Without it the console gives up on an AI call
+- [x] (2026-12-22: fixed in Muse's revision) **`reference/env.example` has no `SIMPLE_ARS_AI_TIMEOUT`.** Without it the console gives up on an AI call
       after 60 s, long before the bridge's 280 s wait, so a build copied from the example fails grouping and
       proposals whenever the worker is slow. Add `SIMPLE_ARS_AI_TIMEOUT=300` as in the spec.
-- [ ] **Python version:** `build-procedure.md` §1 says Python 3.11+; core and console need Python 3.12 or newer
+- [x] (2026-12-22: fixed in Muse's revision) **Python version:** `build-procedure.md` §1 says Python 3.11+; core and console need Python 3.12 or newer
       (`requires-python = ">=3.12"`).
-- [ ] **Files can be lost on the way to the main chat.** `shim.py` writes every notice to one `notify.json`
+- [x] (2026-12-22: fixed in Muse's revision) (a `notify.d/` queue, one file per notice) **Files can be lost on the way to the main chat.** `shim.py` writes every notice to one `notify.json`
       (each write replaces the last), and `hooks/ars-send-files.sh` looks every 5 s and compares the file's
       modification time in whole seconds. Two notices within one poll are one notice: tapping Download report and
       then Download results (CSV zip) quickly delivers only the zip, and a class start's permission notice can
       replace an export. Write one file per notice (for example `notify/<time>-<n>.json`) and delete each after
       delivering it.
-- [ ] **Run the class from my phone, on a phone.** `host.js` (`isPresenterUrl`) treats `/present/qr` as a
+- [x] (2026-12-22: fixed in Muse's revision) **Run the class from my phone, on a phone.** `host.js` (`isPresenterUrl`) treats `/present/qr` as a
       presenter link, so on a phone the interstitial offers the QR page's link. On the same phone the teacher
       needs the presenter page itself: for `/present/qr`, offer the address with `/qr` taken off (the query with
       the key stays), or say plainly that the QR code is for scanning with another phone.
-- [ ] **AI bridge hook prompt** (`build-procedure.md` §7 item 3, `reference/hooks/prompts.md`): it names
+- [x] (2026-12-22: fixed in Muse's revision) **AI bridge hook prompt** (`build-procedure.md` §7 item 3, `reference/hooks/prompts.md`): it names
       grouping, the report summary and proposals. Name checks (named mode) and answer sorting (`sort_answers`)
       also come through the bridge, and the console sends a JSON schema with most calls; the worker's reply must
       match that schema exactly.
-- [ ] **Layout list in `build-procedure.md`** ("Expected layout of these documents") leaves out
+- [x] (2026-12-22: fixed in Muse's revision) **Layout list in `build-procedure.md`** ("Expected layout of these documents") leaves out
       `reference/env.example`, `settings.example.json`, `hooks/` and `hooks/prompts.md`, which the folder has.
 - [ ] (Optional) **The page shell lists the stylesheets by hand** (`reference/index.html`). It matches console
       1.9.1; a later console that adds a stylesheet would be missed. Building the shell from the installed
@@ -51,6 +51,15 @@ the sections below were about the old relay and the space's own question writing
 - [ ] (Optional) **Two slow-start hints.** The host shows its permission hint as soon as a class start is sent,
       and the console shows its own after 15 s. Showing the host's only on `connection_blocked` (or after the
       console's) would avoid two hints for one wait.
+
+### Main builder: committing the Muse rewrite
+
+- [ ] `tests/test_muse_space_relay.py` tests the old `docs/muse-space/reference/relay.py`, which the rewrite
+      deletes: with the new docs in the tree the core test run stops at collection. Remove the test in the same
+      commit as the rewrite.
+- [ ] The console's separation test (`console/tests/test_separation.py`) fails with the new docs in the tree:
+      they name `console/` paths (installing the console from the clone). Add `docs/muse-space/` to its allowed
+      list, as for `docs/for-ai-agents.md`, if Samson agrees.
 
 ## Since core 2.1.0 and console 1.7.0 (main at 3601c75, 2026-12-19)
 

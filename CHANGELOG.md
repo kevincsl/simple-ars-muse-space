@@ -6,6 +6,24 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+## 2.2.2 — 2026-12-22
+
+### Changed
+- The Muse section of the website now describes the space as it is now. It covers the console's own page, downloads to the chat and the Pinggy Pro token in Settings.
+
+### Fixed
+- Wrong presenter keys from others behind the same address (a Pinggy tunnel, one classroom Wi-Fi) no longer pause the presenter.
+
+<details>
+<summary>All commits (4)</summary>
+
+- Website: the Muse section describes the space as it is now, with the console's own page, downloads to the chat and the Pinggy Pro token in Settings (7eab219)
+- To-do: review of the rewritten Muse docs, and the old Muse items closed (7527237)
+- Wrong presenter keys from others behind the same address (a Pinggy tunnel, one classroom Wi-Fi) no longer pause the presenter (1090130)
+- To-do: Muse's revision fixes the review items; what committing the rewrite needs (650f442)
+
+</details>
+
 ## 2.2.1 — 2026-12-22
 
 ### New

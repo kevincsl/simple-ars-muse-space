@@ -2,7 +2,20 @@
 
 ## Unreleased
 
+## 1.9.2 (2026-12-22)
+
+Comes with simple-ars core 2.2.2 (the previous console release had 2.2.1).
+
+### Changed
 - The console now needs simple-ars core 2.2.2 or newer: wrong presenter keys from others behind the same address (a Pinggy tunnel, one classroom Wi-Fi) no longer pause the presenter.
+
+<details>
+<summary>All commits (2)</summary>
+
+- Console: needs simple-ars core 2.2.2 or newer, where wrong presenter keys from others no longer pause the presenter (a7e96db)
+- Console: lock file picks up simple-ars core 2.2.2 (3a6bee7)
+
+</details>
 
 ## 1.9.1 (2026-12-22)
 

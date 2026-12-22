@@ -23,6 +23,17 @@ function dropKey() {  // the server refused this key: forget it (another frame m
   key = null;
   keyUnsaved = false;
 }
+// This browser tab's own random id, sent with the key: many people can share one address (a Pinggy tunnel, one
+// classroom Wi-Fi), and wrong keys from the others must not pause this screen (decisions.md Q66).
+const VISITOR = (() => {
+  const store = "ars_visitor";
+  try { const v = sessionStorage.getItem(store); if (v && /^[A-Za-z0-9_-]{16,64}$/.test(v)) return v; } catch {}
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);  // works on plain http too (crypto.randomUUID does not)
+  const v = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  try { sessionStorage.setItem(store, v); } catch {}
+  return v;
+})();
 // A key the browser cannot put in a header (anything but printable ASCII) can never be right: no fetch with it.
 const sendable = (k) => /^[\x21-\x7e]+$/.test(k);
 // Too many wrong keys: the server pauses this visitor. That says nothing about the key, so keep it, say so, and
@@ -202,7 +213,7 @@ async function poll(force = false) {
   if (!sendable(key)) { dropKey(); askKey("wrong"); return; }
   try {
     if (gotoId !== null && !(await sendGoto())) return;
-    const headers = { "X-ARS-Key": key };
+    const headers = { "X-ARS-Key": key, "X-ARS-Visitor": VISITOR };
     if (etag && !force) headers["If-None-Match"] = etag;
     const sent = performance.now();
     const r = await fetch("/api/presenter/state", { headers, cache: "no-store" });
@@ -232,7 +243,7 @@ async function sendGoto() {
   const id = gotoId;
   const r = await fetch("/api/presenter/action", {
     method: "POST", cache: "no-store",
-    headers: { "X-ARS-Key": key, "Content-Type": "application/json" },
+    headers: { "X-ARS-Key": key, "X-ARS-Visitor": VISITOR, "Content-Type": "application/json" },
     body: JSON.stringify({ action: "goto", question: id }),
   });
   if (r.status === 429) { pauseFor(r); return false; }
@@ -322,7 +333,7 @@ async function act(action, extra = {}) {
   try {
     await fetch("/api/presenter/action", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-ARS-Key": key },
+      headers: { "Content-Type": "application/json", "X-ARS-Key": key, "X-ARS-Visitor": VISITOR },
       body: JSON.stringify({ action, session_id: S.session ? S.session.id : null, ...extra }), // null on the title page
     });
     // 409 (stale / not_allowed) needs no message: the refreshed state shows the truth.
@@ -1600,7 +1611,7 @@ async function loadAnswers() {
   refs.sortSeen = S.session ? S.session.sort : null;
   const seq = refs.ansSeq = (refs.ansSeq || 0) + 1; // only the latest request may fill the list
   try {
-    const r = await fetch(`/api/presenter/answers?session_id=${S.session.id}`, { headers: { "X-ARS-Key": key }, cache: "no-store" });
+    const r = await fetch(`/api/presenter/answers?session_id=${S.session.id}`, { headers: { "X-ARS-Key": key, "X-ARS-Visitor": VISITOR }, cache: "no-store" });
     const data = await r.json();
     if (seq !== refs.ansSeq || panel !== refs.answers) return;
     const sort = data.sort || { status: null, brief: "", picked: 0 };
@@ -1676,7 +1687,7 @@ async function loadList() {
   const seq = refs.listSeq = (refs.listSeq || 0) + 1;  // only the latest request may fill the list
   let data;
   try {
-    const r = await fetch(`/api/presenter/answers?session_id=${sid}`, { headers: { "X-ARS-Key": key }, cache: "no-store" });
+    const r = await fetch(`/api/presenter/answers?session_id=${sid}`, { headers: { "X-ARS-Key": key, "X-ARS-Visitor": VISITOR }, cache: "no-store" });
     if (!r.ok) throw new Error(r.status);
     data = await r.json();
   } catch {

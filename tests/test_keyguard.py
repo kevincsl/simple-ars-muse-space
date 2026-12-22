@@ -92,6 +92,7 @@ class Req:
     def __init__(self, host, header=None):
         self.client = type("C", (), {"host": host})()
         self.headers = {"cf-connecting-ip": header} if header else {}
+        self.cookies = {}
 
 
 def test_visitor_header_only_from_loopback():

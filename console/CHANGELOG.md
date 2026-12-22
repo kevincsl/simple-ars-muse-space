@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The console now needs simple-ars core 2.2.2 or newer: wrong presenter keys from others behind the same address (a Pinggy tunnel, one classroom Wi-Fi) no longer pause the presenter.
+
 ## 1.9.1 (2026-12-22)
 
 ### Changed

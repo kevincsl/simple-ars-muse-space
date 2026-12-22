@@ -1,6 +1,6 @@
 [project]
 name = "simple-ars-console"
-version = "1.8.0"
+version = "1.9.0"
 description = "A console for running simple-ars classes without a terminal"
 readme = "README.md"
 requires-python = ">=3.12"

@@ -2,19 +2,49 @@
 
 ## Unreleased
 
+## 1.9.0 (2026-12-22)
+
+Comes with simple-ars core 2.2.1 (the previous console release had 2.2.0).
+
 ### New
 - Hosted mode: an app that runs the console in its own VM and reaches it only through JSON calls can show the console's own page. It copies the page's folder, which now uses relative paths and comes with `version.json`, and plugs in its own transport. In that mode pictures come as JSON, files are downloaded through the app, and items that act on the console's own computer are hidden. See `docs/for-ai-agents.md`, "Hosted mode".
 - Pictures, Export, and a class's report and results zip can be asked for as JSON (`as=json`, `POST /api/runs/file`).
-- In hosted mode, Settings shows only what means something inside the app: no question sets folder, presenter port, update check, "My own address" or "Same Wi-Fi only", and the AI is shown as provided by the app. A named tunnel tells the teacher to send its tunnel file to the app's AI agent, and Run the class from my phone opens the QR page at the public address.
-- The time since a class started is right when the page is open in another time zone than the console (an app's VM in UTC showed 8 hours too many on a phone in Taiwan).
-- On a phone: "Stop the class now?" pops up under Stop class instead of squeezing the class's details, and the question-set picker no longer brings up the on-screen keyboard over its list.
-- A class start that takes more than 15 seconds shows a pulsing hint to allow network access if the computer, a security app or the hosting app is asking for it.
-- In hosted mode, About tells the teacher to ask the app's AI agent for the console's logs, and no longer says the console runs on this computer.
-- The Class page no longer has Change links on the "audience joins" and AI lines; both are changed in Settings.
-- In hosted mode, an app that draws its own controls over the bottom of the page can say how tall they are (`insets.bottom`); the selection bar, messages and the page's last line then stay above them.
-- In hosted mode, a console that can't be reached for a while is described as the app restarting it, and the page reconnects by itself.
-- The public-link check at class start waits up to 20 s per request, for slow egress proxies, and no longer stops on a `NO_PROXY` value that httpx can't read.
 - The console page works on a phone: below 640 px wide the areas are one row of tabs, page headers and list rows stack, Settings is one column, and nothing is wider than the screen.
+- A class start that takes more than 15 seconds shows a pulsing hint to allow network access if the computer, a security app or the hosting app is asking for it.
+- In hosted mode, an app that draws its own controls over the bottom of the page can say how tall they are (`insets.bottom`). The selection bar, messages and the page's last line then stay above them.
+
+### Changed
+- In hosted mode, Settings shows only what means something inside the app: no question sets folder, presenter port, update check, "My own address" or "Same Wi-Fi only", and the AI is shown as provided by the app.
+- In hosted mode, a named tunnel tells the teacher to send its tunnel file to the app's AI agent, and Run the class from my phone opens the QR page at the public address.
+- A hosted page lists only the public presenter link.
+- In hosted mode, About tells the teacher to ask the app's AI agent for the console's logs, and no longer says the console runs on this computer.
+- In hosted mode, a console that can't be reached for a while is described as the app restarting it, and the page reconnects by itself.
+- The Class page no longer has Change links on the "audience joins" and AI lines. Both are changed in Settings.
+- The public-link check at class start waits up to 20 s per request, for slow egress proxies.
+
+### Fixed
+- The public-link check no longer stops on a `NO_PROXY` value that httpx can't read.
+- The time since a class started is right when the page is open in another time zone than the console (an app's VM in UTC showed 8 hours too many on a phone in Taiwan).
+- On a phone, "Stop the class now?" pops up under Stop class instead of squeezing the class's details.
+- On a phone, the question-set picker no longer brings up the on-screen keyboard over its list.
+
+<details>
+<summary>All commits (12)</summary>
+
+- Console: pictures, Export, and a class's report and results zip can be asked for as JSON (11ae5fd)
+- Console: hosted mode, so an app that reaches the console only through JSON calls can show the console's own page (34fe9a4)
+- Console: the page works on a phone, and a hosted page lists only the public presenter link (e2bfefc)
+- Console browser checks find Playwright's browsers on Linux and Windows, and the hosted check runs its class on a free port (456c4fd)
+- Console: in hosted mode Settings shows only what means something inside the app, and the phone QR opens at the public address (6e92eb7)
+- Console: the public-link check waits up to 20 s per request and no longer stops on a NO_PROXY value httpx can't read (03c7ed4)
+- Console: a hosted page says the app may be restarting the console while it can't be reached, and the named-tunnel line asks the app's AI agent (42e2ff7)
+- Console: an app that draws its own controls over the bottom of the page can say how tall they are, and the selection bar and messages stay above them (8426128)
+- Console: the Class page no longer has Change links next to how the audience joins and the AI; both are changed in Settings (24878e3)
+- Console: in hosted mode About tells the teacher to ask the app's AI agent for the logs, and no longer says the console runs on this computer (03efbf7)
+- Console: the time since a class started is right when the page is open in another time zone than the console (d937e16)
+- Console: on a phone Stop class asks in a pop-up and the set picker doesn't bring up the keyboard; a slow class start shows a pulsing hint to allow network access (63a3a33)
+
+</details>
 
 ## 1.8.0 (2026-12-21)
 

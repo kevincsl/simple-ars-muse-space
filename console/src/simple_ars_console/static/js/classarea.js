@@ -75,7 +75,24 @@ function tick() {
   }
   if (!st || !st.class.started_at) return;
   const started = new Date(st.class.started_at).getTime();
-  if (!Number.isNaN(started)) node.textContent = formatTime((Date.now() - started) / 1000);
+  if (Number.isNaN(started)) return;
+  const seconds = (Date.now() - started) / 1000;
+  node.textContent = formatTime(seconds);
+  const slow = document.getElementById("class-slow");
+  if (slow) slow.hidden = seconds < SLOW_START_S;
+}
+
+// A start that takes this long is often waiting for someone to allow network access: a firewall or security app on
+// a computer, or an app's permission request that is easy to miss on a phone. The hint pulses until the start ends.
+const SLOW_START_S = 15;
+function slowHint(c) {
+  const box = notice("warn", el("p", {}, t(hosted ? "class.slow_start_hosted" : "class.slow_start")));
+  box.id = "class-slow";
+  box.classList.add("pulse");
+  box.setAttribute("role", "status");
+  const started = c.started_at ? new Date(c.started_at).getTime() : NaN;  // the panel is redrawn often: no flicker
+  box.hidden = Number.isNaN(started) || (Date.now() - started) / 1000 < SLOW_START_S;
+  return box;
 }
 
 // ---- a class from before ---------------------------------------------------------------------------------------
@@ -297,6 +314,7 @@ function startingPart(c) {
           el("span", {class: "start-step-label"}, s.label),
           s.state === "done" ? el("span", {class: "sr-only"}, t("class.step_done")) : null))),
       el("p", {class: "hint"}, t("class.set_line", {title: setTitle(c.set)})),
+      slowHint(c),
       // a Quick Tunnel needs about a minute: say so, and where the faster way is
       c.tunnel === "quick" ? notice("info", el("p", {id: "class-quick-wait"}, t("class.quick_wait")),
         el("p", {}, btn(t("class.quick_faster"), {class: "link", onclick: () => S.show("settings")}))) : null),
@@ -571,8 +589,17 @@ function openPicker(keep) {
     if (at >= P.limit) P.limit = at + 1;
     drawPicker();
   }
-  input.focus();
-  input.setSelectionRange(input.value.length, input.value.length);
+  if (!TOUCH) {
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+}
+
+// The picker's search box takes the focus only with a mouse or keyboard: on a touch screen the on-screen keyboard
+// would come up and cover the list.
+const TOUCH = typeof matchMedia === "function" && matchMedia("(hover: none) and (pointer: coarse)").matches;
+function focusSearch(input) {
+  if (!TOUCH) input.focus();
 }
 
 function closePicker(focusTrigger) {
@@ -594,7 +621,7 @@ function goTo(folder, focusPath) {
   P.limit = PAGE;
   const {input} = parts();
   input.value = "";
-  input.focus();
+  focusSearch(input);
   drawPicker();
   const at = focusPath ? P.rows.findIndex((r) => r.kind === "folder" && r.path === focusPath) : -1;
   setActive(Math.max(0, at));
@@ -680,7 +707,7 @@ function drawPicker() {
   clear(more);
   put(more, left > 0 ? btn(t("class.picker_more", {n: Math.min(left, PAGE)}),
     {class: "ghost small", tabindex: "-1", onmousedown: keepInput,
-     onclick: () => { P.limit += PAGE; drawPicker(); parts().input.focus(); }}) : null);
+     onclick: () => { P.limit += PAGE; drawPicker(); focusSearch(parts().input); }}) : null);
   more.hidden = left <= 0;
   setActive(Math.min(P.active, Math.max(0, shown.length - 1)));
 }

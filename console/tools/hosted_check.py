@@ -447,11 +447,28 @@ def check_phone(browser, app: str, shim: Shim, store: SetStore, steps: Steps) ->
             area("class")
             page.click("#class-set")
             look("set picker")
+            # a touch screen: no focus in the search box, so the on-screen keyboard doesn't cover the list
+            assert page.evaluate("document.activeElement && document.activeElement.id") != "class-set-search"
             page.keyboard.press("Escape")
             for state in ("starting", "running"):
                 shim.patch = faked(state)
                 expect(page.locator("#class-running" if state == "running" else ".start-steps")).to_be_visible(timeout=10000)
                 look("class " + state)
+                if state == "starting":  # started long ago: the hint to allow network access shows, in the app's words
+                    hint = "class-slow"
+                    expect(page.locator(f"#{hint}")).to_be_visible()
+                    if lang == "en" and width == 360:
+                        steps.shot(page, "hosted-phone-slow-start")
+                    expect(page.locator(f"#{hint}")).to_contain_text(
+                        "等比較久" if lang == "zh-TW" else "Your app may be waiting for you to allow network access")
+                else:  # Stop class asks under the button; nothing beside it is squeezed
+                    page.click("#class-stop")
+                    expect(page.locator(".stop-wrap .confirm")).to_be_visible()
+                    look("stop question")
+                    if lang == "en" and width == 360:
+                        steps.shot(page, "hosted-phone-stop-question")
+                    page.locator(".stop-wrap .confirm button").last.click()
+                    expect(page.locator(".stop-wrap .confirm")).to_have_count(0)
             if lang == "en" and width == 360:
                 steps.shot(page, "hosted-phone-running-en")
             shim.patch = None

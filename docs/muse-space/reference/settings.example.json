@@ -1,0 +1,14 @@
+{
+    "agent_mode": true,
+    "ai": "openai",
+    "allow_cloudflared_download": false,
+    "allowed_tunnels": [
+        "named",
+        "pinggy",
+        "pinggy-pro"
+    ],
+    "engine_port": 8000,
+    "tunnel": "pinggy",
+    "ui_language": "en",
+    "update_check": false
+}

@@ -18,6 +18,8 @@ ALLOWED = {"tools/release.py", "tests/test_release.py", "CLAUDE.md", "CHANGELOG.
            # issue #5: the Pinggy and agent-mode design has a console part, and the agent contract documents the
            # console's local API for AI agents
            "docs/superpowers/specs/2026-12-21-pinggy-agent-design.md", "docs/for-ai-agents.md"}
+# issue #6: the Muse space docs (maintained by Muse) install the console from the clone and host its page
+ALLOWED_FOLDERS = ("docs/muse-space/",)
 
 
 def test_nothing_outside_console_mentions_it():
@@ -27,7 +29,7 @@ def test_nothing_outside_console_mentions_it():
         cwd=REPO, capture_output=True, text=True,
     )
     assert r.returncode in (0, 1), r.stderr
-    mentions = set(r.stdout.split())
+    mentions = {m for m in r.stdout.split() if not m.startswith(ALLOWED_FOLDERS)}
     assert mentions <= ALLOWED, mentions - ALLOWED
 
 

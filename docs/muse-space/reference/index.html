@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ARS 即時投票</title>
+  <!-- Empty inline icon: stops the browser fetching /favicon.ico, which
+       lives outside the space's routes and fails auth. -->
+  <link rel="icon" href="data:,">
+  <!-- Stylesheets: generated from the bundle's own index.html link tags;
+       verify with the grep/diff check in build-procedure section 8.
+       Do not maintain this list by hand. -->
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="console.css">
+  <link rel="stylesheet" href="css/class.css">
+  <link rel="stylesheet" href="css/editor.css">
+  <link rel="stylesheet" href="css/settings.css">
+  <link rel="stylesheet" href="css/phone.css">
+  <!-- Host shell only: keep the console footer link clear of the Muse phone
+       bottom bar (extra bottom padding so it can scroll above the bar).
+       Selector specificity beats the bundled stylesheet, which loads later. -->
+  <style>@media (max-width:640px){#app,#app .frame{min-height:calc(100dvh - var(--header-height,0px) - max(var(--bottom-padding,0px),env(safe-area-inset-bottom,0px),72px))}#app .frame .credit{margin-top:var(--sp-3)}}</style>
+  <!-- Host transport (hosted mode): must load before console.js so
+       window.SIMPLE_ARS_CONSOLE_HOST exists when the console page runs. -->
+  <script type="module" src="host.js"></script>
+  <script type="module" src="console.js"></script>
+</head>
+<body>
+  <div class="hatch-space-root" data-generated-space-root="">
+    <div id="app"><p class="hint">simple-ars console</p></div>
+  </div>
+  <noscript>This page needs JavaScript. / 這個頁面需要 JavaScript。</noscript>
+</body>
+</html>

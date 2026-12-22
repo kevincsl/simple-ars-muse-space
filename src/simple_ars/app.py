@@ -8,6 +8,7 @@ import hmac
 import html
 import json
 import re
+import secrets
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
@@ -18,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from .grouping import MAX_FAILURES
 from .i18n import ui_strings
 from .identity import client_ip, is_https, new_device_id, read_device, set_device_cookie
-from .keyguard import KeyGuard, visitor_of
+from .keyguard import VISITOR_COOKIE, KeyGuard, visitor_of
 from .pictures import PagePictures, PictureStore
 from .preload import PreloadTracker, next_key
 from .qr import qr_svg
@@ -293,6 +294,9 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
     async def present(request: Request) -> Response:
         # The page is always served: without a right key it shows only a key box (decisions.md Q66).
         resp = page("present.html")
+        if not request.cookies.get(VISITOR_COOKIE):  # this browser's own id, so others' wrong keys don't pause it
+            resp.set_cookie(VISITOR_COOKIE, secrets.token_urlsafe(16), path="/", httponly=True, samesite="lax",
+                            secure=is_https(request))
         given = request.query_params.get("key") or ""
         # Not counted here: the page's first poll counts a wrong key once.
         if not given or not hmac.compare_digest(given.encode(), engine.presenter_key.encode()):
@@ -331,6 +335,9 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
         resp = HTMLResponse(REMOTE_QR_PAGE.format(lang=lang, body=body), headers={"Cache-Control": "no-store"})
         if key_in_address:
             resp.set_cookie(PRESENTER_COOKIE, engine.presenter_key, path="/", httponly=True, samesite="strict",
+                            secure=is_https(request))
+        if not request.cookies.get(VISITOR_COOKIE):
+            resp.set_cookie(VISITOR_COOKIE, secrets.token_urlsafe(16), path="/", httponly=True, samesite="lax",
                             secure=is_https(request))
         return resp
 

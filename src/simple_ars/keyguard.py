@@ -7,6 +7,7 @@ only; not a password manager."""
 from __future__ import annotations
 
 import hmac
+import re
 import time
 from collections import deque
 from typing import Callable
@@ -18,15 +19,26 @@ PAUSE = 60.0
 LOOPBACK = ("127.0.0.1", "::1")
 
 
+VISITOR_COOKIE = "ars_vid"
+VISITOR_ID = re.compile(r"[A-Za-z0-9_-]{16,64}")
+
+
 def visitor_of(request) -> str:
-    """The Cloudflare address header counts only when the request comes from this computer (cloudflared);
-    from anyone else it could be made up."""
+    """The visitor's address, plus its browser's random id when it sends one.
+
+    The address: the Cloudflare address header counts only when the request comes from this computer
+    (cloudflared); from anyone else it could be made up. Many people can share one address: behind a Pinggy
+    tunnel every request comes from this computer with no address header, and a classroom often shares one
+    Wi-Fi address. So the presenter page sends its own random id (X-ARS-Visitor, or the ars_vid cookie): wrong
+    keys from others then never pause it. Someone who keeps changing the id escapes the per-visitor limit but
+    not the total one, whose pause spares visitors that gave the right key (decisions.md Q66)."""
     host = request.client.host if request.client else ""
     if host in LOOPBACK:
         header = (request.headers.get("cf-connecting-ip") or "").strip()
         if header:
-            return header
-    return host
+            host = header
+    vid = (request.headers.get("x-ars-visitor") or "").strip() or (request.cookies.get(VISITOR_COOKIE) or "")
+    return f"{host} {vid}" if VISITOR_ID.fullmatch(vid) else host
 
 
 class KeyGuard:

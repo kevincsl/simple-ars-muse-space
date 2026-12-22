@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The console now needs simple-ars core 2.2.1 or newer, whose public-link check works behind slow proxies and odd `NO_PROXY` values (as on AI agents' VMs).
+
 ## 1.9.0 (2026-12-22)
 
 Comes with simple-ars core 2.2.1 (the previous console release had 2.2.0).

@@ -125,7 +125,14 @@
 .class-facts > div { display: flex; gap: var(--sp-2); }
 .class-facts dt { color: var(--text-3); }
 .class-facts dd { margin: 0; color: var(--text-1); font-weight: var(--fw-label); font-variant-numeric: tabular-nums; }
-.stop-wrap { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); flex: none; }
+/* the slow-start hint pulses so it is seen (reduced motion: it stays still) */
+.notice.pulse:not([hidden]) { animation: pulse-warn 1.6s var(--ease) infinite; }
+@keyframes pulse-warn { 0%, 100% { box-shadow: inset 3px 0 0 var(--warning), 0 0 0 0 transparent; }
+                        50% { box-shadow: inset 3px 0 0 var(--warning), 0 0 0 4px var(--warning-soft); background: var(--warning-soft); } }
+.stop-wrap { position: relative; display: flex; align-items: center; justify-content: flex-end; flex: none; }
+/* "Stop the class now?" pops up under the button, like the selection bar's questions: nothing beside it moves */
+.stop-wrap .confirm-slot { position: absolute; top: calc(100% + var(--sp-2)); right: 0; z-index: 30; }
+.stop-wrap .confirm { width: max-content; max-width: min(520px, calc(100vw - 2 * var(--sp-4))); }
 .class-go { display: flex; flex-direction: column; gap: var(--sp-2); }
 
 

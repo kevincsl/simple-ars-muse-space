@@ -347,7 +347,7 @@ class ClassRun:
             self.store.lock(stem)
             ai = ai_args[ai_args.index("--ai") + 1] if "--ai" in ai_args[:-1] else None
             self._st = {**self._idle(), "state": "starting", "set": stem, "ai": ai, "tunnel": tunnel.tunnel,
-                        "started_at": datetime.now().isoformat(timespec="seconds")}
+                        "started_at": datetime.now().astimezone().isoformat(timespec="seconds")}  # with its zone: a VM in UTC, a phone in +08:00
             self._cancel.clear()
             self._live = False
             self._path_dirs = [str(d) for d in [*ai_dirs, *self.extra_path(), self.data / "bin"]]

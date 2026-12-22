@@ -245,6 +245,8 @@
   "class.starting": "Starting simple-ars (attempt {n} of {total})...",
   "class.checking": "Checking the audience link (attempt {n} of {total})...",
   "class.set_line": "Set: {title}",
+  "class.slow_start": "Taking a while? If your computer or a security app is asking whether to allow network access, allow it.",
+  "class.slow_start_hosted": "Taking a while? Your app may be waiting for you to allow network access. Check its status or permission requests and allow it.",
   "class.look_set": "Look at the set",
   "class.running": "Class running: {title}",
   "class.open_presenter": "Open presenter page",

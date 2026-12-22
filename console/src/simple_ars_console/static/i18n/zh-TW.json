@@ -245,6 +245,8 @@
   "class.starting": "正在啟動 simple-ars（第 {n} 次，共 {total} 次）……",
   "class.checking": "正在檢查聽眾連結（第 {n} 次，共 {total} 次）……",
   "class.set_line": "題組：{title}",
+  "class.slow_start": "等比較久？如果電腦或防護軟體正在詢問是否允許網路連線，請允許。",
+  "class.slow_start_hosted": "等比較久？你的 app 可能正在等你允許網路連線。請查看它的狀態或權限要求，並允許。",
   "class.look_set": "查看題組",
   "class.running": "上課中：{title}",
   "class.open_presenter": "開啟簡報者頁面",

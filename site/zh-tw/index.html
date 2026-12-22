@@ -567,19 +567,19 @@ questions:
 
   <section id="no-computer">
     <h2>沒有電腦？在 Muse 裡執行</h2>
-    <p class="sub">simple-ars 平常在你自己的電腦上執行。如果你沒有電腦，也可以改在 Muse 空間裡執行：Muse 讓它在網路上跑，你用平板或任何瀏覽器操作。不用安裝任何東西，也不用打指令。</p>
+    <p class="sub">simple-ars 平常在你自己的電腦上執行。如果你沒有電腦，也可以改在 Muse 空間裡執行：Muse 讓它在網路上跑，你用手機、平板或任何瀏覽器操作。不用安裝任何東西，也不用打指令。</p>
     <div class="grid2">
       <div class="callout">
         <ol>
           <li>打開建置提示詞，它在 GitHub 上的另一個檔案裡：<br>
             <a class="btn primary prompt-file" href="https://github.com/samsonchen/simple-ars/blob/main/docs/muse-space/prompts/build-zh-TW.md">打開建置提示詞（build-zh-TW.md）</a><br>
-            把檔案裡的文字框整段複製，貼到 Muse 對話裡。Muse 會自己建好全部並測試，需要一段時間；它問你問題時再回答就好。</li>
-          <li>在空間裡自己建立題目組，或描述你要的題目，讓 AI 出一組新的題目，或修改你已有的題目組（可以附上投影片、課本頁面或 PDF）。AI 會先給你看它的提案，你可以一直請它再改，最後再決定接受或不接受；接受之前不會存任何東西。開課前先檢查題目和答案。</li>
-          <li>按開課按鈕，然後在接投影機的平板上打開講者畫面。講者畫面的第一頁會顯示 QR code 和加入代碼，聽眾掃 QR code 用手機作答。空間裡也會顯示給聽眾的連結，想用其他方式分享時可以使用。</li>
-          <li>結束後，結案報告（PDF）和結果檔案會傳到你的 Muse 聊天室。</li>
+            把檔案裡的文字框整段複製，貼到 Muse 對話裡。Muse 會自己建好全部，需要一段時間；它問你問題或跳出權限卡時再回答就好。為了少跳權限卡，它建置時不會測試連線，所以你的第一堂課就是第一次真正的測試。</li>
+          <li>空間裡顯示的是 simple-ars <a href="console.html">主控台</a>，和在電腦上的是同一個頁面。你可以自己建立題目組，或用「<b>AI 出題</b>」描述你要的題目，讓 AI 出一組新的題目，或修改你已有的題目組（可以附上投影片、課本頁面或 PDF）。AI 會先給你看它的提案，你可以一直請它再改，最後再決定接受或不接受；接受之前不會存任何東西。開課前先檢查題目和答案。</li>
+          <li>按「<b>開始上課</b>」，然後在接投影機的裝置上打開講者畫面。在手機上，空間會請你把連結複製到 Safari 或 Chrome 開啟，因為 Muse 自己的瀏覽器不能轉成橫向。講者畫面的第一頁會顯示 QR code 和加入代碼，聽眾掃 QR code 用手機作答。空間裡也會顯示給聽眾的連結，想用其他方式分享時可以使用。</li>
+          <li>下課後，按「<b>下載報告</b>」或「<b>下載結果檔（CSV zip）</b>」，檔案會傳到你的 Muse 聊天室。</li>
         </ol>
-        <p class="note">注意：手機是經由免費的 Pinggy tunnel（<a href="https://pinggy.io/">https://pinggy.io/</a>）連到空間，所以一堂課大約只能用一小時，每次開課的網址都不一樣，作答資料也沒有加密（請不要問私人資料）。如果需要沒有時間限制的課程，請購買 Pinggy Pro，它也會提供固定且加密的網址；買好後再問 Muse 怎麼讓你的空間改用它。也可以改用自己的 Cloudflare named tunnel（見下方）。想知道怎麼運作的：<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/muse-space/README.md">docs/muse-space</a>（英文）。</p>
-        <p class="note"><b>Pinggy Pro 與權限卡。</b>使用免費的 Pinggy 時，每次開課都會拿到新的 tunnel 位址（主機和連接埠），所以每次開課 Muse 都會再跳出網路權限卡。請馬上核准，選擇「一律允許」或範圍最大的選項，否則開課會卡住，最後逾時失敗。</p>
+        <p class="note">注意：手機是經由免費的 Pinggy tunnel（<a href="https://pinggy.io/">https://pinggy.io/</a>）連到空間，所以一堂課大約只能用一小時，每次開課的網址都不一樣，作答資料也沒有加密（請不要問私人資料）。如果需要沒有時間限制的課程，請購買 Pinggy Pro，它也會提供固定且加密的網址；買好後把它的 token 貼到空間的「設定」（Pinggy Pro），不要貼在對話裡。也可以改用自己的 Cloudflare named tunnel（見下方）。想知道怎麼運作的：<a href="https://github.com/samsonchen/simple-ars/blob/main/docs/muse-space/README.md">docs/muse-space</a>（英文）。</p>
+        <p class="note"><b>Pinggy Pro 與權限卡。</b>使用免費的 Pinggy 時，每次開課都會拿到新的 tunnel 位址（主機和連接埠），所以每次開課 Muse 都會再跳出網路權限卡。請馬上核准，選擇「一律允許」或範圍最大的選項，否則開課會卡住，最後逾時失敗。在手機上，權限卡可能只停在主聊天室、不會跳出來：如果開課一直停在「等這個網址可以連上」，請到主聊天室核准。</p>
         <p class="note">使用 Pinggy Pro 時，你的上課網址是 Pinggy 網域下的固定子網域（不用另外買網域；要用自己的網域也可以）。對這個網域選一次「一律允許」，之後開課就不會再跳出 tunnel 權限卡。</p>
         <p class="note"><b>用自己的 Cloudflare named tunnel。</b>如果你有放在 Cloudflare DNS 上的網域，也可以不用 Pinggy Pro，改用 Cloudflare named tunnel：免費、沒有時間限制，網址固定且有加密。不過在 Muse 開課還是比在自己的電腦上慢，要看 Muse 雲端當時多忙。只要選一次「一律允許」。先在自己的電腦上照 <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/tunnel-setup.md#option-a-cloudflare-named-tunnel-free-needs-a-domain-on-cloudflare-dns">tunnel 說明</a>（英文）（Option A）設定一次，tunnel 指向 <code>http://127.0.0.1:8000</code>。請另外建一個只給 Muse 用的 tunnel 和網址：同一個 tunnel 如果同時在另一台電腦上執行，手機會被分到兩邊。然後請 Muse 幫你接上，依 Muse 要求的方式把設定檔（例如 <code>simple-ars.yml</code>）和它指定的憑證檔（<code>&lt;tunnel id&gt;.json</code>）交給它，不要直接貼在對話裡。不要把 <code>cert.pem</code> 交給 Muse。</p>
         <p class="note">感謝數學老師 Kevin（<a href="https://github.com/kevincsl">@kevincsl</a>）最先證明 simple-ars 可以在 Muse 裡執行。</p>

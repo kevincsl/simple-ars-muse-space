@@ -8,6 +8,50 @@ removed after the next release.
 Items are grouped by topic (Muse, Windows, console, next design). Changes needed in `docs/muse-space/` go under
 Muse; never edit those files here.
 
+## Since core 2.2.1 and console 1.9.1 (main at 7a6f13e, 2026-12-22)
+
+The Muse docs were rewritten from scratch for hosted mode (issue #6) on 2026-12-22; Kevin's last version is tagged
+`kevin_original_muse_space`. Items below are from reviewing the rewrite against the code. The older Muse items in
+the sections below were about the old relay and the space's own question writing, and no longer apply.
+
+### Muse: review of the hosted-mode rewrite
+
+- [ ] **The seeds disagree between files.** `specification.md` (Seeded `settings.json`, Seeded `.env`),
+      `build-procedure.md` §3, `reference/settings.example.json` and `reference/env.example` give different
+      versions: `engine_port: 8000` is in the spec and the example but not in the build procedure; `ui_language`
+      is `"zh-TW"` in the spec and the example but the teacher's language in the build procedure; the API key is
+      absent (spec), `muse-bridge` (build procedure) or `unused-placeholder-bridge-ignores-this` (example). Pick
+      one and use it everywhere. For `ai: "openai"` the console needs only `SIMPLE_ARS_AI_BASE_URL` and
+      `SIMPLE_ARS_AI_MODEL`; the key is optional, so the build procedure's reason for a dummy key ("the client
+      expects a non-empty key") is not right (a dummy key does no harm).
+- [ ] **`reference/env.example` has no `SIMPLE_ARS_AI_TIMEOUT`.** Without it the console gives up on an AI call
+      after 60 s, long before the bridge's 280 s wait, so a build copied from the example fails grouping and
+      proposals whenever the worker is slow. Add `SIMPLE_ARS_AI_TIMEOUT=300` as in the spec.
+- [ ] **Python version:** `build-procedure.md` §1 says Python 3.11+; core and console need Python 3.12 or newer
+      (`requires-python = ">=3.12"`).
+- [ ] **Files can be lost on the way to the main chat.** `shim.py` writes every notice to one `notify.json`
+      (each write replaces the last), and `hooks/ars-send-files.sh` looks every 5 s and compares the file's
+      modification time in whole seconds. Two notices within one poll are one notice: tapping Download report and
+      then Download results (CSV zip) quickly delivers only the zip, and a class start's permission notice can
+      replace an export. Write one file per notice (for example `notify/<time>-<n>.json`) and delete each after
+      delivering it.
+- [ ] **Run the class from my phone, on a phone.** `host.js` (`isPresenterUrl`) treats `/present/qr` as a
+      presenter link, so on a phone the interstitial offers the QR page's link. On the same phone the teacher
+      needs the presenter page itself: for `/present/qr`, offer the address with `/qr` taken off (the query with
+      the key stays), or say plainly that the QR code is for scanning with another phone.
+- [ ] **AI bridge hook prompt** (`build-procedure.md` §7 item 3, `reference/hooks/prompts.md`): it names
+      grouping, the report summary and proposals. Name checks (named mode) and answer sorting (`sort_answers`)
+      also come through the bridge, and the console sends a JSON schema with most calls; the worker's reply must
+      match that schema exactly.
+- [ ] **Layout list in `build-procedure.md`** ("Expected layout of these documents") leaves out
+      `reference/env.example`, `settings.example.json`, `hooks/` and `hooks/prompts.md`, which the folder has.
+- [ ] (Optional) **The page shell lists the stylesheets by hand** (`reference/index.html`). It matches console
+      1.9.1; a later console that adds a stylesheet would be missed. Building the shell from the installed
+      console's own `index.html` (adding only the favicon, the style and `host.js`) keeps it in step.
+- [ ] (Optional) **Two slow-start hints.** The host shows its permission hint as soon as a class start is sent,
+      and the console shows its own after 15 s. Showing the host's only on `connection_blocked` (or after the
+      console's) would avoid two hints for one wait.
+
 ## Since core 2.1.0 and console 1.7.0 (main at 3601c75, 2026-12-19)
 
 The items in the older sections below are still open.
@@ -28,7 +72,7 @@ The items in the older sections below are still open.
 
 ### Muse: GIF pictures
 
-- [ ] Pictures may now be GIF files, animated GIFs included (decisions.md Q68, on main since 2026-12-21), but the
+- [x] (2026-12-22: the rewritten Muse docs say PNG, JPEG or GIF) Pictures may now be GIF files, animated GIFs included (decisions.md Q68, on main since 2026-12-21), but the
       Muse docs still say pictures are PNG or JPEG only: `docs/muse-space/README.md` (line 19, options with
       pictures), `architecture.md` (line 519, the size caps), `specification.md` (line 110, the `image` field) and
       `build-procedure.md` (lines 195 and 342). Line numbers are as of Muse update #4 (02f8e1b). Each should say
@@ -63,10 +107,10 @@ Pinggy (issue #5, decisions.md Q69, console C20/C21; on main since 2026-12-21). 
 
 ### Muse
 
-- [ ] **`title` is a reserved question id:** `/present?q=title` (goto with `"question": "title"`) goes to the
+- [x] (2026-12-22: no longer applies; the Muse docs were rewritten for hosted mode, with no relay, and the console owns question files, runs and reports) **`title` is a reserved question id:** `/present?q=title` (goto with `"question": "title"`) goes to the
       title page, stopping an open vote first. A question file with `id: title` is now an error. If the Muse
       build writes or checks question ids, it should never make `title`, and its docs may mention `?q=title`.
-- [ ] Test the signal socket in Muse (decisions.md Q67, merged into main 2026-12-19). The engine now has a
+- [x] (2026-12-22: no longer applies; the Muse docs were rewritten for hosted mode, with no relay, and the console owns question files, runs and reports) Test the signal socket in Muse (decisions.md Q67, merged into main 2026-12-19). The engine now has a
       WebSocket `/api/signal` that tells phones at once when voting opens or closes. Check that the relay (`relay.py`)
       passes WebSocket connections through to the engine, or that phones fall back to polling without errors
       (nothing else changes for them). Muse's own limits are not known; only about 100 phones are expected there.
@@ -243,28 +287,28 @@ Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and
 
 ### Muse
 
-- [ ] `docs/muse-space/` (`relay.py`, `architecture.md`, `specification.md`) says the presenter side is protected by the presenter key. Since core 2.0.0 `GET /present` is served without a key (it shows only a key box); `/present/qr`, `/present/page-pic/...` and `/api/presenter/*` still answer 403 without it. Check that the relay still blocks the presenter side as intended. Core 2.0.0 also lets a launcher set the key with `SIMPLE_ARS_PRESENTER_KEY`.
-- [ ] **Wrong-key pause and the relay (important):** core 2.0.0 pauses a visitor for one minute after 8 wrong
+- [x] (2026-12-22: no longer applies; the Muse docs were rewritten for hosted mode, with no relay, and the console owns question files, runs and reports) `docs/muse-space/` (`relay.py`, `architecture.md`, `specification.md`) says the presenter side is protected by the presenter key. Since core 2.0.0 `GET /present` is served without a key (it shows only a key box); `/present/qr`, `/present/page-pic/...` and `/api/presenter/*` still answer 403 without it. Check that the relay still blocks the presenter side as intended. Core 2.0.0 also lets a launcher set the key with `SIMPLE_ARS_PRESENTER_KEY`.
+- [x] (2026-12-22: no longer applies; the Muse docs were rewritten for hosted mode, with no relay, and the console owns question files, runs and reports) **Wrong-key pause and the relay (important):** core 2.0.0 pauses a visitor for one minute after 8 wrong
       presenter keys within 10 minutes (and everyone without a right key after 40 in total). The visitor is the
       `CF-Connecting-IP` header when the request comes from the same computer, else the client address. If
       `relay.py` forwards presenter requests from its own address without that header, every visitor looks like
       the relay: 8 wrong keys from anyone pause the presenter too. The relay should pass the real visitor's
       address in `CF-Connecting-IP` (it is trusted only from 127.0.0.1/::1), or keep the presenter side closed to
       the public as it does today. Check that `429` with `Retry-After: 60` passes through the relay unchanged.
-- [ ] **Presenter key rules:** a key set by a launcher (`SIMPLE_ARS_PRESENTER_KEY` or `--presenter-key`) must be
+- [x] (2026-12-22: no longer applies; the Muse docs were rewritten for hosted mode, with no relay, and the console owns question files, runs and reports) **Presenter key rules:** a key set by a launcher (`SIMPLE_ARS_PRESENTER_KEY` or `--presenter-key`) must be
       4 to 200 characters of printable ASCII (letters, digits and symbols on a standard keyboard, no spaces);
       anything else stops the engine at start with exit code 2. Without one, the key is random as before.
-- [ ] **New presenter address forms the docs may mention or the relay may need to allow:** `/present?q=<question
+- [x] (2026-12-22: no longer applies; the Muse docs were rewritten for hosted mode, with no relay, and the console owns question files, runs and reports) **New presenter address forms the docs may mention or the relay may need to allow:** `/present?q=<question
       id>` opens that question (action `goto` on `POST /api/presenter/action` with `{"action": "goto",
       "question": "<id>"}`, no `session_id`; an unknown id answers 404 `unknown_question`). The presenter page can
       be shown in an `<iframe>` on another page (simple-ars embed); a key typed in its key box is kept for that
       browser tab only.
-- [ ] **Run folders:** two runs started within the same second now get their own folders (`20261218-150000`,
+- [x] (2026-12-22: no longer applies; the Muse docs were rewritten for hosted mode, with no relay, and the console owns question files, runs and reports) **Run folders:** two runs started within the same second now get their own folders (`20261218-150000`,
       `20261218-150000-2`). Anything in the Muse build that finds run folders by the name pattern
       `YYYYMMDD-HHMMSS` should also accept the `-2`… ending.
-- [ ] **Caching:** the engine now sends `Cache-Control: no-cache` (with an ETag) for `/static/*` files. If the
+- [x] (2026-12-22: no longer applies; the Muse docs were rewritten for hosted mode, with no relay, and the console owns question files, runs and reports) **Caching:** the engine now sends `Cache-Control: no-cache` (with an ETag) for `/static/*` files. If the
       relay caches or rewrites headers, it should keep these so phones and the presenter never run old scripts.
-- [ ] **Version notes:** `architecture.md` names the engine as 1.8.1 and the docs describe the 1.x presenter
+- [x] (2026-12-22: no longer applies; the Muse docs were rewritten for hosted mode, with no relay, and the console owns question files, runs and reports) **Version notes:** `architecture.md` names the engine as 1.8.1 and the docs describe the 1.x presenter
       page; update them for 2.0.0 (the key box, `?q=`, the pause) where they describe the presenter side.
 
 ### Next design
@@ -392,18 +436,18 @@ English and in 中文, at a usual laptop window size, and check:
 
 ### Muse: Muse space docs (`docs/muse-space/`)
 
-- [ ] Question-file keys were renamed in the core and the old names are now errors:
+- [x] (2026-12-22: no longer applies; the Muse docs were rewritten for hosted mode, with no relay, and the console owns question files, runs and reports) Question-file keys were renamed in the core and the old names are now errors:
       `select: many` → `multiple: true`, and `name_check:` → `ai_moderation:` (one switch for the AI name check
       and the AI check of text answers). Files that still use the old names: `specification.md`,
       `build-procedure.md`, `prompts/build-en.md`, `prompts/build-zh-TW.md`, `reference/README.md`,
       `reference/relay.py` (about 35 places). Check with `git grep -n "select\|name_check" docs/muse-space`.
-- [ ] New question-file options the Muse build may want to offer: `time_limit: [0, 0]` (answering opens at
+- [x] (2026-12-22: no longer applies; the Muse docs were rewritten for hosted mode, with no relay, and the console owns question files, runs and reports) New question-file options the Muse build may want to offer: `time_limit: [0, 0]` (answering opens at
       once, no time limit; `[R, 0]` reads first), `word_cloud: false` (an answer list instead of a word cloud),
       `multiple: true` on text questions (several answers per person; the projector shows "12 answers ·
       8 people"). See `docs/decisions.md` Q57–Q62 and the question-file pages on the website.
-- [ ] Check whether the Muse build reads run folders or makes reports; run folders now have `questions/` and
+- [x] (2026-12-22: no longer applies; the Muse docs were rewritten for hosted mode, with no relay, and the console owns question files, runs and reports) Check whether the Muse build reads run folders or makes reports; run folders now have `questions/` and
       `run.lock`, and the report tool finishes runs that did not stop.
-- [ ] `build-procedure.md` (around line 309) says the question creator has "four settings"; the
+- [x] (2026-12-22: no longer applies; the Muse docs were rewritten for hosted mode, with no relay, and the console owns question files, runs and reports) `build-procedure.md` (around line 309) says the question creator has "four settings"; the
       `/make-ars-questions` skill now asks five (timing was added, and the AI check is also asked for
       anonymous files that have a text question).
 

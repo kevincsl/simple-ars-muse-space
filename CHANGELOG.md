@@ -6,6 +6,45 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+## 2.2.1 — 2026-12-22
+
+### New
+
+- The console has a hosted mode. An app that reaches the console only through JSON calls can now show the console's own page.
+- The console page now works on a phone.
+- An app that draws its own controls over the bottom of the page can tell the console how tall they are. The selection bar and messages then stay above them.
+
+### Changed
+
+- The console now needs simple-ars 2.2.0 or newer for Pinggy tunnels and GIF pictures.
+- A hosted page lists only the public presenter link.
+- In hosted mode, Settings shows only what means something inside the app. The phone QR opens at the public address.
+- When a hosted page can't reach the console, it says the app may be restarting it.
+- The named-tunnel line on a hosted page now asks the app's AI agent.
+- In hosted mode, About tells the teacher to ask the app's AI agent for the logs. It no longer says the console runs on this computer.
+- On the website, the PowerPoint section now follows the Claude Slides section, so the two ways to present sit together.
+
+### Fixed
+
+- The public-link check now waits up to 20 seconds per request, which helps with slow proxies.
+- The public-link check no longer stops on a `NO_PROXY` value that it can't read.
+
+<details>
+<summary>All commits (10)</summary>
+
+- Console needs simple-ars 2.2.0 or newer (Pinggy tunnels and GIF pictures) (54cb13e)
+- docs(muse-space): console agent mode field report from a real Muse VM (2.2.0/1.8.0) (#7) (dedda16)
+- Console: hosted mode, so an app that reaches the console only through JSON calls can show the console's own page (34fe9a4)
+- Console: the page works on a phone, and a hosted page lists only the public presenter link (e2bfefc)
+- Website: the PowerPoint section now follows the Claude Slides section, so the two ways to present sit together (23f8a1d)
+- Console: in hosted mode Settings shows only what means something inside the app, and the phone QR opens at the public address (6e92eb7)
+- The public-link check waits up to 20 s per request for slow proxies, and no longer stops on a NO_PROXY value httpx can't read (5f7d217)
+- Console: a hosted page says the app may be restarting the console while it can't be reached, and the named-tunnel line asks the app's AI agent (42e2ff7)
+- Console: an app that draws its own controls over the bottom of the page can say how tall they are, and the selection bar and messages stay above them (8426128)
+- Console: in hosted mode About tells the teacher to ask the app's AI agent for the logs, and no longer says the console runs on this computer (03efbf7)
+
+</details>
+
 ## 2.2.0 — 2026-12-21
 
 ### New

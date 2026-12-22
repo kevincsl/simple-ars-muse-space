@@ -57,8 +57,8 @@ the sections below were about the old relay and the space's own question writing
 - [ ] `tests/test_muse_space_relay.py` tests the old `docs/muse-space/reference/relay.py`, which the rewrite
       deletes: with the new docs in the tree the core test run stops at collection. Remove the test in the same
       commit as the rewrite.
-- [ ] The console's separation test (`console/tests/test_separation.py`) fails with the new docs in the tree:
-      they name `console/` paths (installing the console from the clone). Add `docs/muse-space/` to its allowed
+- [ ] The console's separation test fails with the new docs in the tree: they name the console's folder in
+      their paths (installing the console from the clone). Add `docs/muse-space/` to its allowed
       list, as for `docs/for-ai-agents.md`, if Samson agrees.
 
 ## Since core 2.1.0 and console 1.7.0 (main at 3601c75, 2026-12-19)

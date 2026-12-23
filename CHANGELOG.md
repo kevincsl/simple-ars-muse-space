@@ -6,8 +6,18 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+## 2.2.4 — 2026-12-23
+
 ### Fixed
-- After an update, browsers, phones and PowerPoint no longer keep running the old pages for up to 4 hours when simple-ars has its own Cloudflare address.
+- After an update, browsers, phones and PowerPoint no longer keep running the old pages for up to 4 hours when simple-ars has its own Cloudflare address. They load the new pages at once.
+
+<details>
+<summary>All commits (2)</summary>
+
+- Changelog: skill names in 2.2.3 (6f40b77)
+- After an update, browsers, phones and PowerPoint load the new pages at once, also behind Cloudflare (b9f2aa1)
+
+</details>
 
 ## 2.2.3 — 2026-12-23
 

@@ -506,7 +506,7 @@ async def a1_part(browser, run: Run) -> None:
         check("a1: the key is only in simple-ars-deck-link (and the frame's address), never in the file",
               not leaks and run.key not in out.read_text(encoding="utf-8"), leaks)
 
-        # 9. simple-ars restarted on the same port with a new key: the core's key box, "Link…", paste, next arrival
+        # 9. simple-ars restarted on the same port with a new key: the core's key box, the deck's own box, "Link…", paste, next arrival
         await page.keyboard.press("ArrowLeft")  # slide 1
         await asyncio.sleep(0.3)
         old_key = run.key
@@ -518,6 +518,10 @@ async def a1_part(browser, run: Run) -> None:
         srcs = await page.evaluate(FRAMES_JS)
         check("a1: after the restart the frame (old key) shows the core's key box",
               ok and srcs == [f"{run.base}/present?key={old_key}&q=opening-most-complex"], srcs)
+        ok = await wait_until(page, BOX_OPEN_JS, 5000)
+        said = await page.inner_text("#ars-box .parsed")
+        check("a1: the deck's own box opens by itself and says there is a new key", ok and "new presenter key" in said, said)
+        await page.click("#ars-box button.close")
         await asyncio.sleep(0.5)  # any opacity transition over
         seen = await page.evaluate(LINK_SEEN_JS)
         check("a1: \u201cLink\u2026\u201d is visible without hovering (opacity > 0, in the window, on top)",
@@ -753,7 +757,7 @@ async def a2_part(browser, run: Run) -> None:
               not leaks and run.key not in text and f":{run.port}" not in text, leaks)
         check("a2: the export itself is unchanged", Path(export).read_bytes() == before)
 
-        # 8. simple-ars restarted with a new key: the core's key box, "Link…" visible, paste, next arrival
+        # 8. simple-ars restarted with a new key: the core's key box, the deck's own box, "Link…" visible, paste, next arrival
         await go_to("#1", "ArrowLeft", 8)
         await asyncio.sleep(0.3)
         old_key = run.key
@@ -765,6 +769,10 @@ async def a2_part(browser, run: Run) -> None:
         srcs = await page.evaluate(FRAMES_JS)
         check("a2: after the restart the frame (old key) shows the core's key box",
               ok and srcs == [f"{run.base}/present?key={old_key}&q=opening-most-complex"], srcs)
+        ok = await wait_until(page, BOX_OPEN_JS, 5000)
+        said = await page.inner_text("#ars-box .parsed")
+        check("a2: the deck's own box opens by itself and says there is a new key", ok and "new presenter key" in said, said)
+        await page.click("#ars-box button.close")
         await asyncio.sleep(0.5)
         seen = await page.evaluate(LINK_SEEN_JS)
         check("a2: \u201cLink\u2026\u201d is visible without hovering (opacity > 0, in the window, on top)",

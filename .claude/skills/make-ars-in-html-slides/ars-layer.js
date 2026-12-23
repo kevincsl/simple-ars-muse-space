@@ -35,6 +35,7 @@ const STRINGS = {
     "errScheme": "The link must start with http:// or https://",
     "errNoKey": "This link has no key. Paste the presenter link that simple-ars printed (\u2026/present?key=\u2026).",
     "errFirst": "Paste the presenter link first.",
+    "refused": "simple-ars has a new presenter key. Paste the new presenter link; every question slide then uses it.",
     "bar": "simple-ars \u00b7 {host} \u00b7 key ",
     "barNoLink": "simple-ars \u00b7 no presenter link",
     "frameTitle": "simple-ars presenter screen"
@@ -64,6 +65,7 @@ const STRINGS = {
     "errScheme": "連結必須以 http:// 或 https:// 開頭",
     "errNoKey": "這個連結沒有金鑰。請貼上 simple-ars 印出的講者連結（\u2026/present?key=\u2026）。",
     "errFirst": "請先貼上講者連結。",
+    "refused": "simple-ars 的講者金鑰已更新。請貼上新的講者連結，每張題目投影片都會使用它。",
     "bar": "simple-ars \u00b7 {host} \u00b7 金鑰 ",
     "barNoLink": "simple-ars \u00b7 沒有講者連結",
     "frameTitle": "simple-ars 講者畫面"
@@ -300,6 +302,15 @@ function start(opts) {
     closeBox(false);
     redraw();
   }
+  // The presenter screen says the link's key is refused (simple-ars was restarted with a new one): ask here, once
+  // for every slide.
+  addEventListener('message', function (e) {
+    if (!frame || !link || e.source !== frame.contentWindow) return;
+    if (e.origin !== new URL(link.address).origin) return;
+    if (!e.data || e.data.type !== 'simple-ars:key-refused' || !box.hidden) return;
+    openBox();
+    parsedEl.append(el('span', { class: 'err' }, T.refused));
+  });
   inp.addEventListener('input', showParsed);
   form.addEventListener('submit', function (e) { e.preventDefault(); saveLink(); });
   closeBtn.addEventListener('click', function () { closeBox(true); });

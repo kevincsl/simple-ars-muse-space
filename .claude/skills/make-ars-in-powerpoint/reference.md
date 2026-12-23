@@ -65,7 +65,7 @@ Exit 2 comes with one plain sentence, and nothing is saved. Never work around it
 
 1. **Add the add-in** on every computer that presents the deck, once: https://samsonchen.github.io/simple-ars/#powerpoint . Without it, PowerPoint does not show the live screen.
 2. **Start simple-ars** with this question file: Start class in the console, or `uv run simple-ars questions/<name>.yaml`. With a presenter key of their own (`--presenter-key <a key of their own>`) and a fixed address, the pasted link stays valid. Do not ask them for the key, and never write it anywhere.
-3. **Play the slide show from a question slide.** A box asks for the presenter link: paste the one simple-ars shows. Every simple-ars slide on that computer uses it. With a Quick Tunnel the address is new every time, so paste the new link for each talk.
+3. **Play the slide show from a question slide.** A box asks for the presenter link: paste the one simple-ars shows. Every simple-ars slide on that computer uses it. If a box asks for the key, the whole link can go there too. With a Quick Tunnel the address is new every time, so paste the new link for each talk.
 4. **Go through the whole deck once** before the talk, with simple-ars running. Save the deck in PowerPoint before sharing it: it holds only question ids, never the link.
 5. Going to the slide of another question stops an open vote and moves simple-ars to that question.
 

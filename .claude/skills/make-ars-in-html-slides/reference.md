@@ -97,7 +97,7 @@ Explain it in about these words and wait for a yes: "The export blocks frames an
 
 - Enter goes to the deck, not to simple-ars: start and stop voting by clicking the presenter screen's button.
 - Going back to a question slide moves the run to that question again (one move per arrival, as in the PowerPoint add-in).
-- A wrong saved key is not detected: when the presenter screen shows its own key box, simple-ars was restarted with another key; paste the new link with "Link…" or L.
+- A new key is noticed only with simple-ars 2.2.3 or newer: the deck then asks for the new link once. With an older one, the presenter screen shows its own key box; paste the new link with "Link…" or L.
 - A2: the file is as big as the export (60 MB with videos is possible); in a plain chat it may be too big to upload, then use A1.
 - Chrome may ask to allow access to devices on the local network the first time; allow it.
 - A1: slides that use features the player does not draw may look different (named at build time).

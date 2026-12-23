@@ -1,11 +1,11 @@
 # Build prompt — ARS space (English UI)
 
-Paste everything below the line into your Muse main chat. It asks
-Muse to build your ARS live-voting space: the Simple-ARS console,
-hosted inside Muse, ready for your first class.
+Copy the text box below — use the copy button at its top-right —
+and paste it into your Muse main chat. It asks Muse to build your
+ARS live-voting space: the Simple-ARS console, hosted inside Muse,
+ready for your first class.
 
----
-
+```text
 Please build my ARS live-voting space in Muse, from scratch, by
 following the Simple-ARS Muse build procedure exactly.
 
@@ -85,3 +85,4 @@ Finish with the handover report from the procedure: versions,
 checklist results with unverified legs named, how many permission
 cards the build raised (aim: zero), the unverified live legs named
 above, and clean-handover confirmation.
+```

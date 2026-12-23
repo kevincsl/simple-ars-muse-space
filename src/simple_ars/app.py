@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 from fastapi import FastAPI, Request, WebSocket
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .grouping import MAX_FAILURES
@@ -51,6 +51,24 @@ class RevalidatedStatic(StaticFiles):
 PRIVATE_IMMUTABLE = "private, max-age=31536000, immutable"  # info-page pictures: presenter only
 STYLESHEET_LINK = re.compile(r'<link rel="stylesheet" href="/static/[a-z]+\.css">')
 SITE_URL = "https://samsonchen.github.io/simple-ars/"  # the phone pages' credit link; zh-TW files get zh-tw/
+
+
+STATIC_LINK = re.compile(r'(?<=")/static/([a-z]+\.(?:js|css))(?=")')
+_static_digests: dict[tuple[str, int, int], str] = {}
+
+
+def with_versions(html: str) -> str:
+    """The page with a `?v=<content hash>` on its scripts and styles. `no-cache` is not enough: Cloudflare replaces it
+    with "keep for 4 hours" on a presenter's own domain, so after an update browsers would run the old script. The
+    pages themselves are never cached."""
+    def versioned(m: re.Match) -> str:
+        path = STATIC / m.group(1)
+        stat = path.stat()
+        key = (m.group(1), stat.st_mtime_ns, stat.st_size)
+        if key not in _static_digests:
+            _static_digests[key] = hashlib.sha256(path.read_bytes()).hexdigest()[:10]
+        return f"{m.group(0)}?v={_static_digests[key]}"
+    return STATIC_LINK.sub(versioned, html)
 
 
 def app_version() -> str:
@@ -201,8 +219,6 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
     def page(name: str) -> Response:
         lang = engine.qfile.html_lang
         chinese_site = engine.qfile.language == "zh-TW"  # bilingual files link the English site
-        if not head_extra and lang == "en" and not chinese_site and not (name == "present.html" and engine.qfile.language != "en"):
-            return FileResponse(STATIC / name, headers=NO_STORE)
         html = (STATIC / name).read_text(encoding="utf-8")
         if name == "present.html" and engine.qfile.language != "en":  # the key box (before any key) speaks the file's language
             html = html.replace("<body>", f'<body data-language="{engine.qfile.language}">', 1)
@@ -211,7 +227,7 @@ def create_app(engine: Engine, pictures: PictureStore | None = None,
             html = html.replace(SITE_URL, SITE_URL + "zh-tw/")
         if head_extra:
             html = STYLESHEET_LINK.sub(lambda m: m.group(0) + head_extra, html, count=1)
-        return HTMLResponse(html, headers=NO_STORE)
+        return HTMLResponse(with_versions(html), headers=NO_STORE)
 
     @app.get("/theme.{digest}.css")
     async def theme_stylesheet(digest: str) -> Response:

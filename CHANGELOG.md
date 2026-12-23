@@ -6,6 +6,9 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+### Fixed
+- After an update, browsers, phones and PowerPoint no longer keep running the old pages for up to 4 hours when simple-ars has its own Cloudflare address.
+
 ## 2.2.3 — 2026-12-23
 
 ### New

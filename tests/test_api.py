@@ -654,7 +654,7 @@ def test_pages_unchanged_without_theme(app, engine):
     t = engine.token_for("q1")
     c = TestClient(app)
     for url, name in (("/", "landing.html"), (f"/q/{t}", "audience.html"), (f"/present?key={KEY}", "present.html")):
-        assert c.get(url).content == (app_module.STATIC / name).read_bytes()
+        assert re.sub(rb"\?v=[0-9a-f]{10}", b"", c.get(url).content) == (app_module.STATIC / name).read_bytes()
 
 
 def test_theme_link_and_logo_meta(qfile, sink, tmp_path):
@@ -1590,6 +1590,34 @@ def test_explicit_key_beats_a_stale_cookie(app):
     c = phone(app)
     c.cookies.set("ars_pk", "old-run-key")
     assert c.get(f"/api/presenter/state?key={KEY}").status_code == 200
+
+
+def test_pages_name_their_scripts_by_content(app, monkeypatch, tmp_path):
+    """Cloudflare tells browsers to keep /static files for 4 hours on a presenter's own domain, whatever we say. A new
+    script has a new address, so an updated simple-ars never runs with an old one."""
+    import hashlib
+    import re
+    import shutil
+
+    from simple_ars import app as app_module
+
+    def links(path):
+        html = phone(app).get(path).text
+        found = re.findall(r'"/static/([a-z]+\.(?:js|css))(\?v=[0-9a-f]{10})?"', html)
+        assert len(found) == 2 and all(v for _, v in found), (path, found)
+        return dict(found)
+
+    for path in ("/", "/present"):
+        for name, v in links(path).items():
+            r = phone(app).get(f"/static/{name}{v}")
+            assert r.status_code == 200 and v == "?v=" + hashlib.sha256(r.content).hexdigest()[:10]
+    before = links("/present")
+    shutil.copytree(app_module.STATIC, tmp_path / "static")
+    with (tmp_path / "static" / "present.js").open("a") as f:
+        f.write("// newer\n")
+    monkeypatch.setattr(app_module, "STATIC", tmp_path / "static")
+    after = links("/present")
+    assert after["present.js"] != before["present.js"] and after["app.css"] == before["app.css"]
 
 
 def test_static_files_are_checked_before_a_saved_copy_is_used(app):

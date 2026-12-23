@@ -39,7 +39,8 @@ Required. Ask for it (a path in the folder, or an upload). If there is none, sug
 ### 3. The deck
 
 - **A Claude Slides deck** (a link to the artifact, or the deck open in this conversation): go on.
-- **A PowerPoint file** (`.pptx`): this skill can't do it. Point to simple-ars for PowerPoint, https://samsonchen.github.io/simple-ars/#powerpoint, and stop.
+- **A PowerPoint file** (`.pptx`): use `/make-ars-in-powerpoint`, which puts the questions into a copy of the `.pptx` (get it at https://samsonchen.github.io/simple-ars/#powerpoint), and stop. If the deck was made in Claude Slides, they can also export it as a web page and stay here.
+- **A PDF**: it can't show a live screen. Ask for the deck it was made from.
 - **Another HTML deck** (reveal.js, an exported page from another tool, a hand-made deck): see "Another HTML deck" below.
 
 ### 4. Which way: A2 or A1

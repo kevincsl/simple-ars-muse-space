@@ -3,10 +3,11 @@
 pictures of the picture sample) into a zip
 for the website. Standard library only (runs on the Pages runner's python3).
 
-    python3 tools/pack_skill.py [--out PATH] [--slides-out PATH] [--sample-out PATH]
+    python3 tools/pack_skill.py [--out PATH] [--slides-out PATH] [--powerpoint-out PATH]
+                                  [--sample-out PATH]
 
-Also packs the /make-ars-in-html-slides skill (every git-tracked file of its folder) into its own zip, and copies
-its sample deck to the downloads folder so the website can link to it.
+Also packs the /make-ars-in-html-slides and /make-ars-in-powerpoint skills (every git-tracked file of their folders)
+into their own zips, and copies the first one's sample deck to the downloads folder so the website can link to it.
 """
 import argparse
 import shutil
@@ -41,14 +42,17 @@ DEFAULT_OUT = ROOT / "site" / "downloads" / f"{NAME}.zip"
 SLIDES_NAME = "make-ars-in-html-slides"
 SLIDES_DIR = ROOT / ".claude" / "skills" / SLIDES_NAME
 DEFAULT_SLIDES_OUT = ROOT / "site" / "downloads" / f"{SLIDES_NAME}.zip"
+POWERPOINT_NAME = "make-ars-in-powerpoint"
+POWERPOINT_DIR = ROOT / ".claude" / "skills" / POWERPOINT_NAME
+DEFAULT_POWERPOINT_OUT = ROOT / "site" / "downloads" / f"{POWERPOINT_NAME}.zip"
 SAMPLE_DECK = SLIDES_DIR / "examples" / "simple-ars-sample-deck.html"
 DEFAULT_SAMPLE_OUT = ROOT / "site" / "downloads" / SAMPLE_DECK.name
 
 
-def slides_files() -> list[Path]:
-    """Every git-tracked file of the slides skill; without git, walk the folder (no caches, no dot files)."""
+def tracked_files(folder: Path) -> list[Path]:
+    """Every git-tracked file of a skill's folder; without git, walk the folder (no caches, no dot files)."""
     try:
-        r = subprocess.run(["git", "ls-files", "-z", "--", str(SLIDES_DIR)], cwd=ROOT, capture_output=True,
+        r = subprocess.run(["git", "ls-files", "-z", "--", str(folder)], cwd=ROOT, capture_output=True,
                            text=True, check=True)
         files = [ROOT / n for n in r.stdout.split("\0") if n]
         if files:
@@ -56,16 +60,31 @@ def slides_files() -> list[Path]:
     except (OSError, subprocess.CalledProcessError):
         pass
     return sorted(
-        f for f in SLIDES_DIR.rglob("*")
+        f for f in folder.rglob("*")
         if f.is_file() and not f.suffix == ".pyc"
-        and not any(p == "__pycache__" or p.startswith(".") for p in f.relative_to(SLIDES_DIR).parts)
+        and not any(p == "__pycache__" or p.startswith(".") for p in f.relative_to(folder).parts)
     )
+
+
+def pack_folder(folder: Path, out: Path) -> bool:
+    """Pack a skill's folder into a zip, under the folder's name."""
+    files = tracked_files(folder)
+    if not files:
+        print(f"pack_skill: no files in {folder}", file=sys.stderr)
+        return False
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in files:
+            z.write(f, f"{folder.name}/{f.relative_to(folder).as_posix()}")
+    print(f"wrote {out} ({len(files)} files)")
+    return True
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--slides-out", type=Path, default=DEFAULT_SLIDES_OUT)
+    ap.add_argument("--powerpoint-out", type=Path, default=DEFAULT_POWERPOINT_OUT)
     ap.add_argument("--sample-out", type=Path, default=DEFAULT_SAMPLE_OUT)
     args = ap.parse_args()
     out = args.out
@@ -87,15 +106,8 @@ def main() -> int:
             z.write(src, arc)
     print(f"wrote {out} ({len(entries)} files)")
 
-    slides = slides_files()
-    if not slides:
-        print(f"pack_skill: no files in {SLIDES_DIR}", file=sys.stderr)
+    if not pack_folder(SLIDES_DIR, args.slides_out) or not pack_folder(POWERPOINT_DIR, args.powerpoint_out):
         return 1
-    args.slides_out.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(args.slides_out, "w", zipfile.ZIP_DEFLATED) as z:
-        for f in slides:
-            z.write(f, f"{SLIDES_NAME}/{f.relative_to(SLIDES_DIR).as_posix()}")
-    print(f"wrote {args.slides_out} ({len(slides)} files)")
 
     args.sample_out.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(SAMPLE_DECK, args.sample_out)

@@ -17,8 +17,8 @@ def _grep(pattern: str, *paths: str) -> set[str]:
 
 
 def test_nothing_outside_mentions_it():
-    # not the skill folder make-ars-in-powerpoint/
-    mentions = _grep("(^|[^-])powerpoint/|simple-ars-powerpoint|simple_ars_powerpoint",
+    # not the skill folder make-ars-in-powerpoint/, nor Microsoft's .../office/powerpoint/... names in a deck
+    mentions = _grep("(^|[^-/]|^/|[^c]e/|[^e]/)powerpoint/|simple-ars-powerpoint|simple_ars_powerpoint",
                      ".", ":(exclude)powerpoint", ":(exclude)console")
     assert mentions <= ALLOWED, mentions - ALLOWED
 

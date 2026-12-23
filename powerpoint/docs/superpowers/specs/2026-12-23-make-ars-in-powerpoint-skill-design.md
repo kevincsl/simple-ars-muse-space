@@ -1,7 +1,7 @@
 # /make-ars-in-powerpoint: design
 
-Status: 2026-12-23, a skill of its own (approach A) chosen by Samson. Nothing is built; the live slide show is checked
-first (see Testing).
+Status: 2026-12-23, a skill of its own (approach A) chosen by Samson. Built the same day; the
+live slide show with a running class is still to be checked by hand (see Testing).
 
 ## What it is for
 
@@ -87,7 +87,7 @@ the map file and never edits the deck's XML.
   running class shows the right question on each slide, forward and back.
 - **Not possible now:** PowerPoint on Windows. The website says "tested on a Mac" until someone can.
 
-The live slide show is checked first, with the trial deck, before any of this is built.
+Samson asked for the build before the live slide show was checked, so that check is still open.
 
 ## My calls, to correct if wrong
 

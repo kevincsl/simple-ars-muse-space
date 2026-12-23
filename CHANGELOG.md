@@ -6,6 +6,9 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+### New
+- New skill `/make-ars-in-powerpoint`: takes your PowerPoint deck and your question file, and gives you a new copy of the deck with the simple-ars boxes in place. Download it from the website.
+
 ### Fixed
 - `/make-ars-in-html-slides` on Windows no longer stops while listing a deck whose text the system's code page lacks (for example Chinese on an English Windows).
 

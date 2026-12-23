@@ -436,6 +436,17 @@ Limits:
 - In a file built with Claude's own player, slides with shapes, icons, connectors, animations or live embeds may look different (Claude names them), and embedded pages are display only: they can't be clicked.
 - A deck with videos may not work in a plain chat; Cowork with a folder works. Without the videos, each video slide shows its still picture.
 
+### Present from a PowerPoint deck
+
+With the simple-ars add-in, the presenter screen is in a box on your PowerPoint slides; see [Present from PowerPoint](https://samsonchen.github.io/simple-ars/#powerpoint). The `/make-ars-in-powerpoint` skill puts the boxes in for you: it takes your `.pptx` and your question file and gives you a new copy of the deck. Get it from the repo (Claude Code) or as `make-ars-in-powerpoint.zip` from the website (Claude Desktop chat, claude.ai, Cowork), installed as for `/make-ars-questions`.
+
+1. Ask Claude, for example "add my simple-ars questions to my PowerPoint", and give it the deck and the question file.
+2. Claude matches slides to questions (a line `simple-ars: <id>` in a slide's speaker notes, or the question text) and shows you one table. A box fills the whole slide and covers what is on it; a question can also go on a new, empty slide. Say yes, or correct it.
+3. Claude saves `<deck name> (simple-ars).pptx`. The original is never changed.
+4. Add the add-in on the computer you present from, start simple-ars, play the slide show from a question slide and paste the presenter link once. Go through the whole deck before your talk.
+
+The skill needs a normal `.pptx`: save a `.ppt`, a deck with macros or a deck with a password as `.pptx` first. A deck made in Claude Slides can be exported as PowerPoint for this skill, or as a web page for `/make-ars-in-html-slides`.
+
 ### Timed questions
 
 Add `time_limit` (whole seconds, 5 to 600) to a choice or text question, for example `time_limit: 20`. It is an error on a scoreboard.

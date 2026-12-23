@@ -449,6 +449,18 @@ ssh -p 443 -R0:localhost:8000 … <your-token>@pro.pinggy.io
 - 用 Claude 自己的播放器做的檔案，有圖形、圖示、連接線、動畫或即時嵌入內容的投影片可能看起來不一樣（Claude 會告訴你是哪幾張），嵌入的網頁只能看、不能點。
 - 有影片的簡報在一般聊天裡可能做不出來；在 Cowork 開啟資料夾就可以。不放影片時，每張影片投影片會顯示影片的靜態畫面。
 
+<a id="present-from-a-powerpoint-deck"></a>
+### 用 PowerPoint 簡報
+
+加入 simple-ars 增益集後，講者畫面會顯示在 PowerPoint 投影片上的方塊裡，請見[在 PowerPoint 裡簡報](https://samsonchen.github.io/simple-ars/zh-tw/#powerpoint)。`/make-ars-in-powerpoint` 這個 skill 會幫你把方塊放好：給它你的 `.pptx` 和題目檔，它會給你一份新的簡報。Claude Code 從 repo 就能用；Claude Desktop 聊天、claude.ai、Cowork 請從網站下載 `make-ars-in-powerpoint.zip`，安裝方式和 `/make-ars-questions` 相同。
+
+1. 跟 Claude 說，例如「把我的 simple-ars 題目放進我的 PowerPoint」，並給它簡報和題目檔。
+2. Claude 會把投影片對應到題目（依投影片講者備忘稿裡的 `simple-ars: <id>` 這一行，或依題目文字），列出一張對照表給你看。方塊會填滿整張投影片，蓋住上面的內容；題目也可以放在新的空白投影片上。確認，或告訴它要改哪裡。
+3. Claude 會存成 `<簡報名稱> (simple-ars).pptx`。原本的簡報不會被改動。
+4. 在簡報用的電腦上加入增益集，啟動 simple-ars，從題目投影片開始播放，貼上講者連結一次。演講前先把整份簡報走過一遍。
+
+這個 skill 需要一般的 `.pptx`：`.ppt`、有巨集或有密碼的簡報，請先另存成 `.pptx`。用 Claude Slides 做的簡報，匯出成 PowerPoint 就用這個 skill，匯出成網頁就用 `/make-ars-in-html-slides`。
+
 <a id="timed-questions"></a>
 ### 限時題
 

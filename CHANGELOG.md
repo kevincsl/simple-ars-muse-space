@@ -6,9 +6,21 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+## 2.2.5 — 2026-12-23
+
 ### Fixed
 - Word cloud: when answers that mean the same thing are in two languages with the same alphabet, such as English and Spanish, the circle now shows both wordings. Before, only one was kept.
 - Word cloud: with more than about 40 answers, the AI gets more time to group them (up to 90 seconds instead of 30), so a big audience is less likely to end up with an ungrouped cloud.
+
+<details>
+<summary>All commits (4)</summary>
+
+- To-do: a deck made by /make-ars-in-powerpoint works in a live slide show on a Mac (f85449c)
+- Website: new pictures of the Muse space, which now shows the console (74cb78e)
+- Word cloud circles keep the wording of every language, also English with Spanish, and big audiences get more time for grouping (598f0e7)
+- Website and README: the English word cloud picture shows English and Spanish (4dde570)
+
+</details>
 
 ## 2.2.4 — 2026-12-23
 

@@ -71,12 +71,13 @@ the sections below were about the old relay and the space's own question writing
       Tested 2026-12-23 at 0a9c0c8 (Windows 11 26300, Edge 159 and Chrome 153, both languages): everything passes
       but the long title. With a 40-character ID, the title of a choice question shrinks to nothing in windows
       640 to about 660 px and 880 px wide (English; 52 to 61 px is left in Chinese), and at 640 px the facts
-      run under the ID tag. Below 640 px and from about 1140 px it is fine.
-- [ ] `console/tools/ui_check.py` on Windows: with its output sent to a pipe or a file it stops at step 2
+      run under the ID tag. Below 640 px and from about 1140 px it is fine. (Fixed 2026-12-23, to be confirmed on
+      Windows.)
+- [ ] (fixed 2026-12-23, to be confirmed on Windows) The console's browser check (`ui_check.py`) on Windows: with its output sent to a pipe or a file it stops at step 2
       (`UnicodeEncodeError`, cp1252) unless `PYTHONUTF8=1` is set. With it, 104 of 104 steps pass (2 runs of 3);
       the third stopped after step 6 with `PermissionError` on the scratch `settings.json`, probably the check
       reading the file while the console replaces it (not confirmed).
-- [ ] Core tests on Windows (0a9c0c8): `test_sample_html_up_to_date` and `test_list_reads_labels_and_note_ids` in
+- [ ] (the two encoding failures fixed 2026-12-23, to be confirmed on Windows; `test_is_running` still open) Core tests on Windows (0a9c0c8): `test_sample_html_up_to_date` and `test_list_reads_labels_and_note_ids` in
       `tests/test_add_ars_to_slides.py` fail without `PYTHONUTF8=1`. The second is a real fault for users:
       `add_to_export.py list` stops with `UnicodeEncodeError` when the deck has text the system's code page lacks.
       `test_storage.py::test_is_running` failed once on a busy machine and passed 3 of 3 alone.

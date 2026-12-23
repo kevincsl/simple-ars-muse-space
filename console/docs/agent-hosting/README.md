@@ -2,7 +2,7 @@
 
 A guide for an AI agent that sets up simple-ars for a teacher and shows **the console's own page** inside the agent's app. The console and the class run on a machine the agent controls (its VM, a server, or the teacher's computer).
 
-Status: new, being tested. `init`, `start`, `work`, `answer`, `done`, `page` and `stop` were tried on a Mac. The page in an app, a class with a tunnel, and the [Muse](platforms/muse/README.md) version are not tested yet.
+Status: new, being tested. `init`, `start`, `work`, `answer`, `done`, `page` and `stop` were tried on a Mac and on Linux, and a class without a tunnel on Linux. The page in a browser or an app, a class with a tunnel, and the [Muse](platforms/muse/README.md) version are not tested yet.
 
 ## For the teacher: what to ask your agent
 
@@ -45,6 +45,7 @@ Check these on the machine:
 | Processes that keep running between your turns | A class lasts as long as the talk |
 | Outbound network: `cloudflared` (preferred), or `ssh` on port 443 | The audience joins through a tunnel |
 | Disk that is kept | Question sets and results |
+| Optional: Chrome, Chromium or Edge | The report as a PDF. Without one, or when it can't read the folder (Ubuntu's snap Chromium can't read `/tmp`), the report is an `.html` file. |
 | Only if you are the AI, or files go through the chat: a hook, a schedule, or a background command that wakes you | Work comes while the teacher uses the page, not the chat |
 
 If one is missing, tell the teacher what won't work before you go on.
@@ -58,7 +59,7 @@ If one is missing, tell the teacher what won't work before you go on.
 | `quick` | First choice. Cloudflare Quick Tunnel, no account. The console downloads `cloudflared` if it is missing. |
 | `pinggy` | When `ssh` is the only way out. Free, no account. A new address every 60 minutes, and the address is `http://`. |
 | `pinggy-pro`, `named` | When the teacher has a Pinggy Pro token or a Cloudflare tunnel of their own. See "Later" below. |
-| `none` | Tests on one machine only. |
+| `none` | Tests only. No public address; the class can be reached from the local network. |
 
 **AI** (`--ai`), for grouping answers, checking names, the report's summary and Write with AI:
 
@@ -96,7 +97,9 @@ python3 ~/simple-ars-host/simple-ars/console/docs/agent-hosting/ars_host.py
 ars init --language en --tunnel quick --ai bridge    # --language en or zh-TW
 ```
 
-It writes `data/settings.json` and `data/.env`, and never replaces existing ones. With `openai` or `anthropic`, fill in the empty lines of `data/.env` (or let the teacher do it on the machine).
+First check that port 8000 is free: `init` and `start` don't. If it is in use, set `ARS_ENGINE_PORT` to a free port for `init`.
+
+`init` writes `data/settings.json` and `data/.env`, and never replaces existing ones. With `openai` or `anthropic`, fill in the empty lines of `data/.env` (or let the teacher do it on the machine).
 
 ### 3. Start
 
@@ -108,7 +111,7 @@ Run it where outbound network works: the class and its tunnel inherit this envir
 
 Done when it exits 0. `start` skips what already runs, so it is also the repair command.
 
-With `bridge`, the console first sends a one-line test request and `status` says `"ai": "checking"` until you answer it. Do "Answer the work" below once now; then `ars status` must say `"ai": "openai"`, which is the bridge.
+With `bridge`, the console first sends a one-line test request and `status` says `"ai": "checking"` until you answer it. Do "Answer the work" below once now; then `ars status` must say `"ai": "openai"`, which is the bridge. The same test request comes again at each class start and before the report's summary: answer it every time.
 
 ### 4. The page
 
@@ -137,7 +140,7 @@ Skip this when `files` is `"download"` and the AI is not `bridge`; then only run
 - `ars work` prints new work and exits 0, or prints nothing and exits 1. For a hook or schedule: every 5 seconds with `bridge`, else every 30 seconds.
 - `ars work --wait` waits until there is work, prints it and exits. For an app that wakes you when a background command ends. Start it again after each time.
 
-An item that is still there after 150 seconds is printed again.
+An item that is still there after 150 seconds is printed again. An `ai` request goes away by itself after 280 seconds; one left over from a class that has ended does no harm.
 
 ## Answer the work
 
@@ -167,7 +170,7 @@ Then tell the teacher where the page is, that they start with the samples or a n
 ## Later
 
 - **Pinggy Pro:** the teacher pastes the token into the page's Settings, not into the chat.
-- **Cloudflare named tunnel:** the teacher gives you the tunnel's config file and its credentials file, never `cert.pem` (it controls the whole account). Install `cloudflared`, run `ars stop`, set `tunnel_config` (full path) in `data/settings.json`, and run `ars start`. The config's `service` is `http://127.0.0.1:8000`. "The console for agents" has an example.
+- **Cloudflare named tunnel:** the teacher gives you the tunnel's config file and its credentials file, never `cert.pem` (it controls the whole account). Install `cloudflared`, run `ars stop`, set `tunnel_config` (full path) in `data/settings.json`, and run `ars start`. The config's `service` is `http://127.0.0.1:8000` (or your `ARS_ENGINE_PORT`). "The console for agents" has an example.
 - **Update:** with no class running: `ars stop`, `git pull` in the clone, the `pip install` line again, `ars start`, then build the page again as in step 4. The page says so when it and the console don't match.
 - **Logs:** `run/*.log`. For the teacher or a bug report, use `POST /api/support/logs` on the console: it leaves the secrets out.
 - **The machine was replaced during a class:** the class has ended and its votes are kept. After `ars start`, Results on the page makes the report.
@@ -181,6 +184,7 @@ Then tell the teacher where the page is, that they start with the samples or a n
 | `"ai": "checking"` doesn't end | With `bridge`: nobody answered the test request. Check that you are woken. |
 | `connection_blocked` | Outbound `ssh` on port 443 is blocked or waits for approval. |
 | `gate_failed_none`, `gate_failed_no_post` | The public address doesn't answer, or loses POST requests. Try another tunnel. For a named tunnel, turn off Bot Fight Mode in Cloudflare. |
+| `port_busy` at a class start | Another program uses the class's port. With no class running: `ars stop`, change `engine_port` in `data/settings.json`, `ars start`. |
 | Any other code | "Tunnel status and warnings" in [For AI agents](../../../docs/for-ai-agents.md). |
 
 ## Adding a platform

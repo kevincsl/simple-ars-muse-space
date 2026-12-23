@@ -700,7 +700,7 @@ function idTag(id) {
   const mark = el("span", {class: "q-id-icon"}, icon("copy", 14));
   const said = el("span", {class: "sr-only", role: "status"});
   let timer;
-  const tag = el("button", {type: "button", class: "q-id", "data-act": "copy", title: t("editor.copy_id"),
+  const tag = el("button", {type: "button", class: "q-id", "data-act": "copy", title: `${t("editor.copy_id")}: ${id}`,
     "aria-label": `${t("editor.copy_id")}: ${id}`, onclick: async () => {
       try {
         await navigator.clipboard.writeText(id);

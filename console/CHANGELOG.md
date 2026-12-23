@@ -6,7 +6,7 @@
 - Set editor: a question's subtitle, ID and picture are right after its options, always shown, and the ID has a Copy button. A closed question shows its ID as a small tag that copies it when clicked, handy when you put questions on slides.
 
 ### Fixed
-- Set editor: a long question title no longer pushes the Up, Down and Remove buttons to a second line, and on a phone a long title no longer disappears from a closed question.
+- Set editor: a long question title no longer pushes the Up, Down and Remove buttons to a second line, and in a narrow window or on a phone a long title no longer disappears from a closed question.
 
 ## 1.9.2 (2026-12-22)
 

@@ -125,13 +125,15 @@ button.q-id:hover { border-color: var(--accent); color: var(--accent-hover); }
 .q-facts { flex: 1 0 auto; margin-left: var(--sp-2); color: var(--text-3); font-size: var(--fs-xs); line-height: var(--lh-xs); white-space: nowrap; }
 .q-error { display: none; flex: none; color: var(--danger); }
 .question.has-error .q-error { display: inline-flex; }
-/* on a phone the title needs the room of the facts */
-@media (max-width: 639.98px) {
-  .q-facts { display: none; }
+/* By the list's own width (the sidebar takes room too). The title gives way, so the ID, Up, Down and Remove stay on its
+   line; in less room the facts go, and in a narrow list the ID and the buttons go below the title. */
+.q-list { container-type: inline-size; }
+.editor .question-head h4.q-h { flex-basis: 0; }
+@container (max-width: 860px) { .q-facts { display: none; } }
+@container (max-width: 640px) {
   .editor .question-head h4.q-h { flex-basis: 100%; }
+  .q-id-text { max-width: 18ch; }
 }
-/* the title gives way, so Up, Down and Remove stay on its line; on a phone they go below it */
-@media (min-width: 640px) { .editor .question-head h4.q-h { flex-basis: 0; } }
 .editor .question-head .confirm-slot { flex-basis: 100%; display: flex; justify-content: flex-end; padding-bottom: var(--sp-2); }
 .editor .question-head .confirm-slot:empty { display: none; }
 .editor .question-head [data-act="remove-question"] { color: var(--text-2); }

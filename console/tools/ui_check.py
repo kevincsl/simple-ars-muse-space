@@ -503,7 +503,10 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
         """The page shows the new language at once and saves it a moment later: wait for the save."""
         got = None
         for _ in range(50):
-            got = json.loads((data / "settings.json").read_text(encoding="utf-8")).get("ui_language")
+            try:
+                got = json.loads((data / "settings.json").read_text(encoding="utf-8")).get("ui_language")
+            except PermissionError:  # Windows: the console is replacing the file right now
+                got = None
             if got == want:
                 return
             page.wait_for_timeout(100)
@@ -647,9 +650,28 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
         mids = head.evaluate("h => [...h.children].slice(1, 5).map((c) => { const r = c.getBoundingClientRect(); return r.top + r.height / 2; })")
         assert max(mids) - min(mids) < 2, mids
     steps.shot_of(page.locator(".q-list"), "editor-questions-closed-phone-en")
+    # the longest ID, at every width: the title keeps some room, the ID and the buttons share a line, nothing overlaps
+    card.locator(".q-toggle").click()
+    card = page.locator(".question").last
+    card.locator('[data-key="id"]').fill("a-question-id-as-long-as-an-id-can-be-40")
+    card.locator(".q-toggle").click()
+    card = page.locator(".question").last
+    for width in (360, 390, 520, 639, 640, 660, 680, 760, 860, 861, 880, 900, 940, 1000, 1060, 1100, 1140, 1180, 1181, 1280):
+        page.set_viewport_size({"width": width, "height": 900})
+        title = card.locator(".q-title").bounding_box()
+        assert title["width"] >= 100, (width, title)
+        got = card.locator(".question-head").evaluate("""h => {
+            const r = (n) => n.getBoundingClientRect(), mids = [...h.children].slice(1, 5).map((c) => r(c).top + r(c).height / 2);
+            const toggle = h.querySelector('.q-toggle'), last = [...toggle.children].filter((c) => r(c).width).pop();
+            return {spread: Math.max(...mids) - Math.min(...mids), over: r(last).right - r(toggle).right,
+                    page: document.documentElement.scrollWidth - innerWidth}; }""")
+        assert got["spread"] < 2 and got["over"] <= 1 and got["page"] <= 0, (width, got)
+    page.set_viewport_size({"width": 900, "height": 900})
+    steps.shot_of(page.locator(".q-list"), "editor-questions-closed-900-en")
     page.set_viewport_size({"width": 1280, "height": 900})
     card.locator(".q-toggle").click()
     card = page.locator(".question").last
+    card.locator('[data-key="id"]').fill(q["id"])
     card.locator('[data-key="title"]').fill("Which planet is the largest?")
     page.click("#editor-save")
     expect(page.locator("#editor-status")).to_have_text("All changes saved")
@@ -2117,6 +2139,7 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")  # Chinese in step names, also into a pipe on Windows
     scratch = Path(tempfile.mkdtemp(prefix="console-ui-check-"))
     # never the real Trash or Recycle Bin: a deleted folder goes to the scratch folder instead
     trash_mod.send2trash = lambda p: (trashed.append(Path(p)), shutil.move(p, scratch / f"trash-{len(trashed)}-{Path(p).name}"))

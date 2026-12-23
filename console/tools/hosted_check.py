@@ -508,6 +508,7 @@ def check_phone(browser, app: str, shim: Shim, store: SetStore, steps: Steps) ->
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")  # Chinese in step names, also into a pipe on Windows
     scratch = Path(tempfile.mkdtemp(prefix="console-hosted-check-"))
     keep_browsers()
     os.environ["HOME"] = os.environ["USERPROFILE"] = str(scratch / "home")

@@ -71,6 +71,12 @@ the sections below were about the old relay and the space's own question writing
       on a Mac 2026-12-23, PowerPoint 16.118). On Windows: do the sample decks fail
       with the old manifest (commit b611468), and work with the new one?
 
+### PowerPoint: decks made by /make-ars-in-powerpoint
+
+- [ ] On a Mac: play a deck the skill made with a class running; each box shows its own question, forward and back.
+- [ ] On a Mac: a real deck with animations, notes, pictures and sections opens without a repair message.
+- [ ] (needs a Windows PC with PowerPoint; not tested) The same on Windows.
+
 ### Windows: question ID in the console's set editor
 
 - [x] (2026-12-23, passed on Windows at b611468) Set editor at 996df81: subtitle, ID and picture above Type in every

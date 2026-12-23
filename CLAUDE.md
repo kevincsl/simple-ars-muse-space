@@ -103,12 +103,22 @@ uv run --directory powerpoint --with playwright python tools/addin_check.py   # 
 uv run --directory powerpoint python tools/release.py [patch|minor|major]  # add-in release (Samson runs it)
 ```
 
+## Builder sessions (macOS, Windows, Linux)
+
+Work that needs another system goes to a Claude session on that machine, reached over Remote Control:
+
+- `main-builder`: macOS, Samson's Mac. It leads the work and hands out jobs.
+- `windows-builder`: Windows, with a browser.
+- `linux-builder`: Linux without a browser or a screen. Give it only terminal work (pytest, agent mode, API and `curl` checks); browser checks go to macOS or Windows.
+
+When a task needs Windows or Linux, look for the session with `ListAgents` first. Names may be written a little differently (`Windows-builder`, `Linux builder`): ignore case, spaces and hyphens, and send to the name exactly as listed. If the session is missing or offline, ask Samson to start it and wait for that part; do not skip the test or report it as done. Send jobs with `SendMessage`, saying which branch and commit to use and what to report back. Pushing a branch to hand work to or from a builder is allowed without asking (Samson, 2026-12-18); other pushes follow Repo hygiene below.
+
 ## Contributors
 
 Other people send changes as pull requests from forks (CONTRIBUTING.md). Versions for other platforms live in `variants/<name>/` with their own README and maintainer (variants/README.md); they are not covered by pytest or the release script, and must not change `src/` in the same pull request. After a pull request is merged on GitHub, `git pull --rebase` on main before new work; `tools/release.py` refuses to run while GitHub's main has commits the local main lacks.
 
 ## Repo hygiene
 
-**Always commit changes when they are done, unless told not to** (Samson, 2026-12-03). One commit per finished change, with a plain-words subject (it becomes a changelog line). **Never push** unless Samson says so; the only other push is the one `tools/release.py` does when Samson runs it (it pushes `main` with every unpushed commit as its last step). `console/tools/release.py` likewise pushes `main` and creates the console GitHub release as its last step when Samson runs it.
+**Always commit changes when they are done, unless told not to** (Samson, 2026-12-03). One commit per finished change, with a plain-words subject (it becomes a changelog line). **Never push** unless Samson says so, except to hand work to or from a builder session (see Builder sessions); the only other push is the one `tools/release.py` does when Samson runs it (it pushes `main` with every unpushed commit as its last step). `console/tools/release.py` likewise pushes `main` and creates the console GitHub release as its last step when Samson runs it.
 
 The current `.gitignore` is a Node template. When adding code, also ignore Python artifacts, `runs/`, and `questions/*.yaml` except the samples: `questions/sample.yaml`, `sample-party.yaml`, `sample-quiz.yaml`, `sample-pop-culture.yaml`, `sample-math.yaml`, `sample-pictures.yaml`, `sample-math-ee.yaml`, `sample-classroom.yaml` (English) and their `.zh-TW.yaml` versions (design-plan §13), plus the sample pictures in `questions/figures/sample-pictures/` and `questions/figures/sample-math-ee/` (other `questions/figures/*` folders are ignored). Shared docs and English samples stay English only; Chinese goes in the zh-TW samples and site/zh-tw/.

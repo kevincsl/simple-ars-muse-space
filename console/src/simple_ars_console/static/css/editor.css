@@ -126,7 +126,10 @@ button.q-id:hover { border-color: var(--accent); color: var(--accent-hover); }
 .q-error { display: none; flex: none; color: var(--danger); }
 .question.has-error .q-error { display: inline-flex; }
 /* on a phone the title needs the room of the facts */
-@media (max-width: 639.98px) { .q-facts { display: none; } }
+@media (max-width: 639.98px) {
+  .q-facts { display: none; }
+  .editor .question-head h4.q-h { flex-basis: 100%; }
+}
 /* the title gives way, so Up, Down and Remove stay on its line; on a phone they go below it */
 @media (min-width: 640px) { .editor .question-head h4.q-h { flex-basis: 0; } }
 .editor .question-head .confirm-slot { flex-basis: 100%; display: flex; justify-content: flex-end; padding-bottom: var(--sp-2); }

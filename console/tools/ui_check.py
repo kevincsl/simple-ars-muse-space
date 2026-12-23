@@ -643,6 +643,9 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     page.set_viewport_size({"width": 390, "height": 800})
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert card.locator(".q-title").bounding_box()["width"] > 100  # the title is not pushed out
+    for head in page.locator(".question-head").all():  # the ID tag and the buttons share one line below the title
+        mids = head.evaluate("h => [...h.children].slice(1, 5).map((c) => { const r = c.getBoundingClientRect(); return r.top + r.height / 2; })")
+        assert max(mids) - min(mids) < 2, mids
     steps.shot_of(page.locator(".q-list"), "editor-questions-closed-phone-en")
     page.set_viewport_size({"width": 1280, "height": 900})
     card.locator(".q-toggle").click()

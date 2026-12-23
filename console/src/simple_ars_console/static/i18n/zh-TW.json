@@ -595,6 +595,8 @@
   "editor.fact_list": "清單",
   "editor.expand_all": "全部展開",
   "editor.collapse_all": "全部收合",
+  "editor.copy_id": "複製題目代號",
+  "editor.copy_id_failed": "無法複製代號。請打開這一題，再從欄位裡複製。",
   "editor.has_errors": "有錯誤",
   "settings.ai_recommended": "建議使用",
   "settings.ai_auto_line": "自動選擇",

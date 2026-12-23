@@ -695,6 +695,32 @@ function typeName(type) {
   return QUESTION_KEYS[type] ? t("qtype." + type) : type || t("editor.no_type");
 }
 
+// A closed question's ID as a small tag: a click copies it, and its icon turns into a check mark for a moment.
+function idTag(id) {
+  const mark = el("span", {class: "q-id-icon"}, icon("copy", 14));
+  const said = el("span", {class: "sr-only", role: "status"});
+  let timer;
+  const tag = el("button", {type: "button", class: "q-id", "data-act": "copy", title: t("editor.copy_id"),
+    "aria-label": `${t("editor.copy_id")}: ${id}`, onclick: async () => {
+      try {
+        await navigator.clipboard.writeText(id);
+      } catch (e) {
+        S.toast(t("editor.copy_id_failed"), "error");
+        return;
+      }
+      said.textContent = t("class.copied");
+      tag.classList.add("copied");
+      mark.replaceChildren(icon("check", 14));
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        said.textContent = "";
+        tag.classList.remove("copied");
+        mark.replaceChildren(icon("copy", 14));
+      }, 2000);
+    }}, mark, el("span", {class: "q-id-text"}, id));
+  return el("span", {class: "q-id-wrap"}, tag, said);
+}
+
 // The head line of a question: a button that opens and closes it (number, type, title, facts), then Up, Down and
 // Remove as small icon buttons.
 function questionHead(list, q, i, open) {
@@ -708,12 +734,12 @@ function questionHead(list, q, i, open) {
     el("span", {class: "sr-only"}, t("editor.question_n", {n: i + 1})),
     isObj ? el("span", {class: "badge q-badge"}, typeName(q.type)) : null,
     el("span", {class: title ? "q-title" : "q-title none"}, title ?? (isObj ? t("editor.no_title") : shown(q))),
-    isObj && !open && typeof q.id === "string" && q.id ? el("span", {class: "q-id", title: t("q.id")}, q.id) : null,
     isObj && !open ? el("span", {class: "q-facts"}, facts(q)) : null,
     el("span", {class: "q-error", title: t("editor.has_errors")}, icon("alert", 14),
        el("span", {class: "sr-only"}, t("editor.has_errors"))));
   return el("div", {class: "question-head"},
     el("h4", {class: "q-h"}, toggleBtn),
+    isObj && !open && typeof q.id === "string" && q.id ? idTag(q.id) : null,
     btn(t("btn.up"), {icon: "arrow-up", iconOnly: true, class: "ghost small", "data-act": "question-up",
                       disabled: i === 0, onclick: () => move(list, i, -1)}),
     btn(t("btn.down"), {icon: "arrow-down", iconOnly: true, class: "ghost small", "data-act": "question-down",

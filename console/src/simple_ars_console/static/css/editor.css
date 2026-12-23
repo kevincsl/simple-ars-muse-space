@@ -113,13 +113,22 @@ button.q-toggle[aria-expanded="true"] > .icon { transform: rotate(90deg); }
 .q-badge { flex: none; }
 .q-title { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-1); font-weight: var(--fw-label); }
 .q-title.none { color: var(--text-3); font-weight: var(--fw-text); }
-.q-id { flex: none; max-width: 28ch; margin-left: var(--sp-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-family: var(--font-mono); font-size: var(--fs-xs); line-height: var(--lh-xs); }
+.q-id-wrap { position: relative; flex: none; max-width: 100%; margin-right: var(--sp-2); }
+button.q-id {
+  display: inline-flex; align-items: center; gap: var(--sp-1); height: auto; min-height: 26px; max-width: 100%; padding: 2px var(--sp-2);
+  border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); box-shadow: none; color: var(--text-2);
+  font-family: var(--font-mono); font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: var(--fw-text);
+}
+button.q-id:hover { border-color: var(--accent); color: var(--accent-hover); }
+.q-id-icon { display: inline-flex; flex: none; }
+.q-id-text { max-width: 28ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q-facts { flex: 1 0 auto; margin-left: var(--sp-2); color: var(--text-3); font-size: var(--fs-xs); line-height: var(--lh-xs); white-space: nowrap; }
 .q-error { display: none; flex: none; color: var(--danger); }
 .question.has-error .q-error { display: inline-flex; }
+/* on a phone the title needs the room of the facts */
+@media (max-width: 639.98px) { .q-facts { display: none; } }
 /* the title gives way, so Up, Down and Remove stay on its line; on a phone they go below it */
 @media (min-width: 640px) { .editor .question-head h4.q-h { flex-basis: 0; } }
-@media (max-width: 860px) { .q-id { display: none; } }
 .editor .question-head .confirm-slot { flex-basis: 100%; display: flex; justify-content: flex-end; padding-bottom: var(--sp-2); }
 .editor .question-head .confirm-slot:empty { display: none; }
 .editor .question-head [data-act="remove-question"] { color: var(--text-2); }

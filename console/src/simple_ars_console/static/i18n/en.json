@@ -595,6 +595,8 @@
   "editor.fact_list": "list",
   "editor.expand_all": "Expand all",
   "editor.collapse_all": "Collapse all",
+  "editor.copy_id": "Copy the question ID",
+  "editor.copy_id_failed": "The ID could not be copied. Open the question and copy it there.",
   "editor.has_errors": "Has errors",
   "settings.ai_recommended": "Recommended",
   "settings.ai_auto_line": "Chosen automatically",

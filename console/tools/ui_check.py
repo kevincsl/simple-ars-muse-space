@@ -629,10 +629,22 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     card.locator(".q-toggle").click()
     card = page.locator(".question").last
     expect(card.locator(".q-id")).to_have_text(q["id"])
-    assert card.locator(".q-id").evaluate("e => e.scrollWidth <= e.clientWidth")  # the title gives way, not the ID
-    tops = card.locator(".question-head").evaluate("h => [...h.children].slice(0, 4).map((c) => { const r = c.getBoundingClientRect(); return r.top + r.height / 2; })")
+    assert card.locator(".q-id-text").evaluate("e => e.scrollWidth <= e.clientWidth")  # the title gives way, not the ID
+    page.evaluate("navigator.clipboard.writeText('')")
+    card.locator(".q-id").click()  # copies, and does not open the question
+    expect(card.locator(".q-id.copied")).to_be_visible()
+    assert page.evaluate("navigator.clipboard.readText()") == q["id"]
+    expect(card.locator(".q-toggle")).to_have_attribute("aria-expanded", "false")
+    tops = card.locator(".question-head").evaluate("h => [...h.children].slice(0, 5).map((c) => { const r = c.getBoundingClientRect(); return r.top + r.height / 2; })")
     assert max(tops) - min(tops) < 2, tops  # a long title does not push Up, Down and Remove to a second line
     steps.shot_of(card, "editor-question-closed-long-en")
+    expect(card.locator(".q-id.copied")).to_have_count(0)
+    steps.shot_of(page.locator(".q-list"), "editor-questions-closed-en")
+    page.set_viewport_size({"width": 390, "height": 800})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert card.locator(".q-title").bounding_box()["width"] > 100  # the title is not pushed out
+    steps.shot_of(page.locator(".q-list"), "editor-questions-closed-phone-en")
+    page.set_viewport_size({"width": 1280, "height": 900})
     card.locator(".q-toggle").click()
     card = page.locator(".question").last
     card.locator('[data-key="title"]').fill("Which planet is the largest?")

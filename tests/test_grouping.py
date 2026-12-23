@@ -984,3 +984,46 @@ def test_left_answer_list_gets_its_moderation(engine_list, sink):
     assert k.grouping["hidden"] == {"a2": "rude"}
     rows = {r[4]: r for r in left_rows(sink, sid)[1]}
     assert rows["rude"][7] == "ai: rude" and rows["fine"][7] == ""
+
+
+def w(lang, text):
+    return {"lang": lang, "text": text}
+
+
+def lines_of(texts, labels):
+    raw = {"themes": ["T"], "terms": [{"labels": labels, "theme": "T",
+                                       "answer_ids": [f"a{i + 1}" for i in range(len(texts))]}], "hidden": []}
+    [term] = sanitize(raw, texts, "en")["terms"]
+    return term["lines"]
+
+
+def test_languages_that_share_an_alphabet_each_keep_their_wording():
+    assert lines_of(["Writing emails", "emails", "escribir correos"],
+                    [w("en", "Writing emails"), w("es", "escribir correos")]) == ["Writing emails", "escribir correos"]
+    # Accents and capitals may differ from what was typed; the wording may be a part of a longer answer.
+    assert lines_of(["translation", "la traduccion de textos", "翻譯", "Übersetzung"],
+                    [w("en", "Translation"), w("es-MX", "Traducción"), w("zh-TW", "翻譯"), w("de", "Übersetzung")]
+                    ) == ["Translation", "Traducción", "翻譯", "Übersetzung"]
+
+
+def test_one_wording_per_language_with_language_marks():
+    assert lines_of(["writing emails", "emails", "drafting emails", "escribir correos"],
+                    [w("en", "writing emails"), w("en-US", "emails"), w("en", "drafting emails"),
+                     w("es", "escribir correos")]) == ["writing emails", "escribir correos"]
+    assert lines_of(["燒飯", "做菜", "cooking"], [w("zh", "燒飯"), w("zh-TW", "做菜"), w("en", "cooking")]) == ["燒飯", "cooking"]
+
+
+def test_a_translation_nobody_typed_is_dropped_in_the_same_alphabet_too():
+    assert lines_of(["Translation", "translating documents"], [w("en", "Translation"), w("es", "traducción")]) == ["Translation"]
+    assert lines_of(["the sky"], [w("en", "the sky"), w("zh", "天空")]) == ["the sky"]
+    # The same word in both languages is shown once.
+    assert lines_of(["Internet", "internet"], [w("en", "Internet"), w("es", "internet")]) == ["Internet"]
+
+
+def test_a_wording_without_a_language_mark_follows_the_old_rule():
+    assert lines_of(["cooking", "cocinar", "燒飯"], ["cooking", "cocinar", "燒飯"]) == ["cooking", "燒飯"]
+    assert lines_of(["cooking"], [{"lang": None, "text": "cooking"}, {"lang": "es"}, 7]) == ["cooking"]
+
+
+def test_a_big_audience_gets_more_time():
+    assert [grouping.group_timeout(n) for n in (1, 30, 85, 500)] == [30, 30, 68, 90]

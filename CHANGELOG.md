@@ -6,6 +6,10 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+### Fixed
+- Word cloud: when answers that mean the same thing are in two languages with the same alphabet, such as English and Spanish, the circle now shows both wordings. Before, only one was kept.
+- Word cloud: with more than about 40 answers, the AI gets more time to group them (up to 90 seconds instead of 30), so a big audience is less likely to end up with an ungrouped cloud.
+
 ## 2.2.4 — 2026-12-23
 
 ### Fixed

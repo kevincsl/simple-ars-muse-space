@@ -7,7 +7,7 @@ This manual is for running simple-ars from a terminal. On Windows or macOS witho
 simple-ars runs live polls and word clouds for a talk of up to about 100 people. It runs on your laptop. The audience joins from their phones by scanning a QR code; they don't install anything or sign up.
 
 - **Multiple-choice polls** show live bar charts on the projector.
-- **Open-text questions** show a word cloud. Answers that mean the same thing are grouped by Claude, in English or Chinese.
+- **Open-text questions** show a word cloud. Answers that mean the same thing are grouped by Claude, also when they are in different languages: each language keeps its own wording in the circle.
 - **Select-all questions** let each person tick every option that applies.
 - **Questions from the audience**: an answer list that opens by itself, takes several questions from each person and lists them on the projector as they arrive.
 - **Info pages** show a break, a section title or a slide on the projector between questions.

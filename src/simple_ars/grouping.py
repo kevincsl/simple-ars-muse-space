@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import shutil
 import tempfile
 import sys
@@ -38,8 +39,15 @@ SCHEMA: dict = {
                 "type": "object",
                 "required": ["labels", "theme", "answer_ids"],
                 "properties": {
-                    "labels": {"type": "array", "items": {"type": "string", "maxLength": LABEL_MAX},
-                               "minItems": 1, "maxItems": MAX_WORDINGS},
+                    "labels": {
+                        "type": "array", "minItems": 1, "maxItems": MAX_WORDINGS,
+                        "items": {
+                            "type": "object",
+                            "required": ["lang", "text"],
+                            "properties": {"lang": {"type": "string", "maxLength": 10},
+                                           "text": {"type": "string", "maxLength": LABEL_MAX}},
+                        },
+                    },
                     "theme": {"type": "string", "maxLength": LABEL_MAX},
                     "answer_ids": {"type": "array", "items": {"type": "string"}},
                 },
@@ -71,13 +79,16 @@ Previous grouping (reuse its labels when they still fit; may be empty): {previou
 Do this:
 1. Assign every answer to exactly one TERM: a short normalized phrase (1–4 words,
    or up to 6 Chinese characters) naming what the answer says. Merge answers that
-   mean the same thing, including across English and Chinese
+   mean the same thing, also when they are in different languages
    (e.g. "cheaper", "lower cost" → one term).
 2. TERM "labels" are the audience's own words; NEVER translate them. "labels" is a
    list with exactly ONE wording per language that the term's answers actually use,
-   most-used language first. Pick the most common wording within each language.
-   - All answers in one language → one item, e.g. ["coding"].
-   - Answers "cooking", "燒飯", "做菜" → ["cooking", "燒飯"], not ["cooking", "燒飯", "做菜"].
+   most-used language first. "lang" is the language's two-letter code (en, es, zh…).
+   Pick the most common wording within each language, as the audience typed it.
+   - All answers in one language → one item, e.g. "coding", "programming" →
+     [{{"lang": "en", "text": "coding"}}].
+   - Answers "cooking", "燒飯", "做菜", "cocinar" → [{{"lang": "zh", "text": "燒飯"}},
+     {{"lang": "en", "text": "cooking"}}, {{"lang": "es", "text": "cocinar"}}].
    - Never add a language that none of the term's answers used.
 3. Assign every term to one of 3–6 THEMES (broader categories). Fewer themes if
    there are few answers.
@@ -91,6 +102,11 @@ Do this:
 7. Do not invent answers. Every answer id appears exactly once, either in a term
    or in hidden.
 """
+
+
+def group_timeout(answers: int) -> float:
+    """Seconds a grouping call may take: a big audience needs more (85 different answers took 26 to 34 s)."""
+    return max(TIMEOUT, min(90.0, 0.8 * answers))
 
 
 class GroupingError(Exception):
@@ -135,14 +151,56 @@ def clean_label(value: Any, limit: int = LABEL_MAX) -> str:
 
 
 def script(text: str) -> str:
-    """"cjk" if the text has Chinese, Japanese or Korean characters, else "latin". Rough, but it is all the
-    word cloud needs: one wording per language, and the audience mixes English with Chinese."""
+    """"cjk" if the text has Chinese, Japanese or Korean characters, else "latin" (any other alphabet).
+    Rough; languages that share a script are told apart by the AI's language mark (pick_wordings)."""
     for ch in text:
         o = ord(ch)
         if (0x3040 <= o <= 0x30FF or 0x3400 <= o <= 0x4DBF or 0x4E00 <= o <= 0x9FFF
                 or 0xAC00 <= o <= 0xD7AF or 0xF900 <= o <= 0xFAFF or 0x20000 <= o <= 0x2FFFF):
             return "cjk"
     return "latin"
+
+
+def fold(text: str) -> str:
+    """Lower case without accents, to compare a wording with what was typed."""
+    return "".join(ch for ch in unicodedata.normalize("NFKD", text.casefold()) if not unicodedata.combining(ch))
+
+
+def typed(wording: str, answers: list[str]) -> bool:
+    """Does the wording come from one of the answers? It must share a word with it (a longer word, if it has
+    any: "de" proves nothing); Chinese, Japanese and Korean have no spaces, so there one must contain the other."""
+    w = fold(wording)
+    if script(wording) == "cjk":
+        return any(w in a or a in w for a in map(fold, answers) if a)
+    words = set(re.findall(r"\w+", w))
+    words = {x for x in words if len(x) > 3} or words
+    return any(words & set(re.findall(r"\w+", fold(a))) for a in answers)
+
+
+def pick_wordings(labels: Any, answers: list[str]) -> list[str]:
+    """One wording per language the term's answers actually use (decisions.md Q12), from the model's
+    [{"lang": "en", "text": "cooking"}, ...]. The model sometimes adds one of its own, e.g. 神 for the single
+    answer 神明, or a translation nobody typed. So a wording needs a script the answers use, and a second one
+    in the same script needs another language and words that somebody typed. Plain strings (a model that
+    ignores the schema) have no language, so they get one wording per script."""
+    used = {script(a) for a in answers}
+    lines: list[str] = []
+    scripts: set[str] = set()
+    langs: set[str] = set()
+    for item in labels if isinstance(labels, list) else [labels]:
+        mark = item.get("lang") if isinstance(item, dict) else None
+        text = clean_label(item.get("text") if isinstance(item, dict) else item)
+        lang = re.split(r"[-_]", mark.strip().lower())[0] if isinstance(mark, str) else ""
+        if not text or script(text) not in used or len(lines) >= MAX_WORDINGS:
+            continue
+        if script(text) in scripts and (not lang or not langs or lang in langs or not typed(text, answers)
+                                        or fold(text) in map(fold, lines)):
+            continue
+        lines.append(text)
+        scripts.add(script(text))
+        if lang:
+            langs.add(lang)
+    return lines
 
 
 def sanitize(raw: Any, texts: list[str], language: str) -> dict:
@@ -184,17 +242,7 @@ def sanitize(raw: Any, texts: list[str], language: str) -> dict:
                 ids.append(a)
         if not ids:
             continue
-        # One wording per language the term's answers actually use (decisions.md Q12); the model sometimes
-        # adds a second one of its own, e.g. ["神明", "神"] for the single answer 神明.
-        used = {script(texts[int(a[1:]) - 1]) for a in ids}
-        lines: list[str] = []
-        scripts: set[str] = set()
-        raw_labels = t.get("labels")
-        for w in (raw_labels if isinstance(raw_labels, list) else [t.get("label")]):
-            w = clean_label(w)
-            if w and script(w) in used and script(w) not in scripts and len(lines) < MAX_WORDINGS:
-                lines.append(w)
-                scripts.add(script(w))
+        lines = pick_wordings(t.get("labels") or t.get("label"), [texts[int(a[1:]) - 1] for a in ids])
         if not lines:
             lines = [raw_term(texts[int(ids[0][1:]) - 1])]
         label = " / ".join(lines)  # the term's identity (hide/unhide, CSV); the screen draws `lines`
@@ -590,12 +638,13 @@ class Grouper:
         self.calls += 1
         language = e.qfile.language
         prompt = build_prompt(q, texts, previous, language)
+        limit = group_timeout(len(texts))
         record: dict = {"call": self.calls, "kind": "group", "session_id": session_id, "question_id": q.id,
                         "final": getattr(self._round(session_id), "state", None) == "stopped",
                         "answers": len(texts), "theme_language": language, "prompt": prompt}
         model_output = None
         try:
-            out = await self.run(prompt)
+            out = await self.run(prompt, timeout=limit)
             model_output = getattr(self.run, "parse", parse_output)(out)
             result = sanitize(model_output, texts, language)
             error = None
@@ -603,7 +652,7 @@ class Grouper:
             self._record(record, started, None, None, "cancelled (presenter moved on)")
             raise
         except asyncio.TimeoutError:
-            result, error = None, f"timeout after {max(TIMEOUT, getattr(self.run, 'timeout', 0)):.0f}s"
+            result, error = None, f"timeout after {max(limit, getattr(self.run, 'timeout', 0)):.0f}s"
         except Exception as ex:  # GroupingError, OSError, bad output…
             result, error = None, str(ex)
         self._record(record, started, model_output, result, error)

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.9.4 (2026-12-23)
+
+Comes with simple-ars core 2.2.5 (the previous console release had 2.2.4).
+
 ## 1.9.3 (2026-12-23)
 
 Comes with simple-ars core 2.2.4 (the previous console release had 2.2.2).

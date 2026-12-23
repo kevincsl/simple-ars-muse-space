@@ -10,7 +10,7 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 - New skill `/make-ars-in-powerpoint`: takes your PowerPoint deck and your question file, and gives you a new copy of the deck with the simple-ars boxes in place. Download it from the website.
 
 ### Changed
-- The presenter screen's key box takes the whole presenter link, or just the key. It says so, and a pasted link no longer counts as a wrong key.
+- The presenter screen's key box takes the whole presenter link, or just the key. It says so, and a pasted link no longer counts as a wrong key. A whole terminal line, or several lines, works too, here and in slides.
 - In slides (PowerPoint and decks made by `/make-ars-in-html-slides`), a class with a new presenter key asks for the new link once, and every question slide then uses it. HTML decks made before this need to be made again for that.
 
 ### Fixed

@@ -28,13 +28,17 @@ function dropKey() {  // the server refused this key: forget it (another frame m
 function tellRefused() {
   if (window.parent !== window && !keyUnsaved) window.parent.postMessage({ type: "simple-ars:key-refused" }, "*");
 }
-// What was typed or pasted into the key box: a presenter link (or a line of text with one) gives its key=, "" when
-// it has none; anything else is the key itself.
+// What was typed or pasted into the key box: a presenter link, or lines of text with one, gives its key=, "" when no
+// link there has one; anything else is the key itself.
 function keyFrom(text) {
-  const m = text.match(/https?:\/\/[^\s"'<>\u0080-\uffff]+/i) || text.match(/^\S+\/present\?\S*$/);
-  if (!m) return text;
-  const link = m[0] === text ? text : m[0].replace(/[.,;:)\]]+$/, "");  // the end of a sentence
-  return new URLSearchParams((link.split("#")[0].split("?")[1] || "")).get("key") || "";
+  const links = text.match(/https?:\/\/[^\s"'<>\u0080-\uffff]+/gi) || text.match(/[^\s"'<>\/\u0080-\uffff]+\/present(\?\S*)?/g);
+  if (!links) return text;
+  for (const m of links) {
+    const link = m === text ? text : m.replace(/[.,;:)\]]+$/, "");  // the end of a sentence
+    const k = new URLSearchParams(link.split("#")[0].split("?")[1] || "").get("key");
+    if (k) return k;
+  }
+  return "";
 }
 // This browser tab's own random id, sent with the key: many people can share one address (a Pinggy tunnel, one
 // classroom Wi-Fi), and wrong keys from the others must not pause this screen (decisions.md Q66).
@@ -511,6 +515,12 @@ function askKey(problem) {
   input.autocomplete = "off";
   input.spellcheck = false;
   input.maxLength = 2000;  // a whole link fits
+  input.addEventListener("paste", (e) => {  // a text field joins pasted lines: the next line would mix into the key
+    const text = e.clipboardData ? e.clipboardData.getData("text") : "";
+    if (!/[\r\n]/.test(text.trim())) return;
+    e.preventDefault();
+    input.value = text.replace(/[\r\n]+/g, " ").trim();
+  });
   const row = el("div", "keybox-row");
   const eye = el("button", "keybox-eye");
   eye.type = "button";

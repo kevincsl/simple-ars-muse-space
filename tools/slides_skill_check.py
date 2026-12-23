@@ -279,6 +279,35 @@ async def layer_part(browser, run: Run) -> None:
         await page.keyboard.press("Escape")
         check("layer: Esc closes the box", await wait_until(page, "() => document.getElementById('ars-box').hidden", 2000))
 
+        # 8b. whatever gets copied: a terminal line, several lines, no http://, the key alone; bad ones change nothing
+        host = run.base.split("//")[1]
+        for name, text, want in (
+                ("a whole terminal line", f"Presenter:  {run.link}  ", run.key),
+                ("several terminal lines", f"Audience: http://10.0.0.5:8000/\nPresenter:  {run.link}\nPresenter Remote QR: {run.base}/present/qr?key={run.key}\n", run.key),
+                ("only the QR line", f"Presenter Remote QR: {run.base}/present/qr?key={run.key}", run.key),
+                ("a link without http://", f"{host}/present?key={run.key}", run.key),
+                ("the key alone, the address known", "another-key", "another-key"),
+                ("a link in a sentence", f"(see {run.link}).", run.key),
+                ("a link without a key", f"{run.base}/present", None),
+                ("words that are no link", "not a link", None)):
+            before = await page.evaluate(f"() => localStorage.getItem('{LINK_STORE}')")
+            await page.keyboard.press("l")
+            await wait_until(page, BOX_OPEN_JS, 2000)
+            await page.evaluate("""(t) => { const i = document.querySelector('#ars-box input[type=password]');
+                const d = new DataTransfer(); d.setData('text/plain', t);
+                if (i.dispatchEvent(new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true}))) i.value = t; }""", text)
+            await page.click("#ars-box button.save")
+            stored = await page.evaluate(f"() => localStorage.getItem('{LINK_STORE}')")
+            if want is None:
+                bad = await page.evaluate("() => document.querySelector('#ars-box .parsed').textContent")
+                check(f"layer: {name}: says so, the saved link stays", stored == before and bad != "", [stored, bad])
+                await page.keyboard.press("Escape")
+            else:
+                check(f"layer: {name} is taken", json.loads(stored) == {"address": run.base, "key": want}, stored)
+        await page.keyboard.press("l")
+        await page.fill("#ars-box input[type=password]", run.link)
+        await page.click("#ars-box button.save")
+
         # 9. the key only in its one place: not in the file, the page (frame address aside) or other storage
         await page.keyboard.press("ArrowRight")  # slide 2, a frame again
         await page.wait_for_selector("#ars-frame")

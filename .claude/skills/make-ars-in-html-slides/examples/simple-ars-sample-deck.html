@@ -223,15 +223,30 @@ function readMap() {
   try { return JSON.parse(s.textContent || '{}') || {}; } catch (e) { return {}; }
 }
 
-function parseLink(text, T) {
+// The links in a pasted text: one link, a whole terminal line or several of them, a link without http://.
+function findLinks(text) {
+  let all = text.match(/https?:\/\/[^\s"'<>\u0080-\uffff]+/gi);
+  if (!all) {
+    const m = text.match(/[^\s"'<>\/\u0080-\uffff]+\/present\?[^\s"'<>\u0080-\uffff]+/);
+    all = m ? [(/^(localhost|[\d.]+)(:\d+)?\//.test(m[0]) ? 'http://' : 'https://') + m[0]] : [];
+  }
+  return all.map(function (s) {
+    try { return new URL(s === text ? s : s.replace(/[.,;:)\]]+$/, '')); } catch (e) { return null; }
+  }).filter(Boolean);
+}
+// known: the link in use, if any; then the key alone is enough.
+function parseLink(text, T, known) {
   text = String(text || '').trim();
   if (!text) return { error: T.errEmpty };
-  let u;
-  try { u = new URL(text); } catch (e) { return { error: T.errNotLink }; }
-  if (u.protocol !== 'http:' && u.protocol !== 'https:') return { error: T.errScheme };
+  const links = findLinks(text);
+  if (!links.length) {
+    if (known && /^[\x21-\x7e]{4,200}$/.test(text) && text.indexOf('/') < 0) return { address: known.address, key: text, q: null };
+    return { error: /^(?!https?:)[a-z][a-z\d+.-]*:\/\//i.test(text) ? T.errScheme : T.errNotLink };
+  }
+  const u = links.find(function (l) { return l.searchParams.get('key'); });
+  if (!u) return { error: T.errNoKey };
   const key = u.searchParams.get('key');
-  if (!key) return { error: T.errNoKey };
-  const path = u.pathname.replace(/\/+$/, '').replace(/\/present$/, '');
+  const path = u.pathname.replace(/\/+$/, '').replace(/\/present(\/qr)?$/, '');
   return { address: u.origin + path, key: key, q: u.searchParams.get('q') };
 }
 function mask(k) {
@@ -393,7 +408,7 @@ function start(opts) {
   function showParsed() {
     parsedEl.textContent = '';
     if (!inp.value.trim()) return;
-    const p = parseLink(inp.value, T);
+    const p = parseLink(inp.value, T, link);
     if (p.error) { parsedEl.append(el('span', { class: 'err' }, p.error)); return; }
     parsedEl.append(fill(T.parsed, 'address', p.address));
     parsedEl.append(el('span', { class: 'k' }, mask(p.key)));
@@ -414,7 +429,7 @@ function start(opts) {
   }
   function saveLink() {
     if (inp.value.trim()) {
-      const p = parseLink(inp.value, T);
+      const p = parseLink(inp.value, T, link);
       if (p.error) { showParsed(); inp.focus(); return; }
       link = { address: p.address, key: p.key };
     } else if (!link) {
@@ -445,6 +460,14 @@ function start(opts) {
     parsedEl.append(el('span', { class: 'err' }, T.refused));
   });
   inp.addEventListener('input', showParsed);
+  // Several lines pasted: a text field would join them, and the next line's first word would end up in the key.
+  inp.addEventListener('paste', function (e) {
+    const text = e.clipboardData ? e.clipboardData.getData('text') : '';
+    if (!/[\r\n]/.test(text.trim())) return;
+    e.preventDefault();
+    inp.value = text.replace(/[\r\n]+/g, ' ').trim();
+    showParsed();
+  });
   form.addEventListener('submit', function (e) { e.preventDefault(); saveLink(); });
   closeBtn.addEventListener('click', function () { closeBox(true); });
   forgetBtn.addEventListener('click', forgetLink);

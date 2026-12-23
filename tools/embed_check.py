@@ -364,12 +364,17 @@ async def main() -> int:
             for name, text in (("a link", f"{base}/present?key={KEY}"),
                                ("a link with q= and another address", f"https://vote.example.com/present?q=q2&key={KEY}#x"),
                                ("the terminal's line", f"  Presenter Remote:  {base}/present?key={KEY}  "),
+                               ("the terminal's lines", f"Audience: http://10.0.0.5:8000/\nPresenter: {base}/present?key={KEY}\nPresenter Remote QR: {base}/present/qr?key={KEY}\n"),
                                ("a link without http://", f"localhost:8000/present?key={KEY}")):
                 ctx5 = await browser.new_context(viewport={"width": 1280, "height": 720})
                 pg5 = await ctx5.new_page()
                 await pg5.goto(f"{base}/present")
                 await pg5.wait_for_selector(".keybox input")
-                await pg5.fill(".keybox input", text)
+                if "\n" in text:  # lines: a real paste event
+                    await pg5.evaluate("""(t) => { const i = document.querySelector('.keybox input'); i.focus(); const d = new DataTransfer(); d.setData('text/plain', t);
+                  if (i.dispatchEvent(new ClipboardEvent('paste', {clipboardData: d, bubbles: true, cancelable: true}))) i.value = t; }""", text)
+                else:
+                    await pg5.fill(".keybox input", text)
                 await pg5.press(".keybox input", "Enter")
                 check(f"{name} pasted into the key box opens the screen", await screen_up(pg5))
                 await ctx5.close()

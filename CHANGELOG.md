@@ -6,6 +6,9 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+### Fixed
+- `/add-ars-to-slides` on Windows no longer stops while listing a deck whose text the system's code page lacks (for example Chinese on an English Windows).
+
 ## 2.2.2 — 2026-12-22
 
 ### Changed

@@ -132,6 +132,7 @@ def test_layer_storage_keys():
 
 import base64
 import shutil
+import os
 import subprocess
 import sys
 
@@ -144,7 +145,7 @@ MP4 = b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom" + b"\x00" * 64
 
 
 def _run(*args):
-    return subprocess.run([sys.executable, str(BUILD), *map(str, args)], capture_output=True, text=True)
+    return subprocess.run([sys.executable, str(BUILD), *map(str, args)], capture_output=True, text=True, encoding="utf-8")
 
 
 def _deck_copy(tmp_path):
@@ -392,7 +393,7 @@ EXPORT_CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe
 
 
 def _add(*args):
-    return subprocess.run([sys.executable, str(ADD), *map(str, args)], capture_output=True, text=True)
+    return subprocess.run([sys.executable, str(ADD), *map(str, args)], capture_output=True, text=True, encoding="utf-8")
 
 
 def _export_build(tmp_path, src=EXPORT, slides=None):
@@ -547,8 +548,21 @@ def test_lists_run_with_python39():
     if not py:
         pytest.skip("no python3.9 or /usr/bin/python3")
     for script, target in ((ADD, EXPORT), (BUILD, DECK)):
-        r = subprocess.run([py, "-I", str(script), "list", str(target)], capture_output=True, text=True)
+        r = subprocess.run([py, "-I", str(script), "list", str(target)], capture_output=True, text=True, encoding="utf-8")
         assert r.returncode == 0, r.stderr
+
+
+def test_list_prints_any_text_whatever_the_system_code_page(tmp_path):
+    """Windows' cp1252 has no Chinese: the list is UTF-8 there too."""
+    export = tmp_path / "export.html"
+    export.write_text(EXPORT.read_text(encoding="utf-8").replace("Cover &amp; welcome", "封面 ✓"), encoding="utf-8")
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
+    r = subprocess.run([sys.executable, str(ADD), "list", str(export)], capture_output=True, env=env)
+    assert r.returncode == 0, r.stderr
+    assert "封面 ✓" in r.stdout.decode("utf-8")
+    r = subprocess.run([sys.executable, str(BUILD), "list", str(DECK)], capture_output=True, env=env)
+    assert r.returncode == 0, r.stderr
+    json.loads(r.stdout.decode("utf-8"))
 
 
 def test_question_file_not_utf8_exit_2(tmp_path):
@@ -558,7 +572,7 @@ def test_question_file_not_utf8_exit_2(tmp_path):
     m.write_text('{"slides": {}}', encoding="utf-8")
     for script, target in ((ADD, EXPORT), (BUILD, DECK)):
         r = subprocess.run([sys.executable, str(script), "build", str(target), str(m), "--questions", str(bad),
-                            "-o", str(tmp_path / "o.html")], capture_output=True, text=True)
+                            "-o", str(tmp_path / "o.html")], capture_output=True, text=True, encoding="utf-8")
         assert r.returncode == 2 and "question file" in r.stderr and "UTF-8" in r.stderr, r.stderr
 
 

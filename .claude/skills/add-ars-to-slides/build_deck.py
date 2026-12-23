@@ -487,6 +487,9 @@ def build(deckdir: Path, map_path: Path, questions: Path, out: Path, no_videos: 
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):  # slide text in any language, also where the system's code page lacks it (Windows)
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(prog="build_deck.py", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     p_list = sub.add_parser("list", help="the deck's slides as JSON")

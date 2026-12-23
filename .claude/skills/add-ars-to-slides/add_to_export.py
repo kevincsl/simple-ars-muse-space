@@ -184,6 +184,9 @@ def build(export: Path, map_path: Path, questions: Path, out: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):  # slide text in any language, also where the system's code page lacks it (Windows)
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(prog="add_to_export.py", description=(__doc__ or "").split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     p_list = sub.add_parser("list", help="the export's slides as JSON")

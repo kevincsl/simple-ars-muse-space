@@ -523,12 +523,6 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
             toggle.click()
         expect(card.locator(".q-toggle")).to_have_attribute("aria-expanded", "true")
 
-    def open_more(card) -> None:
-        """Open a question's "Subtitle, ID and picture" part."""
-        more = card.locator("details.q-more")
-        if more.get_attribute("open") is None:
-            more.locator("summary").click()
-
     def pick_set(title: str, stem: str | None = None) -> None:
         """Choose a set in the Class tab's set picker: open it, search for the title, click the set."""
         page.click("#class-set")
@@ -609,9 +603,9 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     card.locator('[data-key="title"]').fill("Which planet is the largest?")
     card.locator('[data-key="option"]').nth(0).fill("Jupiter")
     card.locator('[data-key="option"]').nth(1).fill("Mars")
-    card.locator('.q-more [data-picture="image"] [data-key="image-file"]').set_input_files(str(picture))
+    card.locator('.q-body > .picture[data-picture="image"] [data-key="image-file"]').set_input_files(str(picture))
     card = page.locator(".question").last
-    expect(card.locator('.q-more [data-picture="image"] img.thumb')).to_be_visible()
+    expect(card.locator('.q-body > .picture[data-picture="image"] img.thumb')).to_be_visible()
     card.locator('select[data-key="answer"]').select_option("1")
     page.click("#editor-save")
     expect(page.locator("#editor-status")).to_have_text("All changes saved")
@@ -619,9 +613,32 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     q = saved_set["questions"][-1]
     assert q["image"].startswith(f"figures/{stem}/") and q["options"] == ["Jupiter", "Mars"] and q["answer"] == 1, q
     assert q["image"].endswith(".gif") and (store.yaml_path(stem).parent / q["image"]).read_bytes() == picture.read_bytes()
-    accept = card.locator('.q-more [data-picture="image"] [data-key="image-file"]').get_attribute("accept")
+    accept = card.locator('.q-body > .picture[data-picture="image"] [data-key="image-file"]').get_attribute("accept")
     assert "image/gif" in accept, accept
     expect(page.locator("#editor-check .check-title.ok")).to_be_visible()
+    # subtitle, ID and picture sit between the options and Type; the ID copies, and shows on a closed question
+    order = card.evaluate("""c => ['.options', '[data-key="subtitle"]', '[data-key="id"]', '.q-body > .picture', '[data-key="type"]']
+        .map((s) => c.querySelector(s).getBoundingClientRect().top)""")
+    assert order[0] < order[1] == order[2] < order[3] < order[4], order
+    card.locator('.id-row [data-act="copy"]').click()
+    expect(card.locator(".copy-note")).to_have_text("Copied")
+    assert page.evaluate("navigator.clipboard.readText()") == q["id"]
+    steps.shot_of(card, "editor-question-open-en")
+    long_title = "Which planet is the largest? " * 6
+    card.locator('[data-key="title"]').fill(long_title)
+    card.locator(".q-toggle").click()
+    card = page.locator(".question").last
+    expect(card.locator(".q-id")).to_have_text(q["id"])
+    assert card.locator(".q-id").evaluate("e => e.scrollWidth <= e.clientWidth")  # the title gives way, not the ID
+    tops = card.locator(".question-head").evaluate("h => [...h.children].slice(0, 4).map((c) => { const r = c.getBoundingClientRect(); return r.top + r.height / 2; })")
+    assert max(tops) - min(tops) < 2, tops  # a long title does not push Up, Down and Remove to a second line
+    steps.shot_of(card, "editor-question-closed-long-en")
+    card.locator(".q-toggle").click()
+    card = page.locator(".question").last
+    card.locator('[data-key="title"]').fill("Which planet is the largest?")
+    page.click("#editor-save")
+    expect(page.locator("#editor-status")).to_have_text("All changes saved")
+    steps.ok("subtitle, ID and picture above Type; the ID copies and shows on the closed line; a long title keeps the buttons on its line")
     steps.ok("add a choice question with an animated GIF picture and a correct answer; saved as it is and checked")
 
     expect(page.locator("#editor-cancel")).to_be_disabled()  # nothing to drop
@@ -770,7 +787,6 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     card = page.locator(".question").last
     expect(card.locator('select[data-key="type"]')).to_have_value("page")
     card.locator('[data-key="title"]').fill("Coffee break")
-    open_more(card)
     card.locator('[data-key="subtitle"]').fill("Back at 10:30")
     card.locator('textarea[data-key="text"]').fill("Before we go on:\n- get a coffee\n- stretch")
     page.click("#editor-save")
@@ -1115,7 +1131,8 @@ def run(page, base: str, data: Path, scratch: Path, steps: Steps, context, store
     assert page.locator(".q-toggle").first.get_attribute("aria-expanded") != was
     enabled = page.locator(".editor-form input:enabled:not([readonly]), .editor-form select:enabled, "
                            ".editor-form textarea:enabled:not([readonly]), "
-                           ".editor-form button:enabled:not(.q-toggle):not([data-act='toggle-all'])").count()
+                           ".editor-form button:enabled:not(.q-toggle):not([data-act='toggle-all'])"
+                           ":not([data-act='copy'])").count()
     assert enabled == 0, enabled
     page.click("#editor-back")
     expect(page.locator("#sets-list .item-list")).to_be_visible()

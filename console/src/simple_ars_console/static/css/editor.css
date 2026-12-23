@@ -113,9 +113,13 @@ button.q-toggle[aria-expanded="true"] > .icon { transform: rotate(90deg); }
 .q-badge { flex: none; }
 .q-title { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-1); font-weight: var(--fw-label); }
 .q-title.none { color: var(--text-3); font-weight: var(--fw-text); }
+.q-id { flex: none; max-width: 28ch; margin-left: var(--sp-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-family: var(--font-mono); font-size: var(--fs-xs); line-height: var(--lh-xs); }
 .q-facts { flex: 1 0 auto; margin-left: var(--sp-2); color: var(--text-3); font-size: var(--fs-xs); line-height: var(--lh-xs); white-space: nowrap; }
 .q-error { display: none; flex: none; color: var(--danger); }
 .question.has-error .q-error { display: inline-flex; }
+/* the title gives way, so Up, Down and Remove stay on its line; on a phone they go below it */
+@media (min-width: 640px) { .editor .question-head h4.q-h { flex-basis: 0; } }
+@media (max-width: 860px) { .q-id { display: none; } }
 .editor .question-head .confirm-slot { flex-basis: 100%; display: flex; justify-content: flex-end; padding-bottom: var(--sp-2); }
 .editor .question-head .confirm-slot:empty { display: none; }
 .editor .question-head [data-act="remove-question"] { color: var(--text-2); }
@@ -123,15 +127,8 @@ button.q-toggle[aria-expanded="true"] > .icon { transform: rotate(90deg); }
 .editor .question-head [data-act="remove-question"]:hover { color: var(--danger); }
 .q-body { padding: var(--sp-2) var(--sp-5) var(--sp-5) calc(var(--sp-1) + var(--sp-2) + 16px + var(--sp-2)); }
 
-.q-more > summary {
-  display: inline-flex; align-items: center; gap: var(--sp-1); cursor: pointer; list-style: none;
-  font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-3); border-radius: var(--r-sm);
-}
-.q-more > summary::-webkit-details-marker { display: none; }
-.q-more > summary:hover { color: var(--text-1); }
-.q-more > summary .icon { transition: transform var(--dur-fast) var(--ease); }
-.q-more[open] > summary .icon { transform: rotate(90deg); }
-.q-more-body { margin-top: var(--sp-3); }
+.id-row { display: flex; align-items: center; gap: var(--sp-1); }
+.id-row input { flex: 1 1 auto; min-width: 0; font-family: var(--font-mono); font-size: var(--fs-sm); }
 
 .answers-dropped { margin-top: var(--sp-2); }
 .editor .time { margin: 0; }

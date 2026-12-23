@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+- Set editor: a question's subtitle, ID and picture are right after its options, always shown, and the ID has a Copy button. A closed question shows its ID too, handy when you put questions on slides.
+
+### Fixed
+- Set editor: a long question title no longer pushes the Up, Down and Remove buttons to a second line.
+
 ## 1.9.2 (2026-12-22)
 
 Comes with simple-ars core 2.2.2 (the previous console release had 2.2.1).

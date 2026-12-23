@@ -3,7 +3,7 @@
 import {S, t, el, clear, put, post, message, failed, aiName, setTitle, confirmInline,
         formatTime, formatDate, looseKey, hosted, canSave, openUrl, saveFrom} from "./core.js";
 import {openEditor} from "./sets.js";
-import {btn, icon, pageHeader, panel, panelHead, liveDot, notice, emptyState, keepFocus} from "./ui.js";
+import {btn, icon, pageHeader, panel, panelHead, liveDot, notice, emptyState, keepFocus, copyButton} from "./ui.js";
 
 const ATTEMPTS = 3;
 const C = {sig: "", msg: null, ticker: null};
@@ -327,28 +327,6 @@ function stopButton(ask) {
   return el("div", {class: "stop-wrap"}, slot,
     btn(t("class.stop"), {class: "danger", icon: "stop", id: "class-stop", onclick: () => (ask
       ? confirmInline(slot, t("class.stop_q"), stop) : stop())}));
-}
-
-function copyButton(url) {
-  const note = el("span", {class: "copy-note", role: "status"});
-  const button = btn(t("class.copy"), {icon: "copy", iconOnly: true, class: "ghost", onclick: async () => {
-    let ok = true;
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch (e) {
-      ok = false;
-    }
-    note.textContent = ok ? t("class.copied") : t("class.copy_failed");
-    button.replaceChildren(icon(ok ? "check" : "copy", 16));
-    button.classList.toggle("copied", ok);
-    clearTimeout(button.timer);
-    button.timer = setTimeout(() => {
-      note.textContent = "";
-      button.replaceChildren(icon("copy", 16));
-      button.classList.remove("copied");
-    }, 2000);
-  }});
-  return [note, button];
 }
 
 function linkRow(label, url, id) {

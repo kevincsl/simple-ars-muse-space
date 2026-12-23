@@ -188,3 +188,25 @@ export function keepFocus(box, redraw) {
   if (spot && !box.contains(document.activeElement)) box.querySelector(spot)?.focus({preventScroll: true});
 }
 
+// A copy button and its short "Copied" note. value: a text, or a function giving it when the button is pressed.
+export function copyButton(value) {
+  const note = el("span", {class: "copy-note", role: "status"});
+  const button = btn(t("class.copy"), {icon: "copy", iconOnly: true, class: "ghost", "data-act": "copy", onclick: async () => {
+    let ok = true;
+    try {
+      await navigator.clipboard.writeText(typeof value === "function" ? value() : value);
+    } catch (e) {
+      ok = false;
+    }
+    note.textContent = ok ? t("class.copied") : t("class.copy_failed");
+    button.replaceChildren(icon(ok ? "check" : "copy", 16));
+    button.classList.toggle("copied", ok);
+    clearTimeout(button.timer);
+    button.timer = setTimeout(() => {
+      note.textContent = "";
+      button.replaceChildren(icon("copy", 16));
+      button.classList.remove("copied");
+    }, 2000);
+  }});
+  return [note, button];
+}

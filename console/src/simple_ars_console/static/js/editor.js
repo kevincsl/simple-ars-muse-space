@@ -5,7 +5,7 @@ import {S, t, el, clear, put, api, post, errorText, message, note, failed, fileT
         field, itemCounts, countText, rememberTitle} from "./core.js";
 import {openChange, openEditor} from "./sets.js";
 import {usable, correctIndexes, isSelectAll} from "./proposal.js";
-import {btn, icon} from "./ui.js";
+import {btn, icon, copyButton} from "./ui.js";
 
 const TOP_KEYS = ["title", "subtitle", "code", "language", "audience", "ai_moderation", "math", "theme", "questions"];
 const THEME_KEYS = ["accent", "background", "text", "font", "logo"];
@@ -25,9 +25,8 @@ const MAX_PAGE_TEXT = 1000;
 const pageMode = new WeakMap();
 const answersDropped = new WeakSet();
 // Which questions are open (question object -> true/false, set when the teacher opens or closes one; a question
-// with no entry is open when the check names it), and which "Subtitle, ID and picture" parts were opened or closed.
+// with no entry is open when the check names it).
 let openQ = new WeakMap();
-let openMore = new WeakMap();
 const hintsShown = new Set();  // hints already shown in this drawing: later ones go in the tooltip only
 
 const E = {
@@ -65,7 +64,6 @@ export async function open(stem) {
   Object.assign(E, {stem: r.data.stem, model: r.data.data || {}, locked: r.data.locked, dirty: false, check: r.data.check,
                     msg: null, stamp: r.data.stamp ?? null, conflict: false, lookOpen: null});
   openQ = new WeakMap();
-  openMore = new WeakMap();
   rememberTitle(E.stem, E.model.title ?? null);
   return null;
 }
@@ -170,10 +168,10 @@ function draw() {
 
 // A set a class is using can be looked at, not changed: text boxes become read-only (the text can still be selected
 // and copied, and they send no input events), every other control is switched off, except the ones that only open
-// or close a question (and the Look and More boxes, which are not controls).
+// or close a question or copy its ID (and the Look box, which is not a control).
 function freeze(body) {
   body.querySelectorAll("input, select, textarea, button").forEach((c) => {
-    if (c.matches(".q-toggle, [data-act='toggle-all']")) return;
+    if (c.matches(".q-toggle, [data-act='toggle-all'], [data-act='copy']")) return;
     const textual = c.tagName === "TEXTAREA" ||
       (c.tagName === "INPUT" && !["checkbox", "radio", "color", "range", "file", "button", "submit"].includes(c.type));
     if (textual) c.readOnly = true;
@@ -710,6 +708,7 @@ function questionHead(list, q, i, open) {
     el("span", {class: "sr-only"}, t("editor.question_n", {n: i + 1})),
     isObj ? el("span", {class: "badge q-badge"}, typeName(q.type)) : null,
     el("span", {class: title ? "q-title" : "q-title none"}, title ?? (isObj ? t("editor.no_title") : shown(q))),
+    isObj && !open && typeof q.id === "string" && q.id ? el("span", {class: "q-id", title: t("q.id")}, q.id) : null,
     isObj && !open ? el("span", {class: "q-facts"}, facts(q)) : null,
     el("span", {class: "q-error", title: t("editor.has_errors")}, icon("alert", 14),
        el("span", {class: "sr-only"}, t("editor.has_errors"))));
@@ -722,17 +721,6 @@ function questionHead(list, q, i, open) {
     btn(t("btn.remove"), {icon: "trash", iconOnly: true, class: "ghost small danger", "data-act": "remove-question",
       onclick: () => confirmInline(removeSlot, t("editor.remove_question_q"), () => { list.splice(i, 1); changed(true); })}),
     removeSlot);
-}
-
-// "Subtitle, ID and picture": a quiet part that opens and closes. Open at first when the subtitle or picture has a
-// value (or the ID is missing); then as the teacher leaves it.
-function morePart(q, label, ...body) {
-  const wanted = q.subtitle !== undefined || (q.type !== "page" && q.image !== undefined) || typeof q.id !== "string" || !q.id;
-  const box = el("details", {class: "q-more span-6", open: openMore.has(q) ? openMore.get(q) : wanted},
-    el("summary", {}, icon("chevron-right", 14), label),
-    el("div", {class: "q-more-body ed-grid six"}, body));
-  box.addEventListener("toggle", () => openMore.set(q, box.open));
-  return box;
 }
 
 function questionCard(list, q, i, open) {
@@ -755,8 +743,18 @@ function questionCard(list, q, i, open) {
       spans(unknownList(q, known) || el("span", {hidden: true}), 6)));
 }
 
+let idFields = 0;
+
+// The ID is what a slide with the presenter screen (simple-ars embed, the PowerPoint add-in) asks for.
 function idField(q) {
-  return spans(onceField(t("q.id"), textInput(q, "id", {required: true, max: 40}), t("q.id_hint")), 3);
+  const input = textInput(q, "id", {required: true, max: 40});
+  input.id = `q-id-${++idFields}`;
+  const quiet = !firstTime(t("q.id_hint"));  // as in onceField
+  if (quiet) input.title = t("q.id_hint");
+  // not one label around everything: the copy button is a control of its own
+  return spans(el("div", {class: "field"}, el("label", {class: "field-label", for: input.id}, t("q.id")),
+    el("div", {class: "id-row"}, input, copyButton(() => input.value)),
+    el("span", {class: quiet ? "sr-only" : "hint"}, t("q.id_hint"))), 3);
 }
 
 function subtitleField(q) {
@@ -768,6 +766,9 @@ function questionBody(q, type, typeField) {
   return [
     spans(field(t("q.title"), textInput(q, "title", {required: true, max: 200, multiline: true})), 6),
     type === "choice" ? spans(optionsPart(q), 6) : null,
+    subtitleField(q),
+    idField(q),
+    votes ? spans(pictureField(q, "image", t("q.image")), 6) : null,
     typeField,
     type === "choice" ? spans(answerPart(q), 4) : null,
     type === "text" ? spans(field(t("q.sort_answers"), textInput(q, "sort_answers", {max: 200,
@@ -789,9 +790,6 @@ function questionBody(q, type, typeField) {
       changed(false);
     }, "multiple", t("q.several_answers_hint"), true), 3) : null,
     votes ? timePart(q) : null,
-    morePart(q, votes ? t("editor.more_q") : t("editor.more_page"),
-      subtitleField(q), idField(q),
-      votes ? spans(pictureField(q, "image", t("q.image")), 6) : null),
   ];
 }
 
@@ -818,6 +816,8 @@ function pageBody(q, typeField) {
   const showSubtitle = kind === "text" || "subtitle" in q;
   return [
     spans(field(t("q.page_title"), textInput(q, "title", {required: true, max: 200, multiline: true})), 6),
+    showSubtitle ? subtitleField(q) : null,
+    idField(q),
     typeField,
     spans(field(t("page.kind"), kindMenu), 2),
     showText ? spans(field(t("page.text"), textInput(q, "text", {multiline: true, rows: 6, max: MAX_PAGE_TEXT}),
@@ -830,7 +830,6 @@ function pageBody(q, typeField) {
       }
     }, {hint: t("page.picture_hint")}), 6) : null,
     kind === "picture" ? spans(el("p", {class: "hint", "data-hint": "no-subtitle"}, t("page.no_subtitle_hint")), 6) : null,
-    morePart(q, showSubtitle ? t("editor.more_page") : t("q.id"), showSubtitle ? subtitleField(q) : null, idField(q)),
   ];
 }
 

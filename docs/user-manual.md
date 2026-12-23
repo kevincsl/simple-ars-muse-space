@@ -409,7 +409,7 @@ A frame moves the run to its question when its slide is shown, not when the slid
 
 ### Present from a Claude Slides deck
 
-The `/add-ars-to-slides` skill turns a Claude Slides deck and your question file into one HTML file: the deck, with the presenter screen filling each question slide. You open it in Chrome and run the whole talk from that tab. The file is not an artifact. It needs simple-ars 2.1.0 or newer. Get the skill from the repo (Claude Code) or as `add-ars-to-slides.zip` from the website (Claude Desktop chat, claude.ai, Cowork), installed as for `/make-ars-questions`.
+The `/make-ars-in-html-slides` skill turns a Claude Slides deck and your question file into one HTML file: the deck, with the presenter screen filling each question slide. You open it in Chrome and run the whole talk from that tab. The file is not an artifact. It needs simple-ars 2.1.0 or newer. Get the skill from the repo (Claude Code) or as `make-ars-in-html-slides.zip` from the website (Claude Desktop chat, claude.ai, Cowork), installed as for `/make-ars-questions`.
 
 1. Ask Claude, for example "add my simple-ars questions to my Claude Slides deck". Give it the question file and the deck. Claude offers two ways:
    - **Slides' own export**: you export the deck with Share › Export › Web page and give Claude the file; Claude adds simple-ars to a copy (`<name> (simple-ars).html`). Every slide looks as in Slides. Claude asks before it lets the copy load frames and web addresses.

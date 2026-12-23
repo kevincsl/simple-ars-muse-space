@@ -141,5 +141,5 @@ def test_gives_notes_id_lines():
     assert "speaker notes" in skill
 
 
-def test_points_to_add_ars_to_slides():
-    assert "/add-ars-to-slides" in _read("SKILL.md")
+def test_points_to_make_ars_in_html_slides():
+    assert "/make-ars-in-html-slides" in _read("SKILL.md")

@@ -1,4 +1,4 @@
-"""Shared helpers for /add-ars-to-slides: question ids and the slide map.
+"""Shared helpers for /make-ars-in-html-slides: question ids and the slide map.
 
 Python 3 standard library only (runs in Claude's code-execution sandbox).
 """

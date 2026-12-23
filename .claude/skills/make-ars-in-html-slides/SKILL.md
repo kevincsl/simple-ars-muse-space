@@ -1,5 +1,5 @@
 ---
-name: add-ars-to-slides
+name: make-ars-in-html-slides
 description: Put the simple-ars presenter screen into a Claude Slides deck, as one HTML file to present from Chrome. Use for requests like "add my simple-ars questions to my Claude Slides deck".
 ---
 

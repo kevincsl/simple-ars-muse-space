@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILL = ROOT / ".claude" / "skills" / "add-ars-to-slides"
+SKILL = ROOT / ".claude" / "skills" / "make-ars-in-html-slides"
 
 
 def _load(name):
@@ -137,7 +137,7 @@ import subprocess
 import sys
 
 BUILD = SKILL / "build_deck.py"
-DECK = ROOT / "tests" / "fixtures" / "add-ars-to-slides" / "deck"
+DECK = ROOT / "tests" / "fixtures" / "make-ars-in-html-slides" / "deck"
 SAMPLE_Q = ROOT / "questions" / "sample.yaml"
 # A 1x1 PNG
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
@@ -379,14 +379,14 @@ def test_sample_html_up_to_date(tmp_path):
     text = out.read_text(encoding="utf-8")
     assert '<script type="application/json" id="ars-map">{"slides": {"2": "opening-most-complex", ' \
            '"3": "trucks-who-pays", "5": "title"}}</script>' in text
-    assert 'generator" content="simple-ars /add-ars-to-slides (A1)"' in text
+    assert 'generator" content="simple-ars /make-ars-in-html-slides (A1)"' in text
 
 
 # --- A2: add_to_export.py on Slides' web-page export (spec §4.2) ---
 # A small stand-in for the export with just the markers the script reads; the real export is checked by
-# tools/slides_skill_check.py --a2 (ADD_ARS_EXPORT).
+# tools/slides_skill_check.py --a2 (HTML_SLIDES_EXPORT).
 
-EXPORT = ROOT / "tests" / "fixtures" / "add-ars-to-slides" / "export.html"
+EXPORT = ROOT / "tests" / "fixtures" / "make-ars-in-html-slides" / "export.html"
 ADD = SKILL / "add_to_export.py"
 EXPORT_CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; "
               "frame-src about:; child-src about:; worker-src 'none'; connect-src 'none'; object-src 'none'")

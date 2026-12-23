@@ -1,4 +1,4 @@
-# /add-ars-to-slides: the presenter screen inside a Claude Slides deck (design)
+# /make-ars-in-html-slides: the presenter screen inside a Claude Slides deck (design)
 
 Date: 2026-12-21. Status: approved by Samson (2026-12-21).
 
@@ -6,7 +6,7 @@ Date: 2026-12-21. Status: approved by Samson (2026-12-21).
 
 Presenters who build their talk as a **Claude Slides** deck can't use the PowerPoint add-in, and a Slides artifact can't show the presenter screen: an artifact page blocks frames to `localhost` and `trycloudflare`, and a Slides slide only allows its own small sandboxed `<x-embed>`. This skill turns a Slides deck into **one local HTML file** that shows the simple-ars presenter screen on the question slides, so the presenter runs the whole talk from one browser tab. It behaves like the PowerPoint add-in, as tested on the Loom deck (2026-12-19/21).
 
-It is a skill (`.claude/skills/add-ars-to-slides/`), next to `/make-ars-questions`, packed into its own zip for the website. It is not a sub-project: the add-in's folder is for the add-in only.
+It is a skill (`.claude/skills/make-ars-in-html-slides/`), next to `/make-ars-questions`, packed into its own zip for the website. It is not a sub-project: the add-in's folder is for the add-in only.
 
 Why a skill with shipped code and not instructions only: two runs of the same request on the Loom deck produced two different players. The skill ships tested code; Claude only writes each deck's slide-to-question map and runs a script.
 
@@ -112,19 +112,19 @@ Whether a plain chat can copy a deck's videos into Claude's workspace, and hand 
 
 ## 6. Tests
 
-- `tests/test_add_ars_to_slides.py` (pytest, core tests): `add_to_export.py` on a small fixture export (markers found, CSP changed only in `frame-src`/`connect-src`, map and layer added, refusal on a non-export, original unchanged, no `key` anywhere in the output); `build_deck.py` on a small fixture deck folder (slides in order, hidden left out, fragments, assets inlined, unsupported features listed).
+- `tests/test_make_ars_in_html_slides.py` (pytest, core tests): `add_to_export.py` on a small fixture export (markers found, CSP changed only in `frame-src`/`connect-src`, map and layer added, refusal on a non-export, original unchanged, no `key` anywhere in the output); `build_deck.py` on a small fixture deck folder (slides in order, hidden left out, fragments, assets inlined, unsupported features listed).
 - `tools/slides_skill_check.py` (Playwright, like `tools/embed_check.py`): a real simple-ars run (`--no-tunnel --presenter-key`), both fixture outputs in Chrome: paste, frame per arrival with the right `q`, unload on leave, keys after a click in the frame, Redraw, L, the no-answer message, a restart with a new key then "Link…", localStorage only.
 - Fixtures (my call): the builder makes a small sample deck in Claude Slides with the artifact tools (a cover, a question slide with an id line in its notes, a slide with two questions, a slide with a shape and a fragment), with basic fonts only so nothing loads from the network; matched to `questions/sample.yaml`. Its deck files are read with the artifact tools. Samson exports it as a web page (one manual step); the A2 tests wait for that file, so the plan builds the layer and A1 first. No hand-made imitation of an export: the tests must catch a real change in Slides' export.
 
 ## 7. Changes to /make-ars-questions
 
 - When it drafts questions from slides or a deck, it ends by listing one notes line per question slide, `simple-ars: <id>`, for the presenter to paste into that slide's speaker notes.
-- At the end, one line: presenting from a Claude Slides deck? `/add-ars-to-slides` puts the presenter screen into it.
+- At the end, one line: presenting from a Claude Slides deck? `/make-ars-in-html-slides` puts the presenter screen into it.
 - `rules.md` unchanged. Same commit as the new skill or just after (memory: skill follows question types does not apply; this is a flow change).
 
 ## 8. Packing, docs and records
 
-- `tools/pack_skill.py` packs both skills: `site/downloads/add-ars-to-slides.zip` (SKILL.md, reference files, the shipped scripts and layer). `pages.yml` runs it as now.
+- `tools/pack_skill.py` packs both skills: `site/downloads/make-ars-in-html-slides.zip` (SKILL.md, reference files, the shipped scripts and layer). `pages.yml` runs it as now.
 - Website (English and `zh-tw/`): a section "Present from a Claude Slides deck" right after "Make your questions with Claude": what it does, the zip link, install steps as for `/make-ars-questions`, and the two ways in one line each. Brief, in the site's style.
 - User manuals (`docs/user-manual.md`, `docs/user-manual.zh-TW.md`): a section with the same steps and the limits of §5.
 - `docs/decisions.md`: the next free number, most likely Q70 (this skill; A2 and A1; the export's CSP change; no core change). CLAUDE.md status line. `CHANGELOG.md` Unreleased line.
@@ -132,7 +132,7 @@ Whether a plain chat can copy a deck's videos into Claude's workspace, and hand 
 
 ## 8b. Sample HTML (Samson, 2026-12-21)
 
-A ready-made sample deck with simple-ars built in, made with A1 from the small test deck and matched to `questions/sample.yaml`, so people can try it before using the skill: in the skill's `examples/` folder (so it is in the zip) and linked from the website section. Built with A1 so it holds only our own code. No sub-project folder: the skill stays in `.claude/skills/add-ars-to-slides/` (Samson, 2026-12-21).
+A ready-made sample deck with simple-ars built in, made with A1 from the small test deck and matched to `questions/sample.yaml`, so people can try it before using the skill: in the skill's `examples/` folder (so it is in the zip) and linked from the website section. Built with A1 so it holds only our own code. No sub-project folder: the skill stays in `.claude/skills/make-ars-in-html-slides/` (Samson, 2026-12-21).
 
 ## 9. Approaches considered
 

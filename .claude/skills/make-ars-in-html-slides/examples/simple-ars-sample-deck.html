@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="simple-ars /add-ars-to-slides (A1)">
+<meta name="generator" content="simple-ars /make-ars-in-html-slides (A1)">
 <title>simple-ars sample deck</title>
 <style id="pl-deck-css">section { padding:128px; background:#F6F4EF; color:#1E2430; font-family: Arial, sans-serif; box-sizing:border-box; }
 section.dark { background:#1E2430; color:#F6F4EF; }
@@ -18,7 +18,7 @@ section.dark .lead { color:#C9CED8; }
 .fragment { opacity:0; }
 .fragment.visible { opacity:1; transition:opacity .4s; }
 </style>
-<style id="pl-player-css">/* The /add-ars-to-slides player (A1): a Claude Slides deck on a fixed stage scaled to the window.
+<style id="pl-player-css">/* The /make-ars-in-html-slides player (A1): a Claude Slides deck on a fixed stage scaled to the window.
    Slide defaults follow the Slides format (h1-h3 96/64/44px at 600, p 32px, no default margins). */
 html,body{margin:0;height:100%;background:#000;overflow:hidden}
 #pl-stage{position:absolute;left:0;top:0;transform-origin:0 0;outline:none;overflow:hidden}
@@ -480,7 +480,7 @@ function start(opts) {
 window.ArsLayer = { start: start };
 })();
 </script>
-<script>/* The /add-ars-to-slides player (A1): shows a Claude Slides deck built by build_deck.py.
+<script>/* The /make-ars-in-html-slides player (A1): shows a Claude Slides deck built by build_deck.py.
    Slides are <template class="pl-slide"> in #pl-slides, in the deck's order (skipped slides left out);
    #pl-deck holds the canvas size, title and language. One slide is cloned onto the stage at a time.
    Steps: .fragment (data-fragment-index first, lowest first, then file order; one index = one click),

@@ -89,20 +89,20 @@ def test_pack_slides_skill(tmp_path):
                         "--sample-out", str(tmp_path / "deck.html")],
                        capture_output=True, text=True, cwd=tmp_path)
     assert r.returncode == 0, r.stderr
-    slides_dir = ROOT / ".claude" / "skills" / "add-ars-to-slides"
+    slides_dir = ROOT / ".claude" / "skills" / "make-ars-in-html-slides"
     git = subprocess.run(["git", "ls-files", "--", str(slides_dir)], capture_output=True, text=True, cwd=ROOT)
     if git.returncode == 0 and git.stdout.strip():
         tracked = [ROOT / n for n in git.stdout.split()]
     else:  # a copy without git (the console's separation test): the packer walks the folder
         tracked = [f for f in slides_dir.rglob("*") if f.is_file() and f.suffix != ".pyc"
                    and not any(p == "__pycache__" or p.startswith(".") for p in f.relative_to(slides_dir).parts)]
-    expected = {"add-ars-to-slides/" + f.relative_to(slides_dir).as_posix() for f in tracked}
+    expected = {"make-ars-in-html-slides/" + f.relative_to(slides_dir).as_posix() for f in tracked}
     with zipfile.ZipFile(out) as z:
         names = set(z.namelist())
         assert names == expected
         for n in ("SKILL.md", "reference.md", "deckmap.py", "build_deck.py", "ars-layer.js", "ars-layer.css",
                   "player.js", "player.css", "examples/simple-ars-sample-deck.html"):
-            assert f"add-ars-to-slides/{n}" in names
+            assert f"make-ars-in-html-slides/{n}" in names
         assert not any("__pycache__" in n or n.endswith(".pyc") for n in names)
         for n in names:
             assert z.read(n) == (ROOT / ".claude" / "skills" / n).read_bytes()
@@ -115,5 +115,5 @@ def test_copies_sample_deck(tmp_path):
                         "--slides-out", str(tmp_path / "s.zip"), "--sample-out", str(out)],
                        capture_output=True, text=True, cwd=tmp_path)
     assert r.returncode == 0, r.stderr
-    src = ROOT / ".claude" / "skills" / "add-ars-to-slides" / "examples" / "simple-ars-sample-deck.html"
+    src = ROOT / ".claude" / "skills" / "make-ars-in-html-slides" / "examples" / "simple-ars-sample-deck.html"
     assert out.read_bytes() == src.read_bytes()

@@ -1,11 +1,11 @@
-"""The /add-ars-to-slides skill's instructions name the shipped scripts and keep the repo's rules."""
+"""The /make-ars-in-html-slides skill's instructions name the shipped scripts and keep the repo's rules."""
 
 import re
 from pathlib import Path
 
 import yaml
 
-SKILL = Path(__file__).resolve().parent.parent / ".claude" / "skills" / "add-ars-to-slides"
+SKILL = Path(__file__).resolve().parent.parent / ".claude" / "skills" / "make-ars-in-html-slides"
 FILES = ("SKILL.md", "reference.md")
 
 # Characters that exist only in Simplified Chinese (their Traditional forms differ).
@@ -24,7 +24,7 @@ def test_front_matter():
     text = _read("SKILL.md")
     assert text.startswith("---\n")
     fields = yaml.safe_load(text.split("\n---\n", 1)[0][4:])
-    assert fields["name"] == "add-ars-to-slides"
+    assert fields["name"] == "make-ars-in-html-slides"
     desc = fields["description"]
     assert "Claude Slides" in desc and "simple-ars" in desc
     assert 0 < len(desc) < 300

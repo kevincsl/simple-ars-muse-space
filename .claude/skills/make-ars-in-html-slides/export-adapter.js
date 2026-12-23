@@ -1,4 +1,4 @@
-/* simple-ars layer adapter for Claude Slides' web-page export (A2 of /add-ars-to-slides).
+/* simple-ars layer adapter for Claude Slides' web-page export (A2 of /make-ars-in-html-slides).
    Slides' own player shows one <section class="deck-slide" id="N"> at a time and writes "#N" into the
    address with history.replaceState on every move; it also follows hashchange. */
 (function () {

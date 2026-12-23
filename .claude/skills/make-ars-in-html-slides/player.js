@@ -1,4 +1,4 @@
-/* The /add-ars-to-slides player (A1): shows a Claude Slides deck built by build_deck.py.
+/* The /make-ars-in-html-slides player (A1): shows a Claude Slides deck built by build_deck.py.
    Slides are <template class="pl-slide"> in #pl-slides, in the deck's order (skipped slides left out);
    #pl-deck holds the canvas size, title and language. One slide is cloned onto the stage at a time.
    Steps: .fragment (data-fragment-index first, lowest first, then file order; one index = one click),

@@ -1,9 +1,9 @@
-"""Rebuild the sample deck with simple-ars built in (spec docs/superpowers/specs/2026-12-21-add-ars-to-slides-design.md, §8b).
+"""Rebuild the sample deck with simple-ars built in (spec docs/superpowers/specs/2026-12-21-make-ars-in-html-slides-design.md, §8b).
 
-Runs the skill's build_deck.py (A1, our own player) on the small test deck tests/fixtures/add-ars-to-slides/deck,
+Runs the skill's build_deck.py (A1, our own player) on the small test deck tests/fixtures/make-ars-in-html-slides/deck,
 each slide mapped to the first question id in its speaker notes, checked against questions/sample.yaml, into
-.claude/skills/add-ars-to-slides/examples/simple-ars-sample-deck.html (packed in the skill's zip).
-Re-run it after changing the player, the layer or the test deck; tests/test_add_ars_to_slides.py checks it is up to date.
+.claude/skills/make-ars-in-html-slides/examples/simple-ars-sample-deck.html (packed in the skill's zip).
+Re-run it after changing the player, the layer or the test deck; tests/test_make_ars_in_html_slides.py checks it is up to date.
 
     uv run python tools/make_slides_sample.py
 
@@ -19,9 +19,9 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = ROOT / ".claude" / "skills" / "add-ars-to-slides"
+SKILL = ROOT / ".claude" / "skills" / "make-ars-in-html-slides"
 BUILD = SKILL / "build_deck.py"
-DECK = ROOT / "tests" / "fixtures" / "add-ars-to-slides" / "deck"
+DECK = ROOT / "tests" / "fixtures" / "make-ars-in-html-slides" / "deck"
 QUESTIONS = ROOT / "questions" / "sample.yaml"
 OUT = SKILL / "examples" / "simple-ars-sample-deck.html"
 ENV = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}  # no __pycache__ next to the skill's scripts

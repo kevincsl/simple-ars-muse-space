@@ -7,7 +7,7 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 ## Unreleased
 
 ### Fixed
-- `/add-ars-to-slides` on Windows no longer stops while listing a deck whose text the system's code page lacks (for example Chinese on an English Windows).
+- `/make-ars-in-html-slides` on Windows no longer stops while listing a deck whose text the system's code page lacks (for example Chinese on an English Windows).
 
 ## 2.2.2 — 2026-12-22
 
@@ -74,8 +74,8 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 - New tunnel for places where Cloudflare can't be used: `--pinggy free` (no account, a plain http address that changes every 60 minutes) or `--pinggy pro` (a fixed https address, with your Pinggy Pro access token in `SIMPLE_ARS_PINGGY_TOKEN`). It uses the computer's own ssh and works through a proxy. Cloudflare stays the recommended tunnel: choose Pinggy only when ssh is the only way out. To get the token, see the "Pinggy Pro" section of the user manual.
 - A Pinggy tunnel prints the same `PROGRESS_JSON` start stages as the Quick Tunnel, so launchers can show its progress.
 - For scripts and AI agents: tunnel problems are also printed as `TUNNEL_JSON` lines with a code, such as `token_invalid` or `connection_blocked`. A `TUNNEL_JSON` line with the code `ok` says when the tunnel works again after a problem. See docs/for-ai-agents.md.
-- New skill `/add-ars-to-slides`: puts the presenter screen into a Claude Slides deck, as one HTML file to present from Chrome. Download it, and a sample deck to try, from the website. It needs simple-ars 2.1.0.
-- `/make-ars-questions` now writes notes lines with question ids, and points to `/add-ars-to-slides`.
+- New skill `/make-ars-in-html-slides`: puts the presenter screen into a Claude Slides deck, as one HTML file to present from Chrome. Download it, and a sample deck to try, from the website. It needs simple-ars 2.1.0.
+- `/make-ars-questions` now writes notes lines with question ids, and points to `/make-ars-in-html-slides`.
 
 ### Changed
 
@@ -101,7 +101,7 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 - Two simple-ars runs with the same runs folder each keep their own ssh settings file, so stopping one no longer breaks the other.
 - The Pinggy Pro access token is taken out of the environment once read, so the AI helpers, the PDF browser and ssh never get it.
 - On Windows, the Pinggy key and settings file can be read only by the user.
-- The `/add-ars-to-slides` skill works with Slides web-page exports, and with the python3 that comes with macOS. It gives a plain message for files that aren't UTF-8. It also finds the body tag in any letter case, accepts speaker-note ids with text after them, and no longer moves the slides when you click the link box or bar.
+- The `/make-ars-in-html-slides` skill works with Slides web-page exports, and with the python3 that comes with macOS. It gives a plain message for files that aren't UTF-8. It also finds the body tag in any letter case, accepts speaker-note ids with text after them, and no longer moves the slides when you click the link box or bar.
 
 <details>
 <summary>All commits (94)</summary>
@@ -157,18 +157,18 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 - Console: a Pinggy token put in settings.json moves to .env at start and is never written back to settings.json (7cf5fa4)
 - Pinggy on Windows: the key and config are readable by the user only (Administrators and SYSTEM removed too) (377f2f4)
 - To do: the Windows Pinggy tests that passed on 2026-12-21 (d3f1ec6)
-- Design: /add-ars-to-slides, the presenter screen inside a Claude Slides deck (b8013b1)
+- Design: /make-ars-in-html-slides, the presenter screen inside a Claude Slides deck (b8013b1)
 - Design: put the plain-chat section in order (9316b48)
 - Docs: Cloudflare is the recommended tunnel; Pinggy is supported only because it needs nothing but ssh (6cecfac)
 - Console: the Quick Tunnel is marked as recommended, and Pinggy says to use it only where Cloudflare can't be used (2aec3fd)
-- Design: /add-ars-to-slides approved; the second Loom copy is the reference for the simple-ars part (77e616a)
-- Plan: /add-ars-to-slides (f9d2ad4)
+- Design: /make-ars-in-html-slides approved; the second Loom copy is the reference for the simple-ars part (77e616a)
+- Plan: /make-ars-in-html-slides (f9d2ad4)
 - Plan and design: a sample deck with simple-ars built in; no sub-project folder (6541366)
 - Plan: the Slides export test file stays outside the repo (e2a7d19)
-- Design: /add-ars-to-slides, the presenter screen inside a Claude Slides deck (154b33f)
+- Design: /make-ars-in-html-slides, the presenter screen inside a Claude Slides deck (154b33f)
 - Design: put the plain-chat section in order (81536b8)
-- Design: /add-ars-to-slides approved; the second Loom copy is the reference for the simple-ars part (3ef509f)
-- Plan: /add-ars-to-slides (70ce100)
+- Design: /make-ars-in-html-slides approved; the second Loom copy is the reference for the simple-ars part (3ef509f)
+- Plan: /make-ars-in-html-slides (70ce100)
 - Plan and design: a sample deck with simple-ars built in; no sub-project folder (3ab95d8)
 - Plan: the Slides export test file stays outside the repo (804f3bf)
 - Plan and design: the decision number is the next free one (Q68 and Q69 are taken) (367f8d3)
@@ -180,12 +180,12 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 - Slides skill: a sample deck with simple-ars built in (b0bb091)
 - Slides skill: instructions for Claude (75e6df9)
 - Slides skill: ask for the export, where notes go, stricter key test (98845ec)
-- /make-ars-questions: notes lines with question ids, and a pointer to /add-ars-to-slides (aad5877)
-- Website download: the /add-ars-to-slides skill zip (7f31d01)
+- /make-ars-questions: notes lines with question ids, and a pointer to /make-ars-in-html-slides (aad5877)
+- Website download: the /make-ars-in-html-slides skill zip (7f31d01)
 - Website download: the sample deck with simple-ars built in (d777d3a)
-- Website and manual: present from a Claude Slides deck with /add-ars-to-slides (2641494)
-- Records: decision, status, changelog and to-do for /add-ars-to-slides (f1d9883)
-- Docs: /add-ars-to-slides needs simple-ars 2.1.0; tidy pack checks (7179f7e)
+- Website and manual: present from a Claude Slides deck with /make-ars-in-html-slides (2641494)
+- Records: decision, status, changelog and to-do for /make-ars-in-html-slides (f1d9883)
+- Docs: /make-ars-in-html-slides needs simple-ars 2.1.0; tidy pack checks (7179f7e)
 - Slides skill: add simple-ars to a Slides web-page export (209d0cd)
 - Slides skill: in a Slides web-page export, clicks on the link box and bar no longer move the slides (aeb420d)
 - Slides skill: browser check on a Slides web-page export (5123334)
@@ -194,7 +194,7 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 - Slides skill: works with the python3 that comes with macOS; plain message for files that aren't UTF-8 (762abd5)
 - A Pinggy tunnel prints its start progress (started, address, testing), like the Quick Tunnel (26adb5d)
 - To do: the Muse docs still say pictures are PNG or JPEG only; where to change them for GIF (cacb2a7)
-- /add-ars-to-slides points PowerPoint users to the website's PowerPoint section, so nothing outside the add-in names its pages (2db222e)
+- /make-ars-in-html-slides points PowerPoint users to the website's PowerPoint section, so nothing outside the add-in names its pages (2db222e)
 - Docs: no speed comparison for Pinggy; Cloudflare stays recommended, and Pinggy is the choice only when ssh is the only way out (94a1ada)
 - Console: the Pinggy hints say to choose it only when ssh is the only way out, without a speed comparison (7b18fa7)
 - Console: new website screenshots with Pinggy Free and Pinggy Pro in Settings; the editor shot no longer has the sticky bar across it (05b7fd4)

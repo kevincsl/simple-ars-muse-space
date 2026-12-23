@@ -1,4 +1,4 @@
-# /add-ars-to-slides: reference
+# /make-ars-in-html-slides: reference
 
 Details for the steps in SKILL.md. Everything you say to the presenter is in their language; the wording below is English and is a guide, not a script.
 

@@ -1,4 +1,4 @@
-/* The /add-ars-to-slides player (A1): a Claude Slides deck on a fixed stage scaled to the window.
+/* The /make-ars-in-html-slides player (A1): a Claude Slides deck on a fixed stage scaled to the window.
    Slide defaults follow the Slides format (h1-h3 96/64/44px at 600, p 32px, no default margins). */
 html,body{margin:0;height:100%;background:#000;overflow:hidden}
 #pl-stage{position:absolute;left:0;top:0;transform-origin:0 0;outline:none;overflow:hidden}

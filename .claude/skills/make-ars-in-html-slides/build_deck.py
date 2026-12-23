@@ -1,4 +1,4 @@
-"""A1 of /add-ars-to-slides: one HTML file from a Claude Slides deck's own files, with our player.
+"""A1 of /make-ars-in-html-slides: one HTML file from a Claude Slides deck's own files, with our player.
 
     python3 build_deck.py list DECKDIR
     python3 build_deck.py build DECKDIR MAP --questions FILE.yaml -o OUT [--no-videos]
@@ -459,7 +459,7 @@ def build(deckdir: Path, map_path: Path, questions: Path, out: Path, no_videos: 
         "<head>",
         '<meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
-        '<meta name="generator" content="simple-ars /add-ars-to-slides (A1)">',
+        '<meta name="generator" content="simple-ars /make-ars-in-html-slides (A1)">',
         f"<title>{html.escape(info['title'] or 'Slides')}</title>",
         *links,
         f"<style>{_no_close(face_css, 'style')}</style>" if face_css else "",

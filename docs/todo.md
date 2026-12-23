@@ -86,7 +86,7 @@ the sections below were about the old relay and the space's own question writing
       the third stopped after step 6 with `PermissionError` on the scratch `settings.json`, probably the check
       reading the file while the console replaces it (not confirmed).
 - [x] (2026-12-23, fixed in 3646e41, passed on Windows at b611468 without `PYTHONUTF8`) Core tests on Windows (0a9c0c8): `test_sample_html_up_to_date` and `test_list_reads_labels_and_note_ids` in
-      `tests/test_add_ars_to_slides.py` fail without `PYTHONUTF8=1`. The second is a real fault for users:
+      `tests/test_make_ars_in_html_slides.py` fail without `PYTHONUTF8=1`. The second is a real fault for users:
       `add_to_export.py list` stops with `UnicodeEncodeError` when the deck has text the system's code page lacks.
 - [x] (2026-12-23: the test now waits up to 2 s for the lock) `tests/test_storage.py::test_is_running` fails now and then on Windows (1 of 10 alone at b611468), at the last
       line, `assert not is_running(tmp_path)` after `p.kill(); p.wait()`. A timing fault in the test: the virtual
@@ -98,16 +98,16 @@ the sections below were about the old relay and the space's own question writing
 
 The items in the older sections below are still open.
 
-### Windows: /add-ars-to-slides
+### Windows: /make-ars-in-html-slides
 
-- [ ] Open an `/add-ars-to-slides` output (the sample deck `downloads/simple-ars-sample-deck.html`, and a file made
+- [ ] Open an `/make-ars-in-html-slides` output (the sample deck `downloads/simple-ars-sample-deck.html`, and a file made
       from a Slides web-page export) in Chrome and in Edge on Windows, with simple-ars started with
       `--presenter-key`: paste the link, the presenter screen on each question slide, arrows and the clicker after
       a click in the frame, L and "Link…", the local-network prompt.
       The sample deck passed 2026-12-23 at 0a9c0c8 in Chrome 153 and Edge 159, opened from disk with a `localhost`
       link: no local-network prompt appeared in either. Left: a file made from a Slides web-page export.
 
-### Next design: /add-ars-to-slides
+### Next design: /make-ars-in-html-slides
 
 - [ ] Try a deck with videos in a plain claude.ai chat (not Cowork): can the videos be copied and the file handed
       back as a download? Write the result into the limits in both user manuals.

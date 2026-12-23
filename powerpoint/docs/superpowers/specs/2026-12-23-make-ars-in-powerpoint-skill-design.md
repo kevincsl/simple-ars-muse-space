@@ -1,6 +1,7 @@
-# /add-ars-to-pptx: design
+# /make-ars-in-powerpoint: design
 
-Status: draft, 2026-12-23, waiting for Samson's approval. Nothing is built.
+Status: 2026-12-23, a skill of its own (approach A) chosen by Samson. Nothing is built; the live slide show is checked
+first (see Testing).
 
 ## What it is for
 
@@ -24,12 +25,13 @@ slide show with a running class, a real deck with animations, PowerPoint on Wind
 
 | | Approach | For | Against |
 |---|---|---|---|
-| **A (recommended)** | A new skill in `.claude/skills/add-ars-to-pptx/`, with its own zip on the website | One skill per kind of deck; short instructions; installs like the other two | A third skill to list on the website; a few lines of matching code repeated |
-| B | Teach `/add-ars-to-slides` to take a `.pptx` too | One name to remember | Its result is an HTML file with its own player and link box; two very different flows in one skill |
+| **A (chosen)** | A new skill in `.claude/skills/make-ars-in-powerpoint/`, with its own zip on the website | One skill per kind of deck; short instructions; installs like the other two | A third skill to list on the website; a few lines of matching code repeated |
+| B | Teach `/make-ars-in-html-slides` to take a `.pptx` too | One name to remember | Its result is an HTML file with its own player and link box; two very different flows in one skill |
 | C | No skill, a script for the terminal | Least work | Matching slides to questions is the part Claude is good at; most teachers don't use a terminal |
 
-The name says `pptx`, not `powerpoint`: it works on the file, and the separation test looks for the text
-`powerpoint/` outside this folder.
+People who present from PowerPoint seldom use HTML slides, so each has a skill of its own. The first line of the
+skill's description says that it takes a `.pptx` file and gives back a new copy, because it does not run inside
+PowerPoint.
 
 ## How a run goes
 
@@ -71,9 +73,9 @@ the map file and never edits the deck's XML.
 
 ## Files
 
-- `.claude/skills/add-ars-to-pptx/`: `SKILL.md`, `reference.md`, `add_boxes.py`, `box.png`.
-- `tests/test_add_ars_to_pptx.py` with small decks in `tests/fixtures/`.
-- `tools/pack_skill.py` packs `downloads/add-ars-to-pptx.zip`; both website pages get a short section.
+- `.claude/skills/make-ars-in-powerpoint/`: `SKILL.md`, `reference.md`, `add_boxes.py`, `box.png`.
+- `tests/test_make_ars_in_powerpoint.py` with small decks in `tests/fixtures/`.
+- `tools/pack_skill.py` packs `downloads/make-ars-in-powerpoint.zip`; both website pages get a short section.
 - A test in `powerpoint/tests/` checks that the script's version number equals the manifest's.
 - Decisions: P8 in `powerpoint/docs/decisions.md`, and a core decision for the skill, as Q70 was.
 
@@ -89,7 +91,7 @@ The live slide show is checked first, with the trial deck, before any of this is
 
 ## My calls, to correct if wrong
 
-- The box fills the whole slide. It is the easiest to read from the back of a room, and is what `/add-ars-to-slides`
+- The box fills the whole slide. It is the easiest to read from the back of a room, and is what `/make-ars-in-html-slides`
   does. A smaller box can still be made by resizing it in PowerPoint.
 - New slides are part of the first version, because many decks have no question slides yet.
 - A slide with several questions gets the first one; the others go on new slides after it.

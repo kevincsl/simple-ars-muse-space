@@ -5,7 +5,7 @@ for the website. Standard library only (runs on the Pages runner's python3).
 
     python3 tools/pack_skill.py [--out PATH] [--slides-out PATH] [--sample-out PATH]
 
-Also packs the /add-ars-to-slides skill (every git-tracked file of its folder) into its own zip, and copies
+Also packs the /make-ars-in-html-slides skill (every git-tracked file of its folder) into its own zip, and copies
 its sample deck to the downloads folder so the website can link to it.
 """
 import argparse
@@ -38,7 +38,7 @@ SAMPLES = (
 LOGOS = ("sample-party.svg", "sample-party.zh-TW.svg")
 FIGURES = "figures/sample-pictures"  # the picture sample's pictures, same path inside examples/
 DEFAULT_OUT = ROOT / "site" / "downloads" / f"{NAME}.zip"
-SLIDES_NAME = "add-ars-to-slides"
+SLIDES_NAME = "make-ars-in-html-slides"
 SLIDES_DIR = ROOT / ".claude" / "skills" / SLIDES_NAME
 DEFAULT_SLIDES_OUT = ROOT / "site" / "downloads" / f"{SLIDES_NAME}.zip"
 SAMPLE_DECK = SLIDES_DIR / "examples" / "simple-ars-sample-deck.html"

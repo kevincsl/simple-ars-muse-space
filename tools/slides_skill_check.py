@@ -1,19 +1,19 @@
-"""Browser check of the /add-ars-to-slides skill (spec docs/superpowers/specs/2026-12-21-add-ars-to-slides-design.md, §6).
+"""Browser check of the /make-ars-in-html-slides skill (spec docs/superpowers/specs/2026-12-21-make-ars-in-html-slides-design.md, §6).
 
 Starts a real simple-ars (questions/sample.yaml, --no-tunnel --presenter-key <random>) and opens pages in Chromium.
 One function per part; pick parts with flags (all parts when none is given):
 
-    --layer   the simple-ars layer on a fake deck (tests/fixtures/add-ars-to-slides/layer-harness.html, file://):
+    --layer   the simple-ars layer on a fake deck (tests/fixtures/make-ars-in-html-slides/layer-harness.html, file://):
               paste box, one frame per arrival with the right q, unload on leaving, keys after a click in the frame,
               Redraw, L, Forget link, the no-answer message, a throwing localStorage, the key only in its one place
-    --a1      our own player's output (build_deck.py on tests/fixtures/add-ars-to-slides/deck, map from the notes),
+    --a1      our own player's output (build_deck.py on tests/fixtures/make-ars-in-html-slides/deck, map from the notes),
               file://: the layer on the real deck, Start Vote clicked in the frame, fragments as steps, the title
               slide, fast arrows, a restart of simple-ars with a new key on the same port ("Link…", paste again);
               then the sample deck in the skill's examples/ once (paste, one question slide works)
     --a2      Slides' own web-page export of the fixture deck with add_to_export.py (map from the notes), file://:
               paste, a frame per question slide with the right q, the title slide, keys typed in the box stay
               there, Start Vote clicked in the frame, L, fast arrows, a restart with a new key ("Link…", paste
-              again), the key never in the file; needs ADD_ARS_EXPORT=<the export's .html> (read only, the copy
+              again), the key never in the file; needs HTML_SLIDES_EXPORT=<the export's .html> (read only, the copy
               goes to a temp folder), skipped with a message when it is not set or the file is missing
 
     uv run --with playwright python tools/slides_skill_check.py [--layer] [--a1] [--a2]
@@ -40,8 +40,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import make_slides_sample  # noqa: E402
 SAMPLE = ROOT / "questions" / "sample.yaml"
-HARNESS = ROOT / "tests" / "fixtures" / "add-ars-to-slides" / "layer-harness.html"
-SAMPLE_DECK = ROOT / ".claude" / "skills" / "add-ars-to-slides" / "examples" / "simple-ars-sample-deck.html"
+HARNESS = ROOT / "tests" / "fixtures" / "make-ars-in-html-slides" / "layer-harness.html"
+SAMPLE_DECK = ROOT / ".claude" / "skills" / "make-ars-in-html-slides" / "examples" / "simple-ars-sample-deck.html"
 LINK_STORE = "simple-ars-deck-link"
 
 results: list[bool] = []
@@ -571,7 +571,7 @@ async def a1_part(browser, run: Run) -> None:
 
 # ---------------------------------------------------------------- A2: Slides' own export
 
-ADD_TO_EXPORT = ROOT / ".claude" / "skills" / "add-ars-to-slides" / "add_to_export.py"
+ADD_TO_EXPORT = ROOT / ".claude" / "skills" / "make-ars-in-html-slides" / "add_to_export.py"
 # The layer sits exactly on the shown slide's canvas
 ON_SLIDE_JS = """() => {
   const f = document.getElementById('ars-frame');
@@ -600,10 +600,10 @@ def build_export(export: Path) -> tuple[Path, dict]:
 
 
 async def a2_part(browser, run: Run) -> None:
-    export = os.environ.get("ADD_ARS_EXPORT", "")
+    export = os.environ.get("HTML_SLIDES_EXPORT", "")
     if not export or not Path(export).is_file():
-        why = "ADD_ARS_EXPORT is not set" if not export else f"ADD_ARS_EXPORT names no file: {export}"
-        print(f"SKIP a2: {why}. Set ADD_ARS_EXPORT to Slides' web-page export of the fixture deck to run it.")
+        why = "HTML_SLIDES_EXPORT is not set" if not export else f"HTML_SLIDES_EXPORT names no file: {export}"
+        print(f"SKIP a2: {why}. Set HTML_SLIDES_EXPORT to Slides' web-page export of the fixture deck to run it.")
         skipped.append("a2")
         return
     before = Path(export).read_bytes()

@@ -1,4 +1,4 @@
-"""A2 of /add-ars-to-slides: simple-ars added to a copy of a Claude Slides web-page export.
+"""A2 of /make-ars-in-html-slides: simple-ars added to a copy of a Claude Slides web-page export.
 
     python3 add_to_export.py list EXPORT
     python3 add_to_export.py build EXPORT MAP --questions FILE.yaml -o OUT

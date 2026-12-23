@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -40,6 +41,17 @@ def test_lock_as_context_manager_raises_when_held(tmp_path):
         pass
 
 
+def released(run_dir) -> bool:
+    """True once no process holds the run folder. On Windows the virtual environment's python.exe only starts the real
+    Python, which ends (and lets go of the lock) a few ms after p.wait() returns."""
+    deadline = time.monotonic() + 2
+    while is_running(run_dir):
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.01)
+    return True
+
+
 def test_is_running(tmp_path):
     assert not is_running(tmp_path / "missing")
     assert not is_running(tmp_path)
@@ -49,14 +61,14 @@ def test_is_running(tmp_path):
     finally:
         p.kill()
         p.wait()
-    assert not is_running(tmp_path)
+    assert released(tmp_path)
 
 
 def test_lock_released_when_process_dies(tmp_path):
     p = hold(tmp_path, tail="import os; os._exit(0)\n")
     p.wait()
     assert (tmp_path / "run.lock").exists()
-    assert not is_running(tmp_path)
+    assert released(tmp_path)
 
 
 def test_start_refuses_a_run_held_by_another_process(tmp_path, monkeypatch, capsys):

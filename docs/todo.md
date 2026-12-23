@@ -87,7 +87,7 @@ the sections below were about the old relay and the space's own question writing
 - [x] (2026-12-23, fixed in 3646e41, passed on Windows at b611468 without `PYTHONUTF8`) Core tests on Windows (0a9c0c8): `test_sample_html_up_to_date` and `test_list_reads_labels_and_note_ids` in
       `tests/test_add_ars_to_slides.py` fail without `PYTHONUTF8=1`. The second is a real fault for users:
       `add_to_export.py list` stops with `UnicodeEncodeError` when the deck has text the system's code page lacks.
-- [ ] `tests/test_storage.py::test_is_running` fails now and then on Windows (1 of 10 alone at b611468), at the last
+- [x] (2026-12-23: the test now waits up to 2 s for the lock) `tests/test_storage.py::test_is_running` fails now and then on Windows (1 of 10 alone at b611468), at the last
       line, `assert not is_running(tmp_path)` after `p.kill(); p.wait()`. A timing fault in the test: the virtual
       environment's `python.exe` is a launcher that starts the real Python, and the real one ends a moment later, so
       the lock is held a few ms longer (still locked in 42 of 184 tries; 0 of 184 with the real Python started

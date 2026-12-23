@@ -32,7 +32,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-STATIC = HERE.parents[1] / "src" / "simple_ars_console" / "static"
+STATIC = HERE.parents[1] / "console" / "src" / "simple_ars_console" / "static"
 CONSOLE_PORT = int(os.environ.get("ARS_CONSOLE_PORT", "8300"))
 GATEWAY_PORT = int(os.environ.get("ARS_GATEWAY_PORT", "8100"))
 BRIDGE_PORT = int(os.environ.get("ARS_BRIDGE_PORT", "8200"))

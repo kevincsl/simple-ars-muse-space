@@ -19,7 +19,8 @@ ALLOWED = {"tools/release.py", "tests/test_release.py", "CLAUDE.md", "CHANGELOG.
            # console's local API for AI agents
            "docs/superpowers/specs/2026-12-21-pinggy-agent-design.md", "docs/for-ai-agents.md"}
 # issue #6: the Muse space docs (maintained by Muse) install the console from the clone and host its page
-ALLOWED_FOLDERS = ("docs/muse-space/",)
+# C24: the guide for any AI agent that hosts the console's page sits next to them
+ALLOWED_FOLDERS = ("docs/muse-space/", "docs/agent-hosting/")
 
 
 def test_nothing_outside_console_mentions_it():

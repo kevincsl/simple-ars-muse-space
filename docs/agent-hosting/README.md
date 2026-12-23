@@ -9,7 +9,7 @@ Status: new, being tested. `init`, `start`, `work`, `answer`, `done`, `page` and
 ```text
 Please set up simple-ars for me, so I can run live votes from your app.
 Clone https://github.com/samsonchen/simple-ars and follow
-console/docs/agent-hosting/README.md in it.
+docs/agent-hosting/README.md in it.
 The language is English. Ask me before anything that needs my permission
 or an account, and don't ask me to paste keys or passwords into the chat.
 ```
@@ -29,11 +29,11 @@ gateway 127.0.0.1:8100  -->  console 127.0.0.1:8300  -->  class 127.0.0.1:8000  
                       you, the agent
 ```
 
-`ars_host.py` in this folder does all of the local work. Run it from the clone, so an update of the clone updates it too. The console owns question sets, classes, tunnels and reports: what it shows and does is described in [For AI agents](../../../docs/for-ai-agents.md) ("The console for agents" and "Hosted mode"). Read those two parts first.
+`ars_host.py` in this folder does all of the local work. Run it from the clone, so an update of the clone updates it too. The console owns question sets, classes, tunnels and reports: what it shows and does is described in [For AI agents](../for-ai-agents.md) ("The console for agents" and "Hosted mode"). Read those two parts first.
 
 ## Before you start: is this the right way?
 
-- **The teacher is at the computer you work on.** Don't host anything. Install the console as in [console/README.md](../../README.md); it opens in their browser.
+- **The teacher is at the computer you work on.** Don't host anything. Install the console as in [console/README.md](../../console/README.md); it opens in their browser.
 - **Your app can show the teacher a page that calls your server side, or can show a local web page.** Use this guide.
 - **Your app can show no page.** Use the console's API and talk with the teacher in the chat. "The console for agents" is the contract; the rest of this guide doesn't apply.
 
@@ -88,7 +88,7 @@ Keep `-e`: the sample sets and the AI's question rules are read from the clone. 
 Below, `ars` stands for:
 
 ```bash
-python3 ~/simple-ars-host/simple-ars/console/docs/agent-hosting/ars_host.py
+python3 ~/simple-ars-host/simple-ars/docs/agent-hosting/ars_host.py
 ```
 
 ### 2. Settings
@@ -185,7 +185,7 @@ Then tell the teacher where the page is, that they start with the samples or a n
 | `connection_blocked` | Outbound `ssh` on port 443 is blocked or waits for approval. |
 | `gate_failed_none`, `gate_failed_no_post` | The public address doesn't answer, or loses POST requests. Try another tunnel. For a named tunnel, turn off Bot Fight Mode in Cloudflare. |
 | `port_busy` at a class start | Another program uses the class's port. With no class running: `ars stop`, change `engine_port` in `data/settings.json`, `ars start`. |
-| Any other code | "Tunnel status and warnings" in [For AI agents](../../../docs/for-ai-agents.md). |
+| Any other code | "Tunnel status and warnings" in [For AI agents](../for-ai-agents.md). |
 
 ## Adding a platform
 

@@ -3,7 +3,7 @@
 set -euo pipefail
 source "$HATCH_HOOK_RUNTIME"
 export ARS_HOST_HOME="$HOME/workspace/simple-ars-host"
-if work=$(python3 "$ARS_HOST_HOME/simple-ars/console/docs/agent-hosting/ars_host.py" work); then
+if work=$(python3 "$ARS_HOST_HOME/simple-ars/docs/agent-hosting/ars_host.py" work); then
   wake "simple-ars has work" "$work"
 else
   silent "no simple-ars work" '{}'

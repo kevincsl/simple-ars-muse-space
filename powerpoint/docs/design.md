@@ -50,6 +50,10 @@ taken apart: the origin goes to the address box, `key=` to the key box, `q=` to 
 kept until Save. An empty address box keeps the address already kept. The text boxes have auto-capitalize,
 auto-correct, spell check and auto-complete off (macOS turned `compas-95` into `Compas-95`).
 
+A link put in a key field gives only its key; a filled-in address stays (it may be a fixed one, and the link the
+localhost one). When the screen reports a refused key (`simple-ars:key-refused`, core 2.2.3), the paste box takes its
+place, so the new key is kept for every slide.
+
 **Slide show**: the frame, with **Redraw** and **Settings** buttons small in a corner. The R key also redraws.
 
 **Paste box**: shown instead of the screen when there is no address or no key on this computer, when the saved

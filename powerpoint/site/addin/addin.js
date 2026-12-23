@@ -50,7 +50,7 @@ const STRINGS = {
     addrLabel: "Address of simple-ars (paste the presenter link as it is)",
     addrPh: "https://….trycloudflare.com/present?key=…",
     keyLabel: "Presenter key",
-    keyPh: "at least 4 characters",
+    keyPh: "filled in from the link, or type the key",
     keyPhKept: "kept on this computer (type a new one to change)",
     qidLabel: "Question id",
     qidHint: "title for the title page (needs simple-ars 2.1.0), empty for wherever the run is",
@@ -72,7 +72,7 @@ const STRINGS = {
     macLocal: "PowerPoint for Mac does not show http://localhost addresses. Paste the https link (the Presenter Remote link).",
     pasteTitle: "Paste this class's presenter link",
     pastePh: "https://….trycloudflare.com/present?key=…",
-    pasteKeyPh: "presenter key",
+    pasteKeyPh: "presenter key (filled in from the link)",
     pasteKeyPhKept: "a key is kept on this computer (paste or type a new one to change)",
     use: "Use",
     noAddr: "No simple-ars address on this computer yet.",
@@ -82,6 +82,8 @@ const STRINGS = {
     dead: "The saved address does not answer: {addr}",
     notLink: "That is not a link.",
     noKey: "No key: paste the whole presenter link, or type the key.",
+    refused: "simple-ars has a new presenter key. Paste this class's presenter link; every simple-ars slide on this computer then uses it.",
+    keyFromLink: "Key taken from the link.",
     redraw: "Redraw",
     settings: "Settings",
     frameTitle: "simple-ars presenter screen",
@@ -90,7 +92,7 @@ const STRINGS = {
     addrLabel: "simple-ars 的網址（把講者連結整個貼上）",
     addrPh: "https://….trycloudflare.com/present?key=…",
     keyLabel: "講者金鑰",
-    keyPh: "至少 4 個字元",
+    keyPh: "會從連結自動填入，也可以輸入金鑰",
     keyPhKept: "已存在這台電腦上（要換就輸入新的）",
     qidLabel: "題目 id",
     qidHint: "title 是標題頁（需要 simple-ars 2.1.0），留空則顯示目前所在的題目",
@@ -112,7 +114,7 @@ const STRINGS = {
     macLocal: "Mac 版 PowerPoint 不會顯示 http://localhost 網址，請貼上 https 連結（Presenter Remote 連結）。",
     pasteTitle: "貼上這堂課的講者連結",
     pastePh: "https://….trycloudflare.com/present?key=…",
-    pasteKeyPh: "講者金鑰",
+    pasteKeyPh: "講者金鑰（會從連結自動填入）",
     pasteKeyPhKept: "這台電腦上已存有金鑰（要換就貼上或輸入新的）",
     use: "使用",
     noAddr: "這台電腦上還沒有 simple-ars 網址。",
@@ -122,6 +124,8 @@ const STRINGS = {
     dead: "儲存的網址沒有回應：{addr}",
     notLink: "這不是連結。",
     noKey: "沒有金鑰：請貼上完整的講者連結，或輸入金鑰。",
+    refused: "simple-ars 的講者金鑰已更新。請貼上這堂課的講者連結，這台電腦上的每張 simple-ars 投影片都會使用它。",
+    keyFromLink: "已從連結取得金鑰。",
     redraw: "重畫",
     settings: "設定",
     frameTitle: "simple-ars 講者畫面",
@@ -146,6 +150,7 @@ const readAddr = () => lsGet(ADDR_STORE);
 
 let settings = null;
 let wantFrame = false;
+let refusedKey = "";  // the kept key, once simple-ars has refused it: it no longer counts as kept
 let mySlide = null, currentView = "edit", wasCurrent = null;
 
 function applyStrings() {
@@ -157,9 +162,10 @@ function applyStrings() {
   keyPlaceholders();
 }
 function keyPlaceholders() {
-  $("pin").placeholder = readPin() ? T.keyPhKept : T.keyPh;
-  $("pastekey").placeholder = readPin() ? T.pasteKeyPhKept : T.pasteKeyPh;
+  $("pin").placeholder = goodPin() ? T.keyPhKept : T.keyPh;
+  $("pastekey").placeholder = goodPin() ? T.pasteKeyPhKept : T.pasteKeyPh;
 }
+const goodPin = () => (readPin() === refusedKey ? "" : readPin());
 function say(lines) { $("msg").textContent = lines.join("\n"); }
 
 const onMac = () => {
@@ -193,7 +199,21 @@ function takeApartAddrBox() {
   }
 }
 
+// A link pasted into a key field gives only its key. A filled-in address stays: it may be a fixed address, and the
+// link may be the localhost one. False when the link has no key (the field is emptied).
+function takeApartKeyBox(keyBox, addrBox, tell) {
+  const link = takeApartLink(keyBox.value);
+  if (!link.origin) return true;
+  keyBox.value = link.key || "";
+  if (link.key && !addrBox.value.trim()) addrBox.value = link.origin;
+  tell(link.key ? T.keyFromLink : T.noKey);
+  return !!link.key;
+}
+const takeApartPin = () => takeApartKeyBox($("pin"), $("addr"), (t) => say([t]));
+const takeApartPasteKey = () => takeApartKeyBox($("pastekey"), $("pastebox"), (t) => { $("pastemsg").textContent = t; });
+
 function save() {
+  if (!takeApartPin()) return;
   takeApartAddrBox();
   const lines = [];
   const pin = $("pin").value.trim();
@@ -300,14 +320,16 @@ function takeApartPasteBox() {
   $("pastemsg").textContent = macLocal(link.origin) ? T.macLocal : "";
 }
 function usePaste() {
+  if (!takeApartPasteKey()) return;
   takeApartPasteBox();
   const link = takeApartLink($("pastebox").value);
   if (!link.origin) { $("pastemsg").textContent = T.notLink; return; }
   const key = $("pastekey").value.trim();
   if (key && keyProblem(key)) { $("pastemsg").textContent = T[keyProblem(key)]; return; }
-  if (!key && !readPin()) { $("pastemsg").textContent = T.noKey; return; }
+  if (!key && !goodPin()) { $("pastemsg").textContent = T.noKey; return; }
   lsSet(ADDR_STORE, link.origin);
   if (key) lsSet(PIN_STORE, key);
+  refusedKey = "";
   lsSet(SHOW_OK, "1");
   $("addr").value = link.origin;
   $("pastebox").value = ""; $("pastekey").value = "";
@@ -426,7 +448,20 @@ function start() {
   $("addr").addEventListener("change", takeApartAddrBox);
   $("pastebox").addEventListener("paste", (e) => pasteInto(e, takeApartPasteBox));
   $("pastebox").addEventListener("change", takeApartPasteBox);
+  for (const [id, takeApart] of [["pin", takeApartPin], ["pastekey", takeApartPasteKey]]) {
+    $(id).addEventListener("paste", (e) => pasteInto(e, takeApart));
+    $(id).addEventListener("change", takeApart);
+  }
   $("pasteuse").onclick = usePaste;
+  // The screen says that the key kept here is refused (simple-ars was restarted with a new one): ask here, where the
+  // new key is kept for every slide, instead of in the screen's own key box.
+  addEventListener("message", (e) => {
+    const f = $("frame");
+    if (!f.dataset.src || e.source !== f.contentWindow || e.origin !== new URL(f.dataset.src).origin) return;
+    if (!e.data || e.data.type !== "simple-ars:key-refused") return;
+    refusedKey = readPin();
+    showPaste(T.refused, e.origin);
+  });
   for (const id of ["pastebox", "pastekey"]) {
     $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); usePaste(); } });
   }

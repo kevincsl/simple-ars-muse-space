@@ -427,6 +427,57 @@ def run_checks(name: str, boxes: Boxes, run: Run, closed_port: int) -> None:
     check(p("9 key typed: kept, the screen shows"), ok and ls(pg, "simple_ars_presenter_key") == KEY)
     ctx.close()
 
+    # 9b. A whole link in a key field gives its key, and a filled-in address stays
+    ctx = boxes.context({"simple_ars_address": origin})
+    pg = boxes.box(ctx, platform="PC", slideId=1)
+    save_qid(pg, Q1)
+    other = f"http://localhost:1/present?key={KEY}"
+    pg.fill("#pin", other)
+    pg.click("#save")
+    pg.wait_for_timeout(300)
+    check(p("9b settings: a link typed as the key keeps only its key"),
+          ls(pg, "simple_ars_presenter_key") == KEY and ls(pg, "simple_ars_address") == origin, ls(pg, "simple_ars_presenter_key"))
+    ctx.close()
+    ctx = boxes.context({"simple_ars_address": origin})
+    pg = boxes.box(ctx, platform="PC", slideId=1)
+    save_qid(pg, Q1)
+    pg.evaluate("__office.setView('read')")
+    wait(pg, "document.getElementById('paste').style.display === 'flex'")
+    clipboard_paste(pg, "#pastekey", f"{origin}/present")
+    pg.click("#pasteuse")
+    check(p("9b show: a link without a key says No key"), "No key" in pg.inner_text("#pastemsg"), pg.inner_text("#pastemsg"))
+    clipboard_paste(pg, "#pastekey", other)
+    check(p("9b show: a link pasted as the key gives its key, the address stays"),
+          pg.input_value("#pastekey") == KEY and pg.input_value("#pastebox") == origin, pg.input_value("#pastebox"))
+    pg.press("#pastekey", "Enter")
+    ok = wait(pg, f"document.getElementById('frame').src.includes('q={Q1}')") and not shown(pg, "#paste")
+    check(p("9b show: the screen shows and the key is kept"), ok and ls(pg, "simple_ars_presenter_key") == KEY)
+    ctx.close()
+
+    # 9c. The kept key is refused (simple-ars was restarted): the add-in's own box asks once, for every slide
+    ctx = boxes.context({"simple_ars_address": origin, "simple_ars_presenter_key": "last-class"})
+    b1 = boxes.box(ctx, platform="PC", slideId=1)
+    save_qid(b1, Q1)
+    b1.evaluate("__office.setView('read')")
+    ok = wait(b1, "document.getElementById('paste').style.display === 'flex'")
+    check(p("9c refused key: the paste box says there is a new key, the address filled in"),
+          ok and "new presenter key" in b1.inner_text("#pastewhy") and b1.input_value("#pastebox") == origin
+          and "kept" not in (b1.get_attribute("#pastekey", "placeholder") or ""), b1.inner_text("#pastewhy"))
+    b1.click("#pasteuse")
+    check(p("9c Use without a new key: No key"), shown(b1, "#paste") and "No key" in b1.inner_text("#pastemsg"))
+    clipboard_paste(b1, "#pastebox", link)
+    b1.press("#pastebox", "Enter")
+    ok = wait(b1, f"document.getElementById('frame').src.includes('key={KEY}')") and not shown(b1, "#paste")
+    b1.wait_for_timeout(1500)
+    check(p("9c the new link: the screen shows and stays"), ok and not shown(b1, "#paste") and frame_shown(b1))
+    b2 = boxes.box(ctx, platform="PC", slideId=2)
+    save_qid(b2, Q2)
+    b2.evaluate("__office.setView('read')")
+    ok = wait(b2, f"document.getElementById('frame').src.includes('key={KEY}')")
+    b2.wait_for_timeout(1500)
+    check(p("9c the next slide does not ask again"), ok and not shown(b2, "#paste") and frame_shown(b2))
+    ctx.close()
+
     # 10. Ask at every slide show (two boxes on screen at once)
     ctx = boxes.context({**kept, "simple_ars_ask_each_show": "1"})
     b1 = boxes.box(ctx, platform="PC", slideId=None)

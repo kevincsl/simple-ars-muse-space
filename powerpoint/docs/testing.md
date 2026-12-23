@@ -81,8 +81,9 @@ simple-ars box.
 15. Traditional Chinese: with PowerPoint in Chinese (Taiwan), the page is in Traditional Chinese.
 16. Copy a simple-ars slide. Windows: the copy shows its screen on its own slide only after Save for this slide is pressed on it once. Mac: it works without.
 17. Wrong kept key: the console with a named tunnel or own address and no fixed presenter key. Start a second class
-    (new random key) and play the show: the slide shows the presenter screen's key box. Press Settings on that
-    slide, paste this class's link, press Save for this slide and Show screen now: the screen shows. With "Ask for the presenter link at every slide show"
+    (new random key) and play the show: the slide shows "Paste this class's presenter link" and says there is a new
+    key (needs core 2.2.3; an older core shows its own key box). Paste this class's link, press Use: the screen
+    shows, and the next simple-ars slide does not ask. With "Ask for the presenter link at every slide show"
     ticked, the show asks for the link first instead.
 
 ### Windows script (`install-windows.ps1`)

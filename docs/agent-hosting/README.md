@@ -23,6 +23,7 @@ If only 3 is no, you need another AI service (or no AI), and the page must be ab
 |---|---|
 | Muse | Works (2026-12-23) |
 | Gemini app | Doesn't work: no to 1, 2 and 3, by its own check (2026-12-23) |
+| DOT (OpenAI) | Doesn't work as it is: the console runs on its VM, but no to 2 and 3, by its own check (2026-12-23) |
 
 The VM also needs Linux or macOS, Python 3.12 or newer, and internet access. The agent checks this before it builds.
 

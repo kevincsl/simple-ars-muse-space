@@ -2,7 +2,7 @@
 
 What is different in Muse. Follow the [build procedure](../../build-procedure.md), with these differences.
 
-Status: **not yet tried in Muse.** The space connection, the sizes and the network rules are taken from the working Muse space described in [docs/muse-space](../../../muse-space/README.md). Here `ars_host.py` and one hook do the local work. If something is wrong, tell the teacher what you had to change.
+Status: it works in Muse (2026-12-23). The main documents for Muse are still in `docs/muse-space`; this is the version for the general guide. The space connection, the sizes and the network rules come from [docs/muse-space](../../../muse-space/README.md). Here `ars_host.py` and one hook do the local work. If something is wrong, tell the teacher what you had to change.
 
 ## Choices
 

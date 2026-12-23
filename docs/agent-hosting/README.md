@@ -34,4 +34,4 @@ A VM (Linux or macOS) with Python 3.12 or newer, that stays on during your class
 | [page/](page/) | The agent: connects the console's page to its app |
 | [platforms/](platforms/) | The agent: what is different in one app. So far: [Muse](platforms/muse/README.md) |
 
-Status: new, being tested. `init`, `start`, `work`, `answer`, `done`, `page` and `stop` were tried on a Mac and on Linux, and classes without a tunnel and with a Cloudflare Quick Tunnel on Linux. The page in a browser or an app, the other tunnels, and the [Muse](platforms/muse/README.md) version are not tested yet.
+Status: it works in Muse (2026-12-23). No other agent's app has been tried yet. For Muse, the [Muse space](../muse-space/README.md) documents stay the main way.

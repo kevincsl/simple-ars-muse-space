@@ -73,7 +73,7 @@ the sections below were about the old relay and the space's own question writing
 
 ### PowerPoint: decks made by /make-ars-in-powerpoint
 
-- [ ] On a Mac: play a deck the skill made with a class running; each box shows its own question, forward and back.
+- [x] (2026-12-23, Samson, core 2.2.4 before its release, PowerPoint 16.118) On a Mac: play a deck the skill made with a class running; each box shows its own question, forward and back.
 - [ ] On a Mac: a real deck with animations, notes, pictures and sections opens without a repair message.
 - [ ] (needs a Windows PC with PowerPoint; not tested) The same on Windows.
 - [x] (2026-12-23, passed on Windows at 90b976d) `add_boxes.py`: list and build in a folder with a space and Chinese in

@@ -1,8 +1,9 @@
+import re
 import struct
 import subprocess
 import sys
-import tomllib
 import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,9 +28,21 @@ def test_manifest_parses_and_has_fixed_id():
     assert _root().find("o:Id", NS).text == ADDIN_ID
 
 
-def test_version_matches_pyproject():
-    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
-    assert _root().find("o:Version", NS).text == version + ".0"
+def test_deck_format_version():
+    """PowerPoint writes this number into every box of a deck and refuses a box with another one ("This add-in is no
+    longer available"), so a new number breaks the decks people have: change it only when the add-in cannot work with older
+    decks' boxes, and the sample decks with it (decisions.md P7)."""
+    assert _root().find("o:Version", NS).text == "1.0.0.0"
+
+
+def test_sample_decks_have_the_manifest_version():
+    decks = sorted((ROOT / "site" / "samples").glob("*.pptx"))
+    assert len(decks) == 2
+    for deck in decks:
+        with zipfile.ZipFile(deck) as z:
+            assert z.testzip() is None
+            boxes = [z.read(n).decode() for n in z.namelist() if re.fullmatch(r"ppt/webextensions/webextension\d+\.xml", n)]
+        assert boxes and all('version="1.0.0.0"' in b for b in boxes), deck.name
 
 
 def test_source_is_published_address():

@@ -63,6 +63,13 @@ the sections below were about the old relay and the space's own question writing
 
 ## Since core 2.2.2 and console 1.9.2 (main at 091d586, 2026-12-22)
 
+### Windows: PowerPoint decks and the add-in's version
+
+- [ ] (Samson tests this on another Windows PC; windows-builder has no PowerPoint) On a Mac, PowerPoint refused boxes whose recorded add-in version was not
+      the installed one ("This add-in is no longer available"), so the sample decks (`1.0.0.0`) did not work with the
+      add-in 1.0.1 (`1.0.1.0`). The manifest is `1.0.0.0` again and stays so. On Windows: do the sample decks fail
+      with the old manifest (commit b611468), and work with the new one?
+
 ### Windows: question ID in the console's set editor
 
 - [ ] (sent to windows-builder 2026-12-23) Set editor at 996df81: subtitle, ID and picture above Type in every

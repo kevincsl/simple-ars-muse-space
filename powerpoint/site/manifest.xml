@@ -3,7 +3,7 @@
            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
            xsi:type="ContentApp">
   <Id>120D805B-FBC6-47AD-A2C9-394B2A3F5971</Id>
-  <Version>1.0.1.0</Version>
+  <Version>1.0.0.0</Version>
   <ProviderName>simple-ars</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
   <DisplayName DefaultValue="simple-ars">

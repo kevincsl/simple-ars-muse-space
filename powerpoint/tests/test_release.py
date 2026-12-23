@@ -1,4 +1,4 @@
-"""tools/release.py: version bump, the three version places, the changelog and the checks.
+"""tools/release.py: version bump, the places that carry the version, the changelog and the checks.
 Git is a fake here: nothing is committed, tagged or pushed."""
 import importlib.util
 import shutil
@@ -75,9 +75,8 @@ def test_set_version_updates_every_place(tree):
     release.set_version(tree, "1.2.3")
     pp = tree / "powerpoint"
     assert 'version = "1.2.3"' in (pp / "pyproject.toml").read_text()
-    assert "<Version>1.2.3.0</Version>" in (pp / "site" / "manifest.xml").read_text()
+    assert "<Version>1.0.0.0</Version>" in (pp / "site" / "manifest.xml").read_text()  # a release leaves the deck format version alone (P7)
     assert '<meta name="version" content="1.2.3">' in (pp / "site" / "addin" / "index.html").read_text()
-    assert "1.0.0" not in (pp / "site" / "manifest.xml").read_text()
     assert 'name = "simple-ars-powerpoint"\nversion = "1.2.3"' in (pp / "uv.lock").read_text()
 
 

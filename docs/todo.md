@@ -61,6 +61,14 @@ the sections below were about the old relay and the space's own question writing
       their paths (installing the console from the clone). Add `docs/muse-space/` to its allowed
       list, as for `docs/for-ai-agents.md`, if Samson agrees.
 
+## Since core 2.2.2 and console 1.9.2 (main at 091d586, 2026-12-22)
+
+### Windows: question ID in the console's set editor
+
+- [ ] (sent to windows-builder 2026-12-23) Set editor at 996df81: subtitle, ID and picture above Type in every
+      question type; the ID's Copy button; the click-to-copy ID tag on closed questions, also in a set a class is
+      using; long titles keep the tag and the buttons on their line; both languages.
+
 ## Since core 2.1.0 and console 1.7.0 (main at 3601c75, 2026-12-19)
 
 The items in the older sections below are still open.
@@ -287,7 +295,7 @@ Branch `simple-ars-embed` (core 2.0.0, decisions.md Q66). Test on Windows 11 and
         off, "Choose picture" off, the 6 text boxes read-only (not disabled) with a text cursor. Ctrl+A, Ctrl+C
         copied "Safety Training Check"; typing changed nothing. After Stop the notice went away and all 14 fields
         were editable again.)
-- [ ] **The selection in a read-only text box cannot be seen** (found on Windows 2026-12-18, the same on macOS):
+- [x] (2026-12-23: already fixed in c652cee) **The selection in a read-only text box cannot be seen** (found on Windows 2026-12-18, the same on macOS):
       the text is selected (Ctrl+A gives 0–21 of 21, the box has focus) and copies, but no highlight shows in a
       visible, focused Edge window. `components.css` paints `::selection` with `--accent-soft` (#eef3fd), and the
       read-only box's background is `--surface-2` (#f2f3f6), nearly the same color. In the `/present` key box the
@@ -437,7 +445,7 @@ English and in 中文, at a usual laptop window size, and check:
       folder), a Windows-only bug in the check: there the command is one Explorer command line, not a list, and
       `" ".join()` spread it out letter by letter. Fixed in 92110ab; after that ALL STEPS OK (93), and the console
       tests 582 passed, 26 skipped.
-- [ ] The Quick Tunnel's own steps on the Class page need the core's `PROGRESS_JSON` lines (on main since
+- [x] (2026-12-23: done; the console reads `PROGRESS_JSON` and its lowest core, 2.2.2, sends it) The Quick Tunnel's own steps on the Class page need the core's `PROGRESS_JSON` lines (on main since
       c64de30, not released). With core 1.9.0 those steps tick off together when the link check starts. No need
       to raise the console's lowest core version for it.
 

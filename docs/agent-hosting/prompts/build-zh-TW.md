@@ -7,6 +7,14 @@
 我要在您的 App 裡直接使用主控台原本的頁面，在課堂上進行即時投票。
 我的電腦不安裝任何東西。
 
+安裝任何東西之前，請先回答這三個問題：
+a. 在我們的訊息之間，您的 VM 會持續執行並保留檔案嗎？
+b. 您能讓我看到一個頁面或私人網址，並連到您 VM 上的程式嗎？
+c. 有工作時，排程、hook 或背景指令能喚醒您嗎？
+如果 a 或 b 的答案是「不能」，請停下來並告訴我原因：simple-ars 無法在這裡執行。
+如果只有 c 不能，請告訴我會少了什麼功能，並等我回覆。
+三個都可以的話，請繼續：
+
 1. 在您的 VM 上 clone https://github.com/samsonchen/simple-ars 。
 2. 閱讀其中的 docs/agent-hosting/build-procedure.md，並依步驟進行。
    如果 docs/agent-hosting/platforms/ 裡有您這個 App 的資料夾，

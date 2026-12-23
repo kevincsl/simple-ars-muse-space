@@ -23,14 +23,20 @@ gateway 127.0.0.1:8100  -->  console 127.0.0.1:8300  -->  class 127.0.0.1:8000  
 
 ## Check your VM
 
+Answer these before you install anything:
+
+1. Does your VM keep running, with its files, between the teacher's messages? A VM that is sometimes replaced is fine when the files stay and something can wake you to start again.
+2. Can your app show the teacher a page that calls your server side, or a private address on the VM?
+3. Can a schedule, a hook or a background command wake you when there is work?
+
+**If 1 or 2 is no, stop here** and tell the teacher why. Don't give the console a public address to get around 2: it has no password. If only 3 is no, you can't be the AI or deliver files: the teacher needs another AI (or `none`), and the page must download files itself. Ask the teacher before you go on.
+
+Then check the rest:
+
 | Need | Why |
 |---|---|
 | Linux or macOS, `git`, Python 3.12 or newer with `venv` | The core and the console |
-| Processes that keep running between your turns | A class lasts as long as the talk |
 | Outbound network: `cloudflared`, or `ssh` on port 443 | The audience's phones join through a tunnel |
-| Disk that is kept | Question sets and results |
-| A page in your app that can call your server side, or can show an address on the VM | The teacher's console |
-| A hook, a schedule, or a background command that wakes you | You are the AI, and you deliver the files |
 | Optional: Chrome, Chromium or Edge | The report as a PDF. Without one, or when it can't read the folder (Ubuntu's snap Chromium can't read `/tmp` or hidden folders), the report is an `.html` file. |
 
 If something is missing, tell the teacher what won't work before you go on.

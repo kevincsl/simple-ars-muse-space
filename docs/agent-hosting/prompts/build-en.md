@@ -7,6 +7,15 @@ Please build simple-ars for me on your VM: the core and the console. I want
 to use the console's own page inside your app to run live votes in my
 classes. I install nothing on my computer.
 
+First answer these three questions, before you install anything:
+a. Does your VM keep running, with its files, between our messages?
+b. Can you show me a page, or a private address, that reaches a program on
+   your VM?
+c. Can a schedule, a hook or a background command wake you when there is work?
+If a or b is no, stop and tell me why: simple-ars can't run here. If only c is
+no, tell me what I would have to do without, and wait for my answer. If all
+three are yes, go on:
+
 1. Clone https://github.com/samsonchen/simple-ars on your VM.
 2. Read docs/agent-hosting/build-procedure.md in the clone and follow it step
    by step. If docs/agent-hosting/platforms/ has a folder for your app, follow

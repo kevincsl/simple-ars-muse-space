@@ -1,0 +1,17 @@
+/* Muse draws a header above the page and a bar below it on a phone: fit the console's frame between them. */
+#app,
+#app .frame {
+  min-height: calc(100dvh - var(--header-height, 0px) - max(var(--bottom-padding, 0px), env(safe-area-inset-bottom, 0px)));
+}
+@media (min-width: 861px) {
+  #app .sidebar {
+    height: calc(100dvh - var(--header-height, 0px) - max(var(--bottom-padding, 0px), env(safe-area-inset-bottom, 0px)));
+  }
+}
+@media (max-width: 640px) {
+  #app,
+  #app .frame {
+    min-height: calc(100dvh - var(--header-height, 0px)
+      - max(var(--bottom-padding, 0px), env(safe-area-inset-bottom, 0px), 72px));
+  }
+}

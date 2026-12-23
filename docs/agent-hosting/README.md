@@ -4,6 +4,27 @@ Your AI agent builds simple-ars for you on its own VM: the core, which runs the 
 
 This works with any AI agent that has a VM and can show you a page. It is the general version of the [Muse space](../muse-space/README.md).
 
+## Will it work with your agent?
+
+Ask your agent these three questions first. If the answer to 1 or 2 is no, it can't host simple-ars.
+
+```text
+1. Does your VM keep running, with its files, between our messages?
+2. Can you show me a page, or a private address, that reaches a program
+   on your VM?
+3. Can a schedule, a hook or a background command wake you when there is
+   work?
+```
+
+If only 3 is no, you need another AI service (or no AI), and the page must be able to download files.
+
+| Agent | Result |
+|---|---|
+| Muse | Works (2026-12-23) |
+| Gemini app | Doesn't work: no to 1, 2 and 3, by its own check (2026-12-23) |
+
+The VM also needs Linux or macOS, Python 3.12 or newer, and internet access. The agent checks this before it builds.
+
 ## Start here
 
 Copy a build prompt and paste it into your agent's chat:
@@ -20,10 +41,6 @@ The agent then clones this repository and follows the [build procedure](build-pr
 - **AI without a key.** Your agent groups the answers, writes the report's summary and drafts questions for you.
 - **Reports and results**, downloaded from the page or sent to you in the chat.
 
-## What your agent needs
-
-A VM (Linux or macOS) with Python 3.12 or newer, that stays on during your class, keeps its files, and can reach the internet. The agent checks this first and tells you if something is missing.
-
 ## In this folder
 
 | File | For |
@@ -34,4 +51,4 @@ A VM (Linux or macOS) with Python 3.12 or newer, that stays on during your class
 | [page/](page/) | The agent: connects the console's page to its app |
 | [platforms/](platforms/) | The agent: what is different in one app. So far: [Muse](platforms/muse/README.md) |
 
-Status: it works in Muse (2026-12-23). No other agent's app has been tried yet. For Muse, the [Muse space](../muse-space/README.md) documents stay the main way.
+Status: Muse is the only app where it works so far. For Muse, the [Muse space](../muse-space/README.md) documents stay the main way.

@@ -229,7 +229,7 @@ All JSON. Audience endpoints set the device cookie ([§7](#7-device-identity)). 
 | `GET /` | audience | landing: code box; moves to the presenter's current question by itself |
 | `GET /q/{token}` | audience | question page |
 | `GET /join?code=1234` | audience | session code → 302 to `/?joined=1`; anything else → `/?err=unknown_code` |
-| `GET /present?key=&q=` | presenter | presenter screen. Always served: without a key, or with a refused one, it shows only a key box; `q=<question id>` sends `goto` once the key is known (decisions.md Q66). Wrong keys are counted: 8 from one visitor or 40 in all within 10 minutes pause key checks (429, `Retry-After: 60`) for 60 s |
+| `GET /present?key=&q=` | presenter | presenter screen. Always served: without a key, or with a refused one, it shows only a key box, which takes a key or a whole presenter link (decisions.md Q72); `q=<question id>` sends `goto` once the key is known (decisions.md Q66). Wrong keys are counted: 8 from one visitor or 40 in all within 10 minutes pause key checks (429, `Retry-After: 60`) for 60 s |
 | `GET /qr/home.svg` | any | the one QR code, for `<public_url>/join?code=<session code>`, shown on every screen |
 | `GET /healthz` | any | `ok`; with `?echo=<word>` the word (plain words only) |
 | `GET /api/healthz` | any | `{"ok": true, "version": "1.5.0"}`, no-store; nothing about the run (Q45) |

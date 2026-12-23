@@ -403,7 +403,7 @@ If your slides can be saved as a web page (HTML), the presenter screen can be on
 
 1. Set a presenter key: add `SIMPLE_ARS_PRESENTER_KEY=1234` to `.env`, or start with `--presenter-key 1234`. Use 4 to 200 letters, digits or symbols found on a standard keyboard, no spaces.
 2. On the slide of a question, add a frame to the page, for example `<iframe src="http://localhost:8000/present?q=my-question" width="1280" height="720"></iframe>`. `8000` is your port; `my-question` is the `id` of the question in your question file. Use `localhost`, whatever tunnel you run. For a slide with the title page and its QR code, use `?q=title`; showing that slide goes back to the title page and stops an open vote first. A question in your file cannot have the id `title`.
-3. Play the slides in a browser on the computer that runs simple-ars. The first frame shows a box for the key; type it once (the eye icon in the field shows what you typed). Other frames on the page do not ask again, and a frame that is already showing the box takes the key at once.
+3. Play the slides in a browser on the computer that runs simple-ars. The first frame shows a box; paste the presenter link or type the key once (the eye icon in the field shows what you typed). Other frames on the page do not ask again, and a frame that is already showing the box takes the key at once.
 
 A frame moves the run to its question when its slide is shown, not when the slide is merely loaded, so a deck that loads every slide at once is fine. Reloading the slide never stops a vote. Moving to the slide of another question stops an open vote and goes to that question, as Next does. If the id is not in the file, the frame says so. Slides should hide the other slides (most slide players do); a deck that only fades slides over each other, so that they stay in place, may move to the wrong question. After 8 wrong keys from one visitor (or 40 in all), the key box waits a minute.
 
@@ -423,7 +423,7 @@ While presenting:
 
 - Arrows, Page Up/Down and the clicker move slides. In a file built with Claude's own player, F is full screen, B a black screen and S a notes window with a timer.
 - On a question slide, the bar at the bottom right shows the address and the masked key, with "Redraw" (reloads the presenter screen) and "Link…" (change or forget the link). L on any slide opens the link box too.
-- If simple-ars was restarted with another key, the presenter screen shows its own key box: paste the new link with "Link…" or L.
+- If simple-ars was restarted with another key, the deck asks for the new link once; every question slide then uses it.
 - If a slide says "simple-ars doesn’t answer", simple-ars is not running at that address: start it, or paste the new link with "Link…".
 - Without a link the deck still works; question slides show as plain slides.
 
@@ -431,7 +431,7 @@ Limits:
 
 - Enter goes to the deck, not to simple-ars: start and stop voting by clicking the button on the presenter screen.
 - Going back to a question slide moves the run to that question again.
-- A wrong saved key is not detected; the presenter screen's key box is the sign.
+- The deck notices a new key only with simple-ars 2.2.3 or newer. With an older one, the presenter screen shows its own key box: use "Link…" or L.
 - A file made from Slides' export is as big as the export (tens of MB with videos); in a plain chat it may be too big to upload. Use Claude's own player then.
 - In a file built with Claude's own player, slides with shapes, icons, connectors, animations or live embeds may look different (Claude names them), and embedded pages are display only: they can't be clicked.
 - A deck with videos may not work in a plain chat; Cowork with a folder works. Without the videos, each video slide shows its still picture.

@@ -23,6 +23,19 @@ function dropKey() {  // the server refused this key: forget it (another frame m
   key = null;
   keyUnsaved = false;
 }
+// In a frame on a slide: tell the page around it that the key it gave is refused (simple-ars was restarted), so it
+// can ask once for every slide. The key itself is never sent, and a key typed into the box here is not reported.
+function tellRefused() {
+  if (window.parent !== window && !keyUnsaved) window.parent.postMessage({ type: "simple-ars:key-refused" }, "*");
+}
+// What was typed or pasted into the key box: a presenter link (or a line of text with one) gives its key=, "" when
+// it has none; anything else is the key itself.
+function keyFrom(text) {
+  const m = text.match(/https?:\/\/[^\s"'<>\u0080-\uffff]+/i) || text.match(/^\S+\/present\?\S*$/);
+  if (!m) return text;
+  const link = m[0] === text ? text : m[0].replace(/[.,;:)\]]+$/, "");  // the end of a sentence
+  return new URLSearchParams((link.split("#")[0].split("?")[1] || "")).get("key") || "";
+}
 // This browser tab's own random id, sent with the key: many people can share one address (a Pinggy tunnel, one
 // classroom Wi-Fi), and wrong keys from the others must not pause this screen (decisions.md Q66).
 const VISITOR = (() => {
@@ -210,7 +223,7 @@ async function poll(force = false) {
   }
   if (Date.now() < pausedUntil) return;
   if (pausedUntil) { pausedUntil = 0; closeKeyBox(); }
-  if (!sendable(key)) { dropKey(); askKey("wrong"); return; }
+  if (!sendable(key)) { tellRefused(); dropKey(); askKey("wrong"); return; }
   try {
     if (gotoId !== null && !(await sendGoto())) return;
     const headers = { "X-ARS-Key": key, "X-ARS-Visitor": VISITOR };
@@ -219,6 +232,7 @@ async function poll(force = false) {
     const r = await fetch("/api/presenter/state", { headers, cache: "no-store" });
     if (r.status === 429) { pauseFor(r); return; }
     if (r.status === 403) {
+      tellRefused();
       dropKey();
       askKey("wrong");
       return;
@@ -248,6 +262,7 @@ async function sendGoto() {
   });
   if (r.status === 429) { pauseFor(r); return false; }
   if (r.status === 403) {  // the key box comes first; the goto follows once the key is right
+    tellRefused();
     dropKey();
     askKey("wrong");
     return false;
@@ -463,11 +478,12 @@ addEventListener("storage", (e) => {
 // No key, or one the server refuses: only a key field and the credit line, nothing else. Polling waits
 // while the box is open. The words follow the file's language (the server puts it on <body>).
 const KEY_WORDS = {
-  label: ["Presenter key", "講者金鑰"],
+  label: ["Paste the presenter link, or type the key", "貼上講者連結，或輸入金鑰"],
   go: ["Open", "開啟"],
   show: ["Show the key", "顯示金鑰"],
   hide: ["Hide the key", "隱藏金鑰"],
   wrong: ["That key is not right.", "金鑰不對。"],
+  nokey: ["This link has no key. Paste the whole presenter link.", "這個連結沒有金鑰，請貼上完整的講者連結。"],
   paused: ["Too many wrong keys. Try again in a minute.", "錯誤次數太多，請一分鐘後再試。"],
 };
 let keyBox = false;
@@ -494,7 +510,7 @@ function askKey(problem) {
   input.type = "password";
   input.autocomplete = "off";
   input.spellcheck = false;
-  input.maxLength = 200;
+  input.maxLength = 2000;  // a whole link fits
   const row = el("div", "keybox-row");
   const eye = el("button", "keybox-eye");
   eye.type = "button";
@@ -542,8 +558,10 @@ function askKey(problem) {
   }
   form.onsubmit = (e) => {
     e.preventDefault();
-    const v = input.value.trim();
-    if (v) useKey(v, true);
+    const typed = input.value.trim();
+    if (!typed) return;
+    const v = keyFrom(typed);
+    if (v) useKey(v, true); else askKeyAgain("nokey");
   };
   const credit = el("div", "status keybox-credit");
   credit.append(creditSpan());

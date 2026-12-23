@@ -6,7 +6,8 @@ that frame 2 (already loaded) picks up by itself, Start Vote inside a frame, a r
 of the other frame that moves the run (and stops the vote), keys inside the frame. A deck-like page with the same
 two frames, only one shown at a time: loading or reloading it does not move the run to the hidden frame's
 question, a hidden frame does not poll, and showing the other frame moves the run there (stopping the vote).
-Then a plain tab with ?q=, ?q=title (the title page), and the pause after 8 wrong keys.
+Then a plain tab with ?q=, ?q=title (the title page), the pause after 8 wrong keys, a whole link in the key box,
+and the report of a refused key to the page around the frame.
 
     uv run --with playwright python tools/embed_check.py
 """
@@ -177,6 +178,9 @@ async def main() -> int:
             ok = await wait_until(f1, "() => !!document.querySelector('.keybox input[type=password]')")
             ok2 = await wait_until(f2, "() => !!document.querySelector('.keybox input[type=password]')")
             check("both frames show the key box", ok and ok2)
+            label = await f1.inner_text(".keybox-label")
+            check("the box asks for the link or the key", "Paste the presenter link, or type the key" in label, label)
+            check("the box takes a long link", await f1.evaluate("() => document.querySelector('.keybox input').maxLength") >= 1000)
             await f1.fill(".keybox input", KEY)
             check("the eye is named Show the key", await f1.evaluate("() => document.querySelector('.keybox-eye').getAttribute('aria-label')") == "Show the key")
             await f1.click(".keybox-eye")
@@ -354,6 +358,52 @@ async def main() -> int:
                 await pg.click(".keybox button[type=submit]")
                 await wait_until(pg, "() => { const f = document.querySelector('.keybox'); return f && !f.dataset.old && !!f.querySelector('.keybox-msg'); }")
                 msgs.append((await pg.inner_text(".keybox-msg")).strip())
+            await ctx3.close()
+
+            # 10. a whole link, or the terminal's line, in the key box; a link without a key is not sent to the server
+            for name, text in (("a link", f"{base}/present?key={KEY}"),
+                               ("a link with q= and another address", f"https://vote.example.com/present?q=q2&key={KEY}#x"),
+                               ("the terminal's line", f"  Presenter Remote:  {base}/present?key={KEY}  "),
+                               ("a link without http://", f"localhost:8000/present?key={KEY}")):
+                ctx5 = await browser.new_context(viewport={"width": 1280, "height": 720})
+                pg5 = await ctx5.new_page()
+                await pg5.goto(f"{base}/present")
+                await pg5.wait_for_selector(".keybox input")
+                await pg5.fill(".keybox input", text)
+                await pg5.press(".keybox input", "Enter")
+                check(f"{name} pasted into the key box opens the screen", await screen_up(pg5))
+                await ctx5.close()
+            ctx6 = await browser.new_context(viewport={"width": 1280, "height": 720})
+            pg6 = await ctx6.new_page()
+            sent = []
+            pg6.on("request", lambda r: sent.append(r.url) if "/api/presenter/" in r.url else None)
+            await pg6.goto(f"{base}/present")
+            await pg6.wait_for_selector(".keybox input")
+            await pg6.fill(".keybox input", f"{base}/present")
+            await pg6.press(".keybox input", "Enter")
+            await pg6.wait_for_selector(".keybox-msg")
+            said = await pg6.inner_text(".keybox-msg")
+            check("a link without a key says so and is not counted as a try", "This link has no key" in said and not sent, [said, sent])
+            await ctx6.close()
+
+            # 11. a refused key given by the page around the frame is reported to it, without the key
+            ctx7 = await browser.new_context(viewport={"width": 1300, "height": 760})
+            pg7 = await ctx7.new_page()
+            (site / "refused.html").write_text(f"""<!doctype html><title>R</title>
+<script>window.got = []; addEventListener("message", (e) => got.push(e.data));</script>
+<iframe id="f1" src="{base}/present?key=old-key&q=q1" style="width:1280px;height:720px;border:0"></iframe>""")
+            await pg7.goto(f"http://127.0.0.1:{site_port}/refused.html")
+            ok = await wait_until(pg7, "() => window.got.length > 0")
+            f7 = await (await pg7.query_selector("#f1")).content_frame()
+            await f7.wait_for_selector(".keybox-msg")
+            await f7.fill(".keybox input", "typed-wrong")
+            await f7.evaluate("() => { document.querySelector('.keybox').dataset.old = '1'; }")
+            await f7.press(".keybox input", "Enter")
+            await wait_until(f7, "() => { const f = document.querySelector('.keybox'); return f && !f.dataset.old && !!f.querySelector('.keybox-msg'); }")
+            got = await pg7.evaluate("() => window.got")
+            check("a refused key is reported once, without the key; a typed one is not",
+                  ok and got == [{"type": "simple-ars:key-refused"}], got)
+            await ctx7.close()
             check("8 wrong keys each say \"That key is not right.\"", all("That key is not right." in m for m in msgs[:8]), msgs[:8])
             check("the 9th says \"Too many wrong keys. Try again in a minute.\"",
                   "Too many wrong keys. Try again in a minute." in msgs[8], msgs[8])

@@ -74,10 +74,10 @@ def test_bump():
 def test_set_version_updates_every_place(tree):
     release.set_version(tree, "1.2.3")
     pp = tree / "powerpoint"
-    assert 'version = "1.2.3"' in (pp / "pyproject.toml").read_text()
-    assert "<Version>1.0.0.0</Version>" in (pp / "site" / "manifest.xml").read_text()  # a release leaves the deck format version alone (P7)
-    assert '<meta name="version" content="1.2.3">' in (pp / "site" / "addin" / "index.html").read_text()
-    assert 'name = "simple-ars-powerpoint"\nversion = "1.2.3"' in (pp / "uv.lock").read_text()
+    assert 'version = "1.2.3"' in (pp / "pyproject.toml").read_text(encoding="utf-8")
+    assert "<Version>1.0.0.0</Version>" in (pp / "site" / "manifest.xml").read_text(encoding="utf-8")  # a release leaves the deck format version alone (P7)
+    assert '<meta name="version" content="1.2.3">' in (pp / "site" / "addin" / "index.html").read_text(encoding="utf-8")
+    assert 'name = "simple-ars-powerpoint"\nversion = "1.2.3"' in (pp / "uv.lock").read_text(encoding="utf-8")
 
 
 def test_changelog_section_moves_unreleased():
@@ -125,11 +125,11 @@ def test_refuses_when_nothing_to_release(tree):
 
 
 def test_dry_run_changes_nothing(tree):
-    before = (tree / "powerpoint" / "pyproject.toml").read_text()
+    before = (tree / "powerpoint" / "pyproject.toml").read_text(encoding="utf-8")
     g = FakeGit(log="abc1234\tFirst slide")
     release.main(["--dry-run"], root=tree, git_fn=g)
     assert g.changing() == []
-    assert (tree / "powerpoint" / "pyproject.toml").read_text() == before
+    assert (tree / "powerpoint" / "pyproject.toml").read_text(encoding="utf-8") == before
 
 
 def test_declined_prompt_changes_nothing(tree):
@@ -147,7 +147,7 @@ def test_release_commits_tags_and_pushes(tree):
     assert ("push", "origin", "main") in ch and ("push", "origin", "powerpoint-v1.1.0") in ch
     assert ch.index(("push", "origin", "main")) > ch.index(("tag", "powerpoint-v1.1.0"))
     assert all(a != "-a" and a != "." for c in ch if c[0] == "add" for a in c)
-    text = (tree / "powerpoint" / "CHANGELOG.md").read_text()
+    text = (tree / "powerpoint" / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## 1.1.0 (" in text and "First slide" in text
 
 

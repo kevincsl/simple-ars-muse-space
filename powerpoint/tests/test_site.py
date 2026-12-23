@@ -35,7 +35,7 @@ def test_text_boxes_have_no_autocorrect():
 
 def test_addin_page_shows_its_version():
     import tomllib
-    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     html = (ADDIN / "index.html").read_text(encoding="utf-8")
     assert f'<meta name="version" content="{version}">' in html
 

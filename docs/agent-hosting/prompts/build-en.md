@@ -17,16 +17,18 @@ classes. I install nothing on my computer.
 My choices:
 - Language: English, for the console and for your messages to me.
 - AI: you, through the local bridge. No other AI service and no API key.
-- Tunnel: a free one without an account. Cloudflare Quick Tunnel if it works
-  on your VM, otherwise Pinggy Free.
+- Tunnel: a free one without an account. Cloudflare Quick Tunnel, or Pinggy
+  Free if you know that your VM blocks Cloudflare tunnels. Don't try them out.
 
 Please also:
 - Tell me before a step that needs my approval, and what it is for.
 - Never ask me to paste a password, token or key into this chat.
 - Only the class itself may have a public address, never the console.
-- Ask me before you start a test class.
+- Don't test the tunnel connection: don't start a tunnel or a class, and
+  don't open any public address. I will test the connection myself with my
+  first class.
 
 When you are done, tell me where to open the console, how I start my first
-class, where my files arrive, and which checks passed, failed or were not
-tested.
+class to test the connection, where my files arrive, and which checks passed,
+failed or were not tested.
 ```

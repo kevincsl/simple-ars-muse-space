@@ -18,7 +18,7 @@ If the older ARS space runs in this VM, it uses the same ports. Ask the teacher 
 ## Permission cards
 
 - Say before each step that needs approval what it is for, and let the teacher decide.
-- Skip the test class (check 5) unless the teacher asks for it. Pinggy Free uses a new port each time, so approving it now doesn't cover the next class.
+- The build tests no connection, so it needs no approval for one. Pinggy Free uses a new port each time, so an approval now wouldn't cover the next class anyway.
 - Tell the teacher: when a class start stays on testing the connection, look in the main chat for a permission card. On a phone it can wait there without a sound. The page and a chat notice say this too. Don't promise that no card will come.
 - Pinggy Pro and a named tunnel keep the same address and port 443, so an approval lasts.
 

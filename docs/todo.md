@@ -65,9 +65,10 @@ the sections below were about the old relay and the space's own question writing
 
 ### Windows: PowerPoint decks and the add-in's version
 
-- [ ] (Samson tests this on another Windows PC; windows-builder has no PowerPoint) On a Mac, PowerPoint refused boxes whose recorded add-in version was not
+- [ ] (needs a Windows PC with PowerPoint: neither Samson nor windows-builder has one since 2026-12-23) On a Mac, PowerPoint refused boxes whose recorded add-in version was not
       the installed one ("This add-in is no longer available"), so the sample decks (`1.0.0.0`) did not work with the
-      add-in 1.0.1 (`1.0.1.0`). The manifest is `1.0.0.0` again and stays so. On Windows: do the sample decks fail
+      add-in 1.0.1 (`1.0.1.0`). The manifest is `1.0.0.0` again and stays so (confirmed
+      on a Mac 2026-12-23, PowerPoint 16.118). On Windows: do the sample decks fail
       with the old manifest (commit b611468), and work with the new one?
 
 ### Windows: question ID in the console's set editor

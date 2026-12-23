@@ -365,6 +365,7 @@ def stop(home: Path, force: bool) -> int:
         if now in ("starting", "checking", "running", "stopping"):
             print(f"a class is {now}: stop it in the console first, or use --force", file=sys.stderr)
             return 1
+    write_atomic(home / "run" / "stopped", "")  # stopped on purpose: `work` doesn't ask for a start
     left = []
     for name in ("gateway", "console", "bridge"):
         pid = own_pid(home, name)
@@ -379,6 +380,8 @@ def stop(home: Path, force: bool) -> int:
         else:
             (home / "run" / f"{name}.pid").unlink(missing_ok=True)
             print(f"{name}: stopped")
+    if "bridge" not in left:  # its open requests have nobody waiting any more
+        shutil.rmtree(home / "ai", ignore_errors=True)
     for name in left:
         print(f"{name}: still running", file=sys.stderr)
     return 1 if left else 0
@@ -391,7 +394,7 @@ def find_work(home: Path) -> list[dict]:
              if not p.with_suffix(".txt").exists()]
     items += [e for e in map(read_json, sorted((home / "events").glob("*.json"))) if e.get("id")]
     down = [name for name in services(home) if not is_up(home, name)]
-    if down:
+    if down and not (home / "run" / "stopped").exists():
         items.append({"kind": "down", "id": "down", "services": down})
     return items
 
@@ -524,7 +527,10 @@ def main(argv: list[str] | None = None) -> int:
     match a.cmd:
         case "init": return init(home, a.language, a.tunnel, a.ai)
         case "page": return build_page(a.out.expanduser(), a.platform)
-        case "start": return start(home)
+        case "start":
+            code = start(home)
+            (home / "run" / "stopped").unlink(missing_ok=True)
+            return code
         case "stop": return stop(home, a.force)
         case "status": return check(home)
         case "work": return work(home, a.wait)

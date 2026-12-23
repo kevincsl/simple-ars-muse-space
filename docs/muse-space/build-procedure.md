@@ -2,7 +2,7 @@
 
 Step-by-step procedure for a Muse agent building the ARS space for one
 teacher, from scratch, in that teacher's Muse VM. Written against
-**simple-ars core 2.2.2 / console 1.9.2** in **hosted mode**: the space
+**simple-ars core 2.2.5 / console 1.9.4** in **hosted mode**: the space
 shows the console's own page, byte-identical, and only supplies the
 transport (`window.SIMPLE_ARS_CONSOLE_HOST`) plus three small local
 services. The console owns all question-set, tunnel, class, AI-proposal
@@ -146,7 +146,7 @@ Rules that are not optional:
   are one consistent revision.
 - Install the latest release and verify the versions before going
   further: `./venv/bin/simple-ars-console --help` runs, core is
-  ≥ 2.2.2 and console is ≥ 1.9.2 (the versions this procedure was
+  ≥ 2.2.5 and console is ≥ 1.9.4 (the versions this procedure was
   written and tested against). Say which versions you installed in
   the handover report.
 
@@ -448,8 +448,8 @@ class. Record each leg as **passed**, **failed**, or **unverified**
 - [ ] **version.json match**: the bundle's `version.json` in the
       space matches the installed console: its `version.json` console
       version equals `versions` in the state, `api_version: 1` on both
-      sides, and the installed versions are core ≥ 2.2.2 /
-      console ≥ 1.9.2. Mismatch means the bundle was not copied from
+      sides, and the installed versions are core ≥ 2.2.5 /
+      console ≥ 1.9.4. Mismatch means the bundle was not copied from
       the installed console: copy it from there, rebuild.
 - [ ] **Seed preserved**: state shows agent mode on, `ai` seeded as
       `openai`, tunnel `pinggy`, allowed tunnels exactly
@@ -627,7 +627,7 @@ language; show them.
 | `token_missing` | Pinggy Pro selected, no token stored; start refused (409). | Teacher pastes the token into the Settings field (§11) — never into chat — then start again. Or switch back to Pinggy Free. |
 | `token_invalid` | Pinggy rejected the token, or the Settings value failed the format check (400). | Teacher re-copies the token from the Pinggy dashboard into Settings. Do not retry the same value; do not ask to see it. |
 | `ai_checking` (409 on class start / proposal) | Console is still testing the AI after start or an AI-settings change. | Wait a few seconds and retry. If it never leaves `checking`: is the bridge up (`8200/healthz`)? Is the `ars-ai-bridge` hook answering `pending/`? A stuck worker means proposals/grouping wait, but a class can still run once the check settles. |
-| `api_version` mismatch (shim 502 `api_version_mismatch`, or page notice) | The bundle in the space was not copied from the installed console. | Stop starting classes. Copy the bundle from the installed console's `static/`, check `version.json` against state `versions`, rebuild the space. If the console itself reports `api_version` ≠ 1, it does not meet this procedure's requirement (core ≥ 2.2.2, console ≥ 1.9.2, `api_version` 1) — stop and report that. |
+| `api_version` mismatch (shim 502 `api_version_mismatch`, or page notice) | The bundle in the space was not copied from the installed console. | Stop starting classes. Copy the bundle from the installed console's `static/`, check `version.json` against state `versions`, rebuild the space. If the console itself reports `api_version` ≠ 1, it does not meet this procedure's requirement (core ≥ 2.2.5, console ≥ 1.9.4, `api_version` 1) — stop and report that. |
 | `env_readable` warning | `data/.env` is group/other-readable. | `chmod 600 data/.env`. |
 | `no_samples` / AI proposal `error` | Non-editable install, or installed from PyPI. | Reinstall editable from the clone (§2) and restart the console. |
 

@@ -3,7 +3,7 @@
 The exact contracts of the Muse setup, cross-checked against the code:
 `host.js` and `actions.ts` in the space, `shim.py`, `muse_ai_bridge.py`,
 `start_console.sh`, `repair.sh`, and the console contract in simple-ars
-`docs/for-ai-agents.md` (core 2.2.2, console 1.9.2, `main` `a1b02f0`,
+`docs/for-ai-agents.md` (core 2.2.5, console 1.9.4, `main` `3f9d3e1`,
 `api_version` 1). No endpoint is listed here that the code does not
 implement; the console's page-only endpoints beyond the stable subset are
 not part of this contract and may change in any release.
@@ -186,7 +186,7 @@ Ignore fields and codes you don't know.
 
 | Endpoint | Contract summary |
 |---|---|
-| `GET /api/healthz` | `{"ok", "app": "simple-ars-console", "version", "core_version", "core_ok"}`. `core_ok` must be `true`: this setup installs core ≥ 2.2.2 with console ≥ 1.9.2, and the build verifies `core_ok` before going further. |
+| `GET /api/healthz` | `{"ok", "app": "simple-ars-console", "version", "core_version", "core_ok"}`. `core_ok` must be `true`: this setup installs core ≥ 2.2.5 with console ≥ 1.9.4, and the build verifies `core_ok` before going further. |
 | `GET /api/state` | Everything polled: `api_version` (1), `versions`, `settings` (seed fields plus `presenter_key`), `agent_mode`, `allowed_tunnels`, `pinggy_token_set`, `presenter_key_set`, `cloudflared`, `ai` (`state`/`chosen`/`available`/`picked`/`wanted`), `sets` (`stem`/`title`/`name`/`folder`/`locked`), `class`, `public_url`, `url_generation`, `tunnel_status`, `warnings`, `proposal`, `recovery`, plus page fields `report`/`update`/`ai_env`. Republish audience and presenter links when `url_generation` or `public_url` changes. |
 | `POST /api/settings` | Send only fields to change: `ui_language`, `ai`, `tunnel`, `pinggy_token` (write-only, `""` removes), `public_url`, `public_port`, `engine_port`, `update_check`, `presenter_key` (`""` = random each class), `allow_cloudflared_download`. Answers the settings plus `pinggy_token_set`/`presenter_key_set`. Errors: `400 bad_request` (including any attempt to set `agent_mode` or `allowed_tunnels` — those are seed-only), `400 bad_key`, `400 token_invalid`, `400 tunnel_not_allowed`; nothing is saved on error. Tunnel/port/AI changes apply at the next class start. |
 | `POST /api/settings/ai-env` | Writes `SIMPLE_ARS_AI_*` keys from any of `{base_url, api_key, model, sort_model, timeout, reasoning_effort}` (`""` removes). Answers `{"ok": true, "key_set"}`. Follow with `POST /api/ai/check`. (In this setup the values are seeded and the page shows AI read-only; the endpoint remains part of the contract.) |

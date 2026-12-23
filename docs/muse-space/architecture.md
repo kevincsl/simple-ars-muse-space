@@ -105,8 +105,8 @@ host object exists when the console page runs). `host.js` itself:
   below.
 
 Because the bundle is never patched, the space is never a Muse fork of
-the console. The build installs the latest release (core ≥ 2.2.2,
-console ≥ 1.9.2) and copies the bundle from that same install, then
+the console. The build installs the latest release (core ≥ 2.2.5,
+console ≥ 1.9.4) and copies the bundle from that same install, then
 verifies the match: `version.json` in the bundle against the console's
 reported versions, and `api_version` 1 on both sides. If the page and the
 installed console disagree on `api_version`, the page shows a notice and

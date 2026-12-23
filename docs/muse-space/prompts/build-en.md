@@ -76,7 +76,7 @@ Constraints from the procedure that I especially want kept:
   welcome offers them and I'll add them myself), tunnel left on
   Pinggy Free, no class running.
 
-Install the latest release (core ≥ 2.2.2, console ≥ 1.9.2) and verify
+Install the latest release (core ≥ 2.2.5, console ≥ 1.9.4) and verify
 the versions and `api_version` 1 as the procedure specifies. Use the
 procedure's defaults and tell me what you chose; only ask me when a
 real decision is mine.

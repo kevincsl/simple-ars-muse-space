@@ -1,7 +1,7 @@
 # Hosted console: what changes from the original
 
-Hosted mode (simple-ars issue #6; this setup installs core ≥ 2.2.2 and
-console ≥ 1.9.2) lets an app that reaches the console only through its own JSON calls
+Hosted mode (simple-ars issue #6; this setup installs core ≥ 2.2.5 and
+console ≥ 1.9.4) lets an app that reaches the console only through its own JSON calls
 show **the console's own page** instead of rebuilding its screens. This
 document lists every difference between that page in the Muse space and the
 original console page opened from the console in a browser. Normal use of

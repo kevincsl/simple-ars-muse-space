@@ -11,9 +11,9 @@ Versions this documentation describes:
 
 | Part | Version |
 |---|---|
-| simple-ars core | 2.2.2 |
-| simple-ars console | 1.9.2 |
-| simple-ars `main` | `a1b02f0` |
+| simple-ars core | 2.2.5 |
+| simple-ars console | 1.9.4 |
+| simple-ars `main` | `3f9d3e1` |
 | Console local API | `api_version` 1 |
 
 ## What the teacher gets
@@ -137,7 +137,7 @@ built against.
   falling back to an external provider. There is no external AI key in this
   setup at all.
 - **Version mismatch is refused, not papered over.** The build installs
-  the latest release (core ≥ 2.2.2, console ≥ 1.9.2) and copies the bundle
+  the latest release (core ≥ 2.2.5, console ≥ 1.9.4) and copies the bundle
   from that same install. If the console's `api_version` is not the one the
   copied page expects (`api_version` 1), the page shows a notice and will
   not start classes — that means the bundle was not copied from the

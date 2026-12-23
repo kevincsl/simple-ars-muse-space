@@ -6,15 +6,47 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
+## 2.2.3 — 2026-12-23
+
 ### New
 - New skill `/make-ars-in-powerpoint`: takes your PowerPoint deck and your question file, and gives you a new copy of the deck with the simple-ars boxes in place. Download it from the website.
 
 ### Changed
 - The presenter screen's key box takes the whole presenter link, or just the key. It says so, and a pasted link no longer counts as a wrong key. A whole terminal line, or several lines, works too, here and in slides.
 - In slides (PowerPoint and decks made by `/make-ars-in-html-slides`), a class with a new presenter key asks for the new link once, and every question slide then uses it. HTML decks made before this need to be made again for that.
+- Slides are now told when the presenter key is refused.
+- The skills now have matching names: `/make-ars-questions`, `/make-ars-in-html-slides`, and `/make-ars-in-powerpoint`. `/add-ars-to-slides` is now `/make-ars-in-html-slides`.
+- The console quick start on the website now shows the set editor as it is now.
 
 ### Fixed
 - `/make-ars-in-html-slides` on Windows no longer stops while listing a deck whose text the system's code page lacks (for example Chinese on an English Windows).
+- PowerPoint add-in: decks keep working after an update, and the sample decks open on a Mac. The add-in manifest's version is now a deck format version (`1.0.0.0`) that releases leave alone.
+
+<details>
+<summary>All commits (20)</summary>
+
+- To-do: the note on the separation test no longer names the console's folder (a546c01)
+- Muse space docs rewritten for hosted mode (core 2.2.2, console 1.9.2), with the old relay's test removed (091d586)
+- Project notes: which builder session to use for Windows and Linux work (5de6c81)
+- Project notes: sessions working together commit and push on their own, releases stay with a person (47ade22)
+- To-do: two finished items ticked off, the question ID test on Windows added (0a9c0c8)
+- To-do: Windows results for the question ID layout and the slides sample deck (2729733)
+- /add-ars-to-slides: listing a deck no longer stops on Windows when its text is not in the system's code page (3646e41)
+- To-do: the fixes for the Windows results, to be confirmed there (b611468)
+- PowerPoint add-in: the manifest's version is now a deck format version (1.0.0.0) that releases leave alone, so decks keep working after an update and the sample decks open on a Mac (5138075)
+- To-do: the Windows fixes are confirmed, and why the run lock test fails now and then (c52bf5c)
+- Tests: the run lock tests wait for the lock to go, which takes a few ms longer on Windows (a4c8295)
+- Project notes: PowerPoint can only be tested on a Mac for now; the deck format fix is confirmed there (6bd6c2a)
+- Skills have matching names: /make-ars-questions, /make-ars-in-html-slides, and /make-ars-in-powerpoint (planned) (010d732)
+- Website: the console quick start shows the set editor as it is now (3dc614b)
+- New skill /make-ars-in-powerpoint: puts your simple-ars questions into a copy of your PowerPoint deck (f6cbbdb)
+- To-do: checks still open for /make-ars-in-powerpoint (90b976d)
+- /make-ars-in-powerpoint can save the slide list to a file itself, so Windows PowerShell does not garble Chinese (b46cda7)
+- The presenter key box takes the whole presenter link, and slides are told when the key is refused (24f9d15)
+- /make-ars-in-html-slides: a deck asks once for the new link when the presenter key has changed (963eb7e)
+- The presenter link can be pasted with the words around it, as whole terminal lines, in the presenter screen and in HTML decks (4652f3f)
+
+</details>
 
 ## 2.2.2 — 2026-12-22
 

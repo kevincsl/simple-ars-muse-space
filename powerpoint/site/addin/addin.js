@@ -7,18 +7,25 @@
 
 // ---- Parts that need no page (exported for tools/addin_check.py) ----
 
-// A pasted presenter link, or a whole terminal line or other text around one, taken apart: the origin (scheme,
-// host, port), the key= and the q= values. No link in the text: all null. The link ends at a space, a quote, a
+// A pasted presenter link, or a whole terminal line, several lines or other text around one, taken apart: the origin
+// (scheme, host, port), the key= and the q= values. No link in the text: all null. A link ends at a space, a quote, a
 // non-ASCII character (full-width punctuation such as 。or ，) and loses trailing . , ; : ) ] (a link at the end of
-// a sentence or in brackets).
+// a sentence or in brackets). Of several links, one with a key wins, an https one first (PowerPoint for Mac does not
+// show http://localhost). A link without http:// is taken when it has /present?.
 export function takeApartLink(text) {
-  const none = { origin: null, key: null, q: null };
-  const m = String(text || "").match(/https?:\/\/[^\s"'<>\u0080-\uffff]+/);
-  if (!m) return none;
-  let u;
-  try { u = new URL(m[0].replace(/[.,;:)\]]+$/, "")); } catch {
-    try { u = new URL(m[0]); } catch { return none; }
+  text = String(text || "");
+  let all = text.match(/https?:\/\/[^\s"'<>\u0080-\uffff]+/gi);
+  if (!all) {
+    const m = text.match(/[^\s"'<>/\u0080-\uffff]+\/present\?[^\s"'<>\u0080-\uffff]+/);
+    all = m ? [(/^(localhost|[\d.]+)(:\d+)?\//.test(m[0]) ? "http://" : "https://") + m[0]] : [];
   }
+  const links = [];
+  for (const s of all) {
+    try { links.push(new URL(s.replace(/[.,;:)\]]+$/, ""))); } catch { /* not a link after all */ }
+  }
+  const withKey = links.filter((l) => l.searchParams.get("key"));
+  const u = withKey.find((l) => l.protocol === "https:") || withKey[0] || links[0];
+  if (!u) return { origin: null, key: null, q: null };
   return { origin: u.origin, key: u.searchParams.get("key") || null, q: u.searchParams.get("q") || null };
 }
 
@@ -344,7 +351,7 @@ function pasteInto(e, takeApart) {
   const text = e.clipboardData ? e.clipboardData.getData("text") : "";
   if (!text) { setTimeout(takeApart, 0); return; }
   e.preventDefault();
-  e.target.value = text;
+  e.target.value = text.replace(/[\r\n]+/g, " ").trim();  // joined lines would mix the next line into the key
   takeApart();
 }
 

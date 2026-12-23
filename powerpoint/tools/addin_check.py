@@ -248,6 +248,13 @@ def run_checks(name: str, boxes: Boxes, run: Run, closed_port: int) -> None:
     }""")
     want = {"origin": "https://x.example", "key": "abc1", "q": "ai-dividend"}
     check(p("1 takeApartLink: link, text around it, trailing spaces, #frag"), got["links"][:4] == [want] * 4, got["links"])
+    more = pg.evaluate("""async (l) => { const m = await import('./addin.js'); return l.map(m.takeApartLink); }""", [
+        "Audience: https://a.example/\nPresenter:  http://localhost:8000/present?key=abcd1234\n"
+        "Presenter Remote:  https://a.example/present?key=abcd1234\nPresenter Remote QR: http://localhost:8000/present/qr?key=abcd1234",
+        "a.example/present?key=abcd1234", "localhost:8000/present?key=abcd1234", "HTTPS://a.example/present?key=abcd1234", "a key/with"])
+    check(p("1 takeApartLink: several terminal lines, no https://, capitals"),
+          [(m["origin"], m["key"]) for m in more] == [("https://a.example", "abcd1234"), ("https://a.example", "abcd1234"),
+           ("http://localhost:8000", "abcd1234"), ("https://a.example", "abcd1234"), (None, None)], more)
     check(p("1 takeApartLink: key=a%2Bb is a+b"), got["links"][4] == {**want, "key": "a+b"}, got["links"][4])
     check(p("1 takeApartLink: no link, all null"), got["links"][5] == {"origin": None, "key": None, "q": None})
     punct = {"origin": "https://x.example", "key": "abcd1234", "q": None}

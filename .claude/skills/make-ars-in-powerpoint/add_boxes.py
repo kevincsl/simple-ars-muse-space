@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Add simple-ars boxes (the PowerPoint add-in) to a copy of a .pptx.
 
-    python3 add_boxes.py list DECK
+    python3 add_boxes.py list DECK [-o FILE.json]
     python3 add_boxes.py build DECK MAP --questions FILE.yaml -o OUT
 
 MAP is JSON: {"slides": {"3": "ai-dividend"}, "new": [{"after": 5, "id": "compas-95"}]}. Slide numbers are the
@@ -477,6 +477,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p_list = sub.add_parser("list", help="the deck's slides as JSON")
     p_list.add_argument("deck", type=Path)
+    p_list.add_argument("-o", "--output", type=Path, help="write the list to this .json file (UTF-8), not the screen")
     p_build = sub.add_parser("build", help="write a copy of the deck with simple-ars boxes")
     p_build.add_argument("deck", type=Path)
     p_build.add_argument("map", type=Path)
@@ -485,7 +486,17 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     try:
         if args.cmd == "list":
-            print(json.dumps(list_slides(Deck(args.deck)), ensure_ascii=False, indent=1))
+            text = json.dumps(list_slides(Deck(args.deck)), ensure_ascii=False, indent=1)
+            if args.output is None:
+                print(text)
+                return 0
+            if args.output.suffix.lower() != ".json":  # never over the deck by mistake
+                raise DeckError("The list's file name must end in .json.")
+            try:
+                args.output.write_text(text + "\n", encoding="utf-8")
+            except OSError as e:
+                raise DeckError(f"Cannot write the list: {e}") from e
+            print(f"Wrote {args.output}", file=sys.stderr)
             return 0
         print(json.dumps(build(args.deck, args.map, args.questions, args.output), ensure_ascii=False))
         print(f"Wrote {args.output}", file=sys.stderr)

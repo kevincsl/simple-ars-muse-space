@@ -76,6 +76,8 @@ the sections below were about the old relay and the space's own question writing
 - [ ] On a Mac: play a deck the skill made with a class running; each box shows its own question, forward and back.
 - [ ] On a Mac: a real deck with animations, notes, pictures and sections opens without a repair message.
 - [ ] (needs a Windows PC with PowerPoint; not tested) The same on Windows.
+- [x] (2026-12-23, passed on Windows at 90b976d) `add_boxes.py`: list and build in a folder with a space and Chinese in
+      its name, the map with and without a BOM, a second build refused; the core tests, and the run-lock tests 5 times.
 
 ### Windows: question ID in the console's set editor
 

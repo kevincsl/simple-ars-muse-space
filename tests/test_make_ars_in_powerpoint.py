@@ -74,6 +74,18 @@ def test_list():
     assert all(r["box"] is None for r in got)
 
 
+def test_list_to_a_file(tmp_path):
+    out = tmp_path / "清單.json"
+    r = run("list", DECK, "-o", out)
+    assert r.returncode == 0 and r.stdout == "", r.stderr
+    assert json.loads(out.read_text(encoding="utf-8")) == rows(DECK)
+    deck = tmp_path / "deck.pptx"
+    deck.write_bytes(DECK.read_bytes())
+    r = run("list", deck, "-o", deck)
+    assert r.returncode == 2 and "must end in .json" in r.stderr
+    assert deck.read_bytes() == DECK.read_bytes()
+
+
 def test_build(tmp_path):
     before = DECK.read_bytes()
     r, out = build(tmp_path, DECK, FULL)

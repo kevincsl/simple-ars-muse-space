@@ -6,8 +6,10 @@ Details for the steps in SKILL.md. Everything you say to the presenter is in the
 
 | Command | What it does |
 |---|---|
-| `python3 add_boxes.py list DECK` | The slides as JSON rows `{n, title, text, notes, note_ids, hidden, box}`. `n` is the slide's number in PowerPoint; hidden slides count. `box` is the question id of the simple-ars box on the slide, `""` for a box without an id, `null` for no box. |
+| `python3 add_boxes.py list DECK [-o FILE.json]` | The slides as JSON rows `{n, title, text, notes, note_ids, hidden, box}`. `n` is the slide's number in PowerPoint; hidden slides count. `box` is the question id of the simple-ars box on the slide, `""` for a box without an id, `null` for no box. To keep the list in a file, use `-o`, never `>`: Windows PowerShell garbles Chinese that way. |
 | `python3 add_boxes.py build DECK MAP --questions FILE.yaml -o OUT` | Writes OUT, a copy of the deck with the boxes. Prints the slides of the new deck that have a box, `[{n, box}]`, with their new numbers. |
+
+On Windows without a `python3` command, use `py` or `python`.
 
 `box.png`, next to the script, is the picture a box shows until the add-in has started, and in programs that have no add-ins.
 

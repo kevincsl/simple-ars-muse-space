@@ -2,11 +2,27 @@
 
 ## Unreleased
 
+## 1.9.3 (2026-12-23)
+
+Comes with simple-ars core 2.2.4 (the previous console release had 2.2.2).
+
 ### Changed
 - Set editor: a question's subtitle, ID and picture are right after its options, always shown, and the ID has a Copy button. A closed question shows its ID as a small tag that copies it when clicked, handy when you put questions on slides.
 
 ### Fixed
 - Set editor: a long question title no longer pushes the Up, Down and Remove buttons to a second line, and in a narrow window or on a phone a long title no longer disappears from a closed question.
+
+<details>
+<summary>All commits (6)</summary>
+
+- Muse space docs rewritten for hosted mode (core 2.2.2, console 1.9.2), with the old relay's test removed (091d586)
+- Console: a question's subtitle, ID and picture sit right after its options, the ID has a Copy button and shows on closed questions, and long titles keep the buttons on their line (a123e33)
+- Console: a closed question's ID is a small tag that copies it when clicked, and long titles stay visible on a phone (d925ddd)
+- Console: on a phone, a closed question's ID tag and buttons stay together below its title (996df81)
+- Console: in a narrow window a long question title no longer disappears beside its ID, and the browser checks run on Windows with output sent to a file (b087155)
+- Console lock file: simple-ars core 2.2.3 (f882c09)
+
+</details>
 
 ## 1.9.2 (2026-12-22)
 

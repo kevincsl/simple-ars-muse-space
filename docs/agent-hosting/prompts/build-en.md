@@ -1,0 +1,32 @@
+# Build prompt (English)
+
+Copy the text box below with the copy button at its top right, and paste it into your AI agent's chat.
+
+```text
+Please build simple-ars for me on your VM: the core and the console. I want
+to use the console's own page inside your app to run live votes in my
+classes. I install nothing on my computer.
+
+1. Clone https://github.com/samsonchen/simple-ars on your VM.
+2. Read docs/agent-hosting/build-procedure.md in the clone and follow it step
+   by step. If docs/agent-hosting/platforms/ has a folder for your app, follow
+   its README.md too.
+3. Use the scripts and the console page from the clone. Don't write your own
+   versions.
+
+My choices:
+- Language: English, for the console and for your messages to me.
+- AI: you, through the local bridge. No other AI service and no API key.
+- Tunnel: a free one without an account. Cloudflare Quick Tunnel if it works
+  on your VM, otherwise Pinggy Free.
+
+Please also:
+- Tell me before a step that needs my approval, and what it is for.
+- Never ask me to paste a password, token or key into this chat.
+- Only the class itself may have a public address, never the console.
+- Ask me before you start a test class.
+
+When you are done, tell me where to open the console, how I start my first
+class, where my files arrive, and which checks passed, failed or were not
+tested.
+```

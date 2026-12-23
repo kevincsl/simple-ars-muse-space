@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Runs simple-ars-console for an AI agent and connects it to the agent's app. Standard library only, Python 3.12+,
-Linux and macOS. The guide is README.md in this folder.
+Linux and macOS. The guide is build-procedure.md in this folder.
 
     ars_host.py init --language en --tunnel quick --ai bridge   write data/settings.json and data/.env (never replaces)
     ars_host.py page OUT [--platform DIR]                       copy the console's page with the host scripts added
@@ -294,10 +294,10 @@ def is_up(home: Path, name: str) -> bool:
 def start(home: Path) -> int:
     exe = home / "venv" / "bin" / "simple-ars-console"
     if not exe.exists():
-        print(f"{exe} is missing: install the console first (README.md, step 1)", file=sys.stderr)
+        print(f"{exe} is missing: install the console first (build-procedure.md, step 1)", file=sys.stderr)
         return 1
     if not (home / "data" / "settings.json").exists():
-        print("data/settings.json is missing: run init first (README.md, step 2)", file=sys.stderr)
+        print("data/settings.json is missing: run init first (build-procedure.md, step 2)", file=sys.stderr)
         return 1
     env = dict(os.environ)
     for key in ("NO_PROXY", "no_proxy"):  # the console calls the bridge on this machine, never through a proxy

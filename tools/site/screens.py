@@ -45,10 +45,10 @@ CHOICE_VOTES = [0] * 17 + [1] * 12 + [2] * 6 + [3] * 2
 
 TEXT_ANSWERS = {
     "en": [
-        "Writing code", "coding", "Debugging", "debugging errors", "寫程式", "Writing emails", "emails",
-        "寫 email", "Translation", "translating documents", "翻譯", "Summaries of long reports",
-        "summarizing meetings", "會議摘要", "Brainstorming", "brainstorming ideas", "Research",
-        "learning new topics", "學新東西", "Making slides", "data analysis", "Excel formulas",
+        "Writing code", "coding", "Debugging", "debugging errors", "programar", "Writing emails", "emails",
+        "escribir correos", "Translation", "translating documents", "traducción", "Summaries of long reports",
+        "summarizing meetings", "resumir reuniones", "Brainstorming", "brainstorming ideas", "Research",
+        "learning new topics", "aprender cosas nuevas", "Making slides", "data analysis", "Excel formulas",
         "writing tests", "code review",
     ],
     "zh-TW": [

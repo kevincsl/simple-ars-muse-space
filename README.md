@@ -4,12 +4,12 @@
 
 **Intro video on YouTube:** [English](https://youtu.be/iLRpIm3qRHE) · [中文](https://youtu.be/-gJJljJwHGY)
 
-![Presenter screen showing a word cloud of 25 answers in English and Chinese, grouped into circled terms, with a themes list and a QR code](site/img/en/presenter-text-cloud.png)
+![Presenter screen showing a word cloud of 25 answers in English and Spanish, grouped into circled terms, with a themes list and a QR code](site/img/en/presenter-text-cloud.png)
 
 A small self-hosted audience response system for talks, classes and meetups of up to about 100 people ([more is fine](https://samsonchen.github.io/simple-ars/#bigger)), and for party games:
 
 - **Multiple-choice polls** with live bar charts.
-- **Open-text word clouds.** Answers that mean the same thing, in English or Chinese, are grouped by `claude -p` into words for the cloud and broader themes for the side list. Abusive answers are hidden from the projector (you can still see them under [Show answers] → Hidden).
+- **Open-text word clouds.** Answers that mean the same thing, also in different languages, are grouped by `claude -p` into words for the cloud and broader themes for the side list. Abusive answers are hidden from the projector (you can still see them under [Show answers] → Hidden).
 - **Quizzes.** Put `answer:` on a choice question and it has a correct answer: the projector marks it after Stop, and each phone shows its own result. For a class or a training check; also works in party games.
 - **Select all that apply.** `multiple: true`, or more than one `answer:` (`answer: [1, 3]`), lets each audience member tick every option that applies; a quiz point only for exactly the right set.
 - **Questions from the audience.** A text question with `time_limit: [0, 0]`, `word_cloud: false` and `multiple: true` opens by itself, takes several questions from each person and lists them on the projector as they arrive, newest first or sorted by the AI.

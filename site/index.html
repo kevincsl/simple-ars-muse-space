@@ -45,7 +45,7 @@
       <a class="btn" href="https://github.com/samsonchen/simple-ars">Source on GitHub</a>
     </div>
     <img class="shot" src="img/en/presenter-text-cloud.png" width="1920" height="1080"
-         alt="Presenter screen showing a word cloud of 25 answers in English and Chinese, grouped into circled terms, with a themes list and a QR code.">
+         alt="Presenter screen showing a word cloud of 25 answers in English and Spanish, grouped into circled terms, with a themes list and a QR code.">
   </div>
 
   <section id="what">
@@ -53,7 +53,7 @@
     <p class="sub">Ask the room a question and show the answers live, without sending anyone's data to a third-party service.</p>
     <ul class="points four">
       <li><b>Multiple-choice polls</b>2–8 options, with a live bar chart on the projector.</li>
-      <li><b>Word clouds and answer lists</b>Open answers in English or Chinese, grouped by AI into circled terms and themes, or listed as they arrive, for questions from the audience.</li>
+      <li><b>Word clouds and answer lists</b>Open answers in any language, grouped by AI into circled terms and themes, or listed as they arrive, for questions from the audience.</li>
       <li><b>Quizzes</b>Mark the correct option, or several. After Stop, each phone shows whether it got it right.</li>
       <li><b>Party games</b>The audience types a name. The fastest and a scoreboard count down to first place.</li>
       <li><b>Phones follow you</b>Move to the next question and every phone moves with you. Use the keyboard or a presentation clicker.</li>
@@ -94,7 +94,7 @@
     <p class="sub">Each item in your file is one of these: a question, a scoreboard or an info page. A few optional settings change how a question runs. <a href="#make-ars-questions">Claude</a> can set all of them for you.</p>
     <ul class="points three">
       <li><b>Multiple choice</b><code>type: choice</code>, 2–8 options. The projector shows a live bar chart as votes come in.</li>
-      <li><b>Open answer</b><code>type: text</code>. Short answers in English or Chinese become a word cloud, grouped by AI, or with <code>word_cloud: false</code> a list of the answers, newest first. Add <code>sort_answers</code> and the AI picks or ranks the answers. Add <code>multiple: true</code> and each person can send several.</li>
+      <li><b>Open answer</b><code>type: text</code>. Short answers in any language become a word cloud, grouped by AI, or with <code>word_cloud: false</code> a list of the answers, newest first. Add <code>sort_answers</code> and the AI picks or ranks the answers. Add <code>multiple: true</code> and each person can send several.</li>
       <li><b>Quiz question</b>A multiple-choice question with <code>answer:</code>. The options stay on the projector, the results wait until Stop, and each phone then shows whether it was right.</li>
       <li><b>Select all that apply</b>A multiple-choice question with <code>multiple: true</code>, or more than one answer (<code>answer: [1, 3]</code>). Each person ticks every option that applies; in a quiz, a point only for exactly the right set.</li>
       <li><b>Scoreboard</b><code>type: scoreboard</code>, in party games with audience names. A slide with the ranking so far, counting down to first place.</li>

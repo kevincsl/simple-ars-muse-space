@@ -8,7 +8,8 @@ to use the console's own page inside your app to run live votes in my
 classes. I install nothing on my computer.
 
 First answer these three questions, before you install anything:
-a. Does your VM keep running, with its files, between our messages?
+a. Does your VM keep running, with its files, between our messages? (Yes also
+   if it is replaced now and then, as long as the files stay.)
 b. Can you show me a page, or a private address, that reaches a program on
    your VM?
 c. Can a schedule, a hook or a background command wake you when there is work?

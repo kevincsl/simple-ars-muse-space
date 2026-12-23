@@ -10,6 +10,7 @@ Ask your agent these three questions first (the build prompt asks them too). If 
 
 ```text
 1. Does your VM keep running, with its files, between our messages?
+   (Yes also if it is replaced now and then, as long as the files stay.)
 2. Can you show me a page, or a private address, that reaches a program
    on your VM?
 3. Can a schedule, a hook or a background command wake you when there is

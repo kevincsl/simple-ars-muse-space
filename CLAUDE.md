@@ -95,6 +95,7 @@ A separate, independent PowerPoint content add-in that shows the presenter scree
 - Deleting `powerpoint/` leaves the core building, passing `pytest`, and releasing exactly as before.
 - All its specs, plans, decisions, manuals and tests live under `powerpoint/`; its decisions go in `powerpoint/docs/decisions.md`.
 - Own `pyproject.toml`, `uv.lock`, version, changelog and release script. No CDNs and no front-end build step; user text rendered with `textContent` only; English or Traditional Chinese (Taiwan) only.
+- `<Version>` in `powerpoint/site/manifest.xml` (`1.0.0.0`) is a deck format version, not the release version: PowerPoint writes it into every deck, and a new number breaks the decks people have. Raise it only when a new add-in cannot work with older decks (its decision P7).
 - Status: on main (merged 2026-12-19), not released yet; tested on PowerPoint for Mac, Windows test after the pages are published. Its release (Samson runs it) pushes `main`, which publishes the pages.
 
 ```bash
@@ -108,7 +109,7 @@ uv run --directory powerpoint python tools/release.py [patch|minor|major]  # add
 Work that needs another system goes to a Claude session on that machine, reached over Remote Control:
 
 - `main-builder`: macOS, Samson's Mac. It leads the work and hands out jobs.
-- `windows-builder`: Windows, with a browser.
+- `windows-builder`: Windows, with a browser but no PowerPoint (Samson tests PowerPoint on Windows himself, on another PC).
 - `linux-builder`: Linux without a browser or a screen. Give it only terminal work (pytest, agent mode, API and `curl` checks); browser checks go to macOS or Windows.
 
 When a task needs Windows or Linux, look for the session with `ListAgents` first. Names may be written a little differently (`Windows-builder`, `Linux builder`): ignore case, spaces and hyphens, and send to the name exactly as listed. If the session is missing or offline, ask Samson to start it and wait for that part; do not skip the test or report it as done. Send jobs with `SendMessage`, saying which branch and commit to use and what to report back.

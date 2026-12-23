@@ -1,4 +1,4 @@
-"""Make a PowerPoint add-in release: set the version in three places, write the changelog, commit, tag and push.
+"""Make a PowerPoint add-in release: set the version, write the changelog, commit, tag and push.
 
     uv run --directory powerpoint python tools/release.py            # 1.0.0 -> 1.0.1 (patch)
     uv run --directory powerpoint python tools/release.py minor      # 1.0.1 -> 1.1.0
@@ -6,8 +6,10 @@
     uv run --directory powerpoint python tools/release.py --dry-run  # show the new changelog section, change nothing
     uv run --directory powerpoint python tools/release.py --yes      # don't ask before committing and pushing
 
-The version is set in powerpoint/pyproject.toml, powerpoint/site/manifest.xml (<Version>X.Y.Z.0</Version>),
-powerpoint/site/addin/index.html (<meta name="version">) and the add-in's own entry in powerpoint/uv.lock.
+The version is set in powerpoint/pyproject.toml, powerpoint/site/addin/index.html (<meta name="version">) and the
+add-in's own entry in powerpoint/uv.lock. The <Version> in powerpoint/site/manifest.xml is not touched: it is
+a deck format version. PowerPoint writes it into every box in a deck and refuses a box with another number, so it is
+changed by hand, and only when a new add-in cannot work with the boxes in older decks (decisions.md P7).
 
 The new section in powerpoint/CHANGELOG.md is whatever is written by hand under "## Unreleased", followed by the
 subjects of the commits that touch powerpoint/ since the last "PowerPoint add-in release X.Y.Z" commit (all of
@@ -38,11 +40,10 @@ UNRELEASED = "## Unreleased"
 VERSION_LINE = re.compile(r'^version = "([^"]+)"$', re.M)
 VERSION = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 RELEASE_SUBJECT = re.compile(r"^PowerPoint add-in release \d+\.\d+\.\d+$")
-MANIFEST_VERSION = re.compile(r"<Version>[^<]*</Version>")
 META_VERSION = re.compile(r'<meta name="version" content="[^"]*">')
 LOCK_VERSION = re.compile(r'(name = "simple-ars-powerpoint"\nversion = )"[^"]*"')
-FILES = ("powerpoint/pyproject.toml", "powerpoint/site/manifest.xml", "powerpoint/site/addin/index.html",
-         "powerpoint/uv.lock", "powerpoint/CHANGELOG.md")
+FILES = ("powerpoint/pyproject.toml", "powerpoint/site/addin/index.html", "powerpoint/uv.lock",
+         "powerpoint/CHANGELOG.md")
 
 
 def make_git(root: Path) -> Callable[..., str]:
@@ -73,7 +74,6 @@ def set_version(root: Path, new: str) -> None:
     pp = root / "powerpoint"
     for rel, pattern, repl in (
         ("pyproject.toml", VERSION_LINE, f'version = "{new}"'),
-        ("site/manifest.xml", MANIFEST_VERSION, f"<Version>{new}.0</Version>"),
         ("site/addin/index.html", META_VERSION, f'<meta name="version" content="{new}">'),
         ("uv.lock", LOCK_VERSION, None),
     ):

@@ -14,8 +14,8 @@ PowerPoint needs this add-in to show a web page in a slide.
 ## Files
 
 - `site/manifest.xml`: the add-in manifest. Fixed `<Id>` `120D805B-FBC6-47AD-A2C9-394B2A3F5971` (the same as the
-  throwaway test add-in, so slides made while testing keep working), `<Version>` is the project's version as
-  `X.Y.Z.0`, `SourceLocation` is the published page, `ReadWriteDocument`, 960 x 540.
+  throwaway test add-in, so slides made while testing keep working), `<Version>` is a
+  deck format version, `1.0.0.0`, not the release version (decision P7), `SourceLocation` is the published page, `ReadWriteDocument`, 960 x 540.
 - `site/addin/index.html`, `addin.js`, `addin.css`, icons: the page PowerPoint shows. `addin.js` is the only
   script besides Microsoft's Office.js (the one CDN, which Office requires). No `/log` calls; nothing is sent
   anywhere except to Office.js and to the presenter's own simple-ars address.
@@ -112,7 +112,7 @@ other way round.
 
 ## Release
 
-`tools/release.py` sets the version in `pyproject.toml`, `site/manifest.xml` and `site/addin/index.html`, writes the
+`tools/release.py` sets the version in `pyproject.toml` and `site/addin/index.html` (not in `site/manifest.xml`, whose version is the deck format's, decision P7), writes the
 CHANGELOG section from the commits that touch `powerpoint/`, commits "PowerPoint add-in release X.Y.Z", tags
 `powerpoint-vX.Y.Z` and pushes main. The Pages workflow then publishes `powerpoint/site/` at
 `https://samsonchen.github.io/simple-ars/powerpoint/`. Work happens on branches and is merged when ready, because

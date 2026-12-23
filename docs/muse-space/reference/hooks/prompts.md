@@ -23,7 +23,8 @@ Script: `hooks/ars-ai-bridge.sh` (wakes when a request is pending).
 > `$HOME/workspace/ars-muse-space/ai-bridge/done/<same-basename>.txt`,
 > writing to a temporary file in that folder first and then renaming
 > it into place, so the bridge never reads a half-written answer.
-> The bridge removes the pending/done files itself; do not delete
+> The bridge removes the pending/done files itself (on success, on
+> timeout, and by clearing leftovers when it starts); do not delete
 > them. Answer promptly: the console is waiting on this reply.
 
 ## ars-health — poll 60s, delivery: main
@@ -72,6 +73,7 @@ unreachable, e.g. after a VM replacement).
 > environment (the console must stay agent-launched, never systemd),
 > then verify `http://127.0.0.1:8300/api/healthz`,
 > `http://127.0.0.1:8100/healthz`, and
-> `http://127.0.0.1:8200/healthz` all answer. Report the outcome to
-> the main chat: repaired and healthy, or which endpoint is still
-> down. Do not start or stop a class.
+> `http://127.0.0.1:8200/healthz` all answer. If everything is
+> healthy again, stay silent; only report to the main chat if a
+> service is still down after repair, naming which endpoint failed.
+> Do not start or stop a class.

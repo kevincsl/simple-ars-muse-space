@@ -255,12 +255,15 @@ What each piece does (so you can verify, not just copy):
   If the console is unreachable it answers 502 `console_unreachable`
   and writes `wake.json` (throttled) for the wake hook. On a free
   Pinggy class start, and on `connection_blocked`, it writes a
-  `kind: "permission"` notice (throttled to once per 5 minutes) so
-  the main chat can warn about a silent permission card.
+  `kind: "permission"` notice (throttled to once per 5 minutes, in
+  the teacher's `ui_language` from `data/settings.json`) so the main
+  chat can warn about a silent permission card.
 - **`muse_ai_bridge.py`** (8200, loopback): OpenAI-compatible
   `POST /v1/chat/completions`. It queues each request as
-  `ai-bridge/pending/<id>.json` and waits up to 280 s for
-  `ai-bridge/done/<id>.txt`, whose exact contents become the reply.
+  `ai-bridge/pending/<id>.json` (temporary file + rename) and waits
+  up to 280 s for `ai-bridge/done/<id>.txt`, whose exact contents
+  become the reply. On timeout it removes the pending file, and on
+  start it clears leftover `pending/`/`done/` files.
   `GET /healthz` and `GET /v1/models` answer liveness.
 - **`start_console.sh`**: starts the console correctly (§6) and
   waits for `/api/healthz`; safe to run when already up.

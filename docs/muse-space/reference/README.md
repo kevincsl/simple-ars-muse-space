@@ -39,12 +39,15 @@ not build/load.
   environment.
 - `shim.py` (port 8100, systemd `ars-shim`): space ↔ console local
   API bridge plus main-chat delivery notifications (`notify.d/` queue,
-  `wake.json`). Requires console `api_version` 1; strips
-  `presenter_key` from state before it reaches the space.
+  `wake.json`). Requires console `api_version` 1. `GET /state` strips
+  `presenter_key`; `POST /hosted` passes state through verbatim,
+  because the console page shows the key in Settings.
 - `muse_ai_bridge.py` (port 8200, systemd `ars-bridge`):
   OpenAI-compatible endpoint that queues console AI requests as
-  `ai-bridge/pending/*.json` for a Muse worker (the ars-ai-bridge
-  hook) and returns `ai-bridge/done/*.txt` as the completion.
+  `ai-bridge/pending/*.json` (temporary file + rename) for a Muse
+  worker (the ars-ai-bridge hook) and returns `ai-bridge/done/*.txt`
+  as the completion. On timeout it removes the pending file; on start
+  it clears leftover `pending/`/`done/` files.
 - Space client (`index.html` + `host.js` + copied bundle): the
   console page itself; `host.js` defines
   `window.SIMPLE_ARS_CONSOLE_HOST` so console API calls travel
@@ -91,7 +94,8 @@ the one adaptation this reference expects.
   never systemd, and keep the cleaned `NO_PROXY` (bracketed IPv6
   entries crash the console's gate check).
 - **Ports and contracts**: console 8300, shim 8100, AI bridge 8200;
-  shim's `api_version` 1 check; `presenter_key` stripping; the
+  shim's `api_version` 1 check; `presenter_key` stripping on
+  `GET /state` only (hosted passes it through for Settings); the
   `/api/` path allowlist in `shim.py`/`actions.ts`; the 20 MB
   save-file cap.
 - **Load order**: `host.js` before `console.js` in `index.html`,

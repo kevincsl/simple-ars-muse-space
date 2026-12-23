@@ -98,7 +98,9 @@ only for `POST`. Two notification side effects: a `POST /api/class/start…`
 while `data/settings.json` has `"tunnel": "pinggy"` (free Pinggy), and any
 answer whose `class.tunnel_status.code` is `connection_blocked`, each post
 a main-chat permission notice (a `notify.d/` queue file, `kind: "permission"`),
-throttled to once per 300 s by a marker file.
+throttled to once per 300 s by a marker file. The notice `message` is in
+one language, chosen by `ui_language` in `data/settings.json`
+(`"zh-TW"` → Traditional Chinese, otherwise English), never bilingual.
 
 `POST /save-file` rules: the filename is reduced to its basename and every
 character outside `[A-Za-z0-9._-]` and CJK (`\u4e00–\u9fff`) becomes `_`;
@@ -147,7 +149,8 @@ Any other path: `404 {"error": "not_found"}`. A body that is not JSON:
 
 `POST /v1/chat/completions` mechanics:
 
-1. The request JSON is written verbatim to `ai-bridge/pending/<id>.json`,
+1. The request JSON is written verbatim to `ai-bridge/pending/<id>.json`
+   (temporary file + rename, so the hook never reads a partial request),
    where `<id>` is 16 hex characters.
 2. The bridge polls once a second for `ai-bridge/done/<id>.txt`, for up to
    **280 s**. The `ars-ai-bridge` hook (5 s poll) wakes a Muse worker,
@@ -158,7 +161,11 @@ Any other path: `404 {"error": "not_found"}`. A body that is not JSON:
    `{"id", "object": "chat.completion", "model": "muse", "choices":
    [{"index": 0, "message": {"role": "assistant", "content": <reply text>},
    "finish_reason": "stop"}]}`.
-4. On timeout: `504 {"error": {"message": "Muse worker timeout"}}`.
+4. On timeout the pending file is removed (so no later worker answers a
+   dead request) and the bridge answers
+   `504 {"error": {"message": "Muse worker timeout"}}`. On bridge
+   start, leftover files in `pending/` and `done/` are cleared for the
+   same reason; the worker never deletes queue files itself.
 
 The bridge is non-streaming (one JSON answer, whatever the request asks
 for) and always reports model `muse`. It interprets nothing in the

@@ -69,12 +69,18 @@ class H(BaseHTTPRequestHandler):
             marker=WORK/".permission-notify-at"
             if marker.exists() and time.time()-marker.stat().st_mtime<300: return
             marker.write_text(str(time.time()))
-            self.notify({"kind":"permission","reason":reason,
-              "message":"ARS 開課中：若畫面停在 tunnel 測試，請檢查 Muse 是否有等待核准的 permission card（免費 Pinggy 每次 port 不同），核准最寬 scope 後會自動繼續。手機版 card 可能不會跳出提示，請到主聊天室/權限頁查看。"})
+            # One language, the teacher's ui_language, never bilingual.
+            if self.ui_language()=="zh-TW":
+                msg="ARS 開課中：若畫面停在 tunnel 測試，請檢查 Muse 是否有等待核准的 permission card（免費 Pinggy 每次 port 不同），核准最寬 scope 後會自動繼續。手機版 card 可能不會跳出提示，請到主聊天室/權限頁查看。"
+            else:
+                msg="ARS class is starting: if the page stays on testing the connection, check whether Muse has a permission card waiting for approval (free Pinggy uses a different port each time). Approve the widest scope and it will continue automatically. On mobile the card may not pop up; check the main chat / permissions page."
+            self.notify({"kind":"permission","reason":reason,"message":msg})
         except Exception: pass
-    def tunnel_mode(self):
-        try: return json.loads((WORK/"data/settings.json").read_text()).get("tunnel","")
-        except Exception: return ""
+    def settings(self):
+        try: return json.loads((WORK/"data/settings.json").read_text())
+        except Exception: return {}
+    def tunnel_mode(self): return self.settings().get("tunnel","")
+    def ui_language(self): return self.settings().get("ui_language","en")
     def do_POST(self):
         u=urlparse(self.path); n=int(self.headers.get("Content-Length",0))
         try: body=json.loads(self.rfile.read(n) or b"{}")
@@ -98,7 +104,7 @@ class H(BaseHTTPRequestHandler):
                 if ts.get("code")=="connection_blocked": self.permission_notify("connection_blocked")
             except Exception: pass
             try: data=json.loads(d)
-            except Exception: data={"error":"non_json","detail":d[:200].decode(errors="replace")}
+            except Exception: data={"error":"non_json","detail":d.decode(errors="replace")[:500]}
             return self.sendb({"status":s,"data":data})
         if u.path=="/save-file":
             name=re.sub(r"[^A-Za-z0-9._\-\u4e00-\u9fff]","_",Path(body.get("filename") or "file").name) or "file"

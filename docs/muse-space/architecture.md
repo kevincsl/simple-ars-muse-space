@@ -173,7 +173,10 @@ this setup; the "provider" is Muse itself.
 
 The bridge is a minimal OpenAI-compatible server. `POST
 /v1/chat/completions` writes the request to `ai-bridge/pending/<id>.json`
-and waits up to **280 s** for `ai-bridge/done/<id>.txt`; a Muse worker,
+(temporary file + rename, so the hook never reads a partial request)
+and waits up to **280 s** for `ai-bridge/done/<id>.txt`; on timeout it
+removes the pending file, and on start it clears leftover `pending/` and
+`done/` files, so no worker answers a dead request. A Muse worker,
 woken by the `ars-ai-bridge` hook, reads the prompt, answers it, and writes
 the reply text, which the bridge returns as a standard chat completion.
 Grouping answers, checking names, the report summary and Write with AI
@@ -268,7 +271,8 @@ connection". Three mitigations, all host-side:
   `connection_blocked` hint is suppressed while the console hint
   (`#class-slow`) is on screen.
 - The shim posts the same warning to the **main chat** (via the
-  `ars-send-files` hook), throttled to once per 5 minutes, so it is visible
+  `ars-send-files` hook), throttled to once per 5 minutes and in the
+  teacher's `ui_language` (from `data/settings.json`), so it is visible
   even if the teacher is not looking at the space.
 - The console itself, upstream, shows a pulsing slow-start hint after a
   class start takes more than 15 s, asking the teacher to allow network

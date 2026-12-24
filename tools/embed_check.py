@@ -7,7 +7,8 @@ of the other frame that moves the run (and stops the vote), keys inside the fram
 two frames, only one shown at a time: loading or reloading it does not move the run to the hidden frame's
 question, a hidden frame does not poll, and showing the other frame moves the run there (stopping the vote).
 Then a plain tab with ?q=, ?q=title (the title page), the pause after 8 wrong keys, a whole link in the key box,
-and the report of a refused key to the page around the frame.
+the report of a refused key to the page around the frame, and `&nav=off`
+(no Previous and Next, their keys do nothing) on every kind of item.
 
     uv run --with playwright python tools/embed_check.py
 """
@@ -30,6 +31,7 @@ from playwright.async_api import async_playwright
 ROOT = Path(__file__).resolve().parents[1]
 KEY = "2468"
 QUESTIONS = """title: Embed check
+audience: named
 code: "4321"
 language: en
 questions:
@@ -45,6 +47,13 @@ questions:
     type: choice
     title: Third
     options: ["Red", "Blue"]
+  - id: board
+    type: scoreboard
+    title: Halftime
+  - id: info
+    type: page
+    title: About
+    text: Hello
   - id: pic
     type: page
     title: A picture
@@ -344,6 +353,58 @@ async def main() -> int:
             shown_pic = await wait_until(fp, "() => { const i = document.querySelector('img.page-pic'); return !!i && i.complete && i.naturalWidth > 0; }")
             check("info page picture loads in a frame after the key was typed in the box", shown_pic)
             await ctx4.close()
+
+            # 8c. &nav=off: on every kind of item no Previous/Next button and no action from their keys; the other
+            # buttons and Enter work; it stays after a reload; without it (or with another value) both buttons are there
+            ctx8 = await browser.new_context(viewport={"width": 1300, "height": 760})
+            pg8 = await ctx8.new_page()
+            await pg8.goto(f"{base}/present?key={KEY}")
+            await screen_up(pg8)
+            labels = "() => [...document.querySelectorAll('.foot .btn, .phone-col .btn')].map((b) => b.textContent)"
+            nav_btns = "() => document.querySelectorAll('.foot .l .btn, .foot .r .btn, .phone-col .l .btn, .phone-col .r .btn').length"
+            items = {"title": -1, "q1": 0, "q2": 1, "board": 3, "info": 4, "pic": 5}
+            for q, i in items.items():
+                # start each item from elsewhere, so the slide's own goto is what brings the run there
+                await api.post("/api/presenter/action", json={"action": "goto", "question": "q3"})
+                await pg8.goto(f"{base}/present?q={q}&nav=off")
+                cur = await wait_state(i=i)
+                await wait_until(pg8, "() => !!document.querySelector('.foot')")
+                await asyncio.sleep(0.5)
+                check(f"nav=off: ?q={q} opens it, without Previous and Next", cur["i"] == i and await pg8.evaluate(nav_btns) == 0,
+                      [cur, await pg8.evaluate(labels)])
+                for k in ("ArrowRight", "PageDown", "ArrowLeft", "PageUp"):
+                    await pg8.keyboard.press(k)
+                    await asyncio.sleep(0.3)
+                check(f"nav=off: the Next and Previous keys do nothing on {q}", (await state())["i"] == i)
+                await pg8.goto(f"{base}/present?q={q}")
+                await wait_until(pg8, "() => document.querySelectorAll('.foot .btn').length > 0")
+                n = await pg8.evaluate(nav_btns)
+                check(f"without nav=off {q} has its buttons", n == (1 if q in ("title", "pic") else 2), n)
+            await pg8.goto(f"{base}/present?q=q2&nav=off")
+            cur = await wait_state(i=1)
+            await screen_up(pg8)
+            if cur["st"] != "idle":
+                await api.post("/api/presenter/action", json={"action": "clear", "session_id": cur["sid"]})
+                await wait_state(st="idle")
+                await asyncio.sleep(1.5)
+            await pg8.keyboard.press("Enter")
+            check("nav=off: Enter still starts the vote", (await wait_state(st="voting"))["st"] == "voting")
+            await asyncio.sleep(1)
+            await pg8.locator(".foot .btn.primary").first.click()
+            check("nav=off: Stop Vote still works", (await wait_state(st="stopped"))["st"] == "stopped")
+            await wait_until(pg8, "() => document.querySelectorAll('.foot .btn').length === 1")
+            check("nav=off: only Clear Vote after Stop", await pg8.evaluate("() => document.querySelectorAll('.foot .c .btn').length") == 1
+                  and await pg8.evaluate(nav_btns) == 0, await pg8.evaluate(labels))
+            check("nav=off stays on the address, q does not", pg8.url.endswith("/present?nav=off"), pg8.url)
+            await pg8.reload()
+            await screen_up(pg8)
+            check("nav=off: still off after a reload", await pg8.evaluate(nav_btns) == 0)
+            await api.post("/api/presenter/action", json={"action": "next", "session_id": (await state())["sid"]})
+            check("nav=off: another presenter screen still moves the run", (await wait_state(i=2))["i"] == 2)
+            await pg8.goto(f"{base}/present?q=q2&nav=on")
+            await screen_up(pg8)
+            check("nav=on is as without it", await pg8.evaluate(nav_btns) == 2)
+            await ctx8.close()
 
             # 9. a fresh context: 8 wrong keys, then the pause
             ctx3 = await browser.new_context(viewport={"width": 1280, "height": 720})

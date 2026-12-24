@@ -1,5 +1,6 @@
 import pytest
 
+from simple_ars.questions import parse_questions
 from simple_ars.state import ActionError, Engine, VoteError, make_token
 
 from conftest import SAMPLE, make_engine
@@ -1545,6 +1546,24 @@ def test_goto_from_the_title_page_moves(qfile, sink):
     goto(e, "q3")
     assert e.current.id == "q3" and e.session.state == "idle" and not e.on_title
     assert {"type": "left_title_page"} in sink.events
+
+
+def test_goto_opens_a_scoreboard_and_an_info_page_by_id(sink):
+    """A slide of its own for a scoreboard or an info page: goto takes the id of any item, and coming back works."""
+    qf, _ = parse_questions("""
+title: T
+audience: named
+questions:
+  - {id: q1, type: choice, title: Q, options: [a, b]}
+  - {id: halftime, type: scoreboard, title: Halftime}
+  - {id: about, type: page, title: About, text: Hello}
+""")
+    e = Engine(qf, run_secret=b"s" * 32, presenter_key="k" * 24, sink=sink)
+    e.public_url = "http://test.local"
+    e.start()
+    for qid in ("halftime", "about", "halftime", "q1", "about"):
+        goto(e, qid)
+        assert e.current.id == qid and e.session is not None and e.session.question_id == qid
 
 
 def test_goto_a_quick_fire_question_starts_reading(engine_quick):

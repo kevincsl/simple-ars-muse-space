@@ -176,7 +176,7 @@
     <h3>鍵盤和簡報筆</h3>
     <p>講者頁面可以用按鍵操作，所以也可以用簡報筆：→ 或 Page Down 是下一題，← 或 Page Up 是上一題，Enter 是開始投票、停止投票或立即開始。↑ 和 ↓ 捲動回答清單。清除投票沒有按鍵；按住不放只算一次。大多數簡報筆送出的是 Page Down 和 Page Up。</p>
     <h3>simple-ars embed：把講者畫面放進投影片</h3>
-    <p>如果投影片可以存成網頁，就能在投影片上放一個框架（<code>&lt;iframe&gt;</code>），網址是 <code>http://localhost:8000/present?q=&lt;題目 id&gt;</code>，把講者畫面放進去。<code>&lt;題目 id&gt;</code> 是題目檔裡那一題的 <code>id</code>，<code>8000</code> 是啟動 simple-ars 時用的 port。先設定自己的講者金鑰（<code>--presenter-key</code>，或在 <code>.env</code> 設 <code>SIMPLE_ARS_PRESENTER_KEY</code>），在執行 simple-ars 的電腦上用瀏覽器播放投影片。第一個框架會出現輸入金鑰的欄位，輸入一次就好（按眼睛圖示可以看到輸入的內容），同一頁的其他框架都會沿用。要顯示有 QR code 的標題頁，就用 <code>?q=title</code>。</p>
+    <p>如果投影片可以存成網頁，就能在投影片上放一個框架（<code>&lt;iframe&gt;</code>），網址是 <code>http://localhost:8000/present?q=&lt;題目 id&gt;</code>，把講者畫面放進去。<code>&lt;題目 id&gt;</code> 是題目檔裡那一題的 <code>id</code>，<code>8000</code> 是啟動 simple-ars 時用的 port。先設定自己的講者金鑰（<code>--presenter-key</code>，或在 <code>.env</code> 設 <code>SIMPLE_ARS_PRESENTER_KEY</code>），在執行 simple-ars 的電腦上用瀏覽器播放投影片。第一個框架會出現輸入金鑰的欄位，輸入一次就好（按眼睛圖示可以看到輸入的內容），同一頁的其他框架都會沿用。要顯示有 QR code 的標題頁，就用 <code>?q=title</code>。加上 <code>&amp;nav=off</code>，那張投影片就不顯示「上一題」和「下一題」按鈕（需要 simple-ars 2.3.0 以上）。</p>
     <p>重新載入投影片不會停掉投票。換到另一題的投影片，會先停止進行中的投票，再跳到那一題，跟按下一題一樣。可以直接按框架裡的按鈕，或在框架裡點一下之後用簡報筆。同一個訪客輸入錯誤的金鑰 8 次（或全部加起來 40 次），金鑰欄位會暫停一分鐘。</p>
   </section>
 
@@ -341,9 +341,9 @@ Claude：已存檔並檢查：
       <div class="callout">
         <ul>
           <li><b>加入一次</b>：Windows 上在主控台按一個按鈕（設定 › PowerPoint）；Mac 上照增益集頁面的幾個步驟做。</li>
-          <li><b>在投影片上放一個方塊</b>，輸入題目 id。<code>title</code> 顯示有 QR code 的標題頁。</li>
+          <li><b>在投影片上放一個方塊</b>，輸入題目 id。<code>title</code> 顯示有 QR code 的標題頁。勾選一個選項，就能在那張投影片隱藏「上一題」和「下一題」按鈕。</li>
           <li><b>每堂課</b>：播放時貼上講者連結一次，每張 simple-ars 投影片都用它。</li>
-          <li><b>簡報可以分享</b>：簡報裡只存題目 id，網址和講者金鑰只存在你的電腦上。</li>
+          <li><b>簡報可以分享</b>：簡報裡只存題目 id 和這個勾選，網址和講者金鑰只存在你的電腦上。</li>
         </ul>
         <p>Windows 或 Mac 版 PowerPoint，以及 simple-ars 2.0.0 以後的版本。可以先用增益集頁面上的範例簡報試試看。</p>
         <div class="cta">

@@ -65,6 +65,10 @@ function pauseFor(r) {
 // frame) loaded; only the frame that is on screen moves the run. `q` stays in deckQ for the life of the page; it
 // is taken off the address after the first goto (a reload of the same slide would only repeat it).
 const deckQ = new URLSearchParams(location.search).get("q");
+// `&nav=off` (a slide of its own for this question, decisions.md Q74): no Previous and Next buttons, and their keys do
+// nothing, so the slide keeps showing its question. It stays on the address, so a reload keeps it. Only this screen
+// changes: the server and other presenter screens (Presenter Remote) know nothing about it.
+const navOff = new URLSearchParams(location.search).get("nav") === "off";
 let gotoId = null;  // set when the frame comes on screen; sent by the next poll
 let gotoNoticeUntil = 0, gotoNoticeId = "";
 
@@ -156,6 +160,7 @@ function phoneNodes() {
 let foot = null, footParts = null, placedMode = null;
 // Builders call this instead of appending the footer themselves (a picture page puts it in its overlay).
 function mountFoot(l, c, r, parent = stage) {
+  if (navOff) { l.replaceChildren(); r.replaceChildren(); }  // the left holds only Previous, the right only Next
   foot = el("div", "foot");
   parent.append(foot);
   footParts = [l, c, r];
@@ -371,6 +376,7 @@ function setButtonsDisabled(d) {
 // While an action is in flight (act waits for the new state from the server) every key is ignored.
 function keyAction(code) {
   if (!S) return null;
+  if (navOff && code !== "enter") return null;
   const q = S.question, s = S.session;
   const last = S.current_index >= S.questions.length - 1;
   if (!q) return code === "next" ? "next" : null;  // title page: only forward

@@ -8,6 +8,14 @@ removed after the next release.
 Items are grouped by topic (Muse, Windows, console, next design). Changes needed in `docs/muse-space/` go under
 Muse; never edit those files here.
 
+## Since core 2.3.0 and console 1.9.5 (main at 2080789, 2026-12-24)
+
+### Slides: Previous and Next hidden on a slide (`nav=off`, decisions.md Q74)
+
+- [ ] **PowerPoint for Mac:** no result written down yet for the tick box and a slide show with one slide ticked and
+      one not, or for the tick after closing and opening the deck again.
+- [ ] **PowerPoint on Windows:** not tested (no PowerPoint on Windows here). The same steps as on the Mac.
+
 ## Since core 2.2.1 and console 1.9.1 (main at 7a6f13e, 2026-12-22)
 
 The Muse docs were rewritten from scratch for hosted mode (issue #6) on 2026-12-22; Kevin's last version is tagged

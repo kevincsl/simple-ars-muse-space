@@ -22,7 +22,7 @@ If only 3 is no, you need another AI service (or no AI), and the page must be ab
 | Agent | Result |
 |---|---|
 | Muse | Works (2026-12-23) |
-| Google Antigravity | Works, but needs a paid plan: the free plan doesn't have enough token credit to finish the build (checked by Kevin, a math teacher, [@kevincsl](https://github.com/kevincsl), 2026-12-24) |
+| Google Antigravity | Works, but needs at least the Google AI Pro plan: the free plan doesn't have enough token credit to finish the build (checked by Kevin, a math teacher, [@kevincsl](https://github.com/kevincsl), 2026-12-24) |
 | Gemini app | Doesn't work: no to 1, 2 and 3, by its own check (2026-12-23) |
 | DOT (OpenAI) | Doesn't work as it is: the console runs on its VM, but no to 2 and 3, by its own check (2026-12-23) |
 
@@ -54,4 +54,4 @@ The agent then clones this repository and follows the [build procedure](build-pr
 | [page/](page/) | The agent: connects the console's page to its app |
 | [platforms/](platforms/) | The agent: what is different in one app. So far: [Muse](platforms/muse/README.md) |
 
-Status: we know it works in Muse and Google Antigravity (paid plan) at the moment we released these instructions (2026-12-24), but each vendor may change its policies at any time. For Muse, the [Muse space](../muse-space/README.md) documents stay the main way.
+Status: we know it works in Muse and Google Antigravity (Google AI Pro plan or higher) at the moment we released these instructions (2026-12-24), but each vendor may change its policies at any time. For Muse, the [Muse space](../muse-space/README.md) documents stay the main way.

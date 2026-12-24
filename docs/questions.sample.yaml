@@ -12,7 +12,7 @@
 #     QR code on every screen (except picture info pages). Typing it (or scanning the QR code) joins; the phone then
 #     moves to whatever question the presenter is on. Leave it out and a random code is
 #     made up at each start, so set it if you print it on a handout or slide.
-#   - Questions have no code of their own (dropped 2026-12-02; an old one is ignored with a warning).
+#   - Questions have no code of their own.
 #   - List order = presentation order.
 #   - id: unique, lowercase letters/digits/hyphens.
 #   - type: choice (needs 2–8 options) or text (max 140 chars per answer); also scoreboard

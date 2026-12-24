@@ -67,7 +67,7 @@ questions:
       <dt id="audience">audience:</dt>
       <dd><code>anonymous</code> (the default) | <code>named</code>. Named: each audience member types a name (1 to 20 characters) before answering, and can change it only while the title page is up (latecomers type theirs when they join). The AI checks each name; one that fails shows as "Audience 7". The title page lists who has joined, and after Stop the 5 fastest are shown.</dd>
       <dt id="ai_moderation">ai_moderation:</dt>
-      <dd><code>true</code> (the default) | <code>false</code>. True: the AI checks names (named files) and hides abusive, hateful, sexual or person-targeting text answers; on an answer list (<code>word_cloud: false</code>) an answer shows only after its check. False: no AI check at all. Names show on the projector the moment they are typed, and every text answer can reach the projector; you can still hide a word or an answer by tapping it. Good for a class you know. This key replaces <code>name_check</code>, which is no longer accepted.</dd>
+      <dd><code>true</code> (the default) | <code>false</code>. True: the AI checks names (named files) and hides abusive, hateful, sexual or person-targeting text answers; on an answer list (<code>word_cloud: false</code>) an answer shows only after its check. False: no AI check at all. Names show on the projector the moment they are typed, and every text answer can reach the projector; you can still hide a word or an answer by tapping it. Good for a class you know.</dd>
       <dt id="theme">theme:</dt>
       <dd>optional. Your own colors, font style and logo; every key below is optional, and a file without <code>theme:</code> keeps the standard look. The layout never changes. More in <a href="#theme-details">Theme details</a>.
         <dl class="keys sub">
@@ -279,8 +279,7 @@ uv run simple-ars questions/my-talk.yaml</code></pre>
       <tr><td><code>answer: "Pariss"</code></td><td>The text must match an option exactly. <code>answer must be 1–3 or one of the options</code>. A number is easier.</td></tr>
       <tr><td><code>answer: "A"</code> when option A is only a picture</td><td>Letters are not option text. <code>answer must be 1–4; picture options are given by number</code>. Write <code>answer: 1</code>.</td></tr>
       <tr><td><code>answer: []</code> or <code>answer: [1, 1]</code></td><td>A list needs at least one option, each only once. <code>answer list must not be empty</code>, <code>answer lists an option twice</code>.</td></tr>
-      <tr><td><code>select: many</code> (the old key), or <code>multiple: many</code></td><td><code>select is no longer used</code>, <code>multiple must be true or false</code>.</td></tr>
-      <tr><td><code>name_check: false</code> (the old key)</td><td><code>name_check is no longer used</code>. Write <code>ai_moderation: false</code>.</td></tr>
+      <tr><td><code>multiple: many</code></td><td><code>multiple must be true or false</code>.</td></tr>
       <tr><td><code>time_limit: 0</code></td><td><code>time_limit: 0 is not allowed</code>. Leave <code>time_limit</code> out for no limit, or write <code>[0, 0]</code> to open voting at once with no limit.</td></tr>
       <tr><td><code>word_cloud: false</code> on a choice question</td><td><code>word_cloud is only for text questions</code></td></tr>
       <tr><td><code>text</code> and <code>image</code> on the same page</td><td><code>a page has text or image, not both</code>. Make two pages.</td></tr>

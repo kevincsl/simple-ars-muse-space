@@ -2,8 +2,6 @@
 
 This document is for AI agents, launcher scripts and other programs that start simple-ars, put it behind a tunnel or proxy, and need to know whether it works. It describes a fixed self-test contract: two HTTP endpoints whose paths, request shapes and answers do not change between versions. Use them instead of reading the audience or presenter pages, whose wording, markup and file names can change in any release.
 
-The contract was added after 1.5.0 (decisions.md Q45). Everything here applies to that version and later unless a section says otherwise.
-
 ## Summary
 
 | Request | Pass |
@@ -33,7 +31,7 @@ Cache-Control: no-store
 ```
 
 - `ok` is always `true` when simple-ars answers. Anything else (a different status, an HTML page, a timeout, a JSON body without `"ok": true`) means the request did not reach simple-ars: the tunnel is down, the address is wrong, or something in between answered instead.
-- `version` is the installed simple-ars version (`"unknown"` when the package metadata is missing, for example when run from an unusual checkout). Use it to pick behavior for older or newer engines; don't require a specific value.
+- `version` is the installed simple-ars version (`"unknown"` when the package metadata is missing, for example when run from an unusual checkout). Don't require a specific value.
 - Other fields may be added later. Ignore fields you don't know.
 
 ## POST /api/echo
@@ -117,15 +115,6 @@ Suggested order when you start simple-ars yourself:
 2. Start or confirm the tunnel, then run the full check (healthz and echo) against the public address.
 3. Only then show the audience link or QR code to people.
 
-## Older versions (1.5.0 and earlier)
-
-These two endpoints don't exist there: `/api/healthz` and `/api/echo` return 404. Fall back to:
-
-- `GET <base>/healthz`: plain text `ok` (still present in every version).
-- 1.5.0 also answers `GET <base>/healthz?echo=<word>` with the word itself, for a word of 8 to 32 letters and digits. It proves GET only, not POST.
-
-A good launcher tries `/api/healthz` first and falls back to `/healthz` on 404.
-
 ## What simple-ars checks by itself
 
 You don't need to repeat these, but they explain the terminal messages and the presenter's status line:
@@ -168,7 +157,6 @@ PROGRESS_JSON {"stage": "tunnel_testing", "tunnel": "quick", "attempt": 1, "atte
 - A tunnel that gets no address or fails its test is replaced: the lines start again at `tunnel_starting` with the next `attempt`, up to `attempts`. After the last one fails, simple-ars ends with an error, as before.
 - The stages end with the `READY_JSON` line below. There is no percentage: nobody knows how long Cloudflare takes.
 - Only the Quick Tunnel and Pinggy tunnels print these lines (the other modes are ready in a few seconds), and only at startup, not when a running tunnel restarts or a Pinggy Free address changes. A launcher should ignore stages and fields it does not know.
-- Versions 1.9.0 and earlier don't print them; versions before Pinggy support print them for the Quick Tunnel only.
 
 Once the server is up (with the Quick Tunnel: after the tunnel passed its test), simple-ars prints one machine-readable line on stdout, right after the human `Results:` line:
 
@@ -180,7 +168,6 @@ READY_JSON {"version": "1.8.0", "port": 8000, "presenter_url": "http://localhost
 - The line has no field for the session code. `audience_url` is the link the audience opens, and it carries the code as before.
 - When a Quick Tunnel restarts or a Pinggy Free session ends and the address changes, the same line is printed again with `"changed": true` (see "Reconnects and new addresses" above).
 - Read this line instead of the human lines (`Presenter:`, `Audience:` ...), whose wording can change. The `presenter_url` key is a secret, as before.
-- Versions 1.6.0 and earlier don't print it.
 
 ## Pinggy tunnels (`--pinggy free|pro`)
 
@@ -271,7 +258,6 @@ simple-ars 1.6.0 is available (you have 1.5.1). To update (not during a talk): r
 - A launcher can read the `UPDATE_AVAILABLE_JSON` line and tell its user. The line may come a few seconds after the ready lines, or not at all.
 - Turn it off with `--no-update-check` or the environment variable `SIMPLE_ARS_NO_UPDATE_CHECK=1`.
 - **Agents that start the core directly:** set `SIMPLE_ARS_NO_UPDATE_CHECK=1` (or pass `--no-update-check`). The check reaches `raw.githubusercontent.com`, which in some agent VMs shows a network permission card at every start.
-- Versions 1.5.1 and earlier don't have this check.
 
 ## Other things a launcher should know
 
@@ -281,7 +267,7 @@ simple-ars 1.6.0 is available (you have 1.5.1). To update (not during a talk): r
 - **Check a question file without starting anything.** `uv run simple-ars --check FILE` prints an `OK:` line (plus warnings) and exits 0, or prints errors and exits 2.
 - **Scripts that must not wait for a keypress.** simple-ars asks nothing at start: every start is a new run in a new folder. `--no-browser` stops it from opening the presenter page.
 - **Opening a question (`goto`).** `/present?q=<question id>` opens that question: the page sends the presenter action `POST /api/presenter/action` with `{"action": "goto", "question": "<id>"}` (no `session_id`; the key as for every presenter action) once it has the key and is on screen, then removes `q` from the address. Inside a frame it sends it when the frame is shown (at least half of it visible in the top page for 0.3 s), not when it is merely loaded, and again each time the frame comes back on screen; a frame off screen does not poll. A key typed in one frame is used at once by the other frames on the page. The same question changes nothing in any state; another question while voting is open stops the vote first (`voting_stopped` with `by: presenter`), then moves, as Next does; while a quick-fire question is still being read it just moves. `/present?q=title` (`"question": "title"`) goes to the title page the same way: nothing happens when the run is already there; from a question it stops an open vote first, keeps the round, and arrives at the title page as Previous from the first question does. `title` is reserved: a question file with `id: title` is refused. An id that is not in the file answers `404 {"error": "unknown_question"}`. This is how slides that show the presenter screen in a frame (simple-ars embed) pick the question. The id can be any item's: a question, a scoreboard or an info page.
-- **A slide of its own (`nav=off`).** `/present?q=<id>&nav=off` shows the presenter screen without the Previous and Next buttons, and their keys (→, ←, Page Up, Page Down) do nothing on it. Any other value, or no `nav`, shows them. It is the page's own setting: `goto`, the presenter actions and other presenter screens are unchanged, and it stays on the address after `q` is removed. An older core ignores it.
+- **A slide of its own (`nav=off`).** `/present?q=<id>&nav=off` shows the presenter screen without the Previous and Next buttons, and their keys (→, ←, Page Up, Page Down) do nothing on it. Any other value, or no `nav`, shows them. It is the page's own setting: `goto`, the presenter actions and other presenter screens are unchanged, and it stays on the address after `q` is removed.
 - **Stopping.** simple-ars saves the results and stops cloudflared when it gets SIGINT (Ctrl-C), SIGTERM, SIGHUP (POSIX; also sent when its terminal closes) or SIGBREAK (Windows, Ctrl-Break). Closing a Windows console window is not a clean stop: Windows ends simple-ars before it can write the results (run `simple-ars-report` on that run folder to finish it), so on Windows stop it with Ctrl-C or one of the ways below. Start it so that you can reach it with one of these:
   - macOS and Linux: start with `start_new_session=True` (its own process group) and stop it with `SIGINT` (or `SIGTERM`).
   - Windows: start with `creationflags=subprocess.CREATE_NEW_PROCESS_GROUP` and stop it with `os.kill(pid, signal.CTRL_BREAK_EVENT)`. `TerminateProcess` (what `Popen.terminate()` does on Windows) cannot be caught: no results are written.
@@ -302,7 +288,7 @@ simple-ars 1.6.0 is available (you have 1.5.1). To update (not during a talk): r
 
 simple-ars-console (in `console/` of the repository) is the program teachers use instead of a terminal. An AI agent can run it in its own VM, keep the console's own page hidden, and show teachers its own screens. The agent configures the console with two files written before the first start, then works through the console's local HTTP API. This section is the contract for that: the files, the settings that matter in an agent's VM, the tunnel status codes and the API subset that stays stable. simple-ars offers the options; each agent chooses its own setup.
 
-Everything here applies to the console releases after 1.7.0 with the core releases after 2.1.0 (the ones that add Pinggy and agent mode). The state's `api_version` is `1`.
+The state's `api_version` is `1`.
 
 ### Installing and starting
 

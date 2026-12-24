@@ -5,7 +5,8 @@ Starts simple-ars on a free port (--no-tunnel --ai none) with a small question f
 key (repeat events) moves one item only, Enter starts and then stops a vote, Enter on a stopped question does
 nothing, Left does nothing while voting, Left and PageUp move back, there is no Next on the last item, and
 Up/Down scroll the open answer list of a `word_cloud: false` question. Also: nothing is written under the QR code of a
-question, and the code stays whole under a very tall title.
+question, and the code stays whole under a very tall title,
+and a formula in a two-line title is not cut in WebKit.
 
     uv run --with playwright python tools/keyboard_check.py
 """
@@ -237,6 +238,20 @@ async def main() -> int:
             cur = await key_and_wait("ArrowRight")
             check("no Next on the last question: Right does nothing", cur["i"] == 3, cur)
             await browser.close()
+
+            # WebKit (Safari, PowerPoint for Mac) once cut the formula of a two-line title (line-clamp).
+            try:
+                browser = await p.webkit.launch()
+            except Exception:
+                print("SKIP the formula title in WebKit (not installed: playwright install webkit)")
+            else:
+                pres = await (await browser.new_context(viewport={"width": 1280, "height": 720})).new_page()
+                await pres.goto(f"{base}/present?key={key}")
+                await wait_until(pres, "() => !!document.querySelector('h1.title math')")
+                t = await pres.evaluate("""() => { const h = document.querySelector('h1.title');
+                  return {shown: h.clientHeight, needed: h.scrollHeight}; }""")
+                check("WebKit shows the whole formula in a two-line title", t["shown"] >= t["needed"], t)
+                await browser.close()
     finally:
         stop_server(proc)
         shutil.rmtree(folder, ignore_errors=True)

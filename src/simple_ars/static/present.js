@@ -108,9 +108,16 @@ function mathNode(n) {
   return e;
 }
 // An element showing `plain`, or its text and formulas when `segs` is given.
+// Titles are cut after two lines (line-clamp). Safari and PowerPoint for Mac (WebKit) count the parts of a bare
+// formula as lines too, which put "…" inside it and cut its bottom off; in a box it counts as part of its line.
+function mathBox(m) {
+  const b = el("span", "mbox");
+  b.append(mathNode(m));
+  return b;
+}
 function rich(tag, cls, plain, segs) {
   const n = el(tag, cls, segs ? null : plain);
-  if (segs) for (const x of segs) n.append("m" in x ? mathNode(x.m) : document.createTextNode(x.t));
+  if (segs) for (const x of segs) n.append("m" in x ? (tag === "h1" ? mathBox(x.m) : mathNode(x.m)) : document.createTextNode(x.t));
   return n;
 }
 const optRich = (q, i) => q.options_rich && q.options_rich[i];

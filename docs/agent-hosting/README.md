@@ -6,7 +6,7 @@ This works with any AI agent that has a VM and can show you a page. It is the ge
 
 ## Will it work with your agent?
 
-Ask your agent these three questions first (the build prompt asks them too). If the answer to 1 or 2 is no, it can't host simple-ars.
+The build prompt asks your agent these three key questions first, before it installs anything. If the answer to 1 or 2 is no, it can't host simple-ars.
 
 ```text
 1. Does your VM keep running, with its files, between our messages?
@@ -53,4 +53,4 @@ The agent then clones this repository and follows the [build procedure](build-pr
 | [page/](page/) | The agent: connects the console's page to its app |
 | [platforms/](platforms/) | The agent: what is different in one app. So far: [Muse](platforms/muse/README.md) |
 
-Status: Muse is the only app where it works so far. For Muse, the [Muse space](../muse-space/README.md) documents stay the main way.
+Status: we know it works in Muse at the moment we released these instructions (2026-12-23), but each vendor may change its policies at any time. For Muse, the [Muse space](../muse-space/README.md) documents stay the main way.

@@ -4,8 +4,6 @@ A separate project for teachers who don't use a terminal. It runs simple-ars for
 (by hand, imported, or written by an AI), run a class from a page in your browser, and get the results and a
 PDF report. The audience joins on their phones.
 
-Needs simple-ars 2.2.2 or newer (the release where wrong presenter keys from others behind the same address no longer pause the presenter).
-
 ## Run it
 
 From the repository root:

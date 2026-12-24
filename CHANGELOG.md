@@ -6,9 +6,59 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 
 ## Unreleased
 
-- simple-ars in slides: add `&nav=off` to a slide's address (`/present?q=<id>&nav=off`) and that slide shows no Previous and Next buttons. Without it nothing changes. Both slide skills can set it for each slide; HTML decks made earlier have to be made again to get it.
+## 2.3.0 — 2026-12-24
+
+### New
+
+- simple-ars in slides: add `&nav=off` to a slide's address (`/present?q=<id>&nav=off`) and that slide shows no Previous and Next buttons. Without it nothing changes. Both slide skills can set it for each slide, and suggest it for slides with one question. HTML decks made earlier have to be made again to get it.
+- There is now an agent hosting guide in `docs/agent-hosting`, next to the Muse space docs. It works in Muse but does not replace the Muse space docs.
+- The agent hosting guide has ready-to-paste build prompts in English and Chinese, and a separate build procedure for the agent.
+- The agent hosting guide lists which agents work and three questions to ask an agent first. Vendors may change their policies.
+- Google Antigravity works for agent hosting too. It needs at least the Google AI Pro plan, which is a paid plan.
+- The agent hosting guide includes a result for OpenAI's DOT.
+- The Muse section of the website now links to the guide for trying other AI agents, with a short note that names Google Antigravity (paid plan).
+
+### Changed
+
 - Question, scoreboard and text pages show the QR code without the address and session code under it. The session code stays in the top right corner and the address on the title page. The QR code gets smaller when a very tall title leaves too little room.
+- With the agent hosting build prompts, the agent first checks whether simple-ars can run on its VM. A VM that is replaced now and then but keeps its files is fine.
+- In agent hosting, the agent does not test the tunnel connection. The teacher tests it with the first class.
+- The Muse space docs are now for core 2.2.5 and console 1.9.4.
+
+### Fixed
+
 - Formulas in titles: Safari and PowerPoint for Mac no longer show a stray "…" inside a formula or cut off the bottom of a fraction.
+- Muse build prompts are in a text box again, with a copy button on GitHub.
+- Muse space: timed-out AI requests are cleared.
+- Muse space: the permission notice follows the console's language.
+
+<details>
+<summary>All commits (22)</summary>
+
+- Muse space docs: now for core 2.2.5 and console 1.9.4 (693fc28)
+- Muse build prompts are in a text box again, with a copy button on GitHub (6c0d6d4)
+- Agent hosting guide: moved to docs/agent-hosting, next to the Muse space docs (a4a5eeb)
+- Agent hosting: ready-to-paste build prompts in English and Chinese, and a separate build procedure for the agent (c59bcc7)
+- Agent hosting: the agent doesn't test the tunnel connection, the teacher does with the first class (2c729d7)
+- Agent hosting guide works in Muse; it stays next to the Muse space docs and doesn't replace them (ac1cb11)
+- Agent hosting: three questions to ask an agent first, and which agents work (3cfe4b1)
+- Agent hosting: the build prompts have the agent check first whether simple-ars can run on its VM (e3ba4b7)
+- Agent hosting prompts: a VM that is replaced now and then but keeps its files is fine (700a980)
+- Agent hosting: result for OpenAI's DOT (98c9a7b)
+- Muse space: timed-out AI requests are cleared, and the permission notice follows the console's language (c68a695)
+- Website: the Muse section links to the guide for trying other AI agents (b6bb090)
+- Website: shorter note about trying other AI agents (2963d85)
+- Agent hosting: the README says the build prompt asks the three questions, and that vendors may change their policies (18da11f)
+- Slide skills: hide the Previous and Next buttons on chosen slides, suggested for slides with one question (3b4291a)
+- simple-ars in slides: nav=off in the address hides the Previous and Next buttons on that slide (203a2d5)
+- Agent hosting: Google Antigravity works too, with a paid plan (9fbb5aa)
+- Agent hosting: credit Kevin for checking Google Antigravity (9573d17)
+- Presenter screen: only the QR code beside a question, without the address and session code under it (cdc6e4e)
+- Website: the note about other AI agents names Google Antigravity (paid plan) (e14f0eb)
+- Formulas in titles are shown whole in Safari and PowerPoint for Mac, without a stray "…" inside them (8d5acad)
+- Agent hosting: Google Antigravity needs at least the Google AI Pro plan (8bceadb)
+
+</details>
 
 ## 2.2.5 — 2026-12-23
 

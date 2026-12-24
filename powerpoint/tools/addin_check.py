@@ -628,7 +628,7 @@ def run_checks(name: str, boxes: Boxes, run: Run, closed_port: int) -> None:
     ctx = boxes.context()
     pg = boxes.box(ctx)
     hint = pg.inner_text("#qidhint")
-    check(p("13 the Question id hint names title and simple-ars 2.1.0"), "title" in hint and "2.1.0" in hint, hint)
+    check(p("13 the Question id hint names title and no version"), "title" in hint and "simple-ars 2" not in hint, hint)
     ctx.close()
 
     # 14. A box with the question id title: its slide coming up brings the run back to the title page

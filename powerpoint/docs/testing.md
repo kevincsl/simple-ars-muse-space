@@ -67,8 +67,7 @@ simple-ars box.
    question for about a second after a box starts is not acceptable; report it).
 8. Click into the screen, then press the arrows: the slides move, not simple-ars, within a moment.
 9. Redraw: when the screen is drawn small or half (Mac), the Redraw button and the R key bring it right.
-10. A box with the id `title` shows the title page; coming back to its slide returns the run to it (needs
-    simple-ars 2.1.0).
+10. A box with the id `title` shows the title page; coming back to its slide returns the run to it.
 11. Stale address: close simple-ars, start it again with a new Quick Tunnel, play the show. The box says the saved
     address does not answer and shows the paste box, empty. Paste the new link and press Use (or Enter): the screen
     shows at once; the other boxes use the new address without asking.
@@ -106,6 +105,7 @@ leaves `$errors` empty. Then:
 - 2026-12-19, PowerPoint for Mac: the checklist above was run on real PowerPoint by Samson, with the test site
   served through a Quick Tunnel. Passed.
 - 2026-12-24, PowerPoint for Mac, add-in 1.1.0 with core 2.3.0: case 18 in a slide show, by Samson. The ticked slide
-  has no Previous and Next, the other has both. Passed. (Closing and reopening the deck was not reported.)
+  has no Previous and Next, the other has both. After closing and
+  reopening the deck the box is still ticked. Passed.
 - Windows: to be run after the first release, through the console's Settings › PowerPoint (Add) from the
   published site, with this checklist and the console's Windows checklist.

@@ -40,7 +40,7 @@ export function keyProblem(key) {
 }
 
 // The presenter screen's address for this box ("" when there is no address yet). navOff: without the Previous and
-// Next buttons (simple-ars 2.3.0; an older one ignores it).
+// Next buttons.
 export function screenUrl(addr, key, qid, navOff) {
   addr = String(addr || "").trim();
   if (!addr) return "";
@@ -62,9 +62,9 @@ const STRINGS = {
     keyPh: "filled in from the link, or type the key",
     keyPhKept: "kept on this computer (type a new one to change)",
     qidLabel: "Question id",
-    qidHint: "title for the title page (needs simple-ars 2.1.0), empty for wherever the run is",
+    qidHint: "title for the title page, empty for wherever the run is",
     qidPh: "trucks-who-pays",
-    navOff: "Hide the Previous and Next buttons on this slide (needs simple-ars 2.3.0)",
+    navOff: "Hide the Previous and Next buttons on this slide",
     askEach: "Ask for the presenter link at every slide show",
     save: "Save for this slide",
     preview: "Show screen now",
@@ -105,9 +105,9 @@ const STRINGS = {
     keyPh: "會從連結自動填入，也可以輸入金鑰",
     keyPhKept: "已存在這台電腦上（要換就輸入新的）",
     qidLabel: "題目 id",
-    qidHint: "title 是標題頁（需要 simple-ars 2.1.0），留空則顯示目前所在的題目",
+    qidHint: "title 是標題頁，留空則顯示目前所在的題目",
     qidPh: "trucks-who-pays",
-    navOff: "在這張投影片隱藏「上一題」和「下一題」按鈕（需要 simple-ars 2.3.0）",
+    navOff: "在這張投影片隱藏「上一題」和「下一題」按鈕",
     askEach: "每次播放投影片時都詢問講者連結",
     save: "儲存這張投影片",
     preview: "現在顯示畫面",

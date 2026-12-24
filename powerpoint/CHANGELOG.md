@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The settings and the web pages no longer say which simple-ars version a setting needs.
+
 ## 1.1.0 (2026-12-24)
 
 - New tick box in a slide's settings: hide the Previous and Next buttons on that slide, for decks with a slide for each question. It needs simple-ars 2.3.0 or newer. Slides you already have keep their buttons and need no change.

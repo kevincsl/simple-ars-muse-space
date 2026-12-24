@@ -2,7 +2,11 @@
 
 ## Unreleased
 
+## 1.1.0 (2026-12-24)
+
 - New tick box in a slide's settings: hide the Previous and Next buttons on that slide, for decks with a slide for each question. It needs simple-ars 2.3.0 or newer. Slides you already have keep their buttons and need no change.
+
+- PowerPoint add-in: a tick box hides the Previous and Next buttons on a slide
 
 ## 1.0.2 (2026-12-23)
 

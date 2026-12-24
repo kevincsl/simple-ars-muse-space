@@ -417,19 +417,19 @@ ssh -p 443 -R0:localhost:8000 … <your-token>@pro.pinggy.io
 2. 在那一題的投影片上，於網頁加一個框架，例如 `<iframe src="http://localhost:8000/present?q=my-question" width="1280" height="720"></iframe>`。`8000` 是你的 port；`my-question` 是題目檔裡那一題的 `id`。不管用哪種 tunnel，都用 `localhost`。要放有 QR code 的標題頁，就用 `?q=title`；顯示這張投影片時會回到標題頁，進行中的投票會先停止。題目檔裡的題目不能用 `title` 當 id。
 3. 在執行 simple-ars 的那台電腦上，用瀏覽器播放投影片。第一個框架會顯示一個欄位，貼上講者連結或輸入 key 一次即可（欄位裡的眼睛圖示可以顯示輸入的內容）；同一頁的其他框架不會再問，已經顯示輸入欄位的框架也會立刻用這個 key。
 
-如果每一題都有自己的投影片，可以在網址加上 `&nav=off`，例如 `?q=my-question&nav=off`（需要 simple-ars 2.3.0 以上）：那張投影片上就沒有「上一題」和「下一題」按鈕，對應的按鍵也沒有作用。開始投票、停止投票、清除投票和 Enter 照常可用。每張投影片分開設定，標題頁、資訊頁和排行榜也可以用。不加的話，按鈕照舊顯示。其他畫面（例如手機上的 Presenter Remote）的按鈕不受影響；如果在那裡換到別的題目，投影片會跟著顯示那一題，重新打開這張投影片就會回來。
+如果每一題都有自己的投影片，可以在網址加上 `&nav=off`，例如 `?q=my-question&nav=off`：那張投影片上就沒有「上一題」和「下一題」按鈕，對應的按鍵也沒有作用。開始投票、停止投票、清除投票和 Enter 照常可用。每張投影片分開設定，標題頁、資訊頁和排行榜也可以用。不加的話，按鈕照舊顯示。其他畫面（例如手機上的 Presenter Remote）的按鈕不受影響；如果在那裡換到別的題目，投影片會跟著顯示那一題，重新打開這張投影片就會回來。
 
 框架在它的投影片顯示出來時才會切到它的題目，只是載入不會，所以一次載入所有投影片的簡報也沒問題。重新載入投影片不會停掉投票。換到另一題的投影片，會停止進行中的投票並前往那一題，就像按「下一題」。如果 id 不在題目檔裡，框架會告訴你。投影片應該把其他投影片藏起來（多數簡報播放器都會）；如果簡報只是讓投影片淡出、但仍疊在原位，可能會切到錯的題目。同一位訪客輸入錯誤的 key 8 次（或全部加起來 40 次），輸入欄位會暫停一分鐘。
 
 <a id="present-from-a-claude-slides-deck"></a>
 ### 用 Claude Slides 簡報
 
-`/make-ars-in-html-slides` 這個 skill 會把 Claude Slides 簡報和你的題目檔做成一個 HTML 檔：就是你的簡報，題目投影片上則是講者畫面。用 Chrome 打開它，整場演講都在這個分頁裡進行。這個檔案不是 artifact。需要 simple-ars 2.1.0 以上。Claude Code 從 repo 就能用；Claude Desktop 聊天、claude.ai、Cowork 請從網站下載 `make-ars-in-html-slides.zip`，安裝方式和 `/make-ars-questions` 相同。
+`/make-ars-in-html-slides` 這個 skill 會把 Claude Slides 簡報和你的題目檔做成一個 HTML 檔：就是你的簡報，題目投影片上則是講者畫面。用 Chrome 打開它，整場演講都在這個分頁裡進行。這個檔案不是 artifact。Claude Code 從 repo 就能用；Claude Desktop 聊天、claude.ai、Cowork 請從網站下載 `make-ars-in-html-slides.zip`，安裝方式和 `/make-ars-questions` 相同。
 
 1. 跟 Claude 說，例如「把我的 simple-ars 題目放進我的 Claude Slides 簡報」，並給它題目檔和簡報。Claude 會提供兩種做法：
    - **用 Slides 自己的匯出檔**：你用 Share › Export › Web page 把簡報匯出，把檔案交給 Claude；Claude 在一份複本（`<名稱> (simple-ars).html`）裡加上 simple-ars。每張投影片都和 Slides 裡一樣。讓複本可以載入框架和網址之前，Claude 會先問你。
    - **用 Claude 自己的播放器**：Claude 直接讀簡報做出檔案，不必匯出。可能和 Slides 看起來不一樣的投影片，Claude 會一一告訴你。
-2. Claude 會把投影片對應到題目（依投影片講者備忘稿裡的 `simple-ars: <id>` 這一行，或依題目文字），列出一張對照表給你看。確認，或告訴它要改哪裡。一張投影片有好幾題時，可以拆成一題一張；原本的簡報不會被改動。對照表也會寫出哪些投影片隱藏「上一題」和「下一題」按鈕（需要 simple-ars 2.3.0 以上）；只有一題的投影片，Claude 會建議隱藏。
+2. Claude 會把投影片對應到題目（依投影片講者備忘稿裡的 `simple-ars: <id>` 這一行，或依題目文字），列出一張對照表給你看。確認，或告訴它要改哪裡。一張投影片有好幾題時，可以拆成一題一張；原本的簡報不會被改動。對照表也會寫出哪些投影片隱藏「上一題」和「下一題」按鈕；只有一題的投影片，Claude 會建議隱藏。
 3. 用你自己的講者金鑰啟動 simple-ars：`uv run simple-ars questions/<演講>.yaml --presenter-key <你的金鑰>`（或在 `.env` 設定 `SIMPLE_ARS_PRESENTER_KEY`）。每次都用同一個金鑰，第 5 步存下的連結就一直有效。
 4. 用 Chrome 打開這個 HTML 檔。如果 Chrome 問要不要允許存取區域網路上的裝置，請允許。
 5. 到第一張題目投影片時，會跳出一個框要你貼上講者連結。貼上 simple-ars 印出的連結（`…/present?key=…`），按「使用這個連結」。連結只存在這個瀏覽器裡，每張投影片、每份用這個 skill 做的簡報都會用它。勾選「每次簡報都問我（不儲存連結）」就只用在這次簡報；「忘記連結」會把它刪掉。
@@ -446,7 +446,6 @@ ssh -p 443 -R0:localhost:8000 … <your-token>@pro.pinggy.io
 
 - Enter 是給簡報用的，不會傳給 simple-ars：開始和停止投票請點講者畫面上的按鈕。
 - 回到題目投影片時，simple-ars 會再切到那一題。
-- 簡報要搭配 simple-ars 2.2.3 以上才會發現金鑰換了。較舊的版本會顯示講者畫面自己的金鑰欄位：請用「連結…」或 L。
 - 用 Slides 匯出檔做的檔案和匯出檔一樣大（有影片時可能好幾十 MB）；在一般聊天裡可能大到無法上傳，這時請改用 Claude 自己的播放器。
 - 用 Claude 自己的播放器做的檔案，有圖形、圖示、連接線、動畫或即時嵌入內容的投影片可能看起來不一樣（Claude 會告訴你是哪幾張），嵌入的網頁只能看、不能點。
 - 有影片的簡報在一般聊天裡可能做不出來；在 Cowork 開啟資料夾就可以。不放影片時，每張影片投影片會顯示影片的靜態畫面。

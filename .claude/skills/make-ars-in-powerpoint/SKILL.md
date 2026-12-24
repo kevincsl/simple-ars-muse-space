@@ -47,7 +47,7 @@ Each question goes to one of these places:
 
 A slide with several questions gets the first one; the others go on new slides after it. Offer `title` (the join page with the QR code) on a new slide near the front.
 
-The table also says for each slide whether the presenter screen's **Previous/Next** buttons are `hidden` or `shown`. Hidden, the box stays on its question; PowerPoint's own keys still move the slides (needs simple-ars 2.3.0 or newer). Suggest `hidden` for every box, and `shown` only where the presenter wants to go through several questions on one slide. Say in one line what it means; they can change any row.
+The table also says for each slide whether the presenter screen's **Previous/Next** buttons are `hidden` or `shown`. Hidden, the box stays on its question; PowerPoint's own keys still move the slides. Suggest `hidden` for every box, and `shown` only where the presenter wants to go through several questions on one slide. Say in one line what it means; they can change any row.
 
 Show **one table** and wait for a yes (reference.md, "The table"). Never build before the yes.
 

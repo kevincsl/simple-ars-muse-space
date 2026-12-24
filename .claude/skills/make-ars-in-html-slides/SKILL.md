@@ -9,8 +9,6 @@ simple-ars is an audience response system: the presenter runs it on a laptop, th
 
 You never write the player or the simple-ars part yourself. The skill folder ships tested code (`add_to_export.py` with `export-adapter.js`, `build_deck.py`, `deckmap.py`, `ars-layer.js`/`.css`, `player.js`/`.css`); you write only the slide map and run a script. Read `reference.md` (next to this file) for the details each step points to.
 
-It needs simple-ars 2.0.0 or newer (the join page on a slide, `title`, needs 2.1.0; hiding Previous and Next needs 2.3.0). Say this once, when it matters.
-
 ## Ground rules
 
 - Talk in the presenter's language from your first message (English or Traditional Chinese, Taiwan; never Simplified Chinese). Ask **one thing per message**. When you offer choices, put the recommended one first, marked "(recommended)", plus "or tell me in your own words".

@@ -13,7 +13,7 @@ Muse; never edit those files here.
 ### Slides: Previous and Next hidden on a slide (`nav=off`, decisions.md Q74)
 
 - [x] (2026-12-24, Samson, with the released versions) **PowerPoint for Mac:** in a slide show, the ticked slide has
-      no Previous and Next and the other slide has both.
+      no Previous and Next and the other slide has both; the tick is kept after closing and opening the deck.
 - [ ] **PowerPoint on Windows:** not tested (no PowerPoint on Windows here). The same steps as on the Mac.
 
 ## Since core 2.2.1 and console 1.9.1 (main at 7a6f13e, 2026-12-22)

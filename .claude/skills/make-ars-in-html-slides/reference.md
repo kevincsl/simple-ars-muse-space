@@ -70,9 +70,9 @@ Then show one table and wait for a yes:
 | 4 | Which tool do you use most? | tools-used | hidden |
 | 7 | Two quick questions | lunch-choice, coffee-or-tea (several) | shown |
 
-`hidden` takes the presenter screen's Previous and Next buttons, and their keys, off that slide (simple-ars 2.3.0 or newer; an older one shows them). Start, Stop and Clear stay, and the presenter's other screens (Presenter Remote on a phone) keep their buttons.
+`hidden` takes the presenter screen's Previous and Next buttons, and their keys, off that slide. Start, Stop and Clear stay, and the presenter's other screens (Presenter Remote on a phone) keep their buttons.
 
-Value per slide in the map: a question id; `title` for the join page (QR code and session code; needs simple-ars 2.1.0); `""` for "wherever the run is now". Slides not in the map stay plain slides. Ask before mapping a slide nobody named.
+Value per slide in the map: a question id; `title` for the join page (QR code and session code); `""` for "wherever the run is now". Slides not in the map stay plain slides. Ask before mapping a slide nobody named.
 
 ## A slide with several questions (splitting a slide)
 
@@ -99,7 +99,7 @@ Explain it in about these words and wait for a yes: "The export blocks frames an
 
 - Enter goes to the deck, not to simple-ars: start and stop voting by clicking the presenter screen's button.
 - Going back to a question slide moves the run to that question again (one move per arrival, as in the PowerPoint add-in).
-- A new key is noticed only with simple-ars 2.2.3 or newer: the deck then asks for the new link once. With an older one, the presenter screen shows its own key box; paste the new link with "Link…" or L.
+- When the key has changed, the deck asks for the new link once. You can also paste a new link at any time with "Link…" or L.
 - A2: the file is as big as the export (60 MB with videos is possible); in a plain chat it may be too big to upload, then use A1.
 - Chrome may ask to allow access to devices on the local network the first time; allow it.
 - A1: slides that use features the player does not draw may look different (named at build time).

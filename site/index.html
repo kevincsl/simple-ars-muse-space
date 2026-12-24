@@ -176,7 +176,7 @@
     <h3>Keyboard and clicker</h3>
     <p>The presenter page takes keys, so a presentation clicker works too: → or Page Down for Next, ← or Page Up for Previous, Enter for Start Vote, Stop Vote or Start now. ↑ and ↓ scroll an answer list. Clear Vote has no key, and a key held down counts once. Most clickers send Page Down and Page Up.</p>
     <h3>simple-ars embed: the presenter screen in your slides</h3>
-    <p>If your slides can be saved as a web page, put the presenter screen on a slide with a frame (<code>&lt;iframe&gt;</code>) to <code>http://localhost:8000/present?q=&lt;question id&gt;</code>, where <code>&lt;question id&gt;</code> is the question's <code>id</code> in your file and <code>8000</code> is the port you started simple-ars with. Set your own presenter key (<code>--presenter-key</code> or <code>SIMPLE_ARS_PRESENTER_KEY</code> in <code>.env</code>) and play the slides in a browser on the computer that runs simple-ars. The first frame shows a box for the key: type it once (the eye icon shows what you typed), and every other frame on the page uses it too. For the title page with its QR code, use <code>?q=title</code>. Add <code>&amp;nav=off</code> to hide the Previous and Next buttons on a slide (simple-ars 2.3.0 or newer).</p>
+    <p>If your slides can be saved as a web page, put the presenter screen on a slide with a frame (<code>&lt;iframe&gt;</code>) to <code>http://localhost:8000/present?q=&lt;question id&gt;</code>, where <code>&lt;question id&gt;</code> is the question's <code>id</code> in your file and <code>8000</code> is the port you started simple-ars with. Set your own presenter key (<code>--presenter-key</code> or <code>SIMPLE_ARS_PRESENTER_KEY</code> in <code>.env</code>) and play the slides in a browser on the computer that runs simple-ars. The first frame shows a box for the key: type it once (the eye icon shows what you typed), and every other frame on the page uses it too. For the title page with its QR code, use <code>?q=title</code>. Add <code>&amp;nav=off</code> to hide the Previous and Next buttons on a slide.</p>
     <p>Reloading a slide never stops a vote. Moving to the slide of another question stops the open vote and goes to that question, as Next does. Press the buttons inside the frame, or use the clicker keys after clicking into it. After 8 wrong keys from one visitor (or 40 in all), the key box waits a minute.</p>
   </section>
 
@@ -325,7 +325,7 @@ Claude: Saved and checked:
       <li><b>Your link stays on your computer</b>Paste the presenter link once in the deck; it is kept only in your browser, never in the file. L or "Link…" changes it.</li>
     </ul>
     <p>Two ways: <b>Slides' own export</b>, where you export the deck as a web page and Claude adds simple-ars to a copy, so every slide looks as in Slides; or <b>Claude's own player</b>, where Claude builds the file from the deck itself with no export, and names any slide that may look different.</p>
-    <p>Needs simple-ars 2.1.0 or newer and a question file (make one with <a href="#make-ars-questions"><code>/make-ars-questions</code></a> first). <b>Try it first:</b> start <code>uv run simple-ars questions/sample.yaml --no-tunnel --presenter-key &lt;a key of your own&gt;</code>, open the <a href="downloads/simple-ars-sample-deck.html" data-goatcounter-click="download-simple-ars-sample-deck">sample deck</a> in Chrome, and paste the presenter link simple-ars prints. Steps and limits are in the <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.md#present-from-a-claude-slides-deck">user manual</a>.</p>
+    <p>Needs a question file (make one with <a href="#make-ars-questions"><code>/make-ars-questions</code></a> first). <b>Try it first:</b> start <code>uv run simple-ars questions/sample.yaml --no-tunnel --presenter-key &lt;a key of your own&gt;</code>, open the <a href="downloads/simple-ars-sample-deck.html" data-goatcounter-click="download-simple-ars-sample-deck">sample deck</a> in Chrome, and paste the presenter link simple-ars prints. Steps and limits are in the <a href="https://github.com/samsonchen/simple-ars/blob/main/docs/user-manual.md#present-from-a-claude-slides-deck">user manual</a>.</p>
     <div class="callout">
       <h3>Get the skill</h3>
       <ul>
@@ -346,7 +346,7 @@ Claude: Saved and checked:
           <li><b>Each class</b>: paste the presenter link once in the slide show; every simple-ars slide uses it.</li>
           <li><b>Share the deck</b>: it keeps only question ids and that tick. The address and the presenter key stay on your computer.</li>
         </ul>
-        <p>PowerPoint for Windows or Mac, and simple-ars 2.0.0 or newer. Try it first with the sample deck on the add-in's page.</p>
+        <p>PowerPoint for Windows or Mac, and simple-ars. Try it first with the sample deck on the add-in's page.</p>
         <div class="cta">
           <a class="btn primary" href="powerpoint/">simple-ars for PowerPoint</a>
         </div>

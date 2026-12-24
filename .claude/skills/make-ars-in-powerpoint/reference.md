@@ -36,7 +36,7 @@ One row per question, in the order of the deck:
 | Coffee or tea? (`coffee-or-tea`) | new slide after slide 7 | new | hidden |
 | Any questions? (`q-and-a`) | | left out | |
 
-`hidden` takes the presenter screen's Previous and Next buttons, and their keys, off that slide (simple-ars 2.3.0 or newer; an older one shows them). Start, Stop and Clear stay, and the presenter's other screens (Presenter Remote on a phone) keep their buttons. For a box that is already in the deck, show its present setting and change it only if they say so.
+`hidden` takes the presenter screen's Previous and Next buttons, and their keys, off that slide. Start, Stop and Clear stay, and the presenter's other screens (Presenter Remote on a phone) keep their buttons. For a box that is already in the deck, show its present setting and change it only if they say so.
 
 Below it, name any slide whose picture, chart or text would be covered and is not only the question, and suggest a new slide for that question.
 

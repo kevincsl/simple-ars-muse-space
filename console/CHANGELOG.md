@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+## 1.9.5 (2026-12-24)
+
+Comes with simple-ars core 2.3.0 (the previous console release had 2.2.5).
+
+### New
+- Added a guide and one script for any AI agent that shows the console in its own app. The guide works in Muse.
+
+<details>
+<summary>All commits (5)</summary>
+
+- Agent hosting: a guide and one script for any AI agent that shows the console in its own app (3164f49)
+- Agent hosting guide: fixes from the first try on Linux (ports, repeated AI test, local network, PDF report) (e5d007f)
+- Agent hosting: after a deliberate stop, the agent is no longer asked to start everything again (6b9ba26)
+- Agent hosting guide: moved to docs/agent-hosting, next to the Muse space docs (a4a5eeb)
+- Agent hosting guide works in Muse; it stays next to the Muse space docs and doesn't replace them (ac1cb11)
+
+</details>
+
 ## 1.9.4 (2026-12-23)
 
 Comes with simple-ars core 2.2.5 (the previous console release had 2.2.4).

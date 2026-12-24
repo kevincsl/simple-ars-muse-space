@@ -835,7 +835,7 @@ wheels = [
 
 [[package]]
 name = "simple-ars"
-version = "2.2.5"
+version = "2.3.0"
 source = { editable = "../" }
 dependencies = [
     { name = "anthropic" },
@@ -868,7 +868,7 @@ dev = [
 
 [[package]]
 name = "simple-ars-console"
-version = "1.9.4"
+version = "1.9.5"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },

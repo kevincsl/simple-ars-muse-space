@@ -722,15 +722,11 @@ function codeChip(cls) {
   return chip;
 }
 
+// Only the QR code: the address is on the title page and the session code is in the top right corner
+// (Samson, 2026-12-24, decisions.md Q75).
 function qrBlock(cls) {
   const wrap = el("div", cls);
   wrap.append(qrImage());
-  const join = el("div", "joinline");
-  join.append(document.createTextNode(S.public_host || ""));
-  const c = el("span", "nowrap");
-  c.append(el("span", "dim", ` · ${inline("code")} `), document.createTextNode(S.code));
-  join.append(c);
-  wrap.append(join);
   return wrap;
 }
 

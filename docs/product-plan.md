@@ -92,7 +92,7 @@ Each question, while the presenter is on it, is in one of three states:
 
 | State | Shows | Buttons |
 |---|---|---|
-| **Idle** | QR code (large), session code, join URL text, question, options preview | [Start Vote] · [Previous] · [Next] |
+| **Idle** | QR code (large), session code, question, options preview | [Start Vote] · [Previous] · [Next] |
 | **Voting** | Question, live results (or count only if `hide_results`), response count, QR code + session code in a right-hand column | [Stop Vote] |
 | **Stopped** | Question, final results, response count, QR code + session code in a right-hand column | [Clear Vote] (tap twice) · [Previous] · [Next] |
 

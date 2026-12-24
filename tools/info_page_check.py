@@ -191,7 +191,7 @@ async def main() -> int:
                 r: [r.left, r.top, r.right, r.bottom], s: [sr.left, sr.top, sr.right, sr.bottom],
                 scroll: [document.documentElement.scrollWidth, document.documentElement.scrollHeight, innerWidth, innerHeight],
                 op: getComputedStyle(ov).opacity, eyebrow: !!document.querySelector('#stage .eyebrow'),
-                clean: !ov.querySelector('.qrbox, .chip, .credit, img, .logo-corner, .head, .joinline'),
+                clean: !ov.querySelector('.qrbox, .chip, .credit, img, .logo-corner, .head'),
                 btns: [...ov.querySelectorAll('.btn')].map((b) => b.textContent.trim()),
                 items: !!ov.querySelector('.status-items'),
                 pill: (() => { const it = ov.querySelector('.status-items').getBoundingClientRect(),

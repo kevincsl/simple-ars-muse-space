@@ -4,7 +4,8 @@ Starts simple-ars on a free port (--no-tunnel --ai none) with a small question f
 1280x720 presenter page with real key presses: Right and PageDown move on (also from the title page), a held
 key (repeat events) moves one item only, Enter starts and then stops a vote, Enter on a stopped question does
 nothing, Left does nothing while voting, Left and PageUp move back, there is no Next on the last item, and
-Up/Down scroll the open answer list of a `word_cloud: false` question.
+Up/Down scroll the open answer list of a `word_cloud: false` question. Also: nothing is written under the QR code of a
+question, and the code stays whole under a very tall title.
 
     uv run --with playwright python tools/keyboard_check.py
 """
@@ -28,6 +29,7 @@ SHOTS = Path(os.environ.get("TMPDIR", tempfile.gettempdir()))
 QUESTIONS = """title: Keyboard check
 code: "4321"
 language: en
+math: true
 questions:
   - id: q1
     type: choice
@@ -44,7 +46,9 @@ questions:
     word_cloud: false
   - id: q4
     type: choice
-    title: Last
+    title: 'A last question with a title that is long enough for two full lines on the presenter screen, with a formula $\\frac{\\frac{a}{b}}{\\frac{c}{d}}$'
+    subtitle: And a subtitle
+    time_limit: 60
     options: ["Red", "Blue"]
 """
 
@@ -100,6 +104,10 @@ async def wait_until(page, js, timeout=5000) -> bool:
 
 
 
+QR = """() => { const q = document.querySelector('.body .qrbox'), r = q.getBoundingClientRect(),
+  b = document.querySelector('.body').getBoundingClientRect();
+  return {text: q.parentElement.innerText.trim(), w: r.width, h: r.height, body: b.height,
+          whole: r.bottom <= b.bottom + 0.5 && Math.abs(r.width - r.height) < 1}; }"""
 STATE = "() => fetch('/api/presenter/state', {headers: {'X-ARS-Key': new URLSearchParams(location.search).get('key')}}).then((r) => r.json()).then((s) => ({i: s.current_index, st: s.session ? s.session.state : null, sid: s.session ? s.session.id : null}))"
 
 
@@ -137,12 +145,15 @@ async def main() -> int:
 
             await wait_until(pres, "() => document.querySelectorAll('#stage .foot .btn').length > 0")
             check("starts on the title page", (await state())["i"] == -1)
+            check("the title page shows the address", await pres.locator(".title-page .tp-url").count() == 1)
             cur = await key_and_wait("Enter")
             check("Enter on the title page does nothing", cur["i"] == -1, cur)
             cur = await key_and_wait("ArrowLeft")
             check("Left on the title page does nothing", cur["i"] == -1, cur)
             cur = await key_and_wait("ArrowRight", i=0)
             check("Right on the title page opens question 1", cur["i"] == 0 and cur["st"] == "idle", cur)
+            qr = await pres.evaluate(QR)
+            check("nothing is written beside the QR code on a question", qr["text"] == "" and qr["whole"], qr)
 
             # A held key: many repeat events move one item only.
             await pres.evaluate("""() => { for (let n = 0; n < 5; n++)
@@ -221,6 +232,8 @@ async def main() -> int:
             cur = await key_and_wait("Enter", st="stopped")
             cur = await key_and_wait("ArrowRight", i=3)
             check("Right reaches the last question", cur["i"] == 3, cur)
+            qr = await pres.evaluate(QR)
+            check("under a very tall title the QR code gets smaller, square and whole", qr["whole"] and qr["body"] < 290, qr)
             cur = await key_and_wait("ArrowRight")
             check("no Next on the last question: Right does nothing", cur["i"] == 3, cur)
             await browser.close()

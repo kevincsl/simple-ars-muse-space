@@ -7,6 +7,7 @@ Changes that matter to people running simple_ars. Newest first. The version is i
 ## Unreleased
 
 - simple-ars in slides: add `&nav=off` to a slide's address (`/present?q=<id>&nav=off`) and that slide shows no Previous and Next buttons. Without it nothing changes. Both slide skills can set it for each slide; HTML decks made earlier have to be made again to get it.
+- Question, scoreboard and text pages show the QR code without the address and session code under it. The session code stays in the top right corner and the address on the title page. The QR code gets smaller when a very tall title leaves too little room.
 
 ## 2.2.5 — 2026-12-23
 

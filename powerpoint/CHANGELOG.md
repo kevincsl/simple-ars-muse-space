@@ -2,7 +2,12 @@
 
 ## Unreleased
 
+## 1.1.1 (2026-12-24)
+
 - The settings and the web pages no longer say which simple-ars version a setting needs.
+
+- PowerPoint add-in: test result for the tick box on the Mac
+- PowerPoint add-in: the settings and web pages no longer say which simple-ars version is needed
 
 ## 1.1.0 (2026-12-24)
 

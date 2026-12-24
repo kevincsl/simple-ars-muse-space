@@ -130,11 +130,12 @@ simple-ars: title</aside>
 </template>
 </div>
 <script type="application/json" id="pl-deck">{"w": 1920, "h": 1080, "title": "simple-ars sample deck", "lang": ""}</script>
-<script type="application/json" id="ars-map">{"slides": {"2": "opening-most-complex", "3": "trucks-who-pays", "5": "title"}}</script>
+<script type="application/json" id="ars-map">{"slides": {"2": {"id": "opening-most-complex", "nav": "off"}, "3": "trucks-who-pays", "5": {"id": "title", "nav": "off"}}}</script>
 <script>/* simple-ars layer: shows the running simple-ars presenter screen on a deck's question slides.
    The presenter link (address and key) is never in the file: only this browser's local storage, or memory.
    A deck plugs in with ArsLayer.start({ map, adapter, lang }):
      map      {"<slide number>": "<question id>"}; "title" is the join page, "" is wherever the run is.
+              {"id": "<question id>", "nav": "off"} in place of the id: no Previous and Next buttons there.
               Read from <script type="application/json" id="ars-map"> when left out.
      adapter  { getSlide() -> 1-based number, onSlideChange(cb), stageRect() -> DOMRect, refocus() }
      lang     the deck's language; else <html lang>, else the browser's. zh* gives Traditional Chinese (Taiwan).
@@ -267,7 +268,12 @@ function start(opts) {
   const lang = String(opts.lang || document.documentElement.lang || navigator.language || 'en');
   const T = lang.toLowerCase().indexOf('zh') === 0 ? STRINGS['zh-TW'] : STRINGS.en;
 
-  function qOf(n) { return Object.prototype.hasOwnProperty.call(map, String(n)) ? String(map[String(n)] || '') : null; }
+  function entry(n) { return Object.prototype.hasOwnProperty.call(map, String(n)) ? map[String(n)] : null; }
+  function qOf(n) {
+    const e = entry(n);
+    return e === null ? null : String((typeof e === 'object' ? e.id : e) || '');
+  }
+  function navOff(n) { const e = entry(n); return !!e && typeof e === 'object' && e.nav === 'off'; }
 
   /* ---------- the link: local storage, or memory only ---------- */
   let askEach = lsGet(LS_ASK) === '1';
@@ -280,7 +286,8 @@ function start(opts) {
   }
   let boxDismissed = false;
   function presentUrl(q) {
-    return link.address + '/present?key=' + encodeURIComponent(link.key) + (q ? '&q=' + encodeURIComponent(q) : '');
+    return link.address + '/present?key=' + encodeURIComponent(link.key) + (q ? '&q=' + encodeURIComponent(q) : '')
+      + (navOff(shown) ? '&nav=off' : '');
   }
 
   /* ---------- DOM ---------- */

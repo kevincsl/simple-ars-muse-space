@@ -64,11 +64,13 @@ For each slide from the list, in this order:
 
 Then show one table and wait for a yes:
 
-| Slide | Slide title | Question id |
-|---|---|---|
-| 1 | Welcome | title |
-| 4 | Which tool do you use most? | tools-used |
-| 7 | Two quick questions | lunch-choice, coffee-or-tea (several) |
+| Slide | Slide title | Question id | Previous/Next |
+|---|---|---|---|
+| 1 | Welcome | title | hidden |
+| 4 | Which tool do you use most? | tools-used | hidden |
+| 7 | Two quick questions | lunch-choice, coffee-or-tea (several) | shown |
+
+`hidden` takes the presenter screen's Previous and Next buttons, and their keys, off that slide (simple-ars 2.3.0 or newer; an older one shows them). Start, Stop and Clear stay, and the presenter's other screens (Presenter Remote on a phone) keep their buttons.
 
 Value per slide in the map: a question id; `title` for the join page (QR code and session code; needs simple-ars 2.1.0); `""` for "wherever the run is now". Slides not in the map stay plain slides. Ask before mapping a slide nobody named.
 
@@ -82,10 +84,10 @@ Ask first, with two choices: split it into one slide per question (recommended),
 ## The map file
 
 ```json
-{"slides": {"1": "title", "4": "tools-used", "7": "lunch-choice", "8": "coffee-or-tea"}}
+{"slides": {"1": {"id": "title", "nav": "off"}, "4": {"id": "tools-used", "nav": "off"}, "7": "lunch-choice"}}
 ```
 
-Slide numbers as text, values a question id, `"title"` or `""`. Nothing else: never a link, an address or a key. Save it next to the output (for example `<deck name>.ars-map.json`) or in your working area.
+Slide numbers as text, values a question id, `"title"` or `""`; or `{"id": "<that value>", "nav": "off"}` to hide Previous and Next on that slide. A plain id shows them. Nothing else: never a link, an address or a key. Save it next to the output (for example `<deck name>.ars-map.json`) or in your working area.
 
 ## The CSP change (A2: ask before running)
 

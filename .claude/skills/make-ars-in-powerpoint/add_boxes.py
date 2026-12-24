@@ -6,7 +6,9 @@
 
 MAP is JSON: {"slides": {"3": "ai-dividend"}, "new": [{"after": 5, "id": "compas-95"}]}. Slide numbers are the
 original deck's (hidden slides count, as in PowerPoint). "slides" puts a box on a slide, or corrects the box that is
-there; "new" adds an empty slide with a box after a slide ("after": 0 is the front). DECK is never changed, and every
+there; "new" adds an empty slide with a box after a slide ("after": 0 is the front). {"id": "ai-dividend", "nav": "off"}
+in place of an id, or "nav": "off" in a "new" row, hides Previous and Next on that slide; "on" shows them again; without
+it a new box shows them and a box that is there keeps its setting. DECK is never changed, and every
 part of it that needs no change is copied byte for byte. Python 3.9+, standard library only.
 """
 from __future__ import annotations
@@ -211,9 +213,9 @@ def placeholder(shape: ET.Element) -> str | None:
     return None if ph is None else ph.get("type", "body")
 
 
-def box_id(deck: Deck, part: str) -> str:
+def box_id(deck: Deck, part: str, name: str = "qid") -> str:
     for e in deck.xml(part).iter(f"{{{WE}}}property"):
-        if e.get("name") == "qid":
+        if e.get("name") == name:
             try:
                 return str(json.loads(e.get("value", '""')))
             except ValueError:
@@ -237,13 +239,15 @@ def list_slides(deck: Deck) -> list[dict]:
         boxes = deck.boxes(part)
         rows.append({"n": n, "title": title, "text": paragraphs(root), "notes": "\n".join(notes),
                      "note_ids": list(dict.fromkeys(ids)), "hidden": root.get("show") in ("0", "false"),
-                     "box": box_id(deck, boxes[0]) if boxes else None})
+                     "box": box_id(deck, boxes[0]) if boxes else None,
+                     "nav": None if not boxes else "off" if box_id(deck, boxes[0], "nav") == "off" else "on"})
     return rows
 
 
 # ---- build -----------------------------------------------------------------------------------------------------
 
-def load_map(path: Path, questions: Path, slides: int) -> tuple[dict[int, str], list[tuple[int, str]]]:
+def load_map(path: Path, questions: Path, slides: int) -> tuple[dict[int, tuple], list[tuple]]:
+    """{slide: (id, nav)} and [(after, id, nav)]; nav is "on", "off" or None (not said)."""
     try:
         known = [m.group(1) for m in map(QUESTION_ID.match, questions.read_text(encoding="utf-8-sig").splitlines()) if m]
     except (OSError, UnicodeDecodeError) as e:
@@ -264,30 +268,46 @@ def load_map(path: Path, questions: Path, slides: int) -> tuple[dict[int, str], 
             raise DeckError(f"{where}: {qid!r} is not an id in the question file.")
         return qid
 
-    on: dict[int, str] = {}
+    def check_nav(where: str, row: dict) -> str | None:
+        if "nav" in row and row["nav"] not in ("on", "off"):
+            raise DeckError(f'{where}: "nav" must be "on" or "off".')
+        return row.get("nav")
+
+    on: dict[int, tuple] = {}
     for key, qid in data.get("slides", {}).items():
         if not re.fullmatch(r"[0-9]+", key) or not 1 <= int(key) <= slides:
             raise DeckError(f"The deck has no slide {key} (it has {slides}).")
         if int(key) in on:
             raise DeckError(f"Slide {int(key)} is in the map twice.")
-        on[int(key)] = check(f"Slide {key}", qid)
-    new: list[tuple[int, str]] = []
+        nav = None
+        if isinstance(qid, dict):
+            if not {"id"} <= set(qid) <= {"id", "nav"}:
+                raise DeckError(f'Slide {key}: use "<id>" or {{"id": "<id>", "nav": "off"}}.')
+            nav, qid = check_nav(f"Slide {key}", qid), qid["id"]
+        on[int(key)] = (check(f"Slide {key}", qid), nav)
+    new: list[tuple] = []
     for row in data.get("new", []):
-        if not isinstance(row, dict) or set(row) != {"after", "id"} or type(row["after"]) is not int:
+        if not isinstance(row, dict) or set(row) - {"nav"} != {"after", "id"} or type(row["after"]) is not int:
             raise DeckError('Each row of "new" must be {"after": <slide number>, "id": "<id>"}.')
         if not 0 <= row["after"] <= slides:
             raise DeckError(f"The deck has no slide {row['after']} (it has {slides}).")
-        new.append((row["after"], check(f"The new slide after slide {row['after']}", row["id"])))
+        where = f"The new slide after slide {row['after']}"
+        new.append((row["after"], check(where, row["id"]), check_nav(where, row)))
     if not on and not new:
         raise DeckError("The map is empty: there is nothing to add.")
     return on, new
 
 
-def webextension(qid: str, slide_id: int, image_rel: str) -> str:
-    value = escape(json.dumps(qid), {'"': "&quot;"})
+def properties(qid: str, slide_id: int, nav: str | None) -> str:
+    """What the add-in keeps in a box, as it writes it itself (no `nav`: Previous and Next are shown)."""
+    rows = [("slide", str(slide_id)), ("qid", json.dumps(qid))] + ([("nav", '"off"')] if nav == "off" else [])
+    return "".join(f'<we:property name="{n}" value="{escape(v, {chr(34): "&quot;"})}"/>' for n, v in rows)
+
+
+def webextension(qid: str, slide_id: int, image_rel: str, nav: str | None) -> str:
     return (f'{HEAD}<we:webextension xmlns:we="{WE}" id="{{{str(uuid.uuid4()).upper()}}}"><we:reference id="{ADDIN_ID}" '
             f'version="{DECK_FORMAT}" store="developer" storeType="Registry"/><we:alternateReferences/><we:properties>'
-            f'<we:property name="slide" value="{slide_id}"/><we:property name="qid" value="{value}"/></we:properties>'
+            f'{properties(qid, slide_id, nav)}</we:properties>'
             f'<we:bindings/><we:snapshot xmlns:r="{R}" r:embed="{image_rel}"/></we:webextension>')
 
 
@@ -321,7 +341,7 @@ def picture(deck: Deck) -> str:
     return name
 
 
-def add_box(deck: Deck, part: str, slide_id: int, qid: str) -> None:
+def add_box(deck: Deck, part: str, slide_id: int, qid: str, nav: str | None = None) -> None:
     text = deck.text(part)
     end = [m.start() for m in re.finditer(r"</(?:\w+:)?spTree\s*>", text)]
     tree = deck.xml(part).find(f"{{{P}}}cSld/{{{P}}}spTree")
@@ -333,21 +353,20 @@ def add_box(deck: Deck, part: str, slide_id: int, qid: str) -> None:
     image = picture(deck)
     box = deck.new_name("ppt/webextensions/webextension{}.xml")
     deck.put(box, "")
-    deck.put(box, webextension(qid, slide_id, deck.add_rel(box, f"{R}/image", image)))
+    deck.put(box, webextension(qid, slide_id, deck.add_rel(box, f"{R}/image", image), nav))
     deck.add_type(box, WEBEXT_TYPE)
     shape_id = 1 + max((int(i) for i in re.findall(r"<(?:\w+:)?cNvPr\b[^>]*?\sid\s*=\s*[\"'](\d+)", text)), default=1)
     xml = frame(deck, shape_id, qid, deck.add_rel(part, WEBEXT_REL, box), deck.add_rel(part, f"{R}/image", image))
     deck.put(part, text[:at] + xml + text[at:])
 
 
-def correct_box(deck: Deck, box: str, slide_id: int, qid: str) -> None:
-    """Give an existing box its id, slide and version; its place and size stay."""
+def correct_box(deck: Deck, box: str, slide_id: int, qid: str, nav: str | None = None) -> None:
+    """Give an existing box its id, slide, version and, when said, nav; its place and size stay."""
     text = deck.text(box)
     text = re.sub(r"<we:reference\b[^>]*>",
                   lambda m: re.sub(r'(\sversion\s*=\s*)("[^"]*"|\'[^\']*\')', rf'\g<1>"{DECK_FORMAT}"', m[0]), text, count=1)
-    props = (f'<we:property name="slide" value="{slide_id}"/><we:property name="qid" '
-             f'value="{escape(json.dumps(qid), {chr(34): "&quot;"})}"/>')
-    text = re.sub(r"<we:property\b[^>]*\sname\s*=\s*[\"'](?:slide|qid)[\"'][^>]*/>", "", text)
+    props = properties(qid, slide_id, nav or box_id(deck, box, "nav"))
+    text = re.sub(r"<we:property\b[^>]*\sname\s*=\s*[\"'](?:slide|qid|nav)[\"'][^>]*/>", "", text)
     text = re.sub(r"<we:properties\s*/>", "<we:properties></we:properties>", text)
     text, done = re.subn(r"<we:properties\s*>", lambda m: m[0] + props, text, count=1)
     if not done:
@@ -367,7 +386,7 @@ def blank_layout(deck: Deck, slide: str) -> str:
     return own
 
 
-def add_slide(deck: Deck, after: int, before_id: int | None, qid: str) -> int:
+def add_slide(deck: Deck, after: int, before_id: int | None, qid: str, nav: str | None = None) -> int:
     """A new empty slide with a box, after the slide with the id before_id (None: at the front). Returns its id."""
     if not deck.slides:
         raise DeckError("This deck has no slides.")
@@ -404,11 +423,11 @@ def add_slide(deck: Deck, after: int, before_id: int | None, qid: str) -> int:
             block = block[:spot] + f'<{prefix}:sldId id="{slide_id}"/>' + block[spot:]
             text = text[:sections.start()] + block + text[sections.end():]
     deck.put(deck.main, text)
-    add_box(deck, part, slide_id, qid)
+    add_box(deck, part, slide_id, qid, nav)
     return slide_id
 
 
-def check_result(path: Path, deck: Deck, expected: list[str | None]) -> None:
+def check_result(path: Path, deck: Deck, expected: list[tuple]) -> None:
     """Open the written file again: untouched parts are the same, links lead somewhere, the boxes are where they
     should be."""
     again = Deck(path)
@@ -423,7 +442,7 @@ def check_result(path: Path, deck: Deck, expected: list[str | None]) -> None:
             for _, _, target in again.rels(posixpath.join(posixpath.dirname(folder), base[:-5])):
                 if target not in again.parts and target in deck.parts:
                     raise DeckError("The new deck came out wrong; nothing was saved.")
-    if [row["box"] for row in list_slides(again)] != expected:
+    if [(row["box"], row["nav"]) for row in list_slides(again)] != expected:
         raise DeckError("The new deck came out wrong; nothing was saved.")
 
 
@@ -434,26 +453,26 @@ def build(source: Path, map_path: Path, questions: Path, out: Path) -> list[dict
         raise DeckError(f"{out.name} already exists; choose another name (the original is never written over).")
     deck = Deck(source)
     on, new = load_map(map_path, questions, len(deck.slides))
-    now = [row["box"] for row in list_slides(deck)]
-    for n, qid in on.items():
+    now = [(row["box"], row["nav"]) for row in list_slides(deck)]
+    for n, (qid, nav) in on.items():
         slide_id, part = deck.slides[n - 1]
         boxes = deck.boxes(part)
         if len(boxes) > 1:
             raise DeckError(f"Slide {n} has more than one simple-ars box. Delete the extra ones in PowerPoint first.")
         if boxes:
-            correct_box(deck, boxes[0], slide_id, qid)
+            correct_box(deck, boxes[0], slide_id, qid, nav)
         else:
-            add_box(deck, part, slide_id, qid)
-        now[n - 1] = qid
-    order: list[str | None] = []
+            add_box(deck, part, slide_id, qid, nav)
+        now[n - 1] = (qid, nav or now[n - 1][1] or "on")
+    order: list[tuple] = []
     for n in range(len(deck.slides) + 1):
         if n:
             order.append(now[n - 1])
         last = deck.slides[n - 1][0] if n else None
-        for after, qid in new:
+        for after, qid, nav in new:
             if after == n:
-                last = add_slide(deck, n, last, qid)
-                order.append(qid)
+                last = add_slide(deck, n, last, qid, nav)
+                order.append((qid, nav or "on"))
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(out.name + ".part")
     try:
@@ -466,7 +485,7 @@ def build(source: Path, map_path: Path, questions: Path, out: Path) -> list[dict
         tmp.replace(out)
     finally:
         tmp.unlink(missing_ok=True)
-    return [{"n": n, "box": qid} for n, qid in enumerate(order, 1) if qid is not None]
+    return [{"n": n, "box": qid, "nav": nav} for n, (qid, nav) in enumerate(order, 1) if qid is not None]
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -61,6 +61,23 @@ def test_load_map_rejects_bad_shapes(tmp_path):
             deckmap.load_map(_write(tmp_path, data), ["a"])
 
 
+def test_load_map_nav_off(tmp_path):
+    """`nav: off` hides Previous and Next on one slide; `on` and a plain id are the same, as before."""
+    p = _write(tmp_path, {"slides": {"1": {"id": "title", "nav": "off"}, "2": {"id": "a", "nav": "on"}, "3": {"id": "a"},
+                                     "4": "a", "5": {"id": "", "nav": "off"}}})
+    m = deckmap.load_map(p, ["a"])
+    assert m == {1: {"id": "title", "nav": "off"}, 2: "a", 3: "a", 4: "a", 5: {"id": "", "nav": "off"}}
+    assert json.loads(deckmap.map_json(m)) == {"slides": {"1": {"id": "title", "nav": "off"}, "2": "a", "3": "a", "4": "a",
+                                                         "5": {"id": "", "nav": "off"}}}
+
+
+def test_load_map_rejects_bad_nav(tmp_path):
+    for value in ({"nav": "off"}, {"id": "a", "nav": False}, {"id": "a", "nav": "of"}, {"id": "a", "key": "x"},
+                  {"id": 5, "nav": "off"}, {"id": "nope", "nav": "off"}, {"id": "a", "nav": ["off"]}):
+        with pytest.raises(deckmap.MapError):
+            deckmap.load_map(_write(tmp_path, {"slides": {"1": value}}), ["a"])
+
+
 def test_map_json_has_no_other_keys():
     out = json.loads(deckmap.map_json({2: "a", 1: "title"}))
     assert out == {"slides": {"1": "title", "2": "a"}}
@@ -377,8 +394,8 @@ def test_sample_html_up_to_date(tmp_path):
     _make_sample().build(out)
     assert out.read_bytes() == SAMPLE_HTML.read_bytes(), "run: uv run python tools/make_slides_sample.py"
     text = out.read_text(encoding="utf-8")
-    assert '<script type="application/json" id="ars-map">{"slides": {"2": "opening-most-complex", ' \
-           '"3": "trucks-who-pays", "5": "title"}}</script>' in text
+    assert '<script type="application/json" id="ars-map">{"slides": {"2": {"id": "opening-most-complex", "nav": "off"}, ' \
+           '"3": "trucks-who-pays", "5": {"id": "title", "nav": "off"}}}</script>' in text
     assert 'generator" content="simple-ars /make-ars-in-html-slides (A1)"' in text
 
 

@@ -41,7 +41,8 @@ def test_names_the_script_and_the_other_skills():
 
 def test_map_example_is_a_valid_map():
     data = json.loads(re.search(r"```json\n(.*?)\n```", _read("reference.md"), re.S)[1])
-    assert set(data) == {"slides", "new"} and all(set(r) == {"after", "id"} for r in data["new"])
+    assert set(data) == {"slides", "new"} and all(set(r) == {"after", "id", "nav"} for r in data["new"])
+    assert all(r["nav"] == "off" for r in [*data["slides"].values(), *data["new"]])
 
 
 def test_every_section_it_points_to_exists():

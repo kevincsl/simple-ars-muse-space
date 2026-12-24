@@ -9,7 +9,7 @@ simple-ars is an audience response system: the presenter runs it on a laptop, th
 
 You never write the player or the simple-ars part yourself. The skill folder ships tested code (`add_to_export.py` with `export-adapter.js`, `build_deck.py`, `deckmap.py`, `ars-layer.js`/`.css`, `player.js`/`.css`); you write only the slide map and run a script. Read `reference.md` (next to this file) for the details each step points to.
 
-It needs simple-ars 2.0.0 or newer (the join page on a slide, `title`, needs 2.1.0). Say this once, when it matters.
+It needs simple-ars 2.0.0 or newer (the join page on a slide, `title`, needs 2.1.0; hiding Previous and Next needs 2.3.0). Say this once, when it matters.
 
 ## Ground rules
 
@@ -58,15 +58,17 @@ For A2, ask the presenter to export the deck with Share › Export › Web page 
 
 List the slides first: A2 with `python3 add_to_export.py list EXPORT`, A1 with `python3 build_deck.py list DECKDIR` after reading the deck into DECKDIR (reference.md, "Reading a Slides deck into DECKDIR"). Never read a big export whole; the list is enough.
 
-Match in this order (reference.md, "Matching"): an id line in the slide's speaker notes (`simple-ars: <id>`, or the older `simple_ars 題目 <id>`), then the slide's question text against the question titles, then ask. Show the presenter **one table** (slide number, slide title, question id) and wait for a yes. A slide may also get `title` (the join page) or nothing (the presenter screen shows wherever the run is now). Every id must be in the question file, `title` excepted.
+Match in this order (reference.md, "Matching"): an id line in the slide's speaker notes (`simple-ars: <id>`, or the older `simple_ars 題目 <id>`), then the slide's question text against the question titles, then ask. Show the presenter **one table** (slide number, slide title, question id) and wait for a yes. A slide may also get `title` (the join page) or nothing (the presenter screen shows wherever the run is now). Every id must be in the question file, `title` excepted; info pages and scoreboards have ids too.
+
+The table also has a column **Previous/Next**: `hidden` or `shown`. Hidden, the presenter screen on that slide has no Previous and Next buttons and stays on its question; the slides' own keys still move the slides. Suggest `hidden` for every slide with one item, and `shown` where one slide goes through several questions or shows wherever the run is. Say in one line what the column means; they can change any row.
 
 ### 6. A slide with several questions
 
-Offer to split it into one slide per question, and ask first. The other choice: the slide shows the first question, and the presenter moves on with the presenter screen's own buttons. Never edit the original deck. For A2 the split is made in a new Slides artifact named "<deck title> (simple-ars)", which the presenter then exports; for A1 only in the build folder (reference.md, "Splitting a slide").
+Offer to split it into one slide per question, and ask first. The other choice: the slide shows the first question, and the presenter moves on with the presenter screen's own buttons (so they stay `shown` there). Never edit the original deck. For A2 the split is made in a new Slides artifact named "<deck title> (simple-ars)", which the presenter then exports; for A1 only in the build folder (reference.md, "Splitting a slide").
 
 ### 7. Build
 
-Write the map file (reference.md, "The map file"): slide numbers to question ids, nothing else.
+Write the map file (reference.md, "The map file"): slide numbers to question ids, and `"nav": "off"` where Previous and Next are hidden; nothing else.
 
 - **A2.** Before running, explain the one change the script makes to the export's security rules and ask for a yes (reference.md, "The CSP change"). Then run `python3 add_to_export.py build EXPORT MAP --questions FILE.yaml -o OUT`, with OUT a new file next to the export, `<export name> (simple-ars).html`.
 - **A1.** Run `python3 build_deck.py build DECKDIR MAP --questions FILE.yaml -o OUT`. Then name every slide the list marked `unsupported`: it may look different from Slides; suggest A2 for it if that matters to them.

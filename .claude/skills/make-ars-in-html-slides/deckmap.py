@@ -43,8 +43,9 @@ def question_ids(yaml_text: str) -> list[str]:
     return ids
 
 
-def load_map(path, known_ids: list[str] | None) -> dict[int, str]:
-    """Read {"slides": {"<n>": "<id>"}}; values: a known id, "title" or ""."""
+def load_map(path, known_ids: list[str] | None) -> dict[int, str | dict]:
+    """Read {"slides": {"<n>": "<id>"}}; values: a known id, "title" or "". {"id": "<id>", "nav": "off"} in place
+    of the id hides the presenter screen's Previous and Next buttons on that slide and stays a dict in the result."""
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
@@ -52,18 +53,23 @@ def load_map(path, known_ids: list[str] | None) -> dict[int, str]:
         raise MapError(f"Cannot read the slide map: {e}") from e
     if not isinstance(data, dict) or set(data) != {"slides"} or not isinstance(data["slides"], dict):
         raise MapError('The slide map must be {"slides": {"<n>": "<id>"}} and nothing else.')
-    result: dict[int, str] = {}
+    result: dict[int, str | dict] = {}
     for key, value in data["slides"].items():
         if not re.fullmatch(r"[0-9]+", str(key)) or int(key) < 1:
             raise MapError(f"Slide number {key!r} is not a whole number of 1 or more.")
+        nav = "on"
+        if isinstance(value, dict):
+            if not {"id"} <= set(value) <= {"id", "nav"} or value.get("nav", "on") not in ("on", "off"):
+                raise MapError(f'Slide {key}: use "<id>" or {{"id": "<id>", "nav": "off"}}.')
+            value, nav = value["id"], value.get("nav", "on")
         if not isinstance(value, str):
             raise MapError(f"Slide {key}: the value must be text.")
         if value not in ("", "title") and known_ids is not None and value not in known_ids:
             raise MapError(f"Slide {key}: {value!r} is not an id in the question file.")
-        result[int(key)] = value
+        result[int(key)] = {"id": value, "nav": "off"} if nav == "off" else value
     return result
 
 
-def map_json(m: dict[int, str]) -> str:
+def map_json(m: dict[int, str | dict]) -> str:
     """The JSON put into the output: {"slides": {...}} and nothing else."""
     return json.dumps({"slides": {str(n): m[n] for n in sorted(m)}}, ensure_ascii=False)

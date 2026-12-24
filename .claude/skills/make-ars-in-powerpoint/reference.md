@@ -6,8 +6,8 @@ Details for the steps in SKILL.md. Everything you say to the presenter is in the
 
 | Command | What it does |
 |---|---|
-| `python3 add_boxes.py list DECK [-o FILE.json]` | The slides as JSON rows `{n, title, text, notes, note_ids, hidden, box}`. `n` is the slide's number in PowerPoint; hidden slides count. `box` is the question id of the simple-ars box on the slide, `""` for a box without an id, `null` for no box. To keep the list in a file, use `-o`, never `>`: Windows PowerShell garbles Chinese that way. |
-| `python3 add_boxes.py build DECK MAP --questions FILE.yaml -o OUT` | Writes OUT, a copy of the deck with the boxes. Prints the slides of the new deck that have a box, `[{n, box}]`, with their new numbers. |
+| `python3 add_boxes.py list DECK [-o FILE.json]` | The slides as JSON rows `{n, title, text, notes, note_ids, hidden, box, nav}`. `n` is the slide's number in PowerPoint; hidden slides count. `box` is the question id of the simple-ars box on the slide, `""` for a box without an id, `null` for no box. `nav` is `"off"` when that box hides Previous and Next, `"on"` when it shows them, `null` for no box. To keep the list in a file, use `-o`, never `>`: Windows PowerShell garbles Chinese that way. |
+| `python3 add_boxes.py build DECK MAP --questions FILE.yaml -o OUT` | Writes OUT, a copy of the deck with the boxes. Prints the slides of the new deck that have a box, `[{n, box, nav}]`, with their new numbers. |
 
 On Windows without a `python3` command, use `py` or `python`.
 
@@ -28,25 +28,29 @@ Do not put a box on a hidden slide unless they ask for it. Info pages (`type: pa
 
 One row per question, in the order of the deck:
 
-| Question | Where | What happens |
-|---|---|---|
-| title (join page) | new slide after slide 1 | new |
-| Which tool do you use most? (`tools-used`) | slide 4, "Which tool do you use most?" | the box covers the slide |
-| Lunch? (`lunch-choice`) | slide 7, "Two quick questions" | the box covers the slide |
-| Coffee or tea? (`coffee-or-tea`) | new slide after slide 7 | new |
-| Any questions? (`q-and-a`) | | left out |
+| Question | Where | What happens | Previous/Next |
+|---|---|---|---|
+| title (join page) | new slide after slide 1 | new | hidden |
+| Which tool do you use most? (`tools-used`) | slide 4, "Which tool do you use most?" | the box covers the slide | hidden |
+| Lunch? (`lunch-choice`) | slide 7, "Two quick questions" | the box covers the slide | hidden |
+| Coffee or tea? (`coffee-or-tea`) | new slide after slide 7 | new | hidden |
+| Any questions? (`q-and-a`) | | left out | |
+
+`hidden` takes the presenter screen's Previous and Next buttons, and their keys, off that slide (simple-ars 2.3.0 or newer; an older one shows them). Start, Stop and Clear stay, and the presenter's other screens (Presenter Remote on a phone) keep their buttons. For a box that is already in the deck, show its present setting and change it only if they say so.
 
 Below it, name any slide whose picture, chart or text would be covered and is not only the question, and suggest a new slide for that question.
 
 ## The map file
 
 ```json
-{"slides": {"4": "tools-used", "7": "lunch-choice"}, "new": [{"after": 1, "id": "title"}, {"after": 7, "id": "coffee-or-tea"}]}
+{"slides": {"4": {"id": "tools-used", "nav": "off"}, "7": {"id": "lunch-choice", "nav": "off"}},
+ "new": [{"after": 1, "id": "title", "nav": "off"}, {"after": 7, "id": "coffee-or-tea", "nav": "off"}]}
 ```
 
 - All numbers are the **original** deck's, also when new slides are added before them.
 - `slides`: slide number (as text) to question id. A slide that has a simple-ars box gets its id corrected, never a second box.
 - `new`: `after` is a slide number, `0` for the front. Several with the same `after` come in the order of the list.
+- `nav`: `"off"` hides Previous and Next, `"on"` shows them. Without it (or with a plain id, `"4": "tools-used"`) a new box shows them, and a box that is already there keeps its setting.
 - `title` is the join page. Nothing else goes in: never a link, an address or a key.
 
 Save it in your working area.

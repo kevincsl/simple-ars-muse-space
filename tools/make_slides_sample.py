@@ -36,9 +36,11 @@ def _run(*args: object) -> str:
 
 
 def note_map(deck: Path = DECK) -> dict:
-    """The slide map from the notes: each shown slide with an id line, mapped to its first id."""
+    """The slide map from the notes: each shown slide with an id line, mapped to its first id. A slide with one id
+    hides the presenter screen's Previous and Next, as the skill suggests; a slide with several keeps them."""
     rows = json.loads(_run("list", deck))
-    return {"slides": {str(r["n"]): r["note_ids"][0] for r in rows if r["n"] and r["note_ids"]}}
+    return {"slides": {str(r["n"]): {"id": r["note_ids"][0], "nav": "off"} if len(r["note_ids"]) == 1 else r["note_ids"][0]
+                       for r in rows if r["n"] and r["note_ids"]}}
 
 
 def build(out: Path, deck: Path = DECK) -> Path:

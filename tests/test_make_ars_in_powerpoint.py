@@ -94,7 +94,7 @@ def test_build(tmp_path):
     got = rows(out)
     assert [x["box"] for x in got] == ["title", None, "ai-dividend", None, "compas-95", "trucks-who-pays", None,
                                        "your-questions"]
-    assert json.loads(r.stdout) == [{"n": x["n"], "box": x["box"]} for x in got if x["box"]]
+    assert json.loads(r.stdout) == [{"n": x["n"], "box": x["box"], "nav": "on"} for x in got if x["box"]]
     assert got[4]["note_ids"] == ["compas-95", "trucks-who-pays"] and got[3]["hidden"]
 
 
@@ -158,6 +158,26 @@ def test_deck_that_has_boxes_is_corrected_not_doubled(tmp_path):
     assert data[old].count(b"<we:property ") == 2 and b'version="1.0.0.0"' in data[old]
 
 
+def test_nav_off_is_kept_until_the_map_says_otherwise(tmp_path):
+    """`nav: off` hides Previous and Next in one box, as the add-in keeps it; a box that is there keeps its setting."""
+    r, first = build(tmp_path, DECK, {"slides": {"2": {"id": "ai-dividend", "nav": "off"}, "4": "compas-95"},
+                                      "new": [{"after": 0, "id": "title", "nav": "off"}]}, "first.pptx")
+    assert r.returncode == 0, r.stderr
+    nav = lambda deck: [(x["box"], x["nav"]) for x in rows(deck)]  # noqa: E731
+    assert nav(first) == [("title", "off"), (None, None), ("ai-dividend", "off"), (None, None), ("compas-95", "on"),
+                          (None, None)]
+    assert json.loads(r.stdout)[1] == {"n": 3, "box": "ai-dividend", "nav": "off"}
+    boxes = [b.decode() for n, b in parts(first).items() if re.fullmatch(r"ppt/webextensions/webextension\d+\.xml", n)]
+    assert sum('<we:property name="nav" value="&quot;off&quot;"/>' in b for b in boxes) == 2
+    # a plain id keeps the setting, "on" takes it out, "off" adds it to a box without it
+    r, second = build(tmp_path, first, {"slides": {"1": {"id": "title", "nav": "on"}, "3": "your-questions",
+                                                   "5": {"id": "compas-95", "nav": "off"}}}, "second.pptx")
+    assert r.returncode == 0, r.stderr
+    assert [x for x in nav(second) if x[0]] == [("title", "on"), ("your-questions", "off"), ("compas-95", "off")]
+    boxes = [b.decode() for n, b in parts(second).items() if re.fullmatch(r"ppt/webextensions/webextension\d+\.xml", n)]
+    assert sorted(b.count('name="nav"') for b in boxes) == [0, 1, 1]
+
+
 def test_other_addins_are_left_alone(tmp_path):
     r, first = build(tmp_path, DECK, {"slides": {"2": "ai-dividend"}}, "first.pptx")
     name = "ppt/webextensions/webextension1.xml"
@@ -210,6 +230,13 @@ def test_slide_with_extension_list_and_single_quotes(tmp_path):
     ({"new": [{"after": 6, "id": "title"}]}, "no slide 6"),
     ({"new": [{"after": "1", "id": "title"}]}, 'Each row of "new"'),
     ({"new": [{"after": True, "id": "title"}]}, 'Each row of "new"'),
+    ({"new": [{"after": 1, "id": "title", "nav": False}]}, '"nav" must be'),
+    ({"new": [{"after": 1, "id": "title", "navi": "off"}]}, 'Each row of "new"'),
+    ({"slides": {"2": {"id": "ai-dividend", "nav": "no"}}}, '"nav" must be'),
+    ({"slides": {"2": {"id": "ai-dividend", "nav": ["off"]}}}, '"nav" must be'),
+    ({"slides": {"2": {"nav": "off"}}}, "Slide 2: use"),
+    ({"slides": {"2": {"id": "ai-dividend", "key": "x"}}}, "Slide 2: use"),
+    ({"slides": {"2": {"id": "nope", "nav": "off"}}}, "is not an id"),
     ({"slides": {}}, "nothing to add"),
     ({"slide": {"2": "title"}}, "The map must be"),
     ([], "The map must be"),

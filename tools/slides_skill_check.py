@@ -238,7 +238,7 @@ async def layer_part(browser, run: Run) -> None:
         info = await page.evaluate("() => [location.hash, window.__maxFrames, window.__inserted,"
                                    " [...document.querySelectorAll('#ars-frame')].map(f => f.src)]")
         check("layer: five fast arrows: at most one frame, on slide 5 with q=title",
-              ok and info[0] == "#5" and info[1] <= 1 and info[3] == [f"{run.base}/present?key={run.key}&q=title"], info)
+              ok and info[0] == "#5" and info[1] <= 1 and info[3] == [f"{run.base}/present?key={run.key}&q=title&nav=off"], info)
         cur = await run.wait_index(-1)
         check("layer: the run ended on the title page (no stop on compas-95 left behind)", cur == -1, cur)
 
@@ -403,7 +403,8 @@ async def a1_part(browser, run: Run) -> None:
     out = make_slides_sample.build(Path(tempfile.mkdtemp(prefix="slides_skill_a1_")) / "a1-deck.html")
     url = out.as_uri()
     q_index = {q: i for i, q in enumerate(run.ids)}
-    present = lambda q: f"{run.base}/present?key={run.key}&q={q}"  # noqa: E731
+    # a slide with one question hides Previous and Next (nav=off); slide 3 has two questions and keeps them
+    present = lambda q: f"{run.base}/present?key={run.key}&q={q}" + ("" if q == "trucks-who-pays" else "&nav=off")  # noqa: E731
     ctx = await browser.new_context(viewport={"width": 1280, "height": 720})
     page = await ctx.new_page()
     errors: list[str] = []
@@ -442,6 +443,11 @@ async def a1_part(browser, run: Run) -> None:
         check("a1: one #ars-frame on slide 2 with q=opening-most-complex", ok, await page.evaluate(FRAMES_JS))
         cur = await run.wait_index(q_index["opening-most-complex"])
         check("a1: the run moved to opening-most-complex", cur == q_index["opening-most-complex"], cur)
+
+        nav_btns = "() => document.querySelectorAll('.foot .l .btn, .foot .r .btn').length"
+        fr = await screen()
+        await wait_until(fr, SCREEN_UP_JS, 10000)
+        check("a1: slide 2 (nav off) has no Previous and Next", await fr.evaluate(nav_btns) == 0, await fr.evaluate(nav_btns))
 
         # 2. the two-question slide: its first id
         await page.keyboard.press("ArrowRight")
@@ -546,7 +552,7 @@ async def a1_part(browser, run: Run) -> None:
         ok = await wait_until(fr, "() => !!document.querySelector('.keybox input[type=password]')", 10000)
         srcs = await page.evaluate(FRAMES_JS)
         check("a1: after the restart the frame (old key) shows the core's key box",
-              ok and srcs == [f"{run.base}/present?key={old_key}&q=opening-most-complex"], srcs)
+              ok and srcs == [f"{run.base}/present?key={old_key}&q=opening-most-complex&nav=off"], srcs)
         ok = await wait_until(page, BOX_OPEN_JS, 5000)
         said = await page.inner_text("#ars-box .parsed")
         check("a1: the deck's own box opens by itself and says there is a new key", ok and "new presenter key" in said, said)

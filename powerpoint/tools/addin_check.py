@@ -244,7 +244,8 @@ def run_checks(name: str, boxes: Boxes, run: Run, closed_port: int) -> None:
         return {links: cases.map(m.takeApartLink),
           keys: ['abc', 'abcd', 'ab cd', 'abcdé', 'x'.repeat(201)].map(m.keyProblem),
           urls: [m.screenUrl('https://x.example/', 'a+b', 'q1'), m.screenUrl('https://x.example/present?key=z', '', ''),
-                 m.screenUrl('', 'k', 'q')]};
+                 m.screenUrl('', 'k', 'q'), m.screenUrl('https://x.example', 'k', 'q1', true),
+                 m.screenUrl('https://x.example', 'k', '', true)]};
     }""")
     want = {"origin": "https://x.example", "key": "abc1", "q": "ai-dividend"}
     check(p("1 takeApartLink: link, text around it, trailing spaces, #frag"), got["links"][:4] == [want] * 4, got["links"])
@@ -263,7 +264,9 @@ def run_checks(name: str, boxes: Boxes, run: Run, closed_port: int) -> None:
     check(p("1 takeApartLink: a full stop after q="), got["links"][9] == {**want, "key": "abcd1234"}, got["links"][9])
     check(p("1 keyProblem follows the core's rule"),
           got["keys"] == ["length", None, "no_spaces", "characters", "length"], got["keys"])
-    check(p("1 screenUrl"), got["urls"] == ["https://x.example/present?key=a%2Bb&q=q1", "https://x.example/present", ""],
+    check(p("1 screenUrl"), got["urls"] == ["https://x.example/present?key=a%2Bb&q=q1", "https://x.example/present", "",
+                                          "https://x.example/present?key=k&q=q1&nav=off",
+                                          "https://x.example/present?key=k&nav=off"],
           got["urls"])
 
     # 2. Paste into the address box
@@ -293,6 +296,34 @@ def run_checks(name: str, boxes: Boxes, run: Run, closed_port: int) -> None:
         [...document.querySelectorAll('input')].map(i => i.value + ' ' + i.placeholder).join(' ')""")
     check(p("3 reload: the key appears nowhere on the page"), KEY not in visible_text)
     check(p("3 reload: the question id comes back from the slide"), pg.input_value("#qid") == Q1)
+    ctx.close()
+
+    # 3b. Hide Previous and Next: kept with this slide only; the screen then has no such buttons
+    ctx = boxes.context(kept)
+    b1 = boxes.box(ctx, platform="PC", slideId=1)
+    b2 = boxes.box(ctx, platform="PC", slideId=1)
+    save_qid(b2, Q2)
+    check(p("3b a new box shows the buttons (not ticked)"), not b1.is_checked("#navoff"))
+    b1.check("#navoff")
+    save_qid(b1, Q2)
+    st = b1.evaluate("__office.settings")
+    check(p("3b Save: the slide keeps nav: off"), st.get("nav") == "off" and st.get("qid") == Q2, st)
+    b1.reload()
+    b1.wait_for_timeout(500)
+    check(p("3b reload: the tick comes back from the slide"), b1.is_checked("#navoff"))
+    nav_btns = "() => document.querySelectorAll('.foot .l .btn, .foot .r .btn').length"
+    for pg, n in ((b1, 0), (b2, 2)):
+        pg.evaluate("__office.setView('read')")
+        pg.wait_for_function("() => (document.querySelector('#frame').dataset.src || '') !== ''", timeout=8000)
+        fr = pg.query_selector("#frame").content_frame()
+        fr.wait_for_selector(".foot .btn", timeout=10000)
+        pg.wait_for_timeout(500)
+        check(p(f"3b the slide show has {n} Previous/Next buttons"), fr.evaluate(nav_btns) == n, fr.evaluate(nav_btns))
+    b1.evaluate("__office.setView('edit')")
+    b1.wait_for_timeout(300)
+    b1.uncheck("#navoff")
+    save_qid(b1, Q2)
+    check(p("3b unticked: nav is taken out of the slide"), "nav" not in b1.evaluate("__office.settings"))
     ctx.close()
 
     # 4. Two boxes, slide changes in the show (Windows: slide tracking)

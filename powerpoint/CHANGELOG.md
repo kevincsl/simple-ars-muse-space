@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New tick box in a slide's settings: hide the Previous and Next buttons on that slide, for decks with a slide for each question. It needs simple-ars 2.3.0 or newer. Slides you already have keep their buttons and need no change.
+
 ## 1.0.2 (2026-12-23)
 
 - You can paste the whole presenter link into a key field too: the add-in takes the key from it. Before, it kept the whole link as the key, and no slide worked. Several terminal lines at once, or a link without `https://`, work too.

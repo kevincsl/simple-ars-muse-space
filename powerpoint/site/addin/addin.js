@@ -3,7 +3,7 @@
 // While editing, the box shows its settings. In the slide show it shows the simple-ars presenter screen,
 // <address>/present?key=<key>&q=<question id>, in a frame. The address and the presenter key are kept in this
 // page's localStorage on this computer, shared by every slide and deck, never in the .pptx; each box keeps only
-// its question id and the id of the slide it sits on (Office document settings).
+// its question id, whether Previous and Next are hidden, and the id of the slide it sits on (Office document settings).
 
 // ---- Parts that need no page (exported for tools/addin_check.py) ----
 
@@ -39,14 +39,16 @@ export function keyProblem(key) {
   return null;
 }
 
-// The presenter screen's address for this box ("" when there is no address yet).
-export function screenUrl(addr, key, qid) {
+// The presenter screen's address for this box ("" when there is no address yet). navOff: without the Previous and
+// Next buttons (simple-ars 2.3.0; an older one ignores it).
+export function screenUrl(addr, key, qid, navOff) {
   addr = String(addr || "").trim();
   if (!addr) return "";
   try { addr = new URL(addr).origin; } catch { addr = addr.replace(/\/+$/, ""); }
   const p = new URLSearchParams();
   if (key) p.set("key", key);
   if (qid) p.set("q", qid);
+  if (navOff) p.set("nav", "off");
   return addr + "/present" + (p.toString() ? "?" + p : "");
 }
 
@@ -62,10 +64,11 @@ const STRINGS = {
     qidLabel: "Question id",
     qidHint: "title for the title page (needs simple-ars 2.1.0), empty for wherever the run is",
     qidPh: "trucks-who-pays",
+    navOff: "Hide the Previous and Next buttons on this slide (needs simple-ars 2.3.0)",
     askEach: "Ask for the presenter link at every slide show",
     save: "Save for this slide",
     preview: "Show screen now",
-    keptHint: "The address and the key stay on this computer, for every slide. The slide keeps only its question id.",
+    keptHint: "The address and the key stay on this computer, for every slide. The slide keeps only its question id and whether the buttons are hidden.",
     version: "Version {v}",
     saved: "Saved for this slide.",
     keyKept: "Key kept on this computer.",
@@ -104,10 +107,11 @@ const STRINGS = {
     qidLabel: "題目 id",
     qidHint: "title 是標題頁（需要 simple-ars 2.1.0），留空則顯示目前所在的題目",
     qidPh: "trucks-who-pays",
+    navOff: "在這張投影片隱藏「上一題」和「下一題」按鈕（需要 simple-ars 2.3.0）",
     askEach: "每次播放投影片時都詢問講者連結",
     save: "儲存這張投影片",
     preview: "現在顯示畫面",
-    keptHint: "網址和金鑰只存在這台電腦上，每張投影片共用；投影片裡只存題目 id。",
+    keptHint: "網址和金鑰只存在這台電腦上，每張投影片共用；投影片裡只存題目 id 和是否隱藏按鈕。",
     version: "版本 {v}",
     saved: "已儲存這張投影片。",
     keyKept: "金鑰已存在這台電腦上。",
@@ -243,6 +247,7 @@ function save() {
   settings.remove("addr");  // the test add-in kept it per slide
   settings.remove("key");
   settings.set("qid", $("qid").value.trim());
+  if ($("navoff").checked) settings.set("nav", "off"); else settings.remove("nav");
   currentSlide((id) => {  // the slide this box sits on: the one selected while its settings are saved
     if (id !== null) { mySlide = id; settings.set("slide", id); settings.saveAsync(() => {}); }
   });
@@ -255,12 +260,12 @@ function save() {
 
 // ---- The screen ----
 
+const boxUrl = () => screenUrl(readAddr() || $("addr").value.trim(), readPin(), $("qid").value.trim(), $("navoff").checked);
 let aliveSeq = 0;
 function showFrame() {
   wantFrame = true;
   if (document.visibilityState === "hidden") return;  // visibilitychange loads it when the box is shown
-  const addr = readAddr() || $("addr").value.trim();
-  const url = screenUrl(addr, readPin(), $("qid").value.trim());
+  const url = boxUrl();
   if (!url) { showPaste(readPin() ? T.noAddr : T.noAddrKey); return; }
   const origin = new URL(url).origin;
   if (!readPin()) { showPaste(T.noKeyYet, origin); return; }
@@ -483,7 +488,7 @@ function start() {
     // One Use in another box can bring three events (address, key, confirmed): only a new screen address, or a
     // box not showing its screen yet, loads it, so the slide's question is not sent again for nothing.
     if (!wantFrame || document.visibilityState === "hidden") return;  // a hidden box waits for visibilitychange
-    const url = screenUrl(readAddr() || $("addr").value.trim(), readPin(), $("qid").value.trim());
+    const url = boxUrl();
     if (url !== $("frame").dataset.src) showFrame();
   });
   // PowerPoint changes this box's size as a slide comes on screen, and the frame inside does not always hear of
@@ -518,6 +523,7 @@ function start() {
       settings.saveAsync(() => {});
     }
     $("qid").value = settings.get("qid") || "";
+    $("navoff").checked = settings.get("nav") === "off";
     mySlide = settings.get("slide") ?? null;
     if (mySlide === null) {
       // Just started: PowerPoint starts a box when its slide is on screen (the editor's slide, or the slide the

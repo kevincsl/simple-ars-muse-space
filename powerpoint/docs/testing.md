@@ -15,7 +15,7 @@ uv run --directory powerpoint --with playwright python tools/addin_check.py
 - `addin_check.py` starts a real simple-ars run (`questions/sample.yaml`, `--no-tunnel`, key `test1234`, run folder
   in a temporary folder), serves `powerpoint/site/`, and opens the add-in page in Chromium and WebKit with a
   stand-in for Office.js (`tools/office_stub.js`). It checks: taking a pasted link apart, Save (the key stays on the
-  computer, the slide keeps only the question id and slide id), slide changes loading and unloading frames and the run
+  computer, the slide keeps only the question id, slide id and `nav`), hiding Previous and Next, slide changes loading and unloading frames and the run
   following, forward and back, the paste box, a dead address, the localhost warning on a Mac, the keyboard,
   Traditional Chinese, "Ask at every slide show", the Mac's visibility rule, and a box with the question id `title`
   bringing the run back to the title page. It needs `uv` and Playwright's browsers (`playwright install chromium
@@ -85,6 +85,9 @@ simple-ars box.
     key (needs core 2.2.3; an older core shows its own key box). Paste this class's link, press Use: the screen
     shows, and the next simple-ars slide does not ask. With "Ask for the presenter link at every slide show"
     ticked, the show asks for the link first instead.
+18. Hide Previous and Next: tick the box on one slide, press Save for this slide, leave another slide unticked. In the
+   show the first has no Previous and Next buttons and the second has them; PowerPoint's own keys move both. Close and
+   reopen the deck: the tick is still there.
 
 ### Windows script (`install-windows.ps1`)
 

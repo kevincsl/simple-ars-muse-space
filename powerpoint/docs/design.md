@@ -8,7 +8,7 @@ This describes the add-in as built. The decisions behind it are in `decisions.md
 A PowerPoint content add-in. PowerPoint shows a web page in a box on a slide; the page is
 `https://samsonchen.github.io/simple-ars/powerpoint/addin/index.html`. In the slide show the page shows the
 simple-ars presenter screen, `<address>/present?key=<key>&q=<question id>`, in a frame (the core's "simple-ars
-embed"). While editing, the box shows its settings. Microsoft retired its free Web Viewer in December 2024, so
+embed"), with `&nav=off` when the slide hides Previous and Next. While editing, the box shows its settings. Microsoft retired its free Web Viewer in December 2024, so
 PowerPoint needs this add-in to show a web page in a slide.
 
 ## Files
@@ -31,7 +31,8 @@ PowerPoint needs this add-in to show a web page in a slide.
 - The address and the presenter key: the page's `localStorage` on this computer, shared by every simple-ars box
   and every deck (`simple_ars_address`, `simple_ars_presenter_key`). Never in the .pptx, so a deck sent to someone
   carries no key. A key read back from storage is never shown; the key box says "kept on this computer".
-- The question id and the id of the slide the box sits on: Office document settings of that box (`qid`, `slide`).
+- The question id and the id of the slide the box sits on: Office document settings of that box (`qid`, `slide`), and `nav`
+  (`off`) when Previous and Next are hidden on that slide.
   Save also removes `addr` and `key` from them, which the test add-in kept per slide.
 - "Ask at every slide show" (`simple_ars_ask_each_show`) and the "confirmed in this show" mark
   (`simple_ars_show_ok`): `localStorage`, this computer.
@@ -45,6 +46,7 @@ Text is English, or Traditional Chinese when `Office.context.displayLanguage` st
 
 **Settings** (edit view): address (paste the presenter link as it is), presenter key (masked; at least 4
 characters, the core's rule), question id (`title` for the title page, empty for wherever the run is), the
+"Hide the Previous and Next buttons on this slide" tick box (`nav=off`, core 2.3.0; an older core ignores it), the
 "Ask at every slide show" tick box, **Save for this slide**, **Show screen now**, the version. A pasted link is
 taken apart: the origin goes to the address box, `key=` to the key box, `q=` to an empty question id. Nothing is
 kept until Save. An empty address box keeps the address already kept. The text boxes have auto-capitalize,

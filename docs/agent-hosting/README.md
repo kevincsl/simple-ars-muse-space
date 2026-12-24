@@ -52,6 +52,6 @@ The agent then clones this repository and follows the [build procedure](build-pr
 | [build-procedure.md](build-procedure.md) | The agent: how to build, check and repair it |
 | [ars_host.py](ars_host.py) | The agent: runs everything on the VM |
 | [page/](page/) | The agent: connects the console's page to its app |
-| [platforms/](platforms/) | The agent: what is different in one app. So far: [Muse](platforms/muse/README.md) |
+| [platforms/](platforms/) | The agent: what is different in one app. So far: [Muse](platforms/muse/README.md), [Google Antigravity](platforms/antigravity/README.md) ([中文](platforms/antigravity/README.zh-TW.md)) |
 
 Status: we know it works in Muse and Google Antigravity (Google AI Pro plan or higher) at the moment we released these instructions (2026-12-24), but each vendor may change its policies at any time. For Muse, the [Muse space](../muse-space/README.md) documents stay the main way.
